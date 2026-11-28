@@ -12,6 +12,7 @@ export const NEIGHBOR_GAP_MS = 2000;
 const NEIGHBOR_LOOKBACK = 12;
 const COUNTED_LIVE_MATCH = 0.45;
 const COUNTED_NEW_VOICE_MS = 2200;
+const CENTROID_MATCH = 0.66;
 
 export interface VoiceLine {
   at: number;
@@ -116,6 +117,45 @@ interface Cluster {
   alive: boolean;
 }
 
+interface VoiceGroup extends Cluster {
+  sum: Float64Array;
+}
+
+function apart(a: Cluster, b: Cluster): boolean {
+  return a.pinned !== null && b.pinned !== null && a.pinned !== b.pinned;
+}
+
+function mergeCentroids(groups: readonly VoiceGroup[]): void {
+  for (;;) {
+    let left: VoiceGroup | undefined;
+    let right: VoiceGroup | undefined;
+    let best = CENTROID_MATCH;
+    for (let i = 0; i < groups.length; i++) {
+      const a = groups[i] as VoiceGroup;
+      if (!a.alive) continue;
+      const norm = dot(a.sum, a.sum);
+      for (let j = i + 1; j < groups.length; j++) {
+        const b = groups[j] as VoiceGroup;
+        if (!b.alive || apart(a, b)) continue;
+        const scale = Math.sqrt(norm * dot(b.sum, b.sum));
+        const score = dot(a.sum, b.sum) / scale;
+        if (score > best) {
+          left = a;
+          right = b;
+          best = score;
+        }
+      }
+    }
+    if (!left || !right) return;
+    if (right.pinned !== null || (left.pinned === null && left.weight < right.weight))
+      [left, right] = [right, left];
+    left.members.push(...right.members);
+    left.weight += right.weight;
+    addInto(left.sum, right.sum);
+    right.alive = false;
+  }
+}
+
 export function regroupVoices(input: {
   samples: readonly VoiceSample[];
   names: Readonly<Record<string, string>>;
@@ -127,6 +167,7 @@ export function regroupVoices(input: {
   const { samples, names } = input;
   const threshold = input.sameVoice ?? SAME_VOICE;
   const counted = input.target !== undefined;
+  const finalizeAuto = !counted && input.followTurns;
   const lines = input.lines ?? samples;
   const protectedKeys = new Map<string, string>();
   for (const line of lines) {
@@ -188,8 +229,6 @@ export function regroupVoices(input: {
       sim[b * n + a] = v;
     }
   }
-  const apart = (a: Cluster, b: Cluster) =>
-    a.pinned !== null && b.pinned !== null && a.pinned !== b.pinned;
   const best = new Int32Array(n).fill(-1);
   const bestSim = new Float64Array(n).fill(Number.NEGATIVE_INFINITY);
   const findBest = (a: number) => {
@@ -250,9 +289,8 @@ export function regroupVoices(input: {
   const groups = clusters
     .map((c, i) => ({ ...c, sum: sums[i] as Float64Array }))
     .filter((c) => c.alive);
-  type Group = (typeof groups)[number];
-  const absorb = (g: Group, floor: number) => {
-    let into: Group | null = null;
+  const absorb = (g: VoiceGroup, floor: number) => {
+    let into: VoiceGroup | null = null;
     let most = floor;
     for (const h of groups) {
       if (h === g || !h.alive) continue;
@@ -283,6 +321,7 @@ export function regroupVoices(input: {
       if (ms < SMALL_GROUP_MS) absorb(g, SMALL_MATCH);
     }
   }
+  if (finalizeAuto) mergeCentroids(groups);
   for (let i = groups.length - 1; i >= 0; i--)
     if (!(groups[i] as (typeof groups)[number]).alive) groups.splice(i, 1);
 
@@ -340,11 +379,17 @@ export function regroupVoices(input: {
     const key = keyOfGroup.get(gi) as string;
     for (const m of g.members) keys.set((samples[m] as VoiceSample).at, key);
   });
-  for (const s of lines) if (protectedPerson(s) !== null) keys.set(s.at, s.key);
+  const supported = new Set([...keyOfGroup.values(), ...protectedKeys.values()]);
+  for (const line of lines) {
+    if (protectedPerson(line) === null) continue;
+    keys.set(line.at, line.key);
+    if (finalizeAuto) supported.add(line.key);
+  }
   for (const i of short) {
     const s = samples[i] as VoiceSample;
     let bestKey: string | null = null;
-    let most = counted ? Number.NEGATIVE_INFINITY : SHORT_MATCH;
+    const orphan = finalizeAuto && !supported.has(s.key);
+    let most = counted || orphan ? Number.NEGATIVE_INFINITY : SHORT_MATCH;
     groups.forEach((g, gi) => {
       if (!g.weight) return;
       const v = dot(g.sum, s.vector) / g.weight;
@@ -365,12 +410,12 @@ export function regroupVoices(input: {
       heard.push({ ...line, key: keys.get(line.at) ?? line.key });
     }
   }
-  if (counted) {
+  if (counted || (finalizeAuto && groups.length)) {
     const anchors = groups.flatMap((g) => g.members.map((m) => samples[m] as VoiceSample));
-    const supported = new Set([...keyOfGroup.values(), ...protectedKeys.values()]);
     const fallback = anchors[0]?.key ?? supported.values().next().value ?? lines[0]?.key;
     for (const line of lines) {
-      if (keys.has(line.at) || supported.has(line.key)) continue;
+      const key = keys.get(line.at);
+      if ((counted && key !== undefined) || supported.has(key ?? line.key)) continue;
       let nearest: string | undefined = fallback;
       let distance = Number.POSITIVE_INFINITY;
       const mid = line.at + line.ms / 2;
