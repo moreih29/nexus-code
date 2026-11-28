@@ -50,6 +50,7 @@ interface RecorderState {
   baseMs: number;
   takeSince: number | null;
   partial: { speaker: string; text: string } | null;
+  undecided: readonly number[];
   level: number;
 }
 
@@ -63,6 +64,7 @@ const IDLE: RecorderState = {
   baseMs: 0,
   takeSince: null,
   partial: null,
+  undecided: [],
   level: 0,
 };
 
@@ -234,6 +236,13 @@ function onEvent({ id, event }: VoiceEvent): void {
       update((r) => ({ ...r, lines: [...r.lines, line] }));
       const voices = a.voices;
       if (voices) {
+        useRecorderStore.setState((s) => ({ undecided: [...s.undecided, line.startMs] }));
+        const decided = () => {
+          if (active !== a) return;
+          useRecorderStore.setState((s) => ({
+            undecided: s.undecided.filter((at) => at !== line.startMs),
+          }));
+        };
         void voices
           .lineHeard(
             { at: line.startMs, endAt: line.endMs, startMs, endMs, label },
@@ -243,13 +252,14 @@ function onEvent({ id, event }: VoiceEvent): void {
           .then(({ key, regrouped: keys }) => {
             const reassigned = keys ? regrouped(a, keys) : false;
             regrouped(a, new Map([[line.startMs, key]]));
+            decided();
             if (active !== a) return;
             if (reassigned) clearVoiceSuggestions(a);
             if (reassigned || line.endMs - line.startMs >= VOICE_NAME_LINE_MS) {
               refreshLiveNames(a, line.endMs, reassigned);
             }
           })
-          .catch(() => {});
+          .catch(decided);
       }
       return;
     }
