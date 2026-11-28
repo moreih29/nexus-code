@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   GROUP_MIN_MS,
   liveVoice,
+  NEIGHBOR_GAP_MS,
   NEW_VOICE_MS,
   nextVoiceKey,
   regroupVoices,
+  turnVoice,
   type VoiceSample,
   voiceSums,
 } from "../../../../src/shared/notes/voices";
@@ -163,6 +165,27 @@ describe("voices", () => {
     const keys = regroupVoices({ samples, names: {} });
     expect(keys.get(900_000)).toBe("1");
     expect(keys.get(910_000)).toBe("1");
+  });
+
+  test("gives a line too short to print the other voice in the exchange it falls into", () => {
+    const heard = [
+      { at: 0, ms: 4000, key: "1" },
+      { at: 5000, ms: 4000, key: "2" },
+      { at: 10_000, ms: 4000, key: "1" },
+    ];
+    expect(turnVoice(heard, 14_300)).toBe("2");
+    expect(turnVoice(heard, 14_000 + NEIGHBOR_GAP_MS + 1)).toBeNull();
+    expect(turnVoice(heard.slice(0, 1), 4100)).toBeNull();
+    expect(turnVoice([], 0)).toBeNull();
+  });
+
+  test("lets lines too short to print follow their neighbors only when asked", () => {
+    const samples = [sample(0, "1"), sample(1, "2"), sample(0, "1")];
+    const last = samples[2] as VoiceSample;
+    const short = { at: last.at + last.ms + 100, ms: 200, key: "1" };
+    const lines = [...samples, short];
+    expect(regroupVoices({ samples, lines, names: {} }).get(short.at)).toBeUndefined();
+    expect(regroupVoices({ samples, lines, names: {}, followTurns: true }).get(short.at)).toBe("2");
   });
 
   test("keeps one long line as a voice of its own rather than a stray", () => {

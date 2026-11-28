@@ -134,6 +134,15 @@ describe("VoiceTracker", () => {
     expect(asked.length).toBe(5);
   });
 
+  test("gives a line too short to print the other voice of the exchange, without relabeling the server's speaker", async () => {
+    expect(await say(1, 4, "1")).toBe("1");
+    expect(await say(2, 4, "2")).toBe("2");
+    expect(await say(1, 4, "1")).toBe("1");
+    expect(tracker.provisional("1", known(), { at: heardMs, ms: 200 })).toBe("2");
+    expect(await say(1, 0.2, "1")).toBe("2");
+    expect(tracker.provisional("1", known())).toBe("1");
+  });
+
   test("keeps the selected cap across periodic regrouping and takes", async () => {
     tracker = new VoiceTracker(2);
     tracker.startTake();

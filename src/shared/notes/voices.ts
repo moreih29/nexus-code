@@ -8,6 +8,8 @@ export const SMALL_GROUP_MS = 20_000;
 export const SMALL_MATCH = 0.3;
 export const COUNTED_GROUP_MIN_MS = 2000;
 export const DIFFERENT_VOICES = 0.45;
+export const NEIGHBOR_GAP_MS = 2000;
+const NEIGHBOR_LOOKBACK = 12;
 const COUNTED_LIVE_MATCH = 0.45;
 const COUNTED_NEW_VOICE_MS = 2200;
 
@@ -97,6 +99,16 @@ export function liveVoice(
   return fallback ?? (counted ? near?.key : null) ?? nextVoiceKey(keys);
 }
 
+export function turnVoice(before: readonly VoiceLine[], at: number): string | null {
+  const previous = before.at(-1);
+  if (!previous || at - (previous.at + previous.ms) > NEIGHBOR_GAP_MS) return null;
+  for (let i = before.length - 2; i >= Math.max(0, before.length - 1 - NEIGHBOR_LOOKBACK); i--) {
+    const key = (before[i] as VoiceLine).key;
+    if (key !== previous.key) return key;
+  }
+  return null;
+}
+
 interface Cluster {
   members: number[];
   weight: number;
@@ -110,6 +122,7 @@ export function regroupVoices(input: {
   sameVoice?: number;
   lines?: readonly VoiceLine[];
   target?: number;
+  followTurns?: boolean;
 }): Map<number, string> {
   const { samples, names } = input;
   const threshold = input.sameVoice ?? SAME_VOICE;
@@ -341,6 +354,16 @@ export function regroupVoices(input: {
       }
     });
     keys.set(s.at, bestKey ?? s.key);
+  }
+  if (input.followTurns) {
+    const heard: VoiceLine[] = [];
+    for (const line of [...lines].sort((x, y) => x.at - y.at)) {
+      if (!keys.has(line.at)) {
+        const turn = turnVoice(heard, line.at);
+        if (turn !== null) keys.set(line.at, turn);
+      }
+      heard.push({ ...line, key: keys.get(line.at) ?? line.key });
+    }
   }
   if (counted) {
     const anchors = groups.flatMap((g) => g.members.map((m) => samples[m] as VoiceSample));

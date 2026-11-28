@@ -162,8 +162,8 @@ function keysOf(a: Active): string[] {
   return [...lines.map((l) => l.speaker), ...Object.keys(r.speakers)];
 }
 
-function voiceOfLabel(a: Active, label: string): string {
-  if (a.voices) return a.voices.provisional(label, keysOf(a));
+function voiceOfLabel(a: Active, label: string, line?: { at: number; ms: number }): string {
+  if (a.voices) return a.voices.provisional(label, keysOf(a), line);
   const key = speakerKey(a.take, label);
   return a.serverMerges.get(key) ?? key;
 }
@@ -228,7 +228,7 @@ function onEvent({ id, event }: VoiceEvent): void {
       const startMs = event.startMs ?? Math.max(0, now - 2000);
       const endMs = event.endMs ?? now;
       const line: TranscriptLine = {
-        speaker: voiceOfLabel(a, label),
+        speaker: voiceOfLabel(a, label, { at: a.offsetMs + startMs, ms: endMs - startMs }),
         startMs: a.offsetMs + startMs,
         endMs: a.offsetMs + endMs,
         text,
@@ -600,7 +600,8 @@ async function finishTake(a: Active, signedOut = false): Promise<void> {
   if (a.voices) {
     await a.voices.settled();
     if (active !== a) return;
-    if (regrouped(a, a.voices.regroup(recordingOf(a)?.speakers ?? {}))) clearVoiceSuggestions(a);
+    if (regrouped(a, a.voices.regroup(recordingOf(a)?.speakers ?? {}, true)))
+      clearVoiceSuggestions(a);
   }
   if (ending !== "stop") refreshLiveNames(a, baseMs, true);
   if (ending === "chain") {

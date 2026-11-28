@@ -4,6 +4,7 @@ import {
   liveVoice,
   nextVoiceKey,
   regroupVoices,
+  turnVoice,
   type VoiceLine,
   type VoiceSample,
   voiceSums,
@@ -135,8 +136,10 @@ export class VoiceTracker {
     this.heard += samples.length;
   }
 
-  provisional(label: string, taken: Iterable<string>): string {
-    return this.byLabel.get(label) ?? this.last ?? nextVoiceKey(taken);
+  provisional(label: string, taken: Iterable<string>, line?: { at: number; ms: number }): string {
+    const turn =
+      line && line.ms < MIN_PRINT_MS ? turnVoice([...this.lines.values()], line.at) : null;
+    return turn ?? this.byLabel.get(label) ?? this.last ?? nextVoiceKey(taken);
   }
 
   undecided(at: number): boolean {
@@ -166,20 +169,23 @@ export class VoiceTracker {
     const next = this.queue.then(async () => {
       const vector = audio ? await voicePrintOf(audio).catch(() => null) : null;
       const pinned = this.pendingPins.get(line.at);
+      const fallback = this.byLabel.get(line.label) ?? this.last;
       const key =
         pinned ??
         liveVoice(
           voiceSums(this.samples, this.target === undefined ? undefined : COUNTED_GROUP_MIN_MS),
           { vector, ms },
           taken(),
-          this.byLabel.get(line.label) ?? this.last,
+          (vector ? null : turnVoice([...this.lines.values()], line.at)) ?? fallback,
           this.target,
           names(),
         );
       this.pending.delete(line.at);
       this.pendingPins.delete(line.at);
-      this.byLabel.set(line.label, key);
-      this.last = key;
+      if (vector || pinned !== undefined || !this.byLabel.has(line.label)) {
+        this.byLabel.set(line.label, key);
+        this.last = key;
+      }
       const heard = { at: line.at, ms, key, pinned: pinned !== undefined };
       if (vector) {
         const sample = { ...heard, vector };
@@ -228,11 +234,12 @@ export class VoiceTracker {
     return this.regroup(names);
   }
 
-  regroup(names: Readonly<Record<string, string>>): Map<number, string> {
+  regroup(names: Readonly<Record<string, string>>, followTurns = false): Map<number, string> {
     const keys = regroupVoices({
       samples: this.samples,
       lines: [...this.lines.values()],
       names,
+      followTurns,
       ...(this.target === undefined ? {} : { target: this.target }),
     });
     const became = new Map<string, Map<string, number>>();
