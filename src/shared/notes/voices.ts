@@ -6,6 +6,7 @@ export const NEW_VOICE_MS = 3000;
 export const SMALL_GROUP = 4;
 export const SMALL_MATCH = 0.3;
 export const COUNTED_GROUP_MIN_MS = 2000;
+export const DIFFERENT_VOICES = 0.45;
 const COUNTED_LIVE_MATCH = 0.45;
 const COUNTED_NEW_VOICE_MS = 2200;
 
@@ -193,7 +194,7 @@ export function regroupVoices(input: {
     }
   };
   for (let a = 0; a < n; a++) findBest(a);
-  for (let remaining = n; !counted || remaining > limit; remaining--) {
+  for (let remaining = n; ; remaining--) {
     let a = -1;
     for (let i = 0; i < n; i++) {
       if (
@@ -203,7 +204,8 @@ export function regroupVoices(input: {
       )
         a = i;
     }
-    if (a === -1 || (!counted && (bestSim[a] as number) < threshold)) break;
+    const over = counted && remaining > limit;
+    if (a === -1 || (bestSim[a] as number) < (over ? DIFFERENT_VOICES : threshold)) break;
     const b = best[a] as number;
     const ca = clusters[a] as Cluster;
     const cb = clusters[b] as Cluster;
@@ -234,11 +236,10 @@ export function regroupVoices(input: {
   const groups = clusters
     .map((c, i) => ({ ...c, sum: sums[i] as Float64Array }))
     .filter((c) => c.alive);
-  const small = (g: (typeof groups)[number]) => g.pinned === null && g.members.length < SMALL_GROUP;
-  for (const g of counted ? [] : [...groups].sort((x, y) => x.weight - y.weight)) {
-    if (!g.alive || !small(g)) continue;
-    let into: (typeof groups)[number] | null = null;
-    let most = SMALL_MATCH;
+  type Group = (typeof groups)[number];
+  const absorb = (g: Group, floor: number) => {
+    let into: Group | null = null;
+    let most = floor;
     for (const h of groups) {
       if (h === g || !h.alive) continue;
       const v = dot(g.sum, h.sum) / (g.weight * h.weight);
@@ -247,11 +248,24 @@ export function regroupVoices(input: {
         into = h;
       }
     }
-    if (!into) continue;
+    if (!into) return false;
     into.members.push(...g.members);
     into.weight += g.weight;
     addInto(into.sum, g.sum);
     g.alive = false;
+    return true;
+  };
+  const byWeight = [...groups].sort((x, y) => x.weight - y.weight);
+  if (counted) {
+    let alive = groups.length;
+    for (const g of byWeight) {
+      if (alive <= limit) break;
+      if (g.pinned === null && absorb(g, Number.NEGATIVE_INFINITY)) alive--;
+    }
+  } else {
+    for (const g of byWeight) {
+      if (g.alive && g.pinned === null && g.members.length < SMALL_GROUP) absorb(g, SMALL_MATCH);
+    }
   }
   for (let i = groups.length - 1; i >= 0; i--)
     if (!(groups[i] as (typeof groups)[number]).alive) groups.splice(i, 1);

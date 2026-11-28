@@ -72,6 +72,34 @@ describe("voices", () => {
       expect(samples.map((s) => keys.get(s.at))).toEqual(["1", "2", "3"]);
   });
 
+  test("treats the participant count as an upper bound, not a number of voices to reach", () => {
+    const samples = [
+      sample(0, "1"),
+      sample(0, "1"),
+      sample(0, "3"),
+      sample(0, "3"),
+      sample(1, "2"),
+      sample(1, "2"),
+    ];
+    const keys = regroupVoices({ samples, names: {}, target: 3 });
+    expect(samples.map((s) => keys.get(s.at))).toEqual(["1", "1", "1", "1", "2", "2"]);
+  });
+
+  test("keeps different people apart under a count and folds a tiny stray voice into the nearest", () => {
+    const looks = [
+      [1, 0, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0.4, 0.92, 0],
+    ];
+    const people = looks.flatMap((vector, i) =>
+      Array.from({ length: 5 }, () => sample(0, String(i + 1), { vector })),
+    );
+    const stray = sample(3, "4", { vector: [0.3, 0, 0, 0.95] });
+    const keys = regroupVoices({ samples: [...people, stray], names: {}, target: 3 });
+    expect(people.map((s) => keys.get(s.at))).toEqual(people.map((s) => s.key));
+    expect(keys.get(stray.at)).toBe("1");
+  });
+
   test("uses a protected slot for a pinned line without a voice print", () => {
     const samples = [sample(0, "1"), sample(1, "2")];
     const pinned = { at: 1, ms: 150, key: "3", pinned: true };
