@@ -50,6 +50,7 @@ interface RecorderState {
   baseMs: number;
   takeSince: number | null;
   partial: { speaker: string; text: string } | null;
+  undecided: readonly number[];
   level: number;
 }
 
@@ -63,6 +64,7 @@ const IDLE: RecorderState = {
   baseMs: 0,
   takeSince: null,
   partial: null,
+  undecided: [],
   level: 0,
 };
 
@@ -160,8 +162,8 @@ function keysOf(a: Active): string[] {
   return [...lines.map((l) => l.speaker), ...Object.keys(r.speakers)];
 }
 
-function voiceOfLabel(a: Active, label: string): string {
-  if (a.voices) return a.voices.provisional(label, keysOf(a));
+function voiceOfLabel(a: Active, label: string, line?: { at: number; ms: number }): string {
+  if (a.voices) return a.voices.provisional(label, keysOf(a), line);
   const key = speakerKey(a.take, label);
   return a.serverMerges.get(key) ?? key;
 }
@@ -226,7 +228,7 @@ function onEvent({ id, event }: VoiceEvent): void {
       const startMs = event.startMs ?? Math.max(0, now - 2000);
       const endMs = event.endMs ?? now;
       const line: TranscriptLine = {
-        speaker: voiceOfLabel(a, label),
+        speaker: voiceOfLabel(a, label, { at: a.offsetMs + startMs, ms: endMs - startMs }),
         startMs: a.offsetMs + startMs,
         endMs: a.offsetMs + endMs,
         text,
@@ -234,6 +236,13 @@ function onEvent({ id, event }: VoiceEvent): void {
       update((r) => ({ ...r, lines: [...r.lines, line] }));
       const voices = a.voices;
       if (voices) {
+        useRecorderStore.setState((s) => ({ undecided: [...s.undecided, line.startMs] }));
+        const decided = () => {
+          if (active !== a) return;
+          useRecorderStore.setState((s) => ({
+            undecided: s.undecided.filter((at) => at !== line.startMs),
+          }));
+        };
         void voices
           .lineHeard(
             { at: line.startMs, endAt: line.endMs, startMs, endMs, label },
@@ -243,13 +252,14 @@ function onEvent({ id, event }: VoiceEvent): void {
           .then(({ key, regrouped: keys }) => {
             const reassigned = keys ? regrouped(a, keys) : false;
             regrouped(a, new Map([[line.startMs, key]]));
+            decided();
             if (active !== a) return;
             if (reassigned) clearVoiceSuggestions(a);
             if (reassigned || line.endMs - line.startMs >= VOICE_NAME_LINE_MS) {
               refreshLiveNames(a, line.endMs, reassigned);
             }
           })
-          .catch(() => {});
+          .catch(decided);
       }
       return;
     }
@@ -590,7 +600,8 @@ async function finishTake(a: Active, signedOut = false): Promise<void> {
   if (a.voices) {
     await a.voices.settled();
     if (active !== a) return;
-    if (regrouped(a, a.voices.regroup(recordingOf(a)?.speakers ?? {}))) clearVoiceSuggestions(a);
+    if (regrouped(a, a.voices.regroup(recordingOf(a)?.speakers ?? {}, true)))
+      clearVoiceSuggestions(a);
   }
   if (ending !== "stop") refreshLiveNames(a, baseMs, true);
   if (ending === "chain") {

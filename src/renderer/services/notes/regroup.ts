@@ -77,6 +77,7 @@ export async function regroupRecording(
         ...(l.pinned ? { pinned: true } : {}),
       })),
       target: target === "auto" ? undefined : target,
+      followTurns: true,
     });
     const after = numberSpeakers({
       ...before,
