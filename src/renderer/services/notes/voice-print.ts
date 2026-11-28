@@ -15,6 +15,7 @@ export const VOICE_PRINT_RATE = 16_000;
 const KEEP_SECONDS = 120;
 export const REGROUP_MS = 15_000;
 export const MIN_PRINT_MS = 400;
+export const MAX_PRINT_WINDOWS = 3;
 
 const PROBE_MS = 5000;
 
@@ -57,6 +58,41 @@ export function useVoicePrintAvailable(): boolean {
     };
   }, []);
   return available;
+}
+
+export function printSpans(start: number, end: number): [number, number][] {
+  const length = end - start;
+  if (length <= MAX_VOICE_PRINT_SAMPLES) return [[start, end]];
+  const count = Math.min(MAX_PRINT_WINDOWS, Math.ceil(length / MAX_VOICE_PRINT_SAMPLES));
+  const step = (length - MAX_VOICE_PRINT_SAMPLES) / (count - 1);
+  return Array.from({ length: count }, (_, i): [number, number] => {
+    const from = start + Math.round(i * step);
+    return [from, from + MAX_VOICE_PRINT_SAMPLES];
+  });
+}
+
+export function combinedPrint(
+  prints: readonly { vector: ArrayLike<number>; samples: number }[],
+): number[] | null {
+  const first = prints[0];
+  if (!first) return null;
+  if (prints.length === 1) return Array.from(first.vector);
+  const sum = new Array<number>(first.vector.length).fill(0);
+  for (const { vector, samples } of prints) {
+    for (let i = 0; i < sum.length; i++)
+      sum[i] = (sum[i] as number) + (vector[i] as number) * samples;
+  }
+  const norm = Math.sqrt(sum.reduce((s, v) => s + v * v, 0));
+  return norm ? sum.map((v) => v / norm) : null;
+}
+
+export async function voicePrintOf(clips: readonly Float32Array[]): Promise<number[] | null> {
+  const prints: { vector: number[]; samples: number }[] = [];
+  for (const clip of clips) {
+    const vector = await notesApi.voicePrint(clip);
+    if (vector) prints.push({ vector, samples: clip.length });
+  }
+  return combinedPrint(prints);
 }
 
 export interface HeardLine {
@@ -107,18 +143,16 @@ export class VoiceTracker {
     return this.pending.has(at);
   }
 
-  private audioOf(startMs: number, endMs: number): Float32Array | null {
+  private audioOf(startMs: number, endMs: number): Float32Array[] | null {
     const size = this.ring.length;
     const start = Math.max(Math.floor((startMs * VOICE_PRINT_RATE) / 1000), this.heard - size, 0);
-    const end = Math.min(
-      Math.floor((endMs * VOICE_PRINT_RATE) / 1000),
-      this.heard,
-      start + MAX_VOICE_PRINT_SAMPLES,
-    );
+    const end = Math.min(Math.floor((endMs * VOICE_PRINT_RATE) / 1000), this.heard);
     if (end - start < (MIN_PRINT_MS * VOICE_PRINT_RATE) / 1000) return null;
-    const out = new Float32Array(end - start);
-    for (let i = 0; i < out.length; i++) out[i] = this.ring[(start + i) % size] as number;
-    return out;
+    return printSpans(start, end).map(([from, to]) => {
+      const out = new Float32Array(to - from);
+      for (let i = 0; i < out.length; i++) out[i] = this.ring[(from + i) % size] as number;
+      return out;
+    });
   }
 
   lineHeard(
@@ -130,7 +164,7 @@ export class VoiceTracker {
     const ms = line.endAt - line.at;
     this.pending.add(line.at);
     const next = this.queue.then(async () => {
-      const vector = audio ? await notesApi.voicePrint(audio).catch(() => null) : null;
+      const vector = audio ? await voicePrintOf(audio).catch(() => null) : null;
       const pinned = this.pendingPins.get(line.at);
       const key =
         pinned ??

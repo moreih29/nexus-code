@@ -164,4 +164,21 @@ describe("voices", () => {
     expect(keys.get(900_000)).toBe("1");
     expect(keys.get(910_000)).toBe("1");
   });
+
+  test("keeps one long line as a voice of its own rather than a stray", () => {
+    const samples = [
+      ...Array.from({ length: 5 }, () => sample(0, "1")),
+      { at: 900_000, ms: 43_000, vector: [0.35, 0, 0.94, 0], key: "2" },
+      { at: 950_000, ms: 4000, vector: [0.35, 0, 0.94, 0], key: "3" },
+    ];
+    const keys = regroupVoices({ samples, names: {} });
+    expect(keys.get(900_000)).toBe("2");
+    expect(keys.get(950_000)).toBe("2");
+    expect(
+      regroupVoices({
+        samples: samples.slice(0, 5).concat(samples[6] as VoiceSample),
+        names: {},
+      }).get(950_000),
+    ).toBe("1");
+  });
 });

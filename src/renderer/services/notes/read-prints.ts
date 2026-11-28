@@ -1,22 +1,9 @@
 import type { TranscriptLine, TranscriptRecording } from "../../../shared/notes/transcript";
 import type { VoiceSample } from "../../../shared/notes/voices";
-import { MAX_VOICE_PRINT_SAMPLES } from "../../../shared/types/notes";
 import { notesApi } from "./api";
-import { MIN_PRINT_MS, VOICE_PRINT_RATE } from "./voice-print";
+import { MIN_PRINT_MS, printSpans, VOICE_PRINT_RATE, voicePrintOf } from "./voice-print";
 
-function audioWindow(
-  audio: AudioBuffer,
-  startMs: number,
-  endMs: number,
-  minimumMs: number,
-): Float32Array | null {
-  const start = Math.max(0, Math.floor((startMs * VOICE_PRINT_RATE) / 1000));
-  const end = Math.min(
-    audio.length,
-    Math.floor((endMs * VOICE_PRINT_RATE) / 1000),
-    start + MAX_VOICE_PRINT_SAMPLES,
-  );
-  if (end - start < (minimumMs * VOICE_PRINT_RATE) / 1000) return null;
+function monoOf(audio: AudioBuffer, start: number, end: number): Float32Array {
   if (audio.numberOfChannels === 1) return audio.getChannelData(0).slice(start, end);
   const mono = new Float32Array(end - start);
   for (let channel = 0; channel < audio.numberOfChannels; channel++) {
@@ -26,6 +13,18 @@ function audioWindow(
     }
   }
   return mono;
+}
+
+function audioWindows(
+  audio: AudioBuffer,
+  startMs: number,
+  endMs: number,
+  minimumMs: number,
+): Float32Array[] | null {
+  const start = Math.max(0, Math.floor((startMs * VOICE_PRINT_RATE) / 1000));
+  const end = Math.min(audio.length, Math.floor((endMs * VOICE_PRINT_RATE) / 1000));
+  if (end - start < (minimumMs * VOICE_PRINT_RATE) / 1000) return null;
+  return printSpans(start, end).map(([from, to]) => monoOf(audio, from, to));
 }
 
 export async function readPrints(
@@ -55,13 +54,13 @@ export async function readPrints(
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const audio = await context.decodeAudioData(bytes.buffer);
     for (const line of takeLines) {
-      const clip = audioWindow(
+      const clips = audioWindows(
         audio,
         line.startMs - take.offsetMs,
         line.endMs - take.offsetMs,
         minimumMs,
       );
-      const vector = clip ? await notesApi.voicePrint(clip) : null;
+      const vector = clips ? await voicePrintOf(clips) : null;
       if (vector) {
         samples.push({
           at: line.startMs,

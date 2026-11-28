@@ -14,7 +14,9 @@ import {
   useTranscriptsStore,
 } from "../../../../../src/renderer/services/notes/transcripts";
 import {
+  combinedPrint,
   type HeardLine,
+  printSpans,
   VOICE_PRINT_RATE,
   VoiceTracker,
 } from "../../../../../src/renderer/services/notes/voice-print";
@@ -41,6 +43,31 @@ beforeEach(() => {
     vector[Math.round((audio[0] as number) * 10) - 1] = 1;
     return vector;
   };
+});
+
+test("spreads a long line's print windows from its start to its end", () => {
+  const max = VOICE_PRINT_RATE * 10;
+  expect(printSpans(100, 100 + max)).toEqual([[100, 100 + max]]);
+  expect(printSpans(0, max * 1.5)).toEqual([
+    [0, max],
+    [max / 2, max * 1.5],
+  ]);
+  expect(printSpans(0, max * 5)).toEqual([
+    [0, max],
+    [max * 2, max * 3],
+    [max * 4, max * 5],
+  ]);
+});
+
+test("averages window prints by their length into one unit print", () => {
+  expect(combinedPrint([])).toBeNull();
+  expect(combinedPrint([{ vector: [0, 1], samples: 5 }])).toEqual([0, 1]);
+  const both = combinedPrint([
+    { vector: [1, 0], samples: 3 },
+    { vector: [0, 1], samples: 4 },
+  ]) as number[];
+  expect(both[0]).toBeCloseTo(0.6);
+  expect(both[1]).toBeCloseTo(0.8);
 });
 
 describe("VoiceTracker", () => {
@@ -98,11 +125,13 @@ describe("VoiceTracker", () => {
     expect(await say(2, 4)).toBe("2");
   });
 
-  test("asks the model for at most 10 seconds of a line, and none for a short one", async () => {
+  test("prints a long line from up to three 10 s windows across it, and a short one not at all", async () => {
     await say(1, 12);
-    expect(asked).toEqual([VOICE_PRINT_RATE * 10]);
+    expect(asked).toEqual([VOICE_PRINT_RATE * 10, VOICE_PRINT_RATE * 10]);
+    await say(1, 45);
+    expect(asked.slice(2)).toEqual(Array(3).fill(VOICE_PRINT_RATE * 10));
     expect(await say(2, 0.3)).toBe("1");
-    expect(asked.length).toBe(1);
+    expect(asked.length).toBe(5);
   });
 
   test("keeps the selected cap across periodic regrouping and takes", async () => {

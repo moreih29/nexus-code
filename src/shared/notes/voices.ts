@@ -4,6 +4,7 @@ export const LIVE_MATCH = 0.5;
 export const SHORT_MATCH = 0.35;
 export const NEW_VOICE_MS = 3000;
 export const SMALL_GROUP = 4;
+export const SMALL_GROUP_MS = 20_000;
 export const SMALL_MATCH = 0.3;
 export const COUNTED_GROUP_MIN_MS = 2000;
 export const DIFFERENT_VOICES = 0.45;
@@ -264,7 +265,9 @@ export function regroupVoices(input: {
     }
   } else {
     for (const g of byWeight) {
-      if (g.alive && g.pinned === null && g.members.length < SMALL_GROUP) absorb(g, SMALL_MATCH);
+      if (!g.alive || g.pinned !== null || g.members.length >= SMALL_GROUP) continue;
+      const ms = g.members.reduce((total, m) => total + (samples[m] as VoiceSample).ms, 0);
+      if (ms < SMALL_GROUP_MS) absorb(g, SMALL_MATCH);
     }
   }
   for (let i = groups.length - 1; i >= 0; i--)
