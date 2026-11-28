@@ -15,6 +15,10 @@ import { notesApi } from "./api";
 export const VOICE_PRINT_RATE = 16_000;
 const KEEP_SECONDS = 120;
 export const REGROUP_MS = 15_000;
+const EARLY_REGROUP_MS = 5000;
+const EARLY_REGROUP_UNTIL_MS = 60_000;
+const LIVE_CONSOLIDATION_AFTER_MS = 180_000;
+const LIVE_CENTROID_MIN_MS = 15_000;
 export const MIN_PRINT_MS = 400;
 export const MAX_PRINT_WINDOWS = 3;
 
@@ -193,8 +197,12 @@ export class VoiceTracker {
         this.lines.set(line.at, sample);
       } else this.lines.set(line.at, heard);
       let regrouped: Map<number, string> | null = null;
-      if (vector && line.endAt - this.lastRegroup >= REGROUP_MS) {
-        regrouped = this.regroup(names());
+      const regroupMs =
+        this.target === undefined && line.endAt <= EARLY_REGROUP_UNTIL_MS
+          ? EARLY_REGROUP_MS
+          : REGROUP_MS;
+      if (vector && line.endAt - this.lastRegroup >= regroupMs) {
+        regrouped = this.regroup(names(), false, line.endAt);
         this.lastRegroup = line.endAt;
       }
       return { key: regrouped?.get(line.at) ?? key, regrouped };
@@ -234,16 +242,24 @@ export class VoiceTracker {
     return this.regroup(names);
   }
 
-  regroup(names: Readonly<Record<string, string>>, followTurns = false): Map<number, string> {
+  regroup(
+    names: Readonly<Record<string, string>>,
+    followTurns = false,
+    regroupAt = this.lastRegroup,
+  ): Map<number, string> {
+    const consolidateLive = this.target === undefined && regroupAt >= LIVE_CONSOLIDATION_AFTER_MS;
     const keys = regroupVoices({
       samples: this.samples,
       lines: [...this.lines.values()],
       names,
       followTurns,
+      ...(consolidateLive ? { minCentroidSpeechMs: LIVE_CENTROID_MIN_MS } : {}),
       ...(this.target === undefined ? {} : { target: this.target }),
     });
     const became = new Map<string, Map<string, number>>();
-    for (const s of this.target === undefined ? this.samples : this.lines.values()) {
+    const tracked =
+      this.target === undefined && !consolidateLive ? this.samples : this.lines.values();
+    for (const s of tracked) {
       const to = keys.get(s.at) ?? s.key;
       const counts = became.get(s.key) ?? new Map<string, number>();
       counts.set(to, (counts.get(to) ?? 0) + 1);

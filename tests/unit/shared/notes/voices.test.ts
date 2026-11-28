@@ -188,6 +188,67 @@ describe("voices", () => {
     expect(regroupVoices({ samples, lines, names: {}, followTurns: true }).get(short.at)).toBe("2");
   });
 
+  test("merges similar centroids in finished auto grouping and keeps a distinct voice", () => {
+    const group = (key: string, similarity: number, noiseAt: number) =>
+      Array.from({ length: 4 }, (_, i) => {
+        const vector = Array<number>(11).fill(0);
+        vector[0] = Math.sqrt(0.7) * similarity;
+        vector[1] = Math.sqrt(0.7 * (1 - similarity ** 2));
+        vector[noiseAt + i] = Math.sqrt(0.3);
+        return sample(0, key, { vector });
+      });
+    const first = group("1", 1, 2);
+    const second = group("2", 0.75, 6);
+    const distinct = sample(0, "3", {
+      ms: 43_000,
+      vector: [...Array<number>(10).fill(0), 1],
+    });
+    const samples = [...first, ...second, distinct];
+    const live = regroupVoices({ samples, names: {} });
+    expect(new Set(live.values()).size).toBe(3);
+    const belowMin = regroupVoices({ samples, names: {}, minCentroidSpeechMs: 20_000 });
+    expect(new Set(belowMin.values()).size).toBe(3);
+    const enoughSpeech = regroupVoices({ samples, names: {}, minCentroidSpeechMs: 16_000 });
+    expect(new Set(enoughSpeech.values()).size).toBe(2);
+    const finished = regroupVoices({ samples, names: {}, followTurns: true });
+    expect(new Set(finished.values()).size).toBe(2);
+    expect(finished.get(second[0]!.at)).toBe(finished.get(first[0]!.at));
+    expect(finished.get(distinct.at)).toBe("3");
+    const named = regroupVoices({
+      samples,
+      names: { "1": "Alex", "2": "Pat" },
+      followTurns: true,
+    });
+    expect(new Set(named.values()).size).toBe(3);
+    expect(named.get(second[0]!.at)).toBe("2");
+  });
+
+  test("reassigns orphan labels on short lines after auto grouping when anchors exist", () => {
+    const first = sample(0, "1", { at: 0, ms: 24_000, vector: [1, 0, 0, 0] });
+    const second = sample(1, "2", { at: 50_000, ms: 24_000, vector: [0, 1, 0, 0] });
+    const short = sample(2, "3", { at: 30_000, ms: 480, vector: [0.2, 0.1, 0.97, 0] });
+    const unprinted = { at: 35_000, ms: 180, key: "4" };
+    const pinned = { at: 39_000, ms: 180, key: "5", pinned: true };
+    const samples = [first, second, short];
+    const lines = [first, short, unprinted, pinned, second];
+    const live = regroupVoices({ samples, lines, names: {} });
+    expect(live.get(short.at)).toBe("3");
+    expect(live.has(unprinted.at)).toBe(false);
+
+    const finished = regroupVoices({ samples, lines, names: {}, followTurns: true });
+    expect(finished.get(short.at)).toBe("1");
+    expect(finished.get(unprinted.at)).toBe("1");
+    expect(finished.get(pinned.at)).toBe("5");
+
+    const noAnchors = regroupVoices({ samples: [short], names: {}, followTurns: true });
+    expect(noAnchors.get(short.at)).toBe("3");
+
+    const duringLive = regroupVoices({ samples, lines, names: {}, minCentroidSpeechMs: 20_000 });
+    expect(duringLive.get(short.at)).toBe("1");
+    expect(duringLive.get(unprinted.at)).toBe("1");
+    expect(duringLive.get(pinned.at)).toBe("5");
+  });
+
   test("keeps one long line as a voice of its own rather than a stray", () => {
     const samples = [
       ...Array.from({ length: 5 }, () => sample(0, "1")),
