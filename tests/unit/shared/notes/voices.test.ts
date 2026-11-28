@@ -206,6 +206,10 @@ describe("voices", () => {
     const samples = [...first, ...second, distinct];
     const live = regroupVoices({ samples, names: {} });
     expect(new Set(live.values()).size).toBe(3);
+    const belowMin = regroupVoices({ samples, names: {}, minCentroidSpeechMs: 20_000 });
+    expect(new Set(belowMin.values()).size).toBe(3);
+    const enoughSpeech = regroupVoices({ samples, names: {}, minCentroidSpeechMs: 16_000 });
+    expect(new Set(enoughSpeech.values()).size).toBe(2);
     const finished = regroupVoices({ samples, names: {}, followTurns: true });
     expect(new Set(finished.values()).size).toBe(2);
     expect(finished.get(second[0]!.at)).toBe(finished.get(first[0]!.at));
@@ -238,6 +242,11 @@ describe("voices", () => {
 
     const noAnchors = regroupVoices({ samples: [short], names: {}, followTurns: true });
     expect(noAnchors.get(short.at)).toBe("3");
+
+    const duringLive = regroupVoices({ samples, lines, names: {}, minCentroidSpeechMs: 20_000 });
+    expect(duringLive.get(short.at)).toBe("1");
+    expect(duringLive.get(unprinted.at)).toBe("1");
+    expect(duringLive.get(pinned.at)).toBe("5");
   });
 
   test("keeps one long line as a voice of its own rather than a stray", () => {

@@ -125,17 +125,27 @@ function apart(a: Cluster, b: Cluster): boolean {
   return a.pinned !== null && b.pinned !== null && a.pinned !== b.pinned;
 }
 
-function mergeCentroids(groups: readonly VoiceGroup[]): void {
+function mergeCentroids(
+  groups: readonly VoiceGroup[],
+  samples: readonly VoiceSample[],
+  minSpeechMs: number,
+): void {
+  const eligible = groups.filter(
+    (g) =>
+      g.alive &&
+      (minSpeechMs === 0 ||
+        g.members.reduce((ms, i) => ms + (samples[i] as VoiceSample).ms, 0) >= minSpeechMs),
+  );
   for (;;) {
     let left: VoiceGroup | undefined;
     let right: VoiceGroup | undefined;
     let best = CENTROID_MATCH;
-    for (let i = 0; i < groups.length; i++) {
-      const a = groups[i] as VoiceGroup;
+    for (let i = 0; i < eligible.length; i++) {
+      const a = eligible[i] as VoiceGroup;
       if (!a.alive) continue;
       const norm = dot(a.sum, a.sum);
-      for (let j = i + 1; j < groups.length; j++) {
-        const b = groups[j] as VoiceGroup;
+      for (let j = i + 1; j < eligible.length; j++) {
+        const b = eligible[j] as VoiceGroup;
         if (!b.alive || apart(a, b)) continue;
         const scale = Math.sqrt(norm * dot(b.sum, b.sum));
         const score = dot(a.sum, b.sum) / scale;
@@ -163,11 +173,13 @@ export function regroupVoices(input: {
   lines?: readonly VoiceLine[];
   target?: number;
   followTurns?: boolean;
+  minCentroidSpeechMs?: number;
 }): Map<number, string> {
   const { samples, names } = input;
   const threshold = input.sameVoice ?? SAME_VOICE;
   const counted = input.target !== undefined;
-  const finalizeAuto = !counted && input.followTurns;
+  const minCentroidSpeechMs = input.followTurns ? 0 : input.minCentroidSpeechMs;
+  const consolidate = !counted && minCentroidSpeechMs !== undefined;
   const lines = input.lines ?? samples;
   const protectedKeys = new Map<string, string>();
   for (const line of lines) {
@@ -321,7 +333,7 @@ export function regroupVoices(input: {
       if (ms < SMALL_GROUP_MS) absorb(g, SMALL_MATCH);
     }
   }
-  if (finalizeAuto) mergeCentroids(groups);
+  if (consolidate) mergeCentroids(groups, samples, minCentroidSpeechMs);
   for (let i = groups.length - 1; i >= 0; i--)
     if (!(groups[i] as (typeof groups)[number]).alive) groups.splice(i, 1);
 
@@ -383,12 +395,12 @@ export function regroupVoices(input: {
   for (const line of lines) {
     if (protectedPerson(line) === null) continue;
     keys.set(line.at, line.key);
-    if (finalizeAuto) supported.add(line.key);
+    if (consolidate) supported.add(line.key);
   }
   for (const i of short) {
     const s = samples[i] as VoiceSample;
     let bestKey: string | null = null;
-    const orphan = finalizeAuto && !supported.has(s.key);
+    const orphan = consolidate && !supported.has(s.key);
     let most = counted || orphan ? Number.NEGATIVE_INFINITY : SHORT_MATCH;
     groups.forEach((g, gi) => {
       if (!g.weight) return;
@@ -410,7 +422,7 @@ export function regroupVoices(input: {
       heard.push({ ...line, key: keys.get(line.at) ?? line.key });
     }
   }
-  if (counted || (finalizeAuto && groups.length)) {
+  if (counted || (consolidate && groups.length)) {
     const anchors = groups.flatMap((g) => g.members.map((m) => samples[m] as VoiceSample));
     const fallback = anchors[0]?.key ?? supported.values().next().value ?? lines[0]?.key;
     for (const line of lines) {

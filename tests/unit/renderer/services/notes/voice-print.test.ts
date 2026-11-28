@@ -174,6 +174,23 @@ describe("VoiceTracker", () => {
     regroup.mockRestore();
   });
 
+  test.each([
+    [130_000, "2"],
+    [150_000, "1"],
+  ] as const)("reuses regrouped short-line keys only after live consolidation starts (%i)", async (offset, expected) => {
+    takeStart = offset;
+    notesApi.voicePrint = async (pcm) =>
+      (pcm[0] as number) > 0.15 ? [0.4, Math.sqrt(0.84)] : [1, 0];
+    expect(await say(1, 24)).toBe("1");
+    expect(await say(2, 4)).toBe("2");
+    expect(await say(1, 0.18)).toBe("1");
+    expect(await say(2, 0.18)).toBe("2");
+    const shortAt = takeStart + 28_180;
+    expect(await say(1, 13)).toBe("1");
+    expect(lines.get(shortAt)).toBe(expected);
+    expect(await say(1, 0.18)).toBe(expected);
+  });
+
   test("can assign a late speaker after a manual merge frees a live slot", async () => {
     tracker = new VoiceTracker(3);
     tracker.startTake();
