@@ -15,6 +15,8 @@ import { notesApi } from "./api";
 export const VOICE_PRINT_RATE = 16_000;
 const KEEP_SECONDS = 120;
 export const REGROUP_MS = 15_000;
+const EARLY_REGROUP_MS = 5000;
+const EARLY_REGROUP_UNTIL_MS = 60_000;
 export const MIN_PRINT_MS = 400;
 export const MAX_PRINT_WINDOWS = 3;
 
@@ -193,7 +195,11 @@ export class VoiceTracker {
         this.lines.set(line.at, sample);
       } else this.lines.set(line.at, heard);
       let regrouped: Map<number, string> | null = null;
-      if (vector && line.endAt - this.lastRegroup >= REGROUP_MS) {
+      const regroupMs =
+        this.target === undefined && line.endAt <= EARLY_REGROUP_UNTIL_MS
+          ? EARLY_REGROUP_MS
+          : REGROUP_MS;
+      if (vector && line.endAt - this.lastRegroup >= regroupMs) {
         regrouped = this.regroup(names());
         this.lastRegroup = line.endAt;
       }

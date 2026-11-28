@@ -157,6 +157,23 @@ describe("VoiceTracker", () => {
     expect(new Set(tracker.regroup({}).values()).size).toBe(2);
   });
 
+  test.each([
+    [undefined, [4, 12, 20, 28, 36, 44, 52, 60, 76]],
+    [3, [4, 20, 36, 52, 68]],
+  ] as const)("regroups more often during the first minute only in auto mode (%p)", async (target, expected) => {
+    tracker = new VoiceTracker(target);
+    tracker.startTake();
+    const regroup = spyOn(tracker, "regroup");
+    const seconds: number[] = [];
+    for (let end = 4; end <= 76; end += 4) {
+      const calls = regroup.mock.calls.length;
+      await say(1, 4);
+      if (regroup.mock.calls.length > calls) seconds.push(end);
+    }
+    expect(seconds).toEqual(expected);
+    regroup.mockRestore();
+  });
+
   test("can assign a late speaker after a manual merge frees a live slot", async () => {
     tracker = new VoiceTracker(3);
     tracker.startTake();
