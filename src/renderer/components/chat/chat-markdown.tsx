@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Components, defaultUrlTransform } from "react-markdown";
 import { isNetworkLink } from "../../../shared/fs/outside-url";
 import {
@@ -17,6 +17,7 @@ import {
   useLinksFound,
 } from "../../services/chat/linked-files";
 import { fileKind, resolveFilePath } from "../../services/chat/links";
+import { markdownSections } from "../../services/chat/markdown-sections";
 import { openOrRevealEditor } from "../../services/editor";
 import { classifyLinkHref } from "../../services/editor/preview/link-router";
 import { writtenHrefOf } from "../../utils/remark-plugins";
@@ -180,12 +181,41 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     [onLink, placesOf, cwd, workspaceId, rootPath, shownEarlier, hostSource, viaHost],
   );
 
+  const growing = useGrowing(text);
+  const sections = growing ? markdownSections(text) : [text];
   return (
     <div className="md-preview chat-md">
-      <MarkdownBody source={text} components={components} urlTransform={keepFileUrls} />
+      {sections.map((section, index) => (
+        <MarkdownBody
+          // biome-ignore lint/suspicious/noArrayIndexKey: a growing text only appends sections
+          key={index}
+          source={section}
+          components={components}
+          urlTransform={keepFileUrls}
+        />
+      ))}
     </div>
   );
 });
+
+const GROWTH_SETTLE_MS = 1000;
+
+function useGrowing(text: string): boolean {
+  const [growing, setGrowing] = useState(false);
+  const previous = useRef(text);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = text;
+    if (text.length <= before.length || !text.startsWith(before)) {
+      setGrowing(false);
+      return;
+    }
+    setGrowing(true);
+    const settle = setTimeout(() => setGrowing(false), GROWTH_SETTLE_MS);
+    return () => clearTimeout(settle);
+  }, [text]);
+  return growing;
+}
 
 function keepFileUrls(url: string): string {
   return isNetworkLink(url) ||
