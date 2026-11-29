@@ -169,6 +169,7 @@ describe("running one for another device", () => {
       agent: "codex" as const,
       controller: {
         model: { running: false },
+        markCompactAsked: (asked: boolean) => calls.push({ asked }),
         prepareSend: async () => {
           threadId = "thread-1";
         },
@@ -179,7 +180,11 @@ describe("running one for another device", () => {
       } as unknown as CodexController,
     };
     await runRemoteCommand(ws, tabId, target, "compact", "");
-    expect(calls).toEqual([{ method: "thread/compact/start", params: { threadId: "thread-1" } }]);
+    expect(calls).toEqual([
+      { asked: true },
+      { method: "thread/compact/start", params: { threadId: "thread-1" } },
+      { asked: false },
+    ]);
   });
 
   test("Codex MCP refresh publishes inventory without opening a card on the host", async () => {
