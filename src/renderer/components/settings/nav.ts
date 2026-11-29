@@ -179,6 +179,7 @@ export function settingsNav(
     {
       id: "browser-permissions",
       label: t("nav.browserPermissions"),
+      parent: "cross-workspace",
       keywords: [
         ...names("browserPermissions"),
         "browser",
