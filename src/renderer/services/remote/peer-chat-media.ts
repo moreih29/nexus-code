@@ -598,7 +598,15 @@ function reset(
   peer.listeners.notify(undefined);
 }
 
+function reconnecting(state: RoomState | null): boolean {
+  return state?.status === "connecting" || state?.status === "waiting";
+}
+
 function updatePeer(id: string, watcher: WatchedPeer, refresh = false) {
+  if (reconnecting(room)) {
+    if (watcher.connection !== null) reset(watcher, null, watcher.reads);
+    return;
+  }
   const peer = room?.status === "online" ? room.peers.find((p) => p.id === id) : undefined;
   const serves = peer?.serves?.slice().sort();
   const connection = peer?.online ? JSON.stringify([peerRejoins(peer), peer.schema, serves]) : null;

@@ -266,7 +266,7 @@ describe("another computer's chat, read from there", () => {
       expect(peerChatAccess("d1")).toBeNull();
       events.get("roomChanged")?.(online());
     }
-    if (change === "room closes") events.get("roomChanged")?.({ ...offline(), status: "waiting" });
+    if (change === "room closes") events.get("roomChanged")?.({ ...offline(), status: "stopped" });
     if (change === "read permission removed") {
       const room = online(1);
       events.get("roomChanged")?.({
@@ -371,6 +371,44 @@ describe("another computer's chat, read from there", () => {
     await Bun.sleep(0);
     await Bun.sleep(0);
     expect(all()).toEqual(before);
+  });
+
+  test.each([
+    "connecting",
+    "waiting",
+  ])("what a chat shows stays while this computer is %s to the room again", async (status) => {
+    const image = attachment();
+    const card = "/w/src/a.ts";
+    const loader = () => peerImageLoader(target, peerChatAccess("d1"));
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    answer = (method) =>
+      method === "peerChatImage"
+        ? { mediaType: "image/jpeg", data: "AAA", version: "v1" }
+        : { entries: [{ name: "a.ts", kind: "file" }] };
+    const renderImage = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    const renderCards = mountMedia(ChatFilesContext, () =>
+      useFoundFiles("peer-workspace", "/w", [card]),
+    );
+    renderImage(loader());
+    renderCards(files());
+    await Bun.sleep(0);
+    const original = renderImage(loader()).image;
+    expect(original?.data).toBe("AAA");
+    expect(renderCards(files()).has(card)).toBe(true);
+
+    events.get("roomChanged")?.({ status, peers: [] } as RoomState);
+    expect(renderImage(loader())).toEqual({ image: original, failed: false });
+    expect(renderCards(files()).has(card)).toBe(true);
+    await Bun.sleep(0);
+    const asked = calls.length;
+
+    answer = () => ({ mediaType: "image/jpeg", data: "", version: "v1", notModified: true });
+    events.get("roomChanged")?.(online());
+    expect(renderImage(loader()).image).toBe(original);
+    await Bun.sleep(0);
+    expect(renderImage(loader()).image).toBe(original);
+    expect(calls.length).toBeGreaterThan(asked);
+    expect(calls.findLast((c) => c.method === "peerChatImage")?.args.ifVersion).toBe("v1");
   });
 
   test("an aborted attachment recheck leaves the displayed bytes in place", async () => {
