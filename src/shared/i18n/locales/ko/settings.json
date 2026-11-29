@@ -7,7 +7,7 @@
     "terminal": "터미널",
     "notifications": "알림",
     "notes": "노트",
-    "browserPermissions": "브라우저 권한",
+    "browserPermissions": "브라우저",
     "keybindings": "단축키",
     "about": "정보",
     "agent": "에이전트",
@@ -15,8 +15,8 @@
     "codex": "Codex",
     "profileRules": "워크스페이스별 프로필",
     "instructions": "지시",
-    "remote": "원격",
-    "crossWorkspace": "워크스페이스 권한"
+    "remote": "계정과 기기",
+    "crossWorkspace": "권한"
   },
   "dialog": {
     "close": "설정 닫기",
@@ -271,27 +271,25 @@
   },
   "agentCli": {
     "enabled": {
-      "label": "nexus 명령 허용",
-      "description": "에이전트가 다른 탭과 대화를 보고 다룹니다"
+      "label": "nexus 명령 사용",
+      "description": "다른 탭·대화 조회 및 조작"
     },
     "crossWorkspace": {
-      "label": "다른 워크스페이스 변경 승인",
-      "ask": "매번 묻기",
+      "label": "다른 워크스페이스 변경",
+      "ask": "매번 확인",
       "allow": "허용",
-      "deny": "허용 안 함",
-      "description": "다른 워크스페이스·워크트리를 바꾸는 에이전트 명령 · 읽기 명령 제외",
-      "remoteDescription": "다른 기기에서 이 컴퓨터 접근",
-      "openRemote": "원격 접근 설정",
-      "manage": "워크스페이스 권한 관리",
+      "deny": "차단",
+      "description": "워크스페이스·워크트리 변경 명령 · 조회 명령 제외",
       "preallowed": "사전 허용 워크스페이스",
-      "preallowedDescription": "묻기 정책에서 승인 없이 변경 · 모든 워크트리 포함",
-      "sessions": "대화 허용",
-      "sessionsDescription": "대상 워크스페이스와 워크트리 · 표시된 대화에만 적용",
+      "preallowedDescription": "확인 없이 변경 · 워크트리 포함",
+      "sessions": "대화별 허용",
+      "sessionsDescription": "해당 대화에 한해 적용",
       "choose": "워크스페이스 선택",
       "add": "사전 허용",
       "revoke": "허용 취소",
       "empty": "허용 내역 없음",
-      "saveFailed": "워크스페이스 권한을 저장하지 못했습니다."
+      "saveFailed": "권한을 저장하지 못했습니다.",
+      "localAgents": "이 컴퓨터의 에이전트"
     },
     "agentContext": {
       "label": "Claude Code에 nexus 알려주기",
@@ -539,7 +537,7 @@
       "profile_rule_applies_other": "지금 적용되는 워크스페이스 {{count}}개",
       "profile_rule_others_one": "다른 워크스페이스 {{count}}개 포함",
       "profile_rule_others_other": "다른 워크스페이스 {{count}}개 포함",
-      "workspaceSetting": "설정 › 에이전트 › {{page}} · {{setting}}",
+      "workspaceSetting": "설정 › {{page}} · {{setting}}",
       "workspaceScope": "대화 허용 범위 · {{workspace}} 및 해당 워크트리",
       "changeInSettings": "설정에서 바꾸기",
       "chatSession": "이 대화 동안 허용",
@@ -1399,21 +1397,25 @@
       "aliasLabel": "별칭",
       "aliasConfirm": "저장"
     },
-    "controlTitle": "다른 기기의 조작",
+    "controlTitle": "다른 기기에서 이 컴퓨터 조작",
     "control": {
-      "label": "대화 조작 허용",
-      "description": "메시지 보내기, 요청에 답하기, 멈추기"
+      "label": "대화 조작",
+      "description": "메시지 전송 · 요청 응답 · 중단",
+      "allow": "허용",
+      "deny": "차단"
     },
     "terminal": {
-      "label": "터미널 조작 허용",
-      "description": "입력하고 열고 닫기 (무엇이든 실행할 수 있음)"
+      "label": "터미널 조작",
+      "description": "입력 · 열기 · 닫기 · 임의 명령 실행 가능",
+      "allow": "허용",
+      "deny": "차단"
     },
     "agents": {
-      "label": "다른 컴퓨터의 에이전트",
-      "ask": "매번 묻기",
+      "label": "에이전트의 요청",
+      "ask": "매번 확인",
       "allow": "허용",
-      "deny": "허용 안 함",
-      "description": "위에서 켠 조작만. 읽기는 항상 허용"
+      "deny": "차단",
+      "description": "위에서 허용된 조작에 한함"
     },
     "phonePush": {
       "label": "휴대폰 알림",
@@ -1546,6 +1548,7 @@
         "offline": "이 기기가 원격에 연결되어 있지 않습니다. 잠시 후 다시 시도하세요.",
         "unavailable": "서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요."
       }
-    }
+    },
+    "controlSignedOut": "NexusCode 계정 로그인 후 사용 가능"
   }
 }
