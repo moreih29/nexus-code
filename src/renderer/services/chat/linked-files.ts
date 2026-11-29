@@ -31,6 +31,19 @@ export function grantsOf(
   return files?.resolve !== undefined && files.open !== undefined;
 }
 
+function knownLinks(
+  files: ChatFiles | null,
+  links: readonly LinkedFile[] | null,
+): ReadonlyMap<string, LinkState> {
+  if (!files?.knownLink || !links) return NONE;
+  const known = new Map<string, LinkState>();
+  for (const link of links) {
+    const found = files.knownLink(link);
+    if (found !== undefined) known.set(linkKey(link), found);
+  }
+  return known.size > 0 ? known : NONE;
+}
+
 export function useLinksFound(
   links: readonly LinkedFile[] | null,
 ): ReadonlyMap<string, LinkState> | null {
@@ -41,7 +54,7 @@ export function useLinksFound(
   const [found, setFound] = useState<{
     scope: string | null;
     links: ReadonlyMap<string, LinkState>;
-  }>(() => ({ scope, links: NONE }));
+  }>(() => ({ scope, links: knownLinks(grants, links) }));
   if (found.scope !== scope) setFound({ scope, links: NONE });
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `links`
   useEffect(() => {

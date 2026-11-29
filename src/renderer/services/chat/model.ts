@@ -38,6 +38,7 @@ export interface ChatMediaAccess {
 export interface ImageLoader {
   (image: ImageBlock): Promise<ImageBlock>;
   access: ChatMediaAccess | null;
+  known(ref: RemoteImageRef): ImageBlock | undefined;
   subscribe(ref: RemoteImageRef, listener: (image: ImageBlock | null) => void): () => void;
 }
 

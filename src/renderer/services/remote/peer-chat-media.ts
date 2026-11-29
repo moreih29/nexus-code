@@ -350,6 +350,7 @@ export function peerImageLoader(
     },
     {
       access: mediaAccess(access, site, current),
+      known: (ref: RemoteImageRef) => attachments.peek(current, key(ref))?.image,
       subscribe: (ref: RemoteImageRef, listener: (image: ImageBlock | null) => void) =>
         attachments.subscribe(current, key(ref), (next) => listener(next?.image ?? null)),
     },
@@ -466,6 +467,13 @@ export function peerChatFiles(
     knownPicture(path) {
       return pictures.peek(current, key(path));
     },
+    knownThere(path) {
+      if (presence.peek(current, key(path)) === true) return true;
+      const parts = splitPath(path);
+      return (
+        parts !== null && folderNames.peek(current, key(parts.dir))?.files.has(parts.name) === true
+      );
+    },
     subscribePicture(path, listener) {
       if (!current || current.signal.aborted) return () => {};
       const off = pictures.subscribe(current, key(path), listener);
@@ -492,11 +500,14 @@ function failureKind(result: { kind: string }): string {
 function grantsFor(
   where: { deviceId: string; workspaceId: string; tabId: string },
   current: ReadAccess,
-): Pick<ChatFiles, "resolve" | "open"> {
+): Pick<ChatFiles, "resolve" | "open" | "knownLink"> {
   const ask = linkBatches(where, current.signal);
   const key = (link: LinkedFile) =>
     JSON.stringify([where.deviceId, where.workspaceId, where.tabId, link.href, link.source]);
   return {
+    knownLink(link) {
+      return resolved.peek(current, key(link));
+    },
     resolve(links) {
       return Promise.all(links.map((link) => resolved.read(current, key(link), () => ask(link))));
     },
