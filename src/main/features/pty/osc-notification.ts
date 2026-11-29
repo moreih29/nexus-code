@@ -35,12 +35,15 @@ const OSC99_RE = /\x1b\]99;([^;]*);([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
 
 const OSC99_TITLE_PARAM_RE = /(?:^|;)p=title:([^;]*)/;
 
+const CONEMU_OSC9_RE = /^(?:[1-9]|1[0-2])(?:;|$)/;
+
 export function extractOscNotifications(chunk: string): OscNotification[] {
   const results: OscNotification[] = [];
 
   if (!chunk.includes("\x1b]")) return results;
 
   for (const m of chunk.matchAll(OSC9_RE)) {
+    if (CONEMU_OSC9_RE.test(m[1])) continue;
     results.push({ kind: "osc9", body: m[1] });
   }
 
