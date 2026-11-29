@@ -1,7 +1,7 @@
 import { ChevronRight, ChevronsDownUp, FilePlus, FolderPlus, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import { basename } from "@/utils/path";
+import { folderName } from "@/utils/path";
 import { toNativeDrivePath } from "../../../../shared/fs/drive-path";
 import { IconButton } from "../../ui/icon-button";
 
@@ -49,7 +49,7 @@ export function WorkspaceRootHeader({
   onContextMenu,
 }: WorkspaceRootHeaderProps) {
   const { t } = useTranslation("files");
-  const name = basename(rootAbsPath) || rootAbsPath;
+  const name = folderName(rootAbsPath);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: right-click delegation on a header strip — keyboard users access the same context menu via Menu key on the focused button below.
     <header
