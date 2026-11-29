@@ -17,7 +17,11 @@ import {
   codexHistoryBusy,
   codexServerVersion,
 } from "../../services/chat/codex/history";
-import { type CodexModel, originalsFor } from "../../services/chat/codex/model";
+import {
+  type CodexModel,
+  originalsFor,
+  withAskedCompaction,
+} from "../../services/chat/codex/model";
 import { runCodexCommand } from "../../services/chat/codex/run-command";
 import { goalViewOf } from "../../services/chat/goal";
 import { useLocalChatLinks } from "../../services/chat/local-chat-links";
@@ -525,7 +529,7 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
           />
         )}
         <ChatRequestDock
-          model={state.model}
+          model={withAskedCompaction(model, state.compactAskedAt)}
           goal={
             goal && (
               <GoalBar
