@@ -114,10 +114,10 @@ export const SETTINGS_PAGES = [
   "terminal",
   "notifications",
   "notes",
+  "cross-workspace",
   "browser-permissions",
   "keybindings",
   "agent",
-  "cross-workspace",
   "claude",
   "codex",
   "instructions",
@@ -136,7 +136,8 @@ const KEY_PAGES: readonly (readonly [string, SettingsPage])[] = [
   ["chat.", "agent"],
   ["notifications.", "notifications"],
   ["updates.", "about"],
-  ["agentcli.", "agent"],
+  ["agentcli.agentcontext", "agent"],
+  ["agentcli.", "cross-workspace"],
   ["voice.", "remote"],
   ["lsp.", "language-servers"],
   ["remote.", "remote"],
@@ -144,7 +145,7 @@ const KEY_PAGES: readonly (readonly [string, SettingsPage])[] = [
 ];
 
 const PAGE_NAMES: Readonly<Record<string, SettingsPage>> = {
-  "agentcli.crossworkspace": "cross-workspace",
+  permissions: "cross-workspace",
   lsp: "language-servers",
   browser: "browser-permissions",
   keys: "keybindings",

@@ -15,8 +15,8 @@
     "codex": "Codex",
     "profileRules": "Profiles by workspace",
     "instructions": "Instructions",
-    "remote": "Remote",
-    "crossWorkspace": "Workspace permissions"
+    "remote": "Account & Devices",
+    "crossWorkspace": "Permissions"
   },
   "dialog": {
     "close": "Close settings",
@@ -271,27 +271,25 @@
   },
   "agentCli": {
     "enabled": {
-      "label": "Allow nexus commands",
-      "description": "Agents can see and drive other tabs and sessions"
+      "label": "nexus commands",
+      "description": "See and drive other tabs and chats"
     },
     "crossWorkspace": {
-      "label": "Cross-workspace approval",
+      "label": "Changes to other workspaces",
       "ask": "Ask each time",
       "allow": "Allow",
-      "deny": "Don't allow",
-      "description": "Agent commands that change another workspace or its worktrees · Read-only commands excluded",
-      "remoteDescription": "Access to this computer from other devices",
-      "openRemote": "Remote access settings",
-      "manage": "Manage workspace permissions",
+      "deny": "Block",
+      "description": "Commands that change a workspace or its worktrees · Read-only commands excluded",
       "preallowed": "Pre-approved workspaces",
-      "preallowedDescription": "Changes without asking under the Ask policy · Includes all worktrees",
-      "sessions": "Chat session approvals",
-      "sessionsDescription": "Destination workspace and worktrees · Only for the chat session shown",
+      "preallowedDescription": "Changes without asking · Includes worktrees",
+      "sessions": "Per-chat approvals",
+      "sessionsDescription": "Applies to that chat only",
       "choose": "Choose workspace",
       "add": "Pre-approve",
       "revoke": "Revoke",
       "empty": "No approvals",
-      "saveFailed": "Couldn't save workspace permissions."
+      "saveFailed": "Couldn't save permissions.",
+      "localAgents": "Agents on this computer"
     },
     "agentContext": {
       "label": "Tell Claude Code about nexus",
@@ -539,7 +537,7 @@
       "profile_rule_applies_other": "Applies now to {{count}} workspaces",
       "profile_rule_others_one": "Includes {{count}} other workspace",
       "profile_rule_others_other": "Includes {{count}} other workspaces",
-      "workspaceSetting": "Settings › Agents › {{page}} · {{setting}}",
+      "workspaceSetting": "Settings › {{page}} · {{setting}}",
       "workspaceScope": "Session approval covers {{workspace}} and its worktrees",
       "changeInSettings": "Change in Settings",
       "chatSession": "Allow for session",
@@ -1399,21 +1397,25 @@
       "aliasLabel": "Alias",
       "aliasConfirm": "Save"
     },
-    "controlTitle": "Control from other devices",
+    "controlTitle": "Control of this computer from other devices",
     "control": {
-      "label": "Allow chat control",
-      "description": "Send messages, answer requests and stop turns"
+      "label": "Chat control",
+      "description": "Send messages · Answer requests · Stop turns",
+      "allow": "Allow",
+      "deny": "Block"
     },
     "terminal": {
-      "label": "Allow terminal control",
-      "description": "Type into, open and close terminals: anything can run"
+      "label": "Terminal control",
+      "description": "Type · Open · Close · Can run any command",
+      "allow": "Allow",
+      "deny": "Block"
     },
     "agents": {
-      "label": "Agents on your other computers",
+      "label": "Requests from agents",
       "ask": "Ask each time",
       "allow": "Allow",
-      "deny": "Don't allow",
-      "description": "Only what's on above, plus reading"
+      "deny": "Block",
+      "description": "Only the control allowed above"
     },
     "phonePush": {
       "label": "Phone notifications",
@@ -1546,6 +1548,7 @@
         "offline": "This device is not connected to remote. Try again in a while.",
         "unavailable": "The server cannot be reached. Try again in a while."
       }
-    }
+    },
+    "controlSignedOut": "Available after signing in to your NexusCode account"
   }
 }
