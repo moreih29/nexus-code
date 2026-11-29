@@ -58,6 +58,7 @@ interface EditorViewProps {
   workspaceId: string;
   tabId: string;
   origin?: "workspace" | "external" | "untitled";
+  built?: boolean;
 }
 
 const editorOptions = {
@@ -193,7 +194,13 @@ function useModelHasMarkers(model: Monaco.editor.ITextModel | null): boolean {
   return hasMarkers;
 }
 
-export function EditorView({ filePath, workspaceId, tabId, origin }: EditorViewProps) {
+export function EditorView({
+  filePath,
+  workspaceId,
+  tabId,
+  origin,
+  built = true,
+}: EditorViewProps) {
   const { t } = useTranslation();
   const { model, phase, errorCode, readOnly } = useSharedModel({ workspaceId, filePath, origin });
   const monacoTheme = useMonacoThemeName();
@@ -329,14 +336,16 @@ export function EditorView({ filePath, workspaceId, tabId, origin }: EditorViewP
       </div>
 
       <div className={cn("flex-1 min-h-0", showPreview && "hidden")}>
-        <Editor
-          height="100%"
-          keepCurrentModel
-          saveViewState={false}
-          onMount={onMount}
-          theme={monacoTheme}
-          options={editorOptions}
-        />
+        {built && (
+          <Editor
+            height="100%"
+            keepCurrentModel
+            saveViewState={false}
+            onMount={onMount}
+            theme={monacoTheme}
+            options={editorOptions}
+          />
+        )}
       </div>
 
       {showPreview && (
