@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDelayedLoading } from "../../../hooks/use-delayed-loading";
 import { cn } from "../../../utils/cn";
 import { EmptyState } from "../../ui/empty-state";
 import { useDecodedImageSrc } from "../../ui/use-decoded-image-src";
@@ -56,6 +57,8 @@ const ZOOM_SENSITIVITY = 0.005;
 
 const CANVAS_PADDING_PX = 16;
 
+const SOURCE_WAIT_NOTICE_MS = 300;
+
 interface ZoomAnchor {
   ratioX: number;
   ratioY: number;
@@ -83,6 +86,7 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
   const [fitScale, setFitScale] = useState(1);
   const [userScale, setUserScale] = useState(1);
   const [failed, setFailed] = useState(false);
+  const waitingLong = useDelayedLoading(!src, SOURCE_WAIT_NOTICE_MS);
 
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null);
 
@@ -157,6 +161,14 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
 
   if (failed) {
     return <EmptyState title={t("imagePreview.load_failed")} tone="status" className="min-h-0" />;
+  }
+
+  if (!src) {
+    return waitingLong ? (
+      <EmptyState title={t("editor.loading")} tone="status" className="min-h-0" />
+    ) : (
+      <div className="flex-1 min-h-0 bg-[var(--surface-backdrop-bg)]" />
+    );
   }
 
   const hasSize = naturalSize !== null;
