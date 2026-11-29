@@ -81,6 +81,8 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     },
     [cwd, rootPath, workspaceId, links, hostSource, viaHost],
   );
+  const latestOnLink = useRef(onLink);
+  latestOnLink.current = onLink;
 
   const components = useMemo<Components>(
     () => ({
@@ -88,7 +90,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
         const safe = typeof href === "string" ? href : "";
         const sent = writtenHrefOf(node) ?? safe;
         const link = (icon?: React.ReactNode) => (
-          <a {...rest} href={safe} title={safe} onClick={(e) => onLink(safe, sent, e)}>
+          <a
+            {...rest}
+            href={safe}
+            title={safe}
+            onClick={(e) => latestOnLink.current(safe, sent, e)}
+          >
             {icon}
             {children}
           </a>
@@ -178,7 +185,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
         );
       },
     }),
-    [onLink, placesOf, cwd, workspaceId, rootPath, shownEarlier, hostSource, viaHost],
+    [placesOf, cwd, workspaceId, rootPath, shownEarlier, hostSource, viaHost],
   );
 
   const growing = useGrowing(text);
