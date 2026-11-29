@@ -10,6 +10,7 @@ import {
   useFilePicture,
 } from "../../../../../src/renderer/services/chat/chat-files";
 import { useFoundFiles } from "../../../../../src/renderer/services/chat/file-presence";
+import { linkKey, useLinksFound } from "../../../../../src/renderer/services/chat/linked-files";
 import type { ImageBlock } from "../../../../../src/renderer/services/chat/model";
 import { IPC_RESULT_BRAND } from "../../../../../src/shared/ipc/result";
 import type { RoomState } from "../../../../../src/shared/remote/room";
@@ -127,6 +128,7 @@ interface MediaDispatcher {
   useContext(): unknown;
   useDebugValue(): void;
   useEffect(effect: React.EffectCallback, deps: React.DependencyList): void;
+  useMemo(create: () => unknown): unknown;
   useState(initial: unknown): [unknown, (next: unknown) => void];
   useSyncExternalStore(_subscribe: unknown, getSnapshot: () => unknown): unknown;
 }
@@ -161,6 +163,7 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
         cleanup = effect();
       };
     },
+    useMemo: (create) => create(),
     useState(initial) {
       if (!initialized) {
         state = typeof initial === "function" ? initial() : initial;
@@ -387,6 +390,19 @@ describe("another computer's chat, read from there", () => {
     await Bun.sleep(0);
     expect(renderPicture(front)).toMatchObject({ image: null, failed: true });
     expect(renderLinks(front).has(picturePath)).toBe(trigger === "panel switch");
+  });
+
+  test("a remounted file card shows at once when its folder was just listed", async () => {
+    const card = "/w/src/a.ts";
+    answer = () => ({ entries: [{ name: "a.ts", kind: "file" }] });
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    const first = mountMedia(ChatFilesContext, () => useFoundFiles("peer-workspace", "/w", [card]));
+    first(files());
+    await Bun.sleep(0);
+    expect(first(files()).has(card)).toBe(true);
+
+    const again = mountMedia(ChatFilesContext, () => useFoundFiles("peer-workspace", "/w", [card]));
+    expect(again(files()).has(card)).toBe(true);
   });
 
   test("a file the conversation names is there when its folder lists it", async () => {
@@ -888,6 +904,25 @@ describe("a host that serves file grants", () => {
       { path: "/outside/qa-2.txt", readable: false },
     ]);
     expect(calls).toEqual([]);
+  });
+
+  test("a remounted outside link shows what the host already resolved", async () => {
+    events.get("roomChanged")?.(grantsRoom());
+    answer = () => ({ found: [{ path: "/outside/qa.txt", readable: true }] });
+    const link = { href: "/outside/qa.txt", source: answerSource };
+    const links = [link];
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    const first = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    first(files());
+    await Bun.sleep(0);
+    const resolvedFirst = first(files());
+    expect(resolvedFirst?.get(linkKey(link))).toEqual({ path: "/outside/qa.txt", readable: true });
+
+    const again = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    expect(again(files())?.get(linkKey(link))).toEqual({
+      path: "/outside/qa.txt",
+      readable: true,
+    });
   });
 
   test("resolving reads nothing and asks for no grant", async () => {

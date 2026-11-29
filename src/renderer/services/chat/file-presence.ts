@@ -151,7 +151,7 @@ export function useFoundFiles(
     scope,
     paths: new Set(
       paths.filter((path) => {
-        if (files) return files.knownPicture?.(path);
+        if (files) return files.knownPicture?.(path) !== undefined || files.knownThere?.(path);
         if (presence.known(workspaceId, path)) return true;
         const relPath = pathToLookUp(path, root);
         return relPath !== null && lastImageVersion(localImageVersionKey(workspaceId, relPath));

@@ -33,6 +33,8 @@ export interface ChatFiles {
   gone?(paths: readonly string[]): Promise<ReadonlySet<string>>;
   picture(path: string): Promise<ImageBlock>;
   knownPicture?(path: string): ImageBlock | undefined;
+  knownThere?(path: string): boolean;
+  knownLink?(link: LinkedFile): LinkFound | undefined;
   subscribePicture(path: string, listener: (image: ImageBlock | null) => void): () => void;
   resolve?(links: readonly LinkedFile[]): Promise<readonly LinkFound[]>;
   open?(link: LinkedFile, purpose?: FileGrantPurpose): Promise<string>;
