@@ -1045,6 +1045,42 @@ describe("a host that serves file grants", () => {
     });
   });
 
+  test.each([
+    "the host goes offline",
+    "this computer reconnects",
+    "the panel is hidden",
+  ])("resolved outside links stay while %s", async (change) => {
+    events.get("roomChanged")?.(grantsRoom());
+    answer = () => ({ found: [{ path: "/outside/qa.txt", readable: true }] });
+    const link = { href: "/outside/qa.txt", source: answerSource };
+    const links = [link];
+    const render = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    const files = (visible = true) => peerChatFiles(target, peerChatAccess("d1"), visible);
+    render(files());
+    await Bun.sleep(0);
+    const resolvedLink = render(files())?.get(linkKey(link));
+    expect(resolvedLink).toEqual({ path: "/outside/qa.txt", readable: true });
+
+    if (change === "the host goes offline") {
+      const room = grantsRoom();
+      events.get("roomChanged")?.({
+        ...room,
+        peers: room.peers.map((peer) =>
+          peer.id === target.deviceId ? { ...peer, online: false } : peer,
+        ),
+      });
+    }
+    if (change === "this computer reconnects") {
+      events.get("roomChanged")?.({ status: "connecting", peers: [] } as RoomState);
+    }
+    const now = files(change !== "the panel is hidden");
+    expect(now.resolve).toBeDefined();
+    expect(render(now)?.get(linkKey(link))).toEqual(resolvedLink);
+    await Bun.sleep(0);
+    expect(render(now)?.get(linkKey(link))).toEqual(resolvedLink);
+    await expect(now.open?.(link)).rejects.toThrow("unavailable");
+  });
+
   test("resolving reads nothing and asks for no grant", async () => {
     events.get("roomChanged")?.(grantsRoom());
     answer = () => ({ found: [{ blocked: true }] });

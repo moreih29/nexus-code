@@ -32,6 +32,7 @@ interface ReadAccess {
 interface PeerAccess {
   scopeId: number;
   read: ReadAccess | null;
+  grants: boolean;
 }
 
 interface CacheLimits<T> {
@@ -381,7 +382,7 @@ export function peerChatFiles(
   const current = visible ? (access?.read ?? null) : null;
   const key = (path: string) => JSON.stringify([deviceId, workspaceId, path]);
   const grants =
-    current?.grants === true && tabId !== undefined ? grantsFor({ ...where, tabId }, current) : {};
+    access?.grants === true && tabId !== undefined ? grantsFor({ ...where, tabId }, current) : {};
   const namesIn = (path: string) =>
     folderNames.read(current, key(path), async (signal) => {
       const result = await ipcCallResult("remote", "peerFilesList", { ...where, path }, { signal });
@@ -518,9 +519,9 @@ function failureKind(result: { kind: string }): string {
 
 function grantsFor(
   where: { deviceId: string; workspaceId: string; tabId: string },
-  current: ReadAccess,
+  current: ReadAccess | null,
 ): Pick<ChatFiles, "resolve" | "open" | "knownLink"> {
-  const ask = linkBatches(where, current.signal);
+  const ask = current ? linkBatches(where, current.signal) : null;
   const key = (link: LinkedFile) =>
     JSON.stringify([where.deviceId, where.workspaceId, where.tabId, link.href, link.source]);
   return {
@@ -528,9 +529,16 @@ function grantsFor(
       return resolved.peek(current, key(link));
     },
     resolve(links) {
-      return Promise.all(links.map((link) => resolved.read(current, key(link), () => ask(link))));
+      return Promise.all(
+        links.map((link) =>
+          resolved.read(current, key(link), () =>
+            ask ? ask(link) : Promise.reject(new Error("peer connection unavailable")),
+          ),
+        ),
+      );
     },
     async open(link, purpose = "open") {
+      if (!current) throw new LinkGrantError("peer connection unavailable", "unavailable");
       const result = await ipcCallResult(
         "remote",
         "peerFilesGrant",
@@ -594,7 +602,8 @@ function reset(
         grants,
       }
     : null;
-  peer.access = reads === null ? null : { scopeId, read };
+  const kept = keep === true && previous?.grants === true;
+  peer.access = reads === null ? null : { scopeId, read, grants: read ? grants : kept };
   peer.listeners.notify(undefined);
 }
 
