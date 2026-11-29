@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { basename } from "../../../utils/path";
 import { registerWorkspaceCleanup } from "../../workspace-cleanup";
 import { cloneTree, joinPath, setTree, sortEntries } from "./helpers";
 import {
@@ -129,7 +130,7 @@ export const useFilesStore = create<FilesState>((set, get) => {
 
       const rootNode: TreeNode = {
         absPath: rootAbsPath,
-        name: rootAbsPath.split("/").filter(Boolean).pop() ?? rootAbsPath,
+        name: basename(rootAbsPath) || rootAbsPath,
         type: "dir",
         childrenLoaded: false,
         children: [],

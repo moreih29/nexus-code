@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import { toNativeDrivePath } from "../../../shared/fs/drive-path";
-import { relativeTo } from "../../../shared/fs/relative-path";
+import { relativeTo, slashWindowsPath } from "../../../shared/fs/relative-path";
 import type { WorkspaceLocation } from "../../../shared/types/workspace";
 import { rootPathFromLocation } from "../../../shared/types/workspace";
 import { getEntryMetadata } from "../../services/editor/model";
@@ -91,14 +91,16 @@ function buildGroups(markers: MarkerItem[], workspaceRoot: string | null): FileG
 }
 
 function basenameOf(filePath: string): string {
-  const idx = filePath.lastIndexOf("/");
-  return idx >= 0 ? filePath.slice(idx + 1) : filePath;
+  const path = slashWindowsPath(filePath);
+  const idx = path.lastIndexOf("/");
+  return idx >= 0 ? path.slice(idx + 1) : path;
 }
 
 function relativeDirOf(filePath: string, workspaceRoot: string | null): string {
-  const lastSlash = filePath.lastIndexOf("/");
+  const path = slashWindowsPath(filePath);
+  const lastSlash = path.lastIndexOf("/");
   if (lastSlash < 0) return "";
-  const dir = filePath.slice(0, lastSlash);
+  const dir = path.slice(0, lastSlash);
   return workspaceRoot ? relativeTo(dir, workspaceRoot) : dir;
 }
 
