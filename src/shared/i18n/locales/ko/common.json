@@ -447,6 +447,12 @@
     "open_split": "{{shortcut}} 분할창에서 파일 열기"
   },
   "terminal": {
+    "progress": {
+      "normal": "진행 {{percent}}%",
+      "busy": "진행 중",
+      "error": "오류",
+      "paused": "일시 정지"
+    },
     "default_title": "터미널",
     "numbered_title": "터미널 {{index}}",
     "ended": "터미널 종료",

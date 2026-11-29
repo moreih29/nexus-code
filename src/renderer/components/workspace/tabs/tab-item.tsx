@@ -49,6 +49,7 @@ import { selectStatusForTab, useClaudeStatusStore } from "../../../state/stores/
 import { useTabGitDecoration } from "../../../state/stores/git/use-tab-decoration";
 import { useTabEditingStore } from "../../../state/stores/tab-editing";
 import { type Tab, useTabsStore } from "../../../state/stores/tabs";
+import { useTerminalProgress } from "../../../state/stores/terminal-progress";
 import { MIME_TAB, type TabDragPayload } from "../../../types/workbench-dnd";
 import { codexStatusLabel, estimatedLabel, StateGlyph } from "../../agent-list/session-status";
 import { programStateLabel } from "../../agent-list/state-look";
@@ -57,6 +58,7 @@ import { ClaudeIcon, CodexIcon } from "../../chat/agent-icons";
 import { GoalTabBadge } from "../../chat/goal-bar";
 import { FileIcon } from "../../files/file-tree/file-icon";
 import { kindToColorVar } from "../../files/file-tree/git-decoration";
+import { ProgressRing, progressLabel } from "../content/terminal-progress";
 import { followRenameDraft, type RenameDraft } from "./rename-draft";
 
 function BrowserFaviconIcon({ faviconUrl }: { faviconUrl: string | null }) {
@@ -96,6 +98,28 @@ function tabTypeIcon(tab: Tab): LucideIcon | null {
   return null;
 }
 
+function TerminalTabIcon({ tabId }: { tabId: string }) {
+  const { t } = useTranslation();
+  const progress = useTerminalProgress(tabId);
+  if (!progress) {
+    return (
+      <span data-tab-icon className="inline-flex" aria-hidden>
+        <SquareTerminal
+          width={12}
+          height={12}
+          strokeWidth={1.5}
+          className="shrink-0 text-muted-foreground"
+        />
+      </span>
+    );
+  }
+  return (
+    <span data-tab-icon className="inline-flex">
+      <ProgressRing progress={progress} label={progressLabel(t, progress)} />
+    </span>
+  );
+}
+
 export function TabIcon({ tab }: { tab: Tab }) {
   const faviconUrl = useBrowserRuntimeStore((s) =>
     tab.type === "browser" ? (s.runtimes.get(tab.id)?.faviconUrl ?? null) : null,
@@ -120,6 +144,7 @@ export function TabIcon({ tab }: { tab: Tab }) {
       </span>
     );
   }
+  if (tab.type === "terminal") return <TerminalTabIcon tabId={tab.id} />;
   const TypeIcon = tabTypeIcon(tab);
   if (!TypeIcon) return null;
   return (
