@@ -9,6 +9,10 @@ export function basename(filePath: string): string {
   return idx === -1 ? path : path.slice(idx + 1);
 }
 
+export function folderName(folderPath: string): string {
+  return basename(slashWindowsPath(folderPath).replace(/\/+$/, "")) || folderPath;
+}
+
 export function workspacePathParts(filePath: string, workspaceRoot: string) {
   const shown = shownPath(slashWindowsPath(filePath), workspaceRoot);
   const separator = shown.lastIndexOf("/") + 1;

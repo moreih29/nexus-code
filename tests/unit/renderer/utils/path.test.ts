@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   basename,
+  folderName,
   isWithinWorkspace,
   shownPath,
   workspacePathParts,
@@ -89,5 +90,17 @@ describe("basename", () => {
 
   it("keeps a backslash inside a POSIX file name", () => {
     expect(basename("/home/dev/a\\b.txt")).toBe("a\\b.txt");
+  });
+});
+
+describe("folderName", () => {
+  it("names a folder whose path ends with a separator", () => {
+    expect(folderName("/home/dev/repo/")).toBe("repo");
+    expect(folderName("C:\\Users\\dev\\repo\\")).toBe("repo");
+  });
+
+  it("names a root by its drive or the whole path", () => {
+    expect(folderName("/")).toBe("/");
+    expect(folderName("C:\\")).toBe("C:");
   });
 });
