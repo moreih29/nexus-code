@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -135,15 +136,66 @@ func must(t *testing.T, err error) {
 	}
 }
 
-func TestSplitLinesReusesCompiledPattern(t *testing.T) {
-	text := "alpha\r\nbeta\ngamma\rdelta"
-	got := splitLines(text)
-	if want := []string{"alpha", "beta", "gamma", "delta"}; !slices.Equal(got, want) {
-		t.Fatalf("splitLines(%q) = %q, want %q", text, got, want)
+func TestCutLineSplitsOnEveryLineBreak(t *testing.T) {
+	for text, want := range map[string][]string{
+		"alpha\r\nbeta\ngamma\rdelta": {"alpha", "beta", "gamma", "delta"},
+		"":                            {""},
+		"one\n":                       {"one", ""},
+		"\r\n\r\rtail":                {"", "", "", "tail"},
+		"ends\r":                      {"ends", ""},
+	} {
+		var got []string
+		for rest, more := text, true; more; {
+			var line string
+			line, rest, more = cutLine(rest)
+			got = append(got, line)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("lines of %q = %q, want %q", text, got, want)
+		}
 	}
-	allocs := testing.AllocsPerRun(100, func() { splitLines(text) })
-	if allocs > 12 {
-		t.Fatalf("splitLines allocated %v times per call; the pattern is being recompiled", allocs)
+}
+
+func TestFindMatchesNumbersLinesAcrossMixedBreaks(t *testing.T) {
+	re, err := compilePattern(Query{Pattern: "hit", IsCaseSensitive: true})
+	must(t, err)
+	got := findMatches([]byte("\ufeffhit\r\n\rno\n  hit hit"), re, 10, 10)
+	var at [][2]int
+	for _, match := range got {
+		at = append(at, [2]int{match.Range.Line, match.Range.StartCol})
+	}
+	if want := [][2]int{{0, 0}, {3, 2}, {3, 6}}; !slices.Equal(at, want) {
+		t.Fatalf("matches at %v, want %v", at, want)
+	}
+}
+
+func TestLiteralPrefilterNeverHidesAMatch(t *testing.T) {
+	texts := []string{
+		"", "needle", "a NEEDLE b", "xNeEdLex", "nnnneedl", "needl\nneedle", "NEEDL", "nneeddllee",
+		"line one\r\nthe Needle\r\n", "\u212aelvin", "kelvin", "ſtore", "Store", "한글 needle 한글",
+	}
+	patterns := []string{"needle", "Needle", "n", "e.", "kelvin", "store", "한글", "le\n"}
+	for _, pattern := range patterns {
+		for _, caseSensitive := range []bool{true, false} {
+			for _, word := range []bool{true, false} {
+				q := Query{Pattern: pattern, IsCaseSensitive: caseSensitive, IsWordMatch: word}
+				re, err := compilePattern(q)
+				must(t, err)
+				mayMatch := literalPrefilter(q)
+				for _, text := range texts {
+					found := len(findMatches([]byte(text), re, 10, 10)) > 0
+					if found && mayMatch != nil && !mayMatch([]byte(text)) {
+						t.Fatalf("prefilter for %+v hid a match in %q", q, text)
+					}
+				}
+			}
+		}
+	}
+	if literalPrefilter(Query{Pattern: "a.b", IsRegExp: true}) != nil {
+		t.Fatal("a regular expression must not be prefiltered as a literal")
+	}
+	if mayMatch := literalPrefilter(Query{Pattern: "needle"}); mayMatch([]byte("no such word here")) {
+		t.Fatal("prefilter kept a text without the word")
 	}
 }
 
@@ -155,5 +207,70 @@ func TestTextRejectsOversizedFileBudget(t *testing.T) {
 	}))
 	if err == nil || !strings.Contains(err.Error(), "16 MiB") {
 		t.Fatalf("expected a file budget error, got %v", err)
+	}
+}
+
+func TestTextSearchKeepsWalkOrderAndStopsAtTheLimit(t *testing.T) {
+	root := t.TempDir()
+	const files = 300
+	for i := range files {
+		dir := filepath.Join(root, fmt.Sprintf("d%02d", i%7))
+		must(t, os.MkdirAll(dir, 0o755))
+		body := strings.Repeat("filler line\n", (i*37)%400) + "needle one\nneedle two\n"
+		must(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%03d.txt", i)), []byte(body), 0o644))
+	}
+	service := mustSearch(t, root)
+	run := func(id string, maxResults int) ([]string, int, Complete) {
+		var paths []string
+		matches := 0
+		service.SetEventSink(func(_ string, payload any) error {
+			for _, fm := range payload.(ProgressPayload).Batch {
+				paths = append(paths, fm.RelPath)
+				matches += len(fm.Matches)
+			}
+			return nil
+		})
+		result, err := service.Text(context.Background(), mustJSON(t, Params{
+			SearchID: id,
+			Query:    Query{Pattern: "needle", MaxResults: maxResults},
+		}))
+		must(t, err)
+		return paths, matches, result.(Complete)
+	}
+
+	all, matches, done := run("all", 2000)
+	if len(all) != files || matches != 2*files || done.LimitHit || done.FilesScanned != files {
+		t.Fatalf("full search: %d files, %d matches, %+v", len(all), matches, done)
+	}
+	if !slices.IsSorted(all) {
+		t.Fatalf("results left walk order: %v", all[:10])
+	}
+
+	limited, matches, done := run("limited", 51)
+	if matches != 51 || !done.LimitHit || done.MatchesFound != 51 {
+		t.Fatalf("limited search: %d matches, %+v", matches, done)
+	}
+	if !slices.Equal(limited, all[:26]) {
+		t.Fatalf("limited search kept %v, want the first 26 files in walk order", limited)
+	}
+}
+
+func TestTextSearchStopsWhenCanceled(t *testing.T) {
+	root := t.TempDir()
+	for i := range 200 {
+		must(t, os.WriteFile(filepath.Join(root, fmt.Sprintf("f%03d.txt", i)), []byte("needle\n"), 0o644))
+	}
+	service := mustSearch(t, root)
+	ctx, cancel := context.WithCancel(context.Background())
+	service.SetEventSink(func(string, any) error {
+		cancel()
+		return nil
+	})
+	_, err := service.Text(ctx, mustJSON(t, Params{
+		SearchID: "canceled",
+		Query:    Query{Pattern: "needle", MaxResults: 2000},
+	}))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled search returned %v", err)
 	}
 }

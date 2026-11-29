@@ -45,12 +45,7 @@ const nexus = (app: FakeApp, argv: string[]) => runCli(CLI_COMMANDS, contextFor(
 test("opens cross-workspace permissions by page name or setting key", async () => {
   const app = fakeApp();
   app.uiAnswers.set("settings.open", {});
-  for (const page of [
-    "cross-workspace",
-    "permissions",
-    "agentCli.crossWorkspace",
-    "agentCli.enabled",
-  ]) {
+  for (const page of ["cross-workspace", "agentCli.crossWorkspace"]) {
     expect((await nexus(app, ["settings", "open", page])).exitCode).toBe(0);
     expect(app.uiCalls.at(-1)).toEqual({
       op: "settings.open",

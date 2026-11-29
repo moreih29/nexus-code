@@ -17,6 +17,7 @@ import { useAgentListViewStore } from "../../../state/stores/agent-list-view";
 import { useChatFontStore, useChatFontStyle } from "../../../state/stores/chat-font";
 import { useNotificationsStore } from "../../../state/stores/notifications";
 import { useTerminalStore } from "../../../state/stores/terminal";
+import { Button } from "../../ui/button";
 import { NumberInput } from "../../ui/number-input";
 import { taskAgentOptions } from "../../workspace/task-agent-options";
 import { FontFamilyRow } from "../font-family-row";
@@ -29,7 +30,7 @@ import {
 } from "../section";
 import { SegmentedControl } from "../segmented-control";
 
-export function AgentPanel() {
+export function AgentPanel({ go }: { go: (id: string) => void }) {
   const { t } = useTranslation("settings");
   const taskAgent = useTerminalStore((s) => s.taskAgent);
   const setTaskAgent = useTerminalStore((s) => s.setTaskAgent);
@@ -79,6 +80,23 @@ export function AgentPanel() {
       <LimitResumeGroup />
 
       <SettingsGroup title={t("agentCli.heading")}>
+        <SettingsSwitch
+          label={t("agentCli.enabled.label")}
+          description={t("agentCli.enabled.description")}
+          checked={enabled}
+          onChange={(next) => {
+            setLocal({ enabled: next });
+            void ipcCallResult("appState", "set", { cliEnabled: next });
+          }}
+        />
+        <SettingsRow
+          label={t("agentCli.crossWorkspace.label")}
+          description={t("agentCli.crossWorkspace.description")}
+        >
+          <Button size="sm" variant="outline" onClick={() => go("cross-workspace")}>
+            {t("agentCli.crossWorkspace.manage")}
+          </Button>
+        </SettingsRow>
         <SettingsSwitch
           label={t("agentCli.agentContext.label")}
           description={t("agentCli.agentContext.description")}

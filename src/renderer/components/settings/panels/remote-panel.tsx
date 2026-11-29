@@ -16,7 +16,7 @@ import {
 import type { RoomState } from "../../../../shared/remote/room";
 import { SERVER } from "../../../../shared/remote/server";
 import { siteUrl } from "../../../../shared/site";
-import type { PhonePushPolicy } from "../../../../shared/types/app-state";
+import type { PhonePushPolicy, RemoteAgentsPolicy } from "../../../../shared/types/app-state";
 import { ipcCallResult } from "../../../ipc/client";
 import { useRemoteAccount } from "../../../services/remote/account";
 import { useRemoteRoom, useShownRoom } from "../../../services/remote/room";
@@ -25,7 +25,7 @@ import { KeychainLockedRow, useKeychainLocked } from "../../keychain/keychain-lo
 import { Button } from "../../ui/button";
 import { showConfirmDialog } from "../../ui/confirm-dialog";
 import { PromptDialog } from "../../ui/prompt-dialog";
-import { SettingsGroup, SettingsPage, SettingsRow } from "../section";
+import { SettingsGroup, SettingsPage, SettingsRow, SettingsSwitch } from "../section";
 import { SegmentedControl } from "../segmented-control";
 import { AccountKeyGroup, keyFailureText, useAccountKey } from "./remote-key-group";
 import { OutdatedGroup } from "./remote-outdated";
@@ -81,7 +81,7 @@ function useSignIns(ask: boolean): {
   };
 }
 
-export function RemotePanel() {
+export function RemotePanel({ go }: { go: (id: string) => void }) {
   const { t } = useTranslation("settings");
   const state = useRemoteAccount();
   const key = useAccountKey();
@@ -105,7 +105,17 @@ export function RemotePanel() {
         />
       )}
       {state.status === "signed-in" && key && <AccountKeyGroup state={key} />}
-      {state.status === "signed-in" && <PhonePushPolicyRow />}
+      {state.status === "signed-in" && <RemoteControlGroup />}
+      <SettingsGroup>
+        <SettingsRow
+          label={t("agentCli.crossWorkspace.label")}
+          description={t("agentCli.crossWorkspace.description")}
+        >
+          <Button size="sm" variant="outline" onClick={() => go("cross-workspace")}>
+            {t("agentCli.crossWorkspace.manage")}
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
       {state.status === "signed-in" && (
         <DevicesGroup thisDevice={state.device.id} room={room} keyState={key} />
       )}
@@ -220,6 +230,90 @@ type DevicesView =
   | { status: "ready"; devices: RemoteDeviceInfo[] }
   | { status: "unavailable" };
 
+export function RemoteControlSwitch() {
+  const { t } = useTranslation("settings");
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void ipcCallResult("remote", "allowControl", undefined).then((result) => {
+      if (live && result.ok) setAllowed(result.value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <SettingsSwitch
+      label={t("remote.control.label")}
+      description={t("remote.control.description")}
+      checked={allowed ?? false}
+      disabled={allowed === null}
+      onChange={(next) => {
+        setAllowed(next);
+        void ipcCallResult("remote", "setAllowControl", { allowed: next });
+      }}
+    />
+  );
+}
+
+export function RemoteTerminalSwitch() {
+  const { t } = useTranslation("settings");
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void ipcCallResult("remote", "allowTerminal", undefined).then((result) => {
+      if (live && result.ok) setAllowed(result.value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <SettingsSwitch
+      label={t("remote.terminal.label")}
+      description={t("remote.terminal.description")}
+      checked={allowed ?? false}
+      disabled={allowed === null}
+      onChange={(next) => {
+        setAllowed(next);
+        void ipcCallResult("remote", "setAllowTerminal", { allowed: next });
+      }}
+    />
+  );
+}
+
+export function RemoteAgentsPolicyRow() {
+  const { t } = useTranslation("settings");
+  const [policy, setPolicy] = useState<RemoteAgentsPolicy | null>(null);
+  useEffect(() => {
+    let live = true;
+    void ipcCallResult("remote", "agentsPolicy", undefined).then((result) => {
+      if (live && result.ok) setPolicy(result.value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const label = t("remote.agents.label");
+  return (
+    <SettingsRow label={label} description={t("remote.agents.description")}>
+      <SegmentedControl
+        options={(["ask", "allow", "deny"] as const).map((value) => ({
+          value,
+          label: t(`remote.agents.${value}`),
+        }))}
+        value={policy ?? "ask"}
+        onChange={(next) => {
+          setPolicy(next);
+          void ipcCallResult("remote", "setAgentsPolicy", { policy: next });
+        }}
+        label={label}
+        disabled={policy === null}
+      />
+    </SettingsRow>
+  );
+}
+
 function PhonePushPolicyRow() {
   const { t } = useTranslation("settings");
   const [policy, setPolicy] = useState<PhonePushPolicy | null>(null);
@@ -243,30 +337,40 @@ function PhonePushPolicyRow() {
   if (policy === null) return null;
   const label = t("remote.phonePush.label");
   return (
-    <SettingsGroup>
-      <SettingsRow
+    <SettingsRow
+      label={label}
+      description={<span className="break-keep">{t("remote.phonePush.description")}</span>}
+    >
+      <SegmentedControl
         label={label}
-        description={<span className="break-keep">{t("remote.phonePush.description")}</span>}
-      >
-        <SegmentedControl
-          label={label}
-          options={(["away", "always", "off"] as const).map((value) => ({
-            value,
-            label: t(`remote.phonePush.${value}`),
-          }))}
-          value={policy}
-          disabled={saving}
-          onChange={(next) => {
-            setSaving(true);
-            void ipcCallResult("remote", "setPhonePushPolicy", { policy: next })
-              .then((result) => {
-                if (result.ok) setPolicy(result.value);
-              })
-              .catch(() => {})
-              .finally(() => setSaving(false));
-          }}
-        />
-      </SettingsRow>
+        options={(["away", "always", "off"] as const).map((value) => ({
+          value,
+          label: t(`remote.phonePush.${value}`),
+        }))}
+        value={policy}
+        disabled={saving}
+        onChange={(next) => {
+          setSaving(true);
+          void ipcCallResult("remote", "setPhonePushPolicy", { policy: next })
+            .then((result) => {
+              if (result.ok) setPolicy(result.value);
+            })
+            .catch(() => {})
+            .finally(() => setSaving(false));
+        }}
+      />
+    </SettingsRow>
+  );
+}
+
+export function RemoteControlGroup() {
+  const { t } = useTranslation("settings");
+  return (
+    <SettingsGroup title={t("remote.controlTitle")}>
+      <RemoteControlSwitch />
+      <RemoteTerminalSwitch />
+      <RemoteAgentsPolicyRow />
+      <PhonePushPolicyRow />
     </SettingsGroup>
   );
 }
