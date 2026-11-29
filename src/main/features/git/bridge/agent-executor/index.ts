@@ -150,6 +150,7 @@ import type {
   StashEntry,
   Tag,
 } from "../../../../../shared/git/types";
+import { AsyncQueue } from "../../../../../shared/util/async-queue";
 import type { AgentCallOptions } from "../../../../infra/agent/channel";
 import { parseAgentResult } from "../../../fs/bridge/agent-provider";
 import type { AgentBackedProvider } from "../../../fs/bridge/provider";
@@ -197,7 +198,7 @@ import type {
   RunGitOptions,
   RunGitResult,
 } from "../types";
-import { AsyncQueue, createAbortError, normalizeAgentGitError, throwIfAborted } from "./queue";
+import { createAbortError, normalizeAgentGitError, throwIfAborted } from "./queue";
 
 type ProviderSource = AgentBackedProvider | (() => AgentBackedProvider);
 

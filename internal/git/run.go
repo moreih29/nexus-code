@@ -116,14 +116,33 @@ func (s *Service) captureEnv(ctx context.Context, cwd string, args []string, env
 
 func gitError(args []string, stderr string, code int) error {
 	kind := Classify(stderr)
-	message := MessageForKind(kind, MessageContext{Stderr: stderr, Args: args, ExitCode: &code})
-	if strings.TrimSpace(message) == "" {
-		message = strings.TrimSpace(stderr)
+	return classifiedFailure(kind, MessageForKind(kind, MessageContext{Stderr: stderr, Args: args, ExitCode: &code}))
+}
+
+func (s *Service) runQuiet(ctx context.Context, cwd string, args []string, env map[string]string, interactive bool) (stderr string, code int, err error) {
+	cmd, err := s.command(ctx, args, cwd, env, interactive)
+	if err != nil {
+		return "", 0, err
 	}
-	if message == "" {
-		message = fmt.Sprintf("%s exited with code %d", renderGitCommand(args), code)
+	var captured gitStderr
+	cmd.Stderr = &captured
+	runErr := cmd.Run()
+	if err := ctx.Err(); err != nil {
+		return "", 0, err
 	}
-	return classifiedFailure(kind, message)
+	code, err = gitExitCode(cmd.ProcessState, runErr)
+	return captured.String(), code, err
+}
+
+func (s *Service) mustRun(ctx context.Context, cwd string, args []string, env map[string]string, interactive bool) error {
+	stderr, code, err := s.runQuiet(ctx, cwd, args, env, interactive)
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return gitError(args, stderr, code)
+	}
+	return nil
 }
 
 func parseRunParams(raw json.RawMessage) (RunParams, error) {

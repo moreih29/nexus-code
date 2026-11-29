@@ -1,14 +1,7 @@
-import type { Logger, LogMeta, LogSource, NxLogMeta } from "./types";
+import { consoleSink, type LoggedMessage, type LogSink, loggedParts, loggerOver } from "./sink";
+import type { Logger, LogSource } from "./types";
 
 export const LOG_FILE_MAX_BYTES = 2 * 1024 * 1024;
-
-function buildMeta(source: LogSource | string, meta?: LogMeta): NxLogMeta {
-  return {
-    __nx_log: true,
-    source,
-    ...(meta?.correlationId !== undefined ? { correlationId: meta.correlationId } : {}),
-  };
-}
 
 function configureFileTransport(
   log: { transports: { file: Record<string, unknown> } },
@@ -28,27 +21,8 @@ function configureFileTransport(
   fileTransport.resolvePathFn = () => nodePath.join(logsDir, "main.log");
   fileTransport.level = "debug";
 
-  fileTransport.format = ({
-    message,
-  }: {
-    message: { date: Date; level: string; data: unknown[]; variables?: Record<string, string> };
-  }) => {
-    const [head, ...rest] = message.data;
-
-    let source: string = message.variables?.processType ?? "main";
-    let correlationId: string | undefined;
-    let msgParts: unknown[] = [head, ...rest];
-
-    if (
-      head !== null &&
-      typeof head === "object" &&
-      (head as Record<string, unknown>).__nx_log === true
-    ) {
-      const env = head as NxLogMeta;
-      source = env.source;
-      correlationId = env.correlationId;
-      msgParts = rest;
-    }
+  fileTransport.format = ({ message }: { message: LoggedMessage }) => {
+    const { source, correlationId, parts: msgParts } = loggedParts(message);
 
     const entry: Record<string, unknown> = {
       ts: message.date.toISOString(),
@@ -81,29 +55,8 @@ function configureConsoleTransport(log: {
     });
   }
 
-  consoleTransport.format = ({
-    message,
-  }: {
-    message: { date: Date; level: string; data: unknown[]; variables?: Record<string, string> };
-  }) => {
-    const [head, ...rest] = message.data;
-
-    let source: string = message.variables?.processType ?? "main";
-    let correlationId: string | undefined;
-    let msgParts: unknown[];
-
-    if (
-      head !== null &&
-      typeof head === "object" &&
-      (head as Record<string, unknown>).__nx_log === true
-    ) {
-      const env = head as NxLogMeta;
-      source = env.source;
-      correlationId = env.correlationId;
-      msgParts = rest;
-    } else {
-      msgParts = [head, ...rest];
-    }
+  consoleTransport.format = ({ message }: { message: LoggedMessage }) => {
+    const { source, correlationId, parts: msgParts } = loggedParts(message);
 
     const prefix = correlationId ? `[${source}] [${correlationId}]` : `[${source}]`;
 
@@ -140,45 +93,13 @@ export function initMainLogger(): void {
   });
 }
 
-type LogSink = {
-  error: (...a: unknown[]) => void;
-  warn: (...a: unknown[]) => void;
-  info: (...a: unknown[]) => void;
-  debug: (...a: unknown[]) => void;
-};
-
 export function createLogger(source: LogSource | string): Logger {
-  let cached: LogSink | null = null;
-
-  function getLog(): LogSink {
-    if (cached !== null) return cached;
+  return loggerOver(source, () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const loaded = (require("electron-log/main") as { default: unknown }).default;
-      cached = loaded as LogSink;
+      return (require("electron-log/main") as { default: unknown }).default as LogSink;
     } catch {
-      cached = {
-        error: (...a: unknown[]) => console.error(...a),
-        warn: (...a: unknown[]) => console.warn(...a),
-        info: (...a: unknown[]) => console.info(...a),
-        debug: (...a: unknown[]) => console.debug(...a),
-      };
+      return consoleSink;
     }
-    return cached;
-  }
-
-  return {
-    error(msg: string, meta?: LogMeta): void {
-      getLog().error(buildMeta(source, meta), msg);
-    },
-    warn(msg: string, meta?: LogMeta): void {
-      getLog().warn(buildMeta(source, meta), msg);
-    },
-    info(msg: string, meta?: LogMeta): void {
-      getLog().info(buildMeta(source, meta), msg);
-    },
-    debug(msg: string, meta?: LogMeta): void {
-      getLog().debug(buildMeta(source, meta), msg);
-    },
-  };
+  });
 }

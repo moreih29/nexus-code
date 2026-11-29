@@ -16,6 +16,24 @@ function findTab(workspaceId: string, tabId: string) {
   return useTabsStore.getState().byWorkspace[workspaceId]?.[tabId] ?? null;
 }
 
+async function settleUnsaved(
+  workspaceId: string,
+  filePath: string,
+  cacheUri: string,
+): Promise<"cancelled" | "save-failed" | null> {
+  const choice = await showSaveConfirm(basename(filePath));
+  if (choice === "cancel") return "cancelled";
+  if (choice === "save") {
+    const result = await saveModelInteractive({ workspaceId, filePath });
+    if (result.kind !== "saved" && result.kind !== "not-dirty") {
+      reportSaveFailure(result);
+      return "save-failed";
+    }
+    if (isDirty(cacheUri)) return "cancelled";
+  }
+  return null;
+}
+
 export async function closeEditorWithConfirm(
   workspaceId: string,
   tabId: string,
@@ -32,18 +50,8 @@ export async function closeEditorWithConfirm(
     return "closed";
   }
 
-  const choice = await showSaveConfirm(basename(filePath));
-
-  if (choice === "cancel") return "cancelled";
-
-  if (choice === "save") {
-    const result = await saveModelInteractive({ workspaceId, filePath });
-    if (result.kind !== "saved" && result.kind !== "not-dirty") {
-      reportSaveFailure(result);
-      return "save-failed";
-    }
-    if (isDirty(cacheUri)) return "cancelled";
-  }
+  const stopped = await settleUnsaved(workspaceId, filePath, cacheUri);
+  if (stopped) return stopped;
 
   closeEditor(tabId);
   return "closed";
@@ -68,18 +76,8 @@ export async function closeDiffWithConfirm(
     return "closed";
   }
 
-  const choice = await showSaveConfirm(basename(filePath));
-
-  if (choice === "cancel") return "cancelled";
-
-  if (choice === "save") {
-    const result = await saveModelInteractive({ workspaceId, filePath });
-    if (result.kind !== "saved" && result.kind !== "not-dirty") {
-      reportSaveFailure(result);
-      return "save-failed";
-    }
-    if (isDirty(cacheUri)) return "cancelled";
-  }
+  const stopped = await settleUnsaved(workspaceId, filePath, cacheUri);
+  if (stopped) return stopped;
 
   closeTab(workspaceId, tabId);
   return "closed";

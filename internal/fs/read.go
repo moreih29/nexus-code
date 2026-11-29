@@ -169,7 +169,11 @@ func readRangeAt(ctx context.Context, abs string, r ReadRangeParams) (any, error
 		}
 		return rangeMetadata(file, info), nil
 	}
-	buf := make([]byte, max(0, min(r.Length, target.Size()-r.Offset)))
+	return readRangeOf(file, target, abs, r)
+}
+
+func readRangeOf(file *os.File, info os.FileInfo, abs string, r ReadRangeParams) (any, error) {
+	buf := make([]byte, max(0, min(r.Length, info.Size()-r.Offset)))
 	n, err := file.ReadAt(buf, r.Offset)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, mapPathError(err, abs)
@@ -177,8 +181,8 @@ func readRangeAt(ctx context.Context, abs string, r ReadRangeParams) (any, error
 	return ReadBinaryResult{
 		Kind:   "ok",
 		Base64: base64.StdEncoding.EncodeToString(buf[:n]),
-		Size:   target.Size(),
-		MTime:  mtime,
+		Size:   info.Size(),
+		MTime:  formatMTime(info.ModTime()),
 	}, nil
 }
 

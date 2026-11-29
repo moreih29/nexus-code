@@ -6,6 +6,7 @@ import {
   type TerminalUpdate,
 } from "../../../../packages/remote-protocol/src";
 import type { CliServices } from "../cli/context";
+import { DeviceWatches } from "./device-watches";
 import { fitsInFrame, RpcFailure } from "./room";
 import { fitsAsResult, tabOf, unavailable } from "./serving/common";
 import { DEFAULT_TERMINAL_LINES } from "./serving/terminal";
@@ -22,23 +23,18 @@ export interface TerminalWatchesDeps {
   notify(to: string, update: TerminalUpdate): Promise<boolean>;
 }
 
-export class TerminalWatches {
-  private readonly watches = new Map<string, Watch>();
-
-  constructor(private readonly deps: TerminalWatchesDeps) {}
+export class TerminalWatches extends DeviceWatches<Watch> {
+  constructor(private readonly deps: TerminalWatchesDeps) {
+    super(deps.services, "terminal.unwatch", MAX_TERMINAL_WATCHES_PER_DEVICE);
+  }
 
   async watch(
     from: string,
     { workspaceId, tabId, lines, ansi }: RpcParams<"terminal.watch">,
   ): Promise<RpcResult<"terminal.watch">> {
-    const services = this.deps.services();
-    if (!services) throw new RpcFailure(RpcErrorCode.Unavailable, "the app is still starting");
+    const services = this.servicesOrFail();
     await tabOf(services, workspaceId, tabId, ["terminal"]);
-    const mine = [...this.watches].filter(([, w]) => w.from === from);
-    if (mine.length >= MAX_TERMINAL_WATCHES_PER_DEVICE) {
-      const [oldest] = mine[0] ?? [];
-      if (oldest) await this.end(oldest);
-    }
+    await this.makeRoom(from);
     const watchId = randomUUID();
     this.watches.set(watchId, { from, rev: 0 });
     const { text, caret } = await services
@@ -63,19 +59,14 @@ export class TerminalWatches {
     from: string,
     { watchId }: RpcParams<"terminal.unwatch">,
   ): Promise<RpcResult<"terminal.unwatch">> {
-    const watch = this.watches.get(watchId);
-    if (!watch || watch.from !== from) throw new RpcFailure(RpcErrorCode.NotFound, "no such watch");
-    await this.end(watchId);
+    await this.endOwned(from, watchId);
     return {};
   }
 
   async changed(watchId: string, change: Omit<TerminalUpdate, "watchId" | "rev">): Promise<void> {
     const watch = this.watches.get(watchId);
     if (!watch) {
-      void this.deps
-        .services()
-        ?.ui("terminal.unwatch", { watchId })
-        .catch(() => {});
+      void this.stopInApp(watchId);
       return;
     }
     watch.rev += 1;
@@ -86,31 +77,5 @@ export class TerminalWatches {
     }
     watch.rev += 1;
     await this.deps.notify(watch.from, { watchId, rev: watch.rev, start: 0, text: "" });
-  }
-
-  ended(watchId: string): void {
-    this.watches.delete(watchId);
-  }
-
-  async dropDevice(deviceId: string): Promise<void> {
-    for (const [id, watch] of [...this.watches]) {
-      if (watch.from === deviceId) await this.end(id);
-    }
-  }
-
-  async dropAll(): Promise<void> {
-    for (const id of [...this.watches.keys()]) await this.end(id);
-  }
-
-  watchers(): string[] {
-    return [...new Set([...this.watches.values()].map((w) => w.from))];
-  }
-
-  private async end(watchId: string): Promise<void> {
-    this.watches.delete(watchId);
-    await this.deps
-      .services()
-      ?.ui("terminal.unwatch", { watchId })
-      .catch(() => {});
   }
 }

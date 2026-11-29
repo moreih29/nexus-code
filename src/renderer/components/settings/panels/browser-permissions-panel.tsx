@@ -25,6 +25,7 @@ import { createLogger } from "../../../../shared/log/renderer";
 import type { BrowserPermissionKind } from "../../../../shared/security/browser-permissions";
 import { PERMISSION_TOGGLES } from "../../../../shared/security/browser-permissions";
 import { ipcCallResult } from "../../../ipc/client";
+import { permissionLabelKey } from "../../../services/browser/permission-label";
 import { useActiveStore } from "../../../state/stores/active";
 import { useBrowserPermissionsStore } from "../../../state/stores/browser-permissions";
 import { useWorkspacesStore } from "../../../state/stores/workspaces";
@@ -51,29 +52,6 @@ const TOGGLE_I18N_KEY: Record<string, string> = {
   "window-management": "windowManagement",
   "speaker-selection": "speakerSelection",
   mediaKeySystem: "drm",
-};
-
-const PERMISSION_LABEL_I18N_KEY: Record<string, string> = {
-  "clipboard-read": "clipboardRead",
-  "clipboard-sanitized-write": "clipboardSanitizedWrite",
-  "display-capture": "displayCapture",
-  fullscreen: "fullscreen",
-  geolocation: "geolocation",
-  "idle-detection": "idleDetection",
-  media: "media",
-  mediaKeySystem: "mediaKeySystem",
-  midi: "midi",
-  midiSysex: "midiSysex",
-  notifications: "notifications",
-  pointerLock: "pointerLock",
-  keyboardLock: "keyboardLock",
-  openExternal: "openExternal",
-  "speaker-selection": "speakerSelection",
-  "storage-access": "storageAccess",
-  "top-level-storage-access": "topLevelStorageAccess",
-  "window-management": "windowManagement",
-  unknown: "unknown",
-  fileSystem: "fileSystem",
 };
 
 const ICON_MAP: Record<string, LucideIcon> = {
@@ -378,9 +356,7 @@ function SiteEntryRow({ entry, grants, onRevoke }: SiteEntryRowProps) {
               entry.decision === "allow" ? "text-foreground" : "text-muted-foreground",
             )}
           >
-            {t(
-              `browserPermissions.permissionLabel.${PERMISSION_LABEL_I18N_KEY[entry.permission] ?? "unknown"}`,
-            )}
+            {t(permissionLabelKey(entry.permission))}
           </span>
           {isGloballyEnabled && (
             <span className="text-app-ui-sm text-muted-foreground">

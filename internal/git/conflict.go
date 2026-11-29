@@ -58,7 +58,7 @@ func (s *Service) ConflictMarkResolved(ctx context.Context, raw json.RawMessage)
 		return nil, runErr
 	}
 	if code != 0 {
-		return nil, workflowGitError(addArgs, stderr, code)
+		return nil, gitError(addArgs, stderr, code)
 	}
 
 	refreshed, err := s.statusCore(ctx, p.Cwd)
