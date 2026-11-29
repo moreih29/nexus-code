@@ -140,3 +140,23 @@ export function startDesktopNotifications(): void {
 export function showDesktopNotification(show: () => void): boolean {
   return desktopNotifications.show(show);
 }
+
+const KEEP_SHOWN_MS = 5 * 60_000;
+
+const shown = new Set<object>();
+
+interface ShownNotification {
+  on(event: "click" | "close", listener: () => void): unknown;
+}
+
+export function keepShownNotification(notification: ShownNotification): void {
+  shown.add(notification);
+  const forget = () => {
+    clearTimeout(timer);
+    shown.delete(notification);
+  };
+  const timer = setTimeout(forget, KEEP_SHOWN_MS);
+  timer.unref?.();
+  notification.on("close", forget);
+  notification.on("click", forget);
+}

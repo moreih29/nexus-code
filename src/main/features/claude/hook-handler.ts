@@ -9,7 +9,10 @@ import {
 import { createLogger } from "../../../shared/log/main";
 import { tryGetMainT } from "../../i18n";
 import { broadcast } from "../../infra/ipc-router";
-import { showDesktopNotification } from "../../infra/platform/desktop-notifications";
+import {
+  keepShownNotification,
+  showDesktopNotification,
+} from "../../infra/platform/desktop-notifications";
 import type { ActiveContextStore } from "./active-context";
 import type { ChatAnswers } from "./chat-answers";
 import { handlePermissionRequest } from "./permission";
@@ -173,20 +176,6 @@ const TURN_HOOKS = new Set([
   "stop-failure",
 ]);
 
-const pendingNotifications = new Set<import("electron").Notification>();
-
-function trackNotification(n: import("electron").Notification): void {
-  pendingNotifications.add(n);
-  const cleanup = () => {
-    clearTimeout(timer);
-    pendingNotifications.delete(n);
-  };
-  const timer = setTimeout(cleanup, 5 * 60 * 1000);
-  timer.unref?.();
-  (n as unknown as { on(event: string, cb: () => void): void }).on("close", cleanup);
-  (n as unknown as { on(event: string, cb: () => void): void }).on("click", cleanup);
-}
-
 function fireOsNotification(
   workspaceId: string,
   tabId: string,
@@ -212,7 +201,7 @@ function fireOsNotification(
       });
       broadcastFn("pty", "notificationClick", { workspaceId, tabId });
     });
-    trackNotification(n);
+    keepShownNotification(n);
     n.show();
   });
 }
