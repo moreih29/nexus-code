@@ -1,20 +1,12 @@
 import i18next from "i18next";
 import { showConfirmDialog } from "../../../components/ui/confirm-dialog";
 import { showToast } from "../../../components/ui/toast";
-import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { openCodexTab } from "../../../state/operations/tabs";
 import { useTabsStore } from "../../../state/stores/tabs";
-import { copyText } from "../../../utils/clipboard";
 import { showChanges } from "../../agent-sessions/actions";
 import { planChatSettings } from "../../cli/chat-settings";
 import { closeTabWithConfirm } from "../../editor/save/close-tab";
-import {
-  conversationMarkdown,
-  copyIndex,
-  exportFileName,
-  exportRelPath,
-  nthAnswer,
-} from "../app-commands";
+import { copyAnswer, exportConversation } from "../conversation-commands";
 import { type ChatItem, currentModelInfo, type ToolCall } from "../model";
 import {
   CODEX_INIT_PROMPT,
@@ -149,19 +141,11 @@ export async function runCodexCommand(
     case "diff":
       showChanges(ctx.workspaceId);
       return;
-    case "copy": {
-      const n = copyIndex(command.args);
-      const text = n === null ? null : nthAnswer(ctx.items, n);
-      if (text === null) {
-        showToast({ kind: "warning", message: t("chat.commands.copy_none") });
-        return;
-      }
-      copyText(text);
-      showToast({ kind: "info", message: t("chat.commands.copied") });
+    case "copy":
+      copyAnswer(ctx.items, command.args);
       return;
-    }
     case "export":
-      await exportConversation(ctx, command.args);
+      await exportConversation(ctx, command.args, "Codex");
       return;
     case "mcp":
       if (command.args === "refresh") await controller.listMcpServers();
@@ -300,37 +284,6 @@ async function runGoal(ctx: CodexCommandContext, title: string, args: string): P
       return;
     }
   }
-}
-
-async function exportConversation(ctx: CodexCommandContext, name: string): Promise<void> {
-  const t = i18next.t.bind(i18next);
-  const relPath = exportRelPath(
-    name || exportFileName(ctx.items, new Date()),
-    ctx.cwd,
-    ctx.rootPath,
-  );
-  if (!relPath) {
-    showToast({ kind: "error", message: t("chat.commands.export_bad_name") });
-    return;
-  }
-  const content = conversationMarkdown(ctx.items, ctx.tools, ctx.summarize, {
-    user: t("chat.commands.export_user"),
-    assistant: "Codex",
-  });
-  const result = unwrapIpcResult(
-    await ipcCallResult("fs", "writeFile", {
-      workspaceId: ctx.workspaceId,
-      relPath,
-      content,
-      expected: { exists: false },
-    }),
-  );
-  if (result.kind === "conflict") {
-    showToast({ kind: "error", message: t("chat.commands.export_exists", { name: relPath }) });
-    return;
-  }
-  ctx.openFileTab(`${ctx.rootPath.replace(/\/+$/, "")}/${relPath}`);
-  showToast({ kind: "info", message: t("chat.commands.exported", { name: relPath }) });
 }
 
 async function showMcp(ctx: CodexCommandContext, title: string): Promise<void> {

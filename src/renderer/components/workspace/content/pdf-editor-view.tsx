@@ -1,34 +1,21 @@
 import { Maximize2, Minus, Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWorkspace } from "../../../state/stores/workspaces";
 import { type PdfControls, PdfPreview } from "../../editor/preview/pdf-preview";
-import { PreviewFindScope } from "../../editor/preview/preview-find";
 import { IconButton } from "../../ui/icon-button";
-import { EditorBreadcrumbs } from "./editor-breadcrumbs";
+import { type PreviewFileProps, PreviewFrame } from "./preview-frame";
 
-interface PdfEditorViewProps {
-  filePath: string;
-  workspaceId: string;
-  breadcrumbs?: ReactNode;
-}
-
-export function PdfEditorView({ filePath, workspaceId, breadcrumbs }: PdfEditorViewProps) {
-  const workspaceRootAbsPath = useWorkspace(workspaceId, (w) => w?.rootPath ?? "");
+export function PdfEditorView(file: PreviewFileProps) {
   const [controls, setControls] = useState<PdfControls | null>(null);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-2 overflow-hidden px-2 py-1 border-b border-[var(--surface-island-border)]">
-        {breadcrumbs ?? (
-          <EditorBreadcrumbs filePath={filePath} workspaceRootAbsPath={workspaceRootAbsPath} />
-        )}
-        {controls && <PdfToolbar controls={controls} />}
-      </div>
-      <PreviewFindScope className="flex-1 min-h-0">
-        <PdfPreview workspaceId={workspaceId} filePath={filePath} onControls={setControls} />
-      </PreviewFindScope>
-    </div>
+    <PreviewFrame {...file} findable aside={controls && <PdfToolbar controls={controls} />}>
+      <PdfPreview
+        workspaceId={file.workspaceId}
+        filePath={file.filePath}
+        onControls={setControls}
+      />
+    </PreviewFrame>
   );
 }
 

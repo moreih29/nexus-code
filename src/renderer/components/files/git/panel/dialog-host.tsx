@@ -10,9 +10,8 @@ import { BranchCreateDialog } from "../branch/create-dialog";
 import { BranchPicker } from "../branch/picker";
 import type { CommitPickItem } from "../commit/picker-source";
 import { ConfirmDiscardDialog } from "../dialogs/confirm-discard-dialog";
+import type { BranchTargetPickItem } from "../pickers/branch-target-picker-source";
 import { MergeOptionsDialog } from "../pickers/merge-options-dialog";
-import type { MergeTargetPickItem } from "../pickers/merge-target-picker-source";
-import type { RebaseTargetPickItem } from "../pickers/rebase-target-picker-source";
 import { StashPicker } from "../pickers/stash-picker";
 import { TagPicker } from "../pickers/tag-picker";
 import type { GitPanelPickersState } from "../pickers/use-panel-pickers";
@@ -33,10 +32,10 @@ export interface GitDialogHostCallbacks {
   onConfirmAddRemote: (name: string, url: string) => void;
   onRevealTagInHistory: (tag: Tag) => void;
 
-  mergeTargetSource: PaletteSource<MergeTargetPickItem>;
-  rebaseTargetSource: PaletteSource<RebaseTargetPickItem>;
+  mergeTargetSource: PaletteSource<BranchTargetPickItem>;
+  rebaseTargetSource: PaletteSource<BranchTargetPickItem>;
   commitPickerSource: PaletteSource<CommitPickItem>;
-  commitBranchSource: PaletteSource<MergeTargetPickItem>;
+  commitBranchSource: PaletteSource<BranchTargetPickItem>;
 
   addRemoteFields: FormDialogField[];
 
@@ -174,14 +173,14 @@ export function GitDialogHost({ dialogs, pickers, callbacks }: GitDialogHostProp
         onClose={() => setBranchPickerOpen(false)}
       />
 
-      <CommandPalette<MergeTargetPickItem>
+      <CommandPalette<BranchTargetPickItem>
         open={mergeTargetPickerOpen}
         source={mergeTargetSource}
         onClose={() => setMergeTargetPickerOpen(false)}
         footer={i18next.t("files:git.dialogHost.footerMergeTarget")}
       />
 
-      <CommandPalette<RebaseTargetPickItem>
+      <CommandPalette<BranchTargetPickItem>
         open={rebaseTargetPickerOpen}
         source={rebaseTargetSource}
         onClose={() => setRebaseTargetPickerOpen(false)}
@@ -195,7 +194,7 @@ export function GitDialogHost({ dialogs, pickers, callbacks }: GitDialogHostProp
         footer={i18next.t("files:git.dialogHost.footerCommitPicker")}
       />
 
-      <CommandPalette<MergeTargetPickItem>
+      <CommandPalette<BranchTargetPickItem>
         open={commitBranchPickerOpen}
         source={commitBranchSource}
         onClose={() => setCommitBranchPickerOpen(false)}

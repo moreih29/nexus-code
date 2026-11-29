@@ -4,7 +4,6 @@ import { showToast } from "../../../components/ui/toast";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { openClaudeTab } from "../../../state/operations/tabs";
 import { useTabsStore } from "../../../state/stores/tabs";
-import { copyText } from "../../../utils/clipboard";
 import { showChanges } from "../../agent-sessions/actions";
 import { closeTabWithConfirm } from "../../editor/save/close-tab";
 import { openTerminal } from "../../terminal/open-terminal";
@@ -14,17 +13,13 @@ import {
   APP_COMMANDS,
   branchTitle,
   COMMAND_LINKS,
-  conversationMarkdown,
-  copyIndex,
   directoryArg,
-  exportFileName,
-  exportRelPath,
-  nthAnswer,
   RESTART_AFTER,
   skillsOf,
   subtaskPrompt,
   terminalCommandOf,
 } from "../app-commands";
+import { copyAnswer, exportConversation } from "../conversation-commands";
 import type { ChatItem, ToolCall } from "../model";
 import { type CardSection, chatKey, revealPart, useChatStore } from "../store";
 import {
@@ -116,47 +111,12 @@ export async function runAppCommand(
       }
       return;
     }
-    case "copy": {
-      const n = copyIndex(command.args);
-      const text = n === null ? null : nthAnswer(ctx.items, n);
-      if (text === null) {
-        showToast({ kind: "warning", message: t("chat.commands.copy_none") });
-        return;
-      }
-      copyText(text);
-      showToast({ kind: "info", message: t("chat.commands.copied") });
+    case "copy":
+      copyAnswer(ctx.items, command.args);
       return;
-    }
-    case "export": {
-      const relPath = exportRelPath(
-        command.args || exportFileName(ctx.items, new Date()),
-        ctx.cwd,
-        ctx.rootPath,
-      );
-      if (!relPath) {
-        showToast({ kind: "error", message: t("chat.commands.export_bad_name") });
-        return;
-      }
-      const content = conversationMarkdown(ctx.items, ctx.tools, ctx.summarize, {
-        user: t("chat.commands.export_user"),
-        assistant: "Claude",
-      });
-      const result = unwrapIpcResult(
-        await ipcCallResult("fs", "writeFile", {
-          workspaceId: ctx.workspaceId,
-          relPath,
-          content,
-          expected: { exists: false },
-        }),
-      );
-      if (result.kind === "conflict") {
-        showToast({ kind: "error", message: t("chat.commands.export_exists", { name: relPath }) });
-        return;
-      }
-      ctx.openFileTab(`${ctx.rootPath.replace(/\/+$/, "")}/${relPath}`);
-      showToast({ kind: "info", message: t("chat.commands.exported", { name: relPath }) });
+    case "export":
+      await exportConversation(ctx, command.args, "Claude");
       return;
-    }
     case "diff":
       showChanges(ctx.workspaceId);
       return;

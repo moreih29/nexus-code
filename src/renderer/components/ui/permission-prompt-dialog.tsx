@@ -20,34 +20,12 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BrowserPermissionKind } from "../../../shared/security/browser-permissions";
 import { ipcCallResult } from "../../ipc/client";
+import { permissionLabelKey } from "../../services/browser/permission-label";
 import { useBrowserSuspendStore } from "../../state/stores/browser-suspend";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { Dialog } from "./dialog";
 import { createPromptQueue, useResidualKeyboardClick } from "./prompt-queue";
-
-const PERMISSION_LABEL_I18N_KEY: Record<string, string> = {
-  "clipboard-read": "clipboardRead",
-  "clipboard-sanitized-write": "clipboardSanitizedWrite",
-  "display-capture": "displayCapture",
-  fullscreen: "fullscreen",
-  geolocation: "geolocation",
-  "idle-detection": "idleDetection",
-  media: "media",
-  mediaKeySystem: "mediaKeySystem",
-  midi: "midi",
-  midiSysex: "midiSysex",
-  notifications: "notifications",
-  pointerLock: "pointerLock",
-  keyboardLock: "keyboardLock",
-  openExternal: "openExternal",
-  "speaker-selection": "speakerSelection",
-  "storage-access": "storageAccess",
-  "top-level-storage-access": "topLevelStorageAccess",
-  "window-management": "windowManagement",
-  unknown: "unknown",
-  fileSystem: "fileSystem",
-};
 
 export interface PermissionPromptPayload {
   promptId: string;
@@ -162,9 +140,7 @@ function PermissionPromptModal({ prompt, onDone }: PermissionPromptModalProps): 
   };
 
   const Icon = resolvePermissionIcon(prompt.permissions);
-  const labels = prompt.permissions.map((p) =>
-    t(`browserPermissions.permissionLabel.${PERMISSION_LABEL_I18N_KEY[p] ?? "unknown"}`),
-  );
+  const labels = prompt.permissions.map((p) => t(permissionLabelKey(p)));
   const labelsText = labels.join(", ");
 
   return (

@@ -265,6 +265,28 @@ export function MainListView({
     );
   }
 
+  function renderBookmark(bookmark: FolderBookmark) {
+    return (
+      <BookmarkRow
+        key={bookmark.id}
+        bookmark={bookmark}
+        profile={
+          bookmark.kind === "ssh"
+            ? (profiles.find((p) => p.id === bookmark.connectionProfileId) ?? null)
+            : null
+        }
+        disabled={anyBusy}
+        reconnecting={activeBookmarkId === bookmark.id}
+        error={errorBookmarkId === bookmark.id ? errorMessage : null}
+        errorProfileId={errorBookmarkId === bookmark.id ? errorProfileId : null}
+        onOpen={() => handleOpen(bookmark)}
+        onToggleFavorite={(e) => void toggleFavorite(bookmark, e)}
+        onRemove={(e) => void removeBookmark(bookmark, e)}
+        onOpenSettings={(pid) => onNewConnectionPrefill(pid)}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <ActionButtons
@@ -285,27 +307,7 @@ export function MainListView({
                 {t("workspace.favorites")}
               </span>
             </div>
-            <ul className="flex flex-col gap-0.5">
-              {favorites.map((bookmark) => (
-                <BookmarkRow
-                  key={bookmark.id}
-                  bookmark={bookmark}
-                  profile={
-                    bookmark.kind === "ssh"
-                      ? (profiles.find((p) => p.id === bookmark.connectionProfileId) ?? null)
-                      : null
-                  }
-                  disabled={anyBusy}
-                  reconnecting={activeBookmarkId === bookmark.id}
-                  error={errorBookmarkId === bookmark.id ? errorMessage : null}
-                  errorProfileId={errorBookmarkId === bookmark.id ? errorProfileId : null}
-                  onOpen={() => handleOpen(bookmark)}
-                  onToggleFavorite={(e) => void toggleFavorite(bookmark, e)}
-                  onRemove={(e) => void removeBookmark(bookmark, e)}
-                  onOpenSettings={(pid) => onNewConnectionPrefill(pid)}
-                />
-              ))}
-            </ul>
+            <ul className="flex flex-col gap-0.5">{favorites.map(renderBookmark)}</ul>
           </section>
         ) : null}
 
@@ -319,27 +321,7 @@ export function MainListView({
                 {t("workspace.recent")}
               </span>
             </div>
-            <ul className="flex flex-col gap-0.5">
-              {visibleRecents.map((bookmark) => (
-                <BookmarkRow
-                  key={bookmark.id}
-                  bookmark={bookmark}
-                  profile={
-                    bookmark.kind === "ssh"
-                      ? (profiles.find((p) => p.id === bookmark.connectionProfileId) ?? null)
-                      : null
-                  }
-                  disabled={anyBusy}
-                  reconnecting={activeBookmarkId === bookmark.id}
-                  error={errorBookmarkId === bookmark.id ? errorMessage : null}
-                  errorProfileId={errorBookmarkId === bookmark.id ? errorProfileId : null}
-                  onOpen={() => handleOpen(bookmark)}
-                  onToggleFavorite={(e) => void toggleFavorite(bookmark, e)}
-                  onRemove={(e) => void removeBookmark(bookmark, e)}
-                  onOpenSettings={(pid) => onNewConnectionPrefill(pid)}
-                />
-              ))}
-            </ul>
+            <ul className="flex flex-col gap-0.5">{visibleRecents.map(renderBookmark)}</ul>
             {recents.length > RECENT_MAX_DEFAULT ? (
               <button
                 type="button"

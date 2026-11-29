@@ -1,17 +1,13 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import type { TerminalCursorStyle, TerminalFontSize } from "../../../state/stores/terminal";
+import type { TerminalCursorStyle } from "../../../state/stores/terminal";
 import { DEFAULT_TERMINAL_FONT_SIZE, useTerminalStore } from "../../../state/stores/terminal";
-import { NumberInput } from "../../ui/number-input";
-import { FontFamilyRow } from "../font-family-row";
+import { FontFamilyRow, FontSizeRow } from "../font-family-row";
 import { SettingsGroup, SettingsPage, SettingsRow, SettingsSwitch } from "../section";
 import type { SegmentedOption } from "../segmented-control";
 import { SegmentedControl } from "../segmented-control";
 import { TerminalShellSection } from "./terminal-shell-section";
-
-const FONT_SIZE_MIN: TerminalFontSize = 8;
-const FONT_SIZE_MAX: TerminalFontSize = 32;
 
 export function TerminalPanel() {
   const { t } = useTranslation("settings");
@@ -76,21 +72,12 @@ export function TerminalPanel() {
 
         <FontFamilyRow scope="terminal" family={family} setFamily={setFontFamily} />
 
-        <SettingsRow
-          label={t("terminal.fontSize")}
-          dirty={fontSize !== undefined}
-          onReset={() => setFontSize(undefined)}
-        >
-          <NumberInput
-            value={effectiveSize}
-            onChange={(n) => setFontSize(n as TerminalFontSize)}
-            min={FONT_SIZE_MIN}
-            max={FONT_SIZE_MAX}
-            step={1}
-            suffix="px"
-            ariaLabel={t("terminal.ariaFontSize")}
-          />
-        </SettingsRow>
+        <FontSizeRow
+          scope="terminal"
+          size={fontSize}
+          fallback={DEFAULT_TERMINAL_FONT_SIZE}
+          setSize={setFontSize}
+        />
 
         <SettingsRow
           label={t("terminal.cursorStyle")}
