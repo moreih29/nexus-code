@@ -148,13 +148,5 @@ func (s *Service) ReadRangeNoLinks(ctx context.Context, raw json.RawMessage) (an
 	if r.Length == 0 {
 		return rangeMetadata(file, info), nil
 	}
-	buf := make([]byte, max(0, min(r.Length, info.Size()-r.Offset)))
-	n, err := file.ReadAt(buf, r.Offset)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, mapPathError(err, abs)
-	}
-	return ReadBinaryResult{
-		Kind: "ok", Base64: base64.StdEncoding.EncodeToString(buf[:n]),
-		Size: info.Size(), MTime: formatMTime(info.ModTime()),
-	}, nil
+	return readRangeOf(file, info, abs, r)
 }

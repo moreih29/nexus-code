@@ -103,7 +103,3 @@ func withFd(master *os.File, fn func(fd int) error) error {
 	}
 	return fnErr
 }
-
-func sameEnvKey(a, b string) bool {
-	return a == b
-}

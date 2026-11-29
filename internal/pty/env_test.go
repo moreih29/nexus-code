@@ -4,13 +4,15 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/nexus-code/nexus-code/internal/envmap"
 )
 
 func pathValues(env []string) []string {
 	var values []string
 	for _, entry := range env {
 		key, value, _ := strings.Cut(entry, "=")
-		if sameEnvKey(key, "PATH") {
+		if envmap.SameKey(key, "PATH") {
 			values = append(values, value)
 		}
 	}

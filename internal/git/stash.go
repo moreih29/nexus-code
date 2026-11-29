@@ -77,19 +77,12 @@ func (s *Service) StashList(ctx context.Context, raw json.RawMessage) (any, erro
 	}
 
 	args := []string{"stash", "list", stashListFormat}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, false)
 	if err != nil {
 		return nil, err
 	}
-	stdout, stderr, code, fatal := runCapturedCommand(ctx, cmd)
-	if fatal != nil {
-		return nil, fatal
-	}
 	if code != 0 {
-		stderrStr := stderr
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
+		return nil, gitError(args, stderr, code)
 	}
 
 	entries := parseStashList(stdout)
@@ -110,13 +103,9 @@ func (s *Service) StashApply(ctx context.Context, raw json.RawMessage) (any, err
 
 	ref := stashRef(p.Index)
 	args := []string{"stash", "apply", ref}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, false)
 	if err != nil {
 		return nil, err
-	}
-	stdout, stderr, code, fatal := runCapturedCommand(ctx, cmd)
-	if fatal != nil {
-		return nil, fatal
 	}
 	if code != 0 {
 		return classifyStashApplyError(stdout, stderr, args, code), nil
@@ -138,28 +127,7 @@ func (s *Service) StashDrop(ctx context.Context, raw json.RawMessage) (any, erro
 
 	ref := stashRef(p.Index)
 	args := []string{"stash", "drop", ref}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, nil, false)
 }
 
 func (s *Service) StashPop(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -174,13 +142,9 @@ func (s *Service) StashPop(ctx context.Context, raw json.RawMessage) (any, error
 	}
 
 	args := []string{"stash", "pop"}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, false)
 	if err != nil {
 		return nil, err
-	}
-	stdout, stderr, code, fatal := runCapturedCommand(ctx, cmd)
-	if fatal != nil {
-		return nil, fatal
 	}
 	if code != 0 {
 		return classifyStashApplyError(stdout, stderr, args, code), nil
@@ -287,28 +251,7 @@ func (s *Service) StashGroup(ctx context.Context, raw json.RawMessage) (any, err
 	args = append(args, "--")
 	args = append(args, unique...)
 
-	cmd, err := s.command(ctx, args, p.Cwd, literalPathspecs, false)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, literalPathspecs, false)
 }
 
 func parseStashList(stdout string) []StashEntry {
@@ -408,63 +351,6 @@ func isStashConflictStdout(stdout string) bool {
 }
 
 func (s *Service) emitStashChunks(ctx context.Context, streamID string, stdout io.Reader, maxChunkBytes int) (StashShowResult, error) {
-	var result StashShowResult
-	buf := make([]byte, 32*1024)
-	pending := make([]byte, 0, maxChunkBytes)
-	for {
-		n, err := stdout.Read(buf)
-		if n > 0 {
-			result.Bytes += int64(n)
-			pending = append(pending, buf[:n]...)
-			var emitErr error
-			pending, emitErr = s.emitReadyStashChunks(ctx, streamID, pending, maxChunkBytes, false)
-			if emitErr != nil {
-				return result, emitErr
-			}
-		}
-		if err == io.EOF {
-			var emitErr error
-			pending, emitErr = s.emitReadyStashChunks(ctx, streamID, pending, maxChunkBytes, true)
-			return result, emitErr
-		}
-		if err != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return result, ctxErr
-			}
-			return result, err
-		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return result, ctxErr
-		}
-	}
-}
-
-func (s *Service) emitReadyStashChunks(ctx context.Context, streamID string, pending []byte, maxChunkBytes int, final bool) ([]byte, error) {
-	for len(pending) > 0 {
-		if !final && len(pending) < maxChunkBytes {
-			return pending, nil
-		}
-		chunkLen := utf8SafeChunkLen(pending, maxChunkBytes, final)
-		if chunkLen == 0 {
-			return pending, nil
-		}
-		if err := s.emitStashShowChunk(ctx, streamID, chunkText(pending[:chunkLen])); err != nil {
-			return pending, err
-		}
-		pending = pending[chunkLen:]
-	}
-	return pending, nil
-}
-
-func (s *Service) emitStashShowChunk(ctx context.Context, streamID string, text string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	sink := s.sink
-	s.mu.Unlock()
-	if sink == nil || text == "" {
-		return nil
-	}
-	return sink("git.stash.show.chunk", DiffChunkPayload{StreamID: streamID, Text: text})
+	result, err := s.emitTextChunks(ctx, "git.stash.show.chunk", streamID, stdout, maxChunkBytes, 0)
+	return StashShowResult{Bytes: result.Bytes, Truncated: result.Truncated}, err
 }

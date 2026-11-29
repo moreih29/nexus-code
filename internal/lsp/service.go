@@ -198,24 +198,16 @@ func (s *Service) Stats(_ context.Context, _ json.RawMessage) (any, error) {
 }
 
 func (s *Service) Send(ctx context.Context, raw json.RawMessage) (any, error) {
-	var p SendParams
-	if err := proto.DecodeParams(raw, &p, "lsp.send params must include serverId and message"); err != nil {
-		return nil, err
-	}
-	server, err := s.lookupServer(p.ServerID)
-	if err != nil {
-		return nil, err
-	}
-	server.resetIdleTimer()
-	if err := server.sendRaw(ctx, p.Message); err != nil {
-		return nil, err
-	}
-	return struct{}{}, nil
+	return s.forward(ctx, raw, "lsp.send params must include serverId and message")
 }
 
 func (s *Service) Notify(ctx context.Context, raw json.RawMessage) (any, error) {
-	var p NotifyParams
-	if err := proto.DecodeParams(raw, &p, "lsp.notify params must include serverId and message"); err != nil {
+	return s.forward(ctx, raw, "lsp.notify params must include serverId and message")
+}
+
+func (s *Service) forward(ctx context.Context, raw json.RawMessage, malformed string) (any, error) {
+	var p SendParams
+	if err := proto.DecodeParams(raw, &p, malformed); err != nil {
 		return nil, err
 	}
 	server, err := s.lookupServer(p.ServerID)

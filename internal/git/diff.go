@@ -156,6 +156,10 @@ func diffArgs(params DiffParams) []string {
 }
 
 func (s *Service) emitDiffChunks(ctx context.Context, streamID string, stdout io.Reader, maxChunkBytes int, maxBytes int64) (DiffResult, error) {
+	return s.emitTextChunks(ctx, "git.diff.chunk", streamID, stdout, maxChunkBytes, maxBytes)
+}
+
+func (s *Service) emitTextChunks(ctx context.Context, method string, streamID string, stdout io.Reader, maxChunkBytes int, maxBytes int64) (DiffResult, error) {
 	var result DiffResult
 	var captured int64
 	buf := make([]byte, 32*1024)
@@ -176,7 +180,7 @@ func (s *Service) emitDiffChunks(ctx context.Context, streamID string, stdout io
 				result.Truncated = true
 			}
 			var emitErr error
-			pending, emitErr = s.emitReadyDiffChunks(ctx, streamID, pending, maxChunkBytes, false)
+			pending, emitErr = s.emitReadyChunks(ctx, method, streamID, pending, maxChunkBytes, false)
 			if emitErr != nil {
 				return result, emitErr
 			}
@@ -186,7 +190,7 @@ func (s *Service) emitDiffChunks(ctx context.Context, streamID string, stdout io
 				pending = pending[:len(pending)-incompleteRuneTail(pending)]
 			}
 			var emitErr error
-			pending, emitErr = s.emitReadyDiffChunks(ctx, streamID, pending, maxChunkBytes, true)
+			pending, emitErr = s.emitReadyChunks(ctx, method, streamID, pending, maxChunkBytes, true)
 			return result, emitErr
 		}
 		if err != nil {
@@ -201,7 +205,7 @@ func (s *Service) emitDiffChunks(ctx context.Context, streamID string, stdout io
 	}
 }
 
-func (s *Service) emitReadyDiffChunks(ctx context.Context, streamID string, pending []byte, maxChunkBytes int, final bool) ([]byte, error) {
+func (s *Service) emitReadyChunks(ctx context.Context, method string, streamID string, pending []byte, maxChunkBytes int, final bool) ([]byte, error) {
 	for len(pending) > 0 {
 		if !final && len(pending) < maxChunkBytes {
 			return pending, nil
@@ -210,7 +214,7 @@ func (s *Service) emitReadyDiffChunks(ctx context.Context, streamID string, pend
 		if chunkLen == 0 {
 			return pending, nil
 		}
-		if err := s.emitDiffChunk(ctx, streamID, chunkText(pending[:chunkLen])); err != nil {
+		if err := s.emitChunk(ctx, method, streamID, chunkText(pending[:chunkLen])); err != nil {
 			return pending, err
 		}
 		pending = pending[chunkLen:]
@@ -259,7 +263,7 @@ func chunkText(chunk []byte) string {
 	return string(bytes.ToValidUTF8(chunk, []byte("�")))
 }
 
-func (s *Service) emitDiffChunk(ctx context.Context, streamID string, text string) error {
+func (s *Service) emitChunk(ctx context.Context, method string, streamID string, text string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -269,7 +273,7 @@ func (s *Service) emitDiffChunk(ctx context.Context, streamID string, text strin
 	if sink == nil || text == "" {
 		return nil
 	}
-	return sink("git.diff.chunk", DiffChunkPayload{StreamID: streamID, Text: text})
+	return sink(method, DiffChunkPayload{StreamID: streamID, Text: text})
 }
 
 func diffGitError(stderr string, code int) error {

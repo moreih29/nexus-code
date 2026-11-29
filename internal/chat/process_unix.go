@@ -118,7 +118,3 @@ func descendants(pid int) []int {
 	}
 	return found
 }
-
-func sameEnvKey(a, b string) bool {
-	return a == b
-}

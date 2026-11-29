@@ -4,7 +4,6 @@ package chat
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"syscall"
 
@@ -62,8 +61,4 @@ func (p *process) signalKill() error {
 		return nil
 	}
 	return p.cmd.Process.Kill()
-}
-
-func sameEnvKey(a, b string) bool {
-	return strings.EqualFold(a, b)
 }
