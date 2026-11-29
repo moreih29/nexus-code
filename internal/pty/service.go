@@ -437,19 +437,60 @@ func newSession(service *Service, key tabKey, child *child, master *terminal) *s
 
 func (s *session) readLoop() {
 	defer close(s.readDone)
-	buf := make([]byte, MaxChunkSize)
+	reads := make(chan []byte, readQueueChunks)
+	go func() {
+		defer close(reads)
+		buf := make([]byte, MaxChunkSize)
+		for {
+			n, err := s.master.Read(buf)
+			if n > 0 {
+				reads <- append([]byte(nil), buf[:n]...)
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	defer func() {
+		go func() {
+			for range reads {
+			}
+		}()
+	}()
+	var held []byte
 	for {
+		chunk := held
+		held = nil
+		if chunk == nil {
+			var open bool
+			if chunk, open = <-reads; !open {
+				return
+			}
+		}
 		if err := s.waitForOutputWindow(context.Background(), nil); err != nil {
 			return
 		}
-		n, err := s.master.Read(buf)
-		if n > 0 {
-			s.deliver(append([]byte(nil), buf[:n]...))
-		}
-		if err != nil {
-			return
+		chunk, held = gatherReads(chunk, reads)
+		s.deliver(chunk)
+	}
+}
+
+func gatherReads(chunk []byte, reads <-chan []byte) (batch, held []byte) {
+	for len(chunk) < MaxChunkSize {
+		select {
+		case more, open := <-reads:
+			if !open {
+				return chunk, nil
+			}
+			if len(chunk)+len(more) > MaxChunkSize {
+				return chunk, more
+			}
+			chunk = append(chunk, more...)
+		default:
+			return chunk, nil
 		}
 	}
+	return chunk, nil
 }
 
 func (s *session) deliver(chunk []byte) {
