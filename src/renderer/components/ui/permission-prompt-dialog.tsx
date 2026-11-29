@@ -16,15 +16,15 @@ import {
   Volume2,
 } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BrowserPermissionKind } from "../../../shared/security/browser-permissions";
-import { createListenerBus } from "../../../shared/util/listener-bus";
 import { ipcCallResult } from "../../ipc/client";
 import { useBrowserSuspendStore } from "../../state/stores/browser-suspend";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { Dialog } from "./dialog";
+import { createPromptQueue, useResidualKeyboardClick } from "./prompt-queue";
 
 const PERMISSION_LABEL_I18N_KEY: Record<string, string> = {
   "clipboard-read": "clipboardRead",
@@ -49,8 +49,6 @@ const PERMISSION_LABEL_I18N_KEY: Record<string, string> = {
   fileSystem: "fileSystem",
 };
 
-const MOUNT_CLICK_GRACE_MS = 120;
-
 export interface PermissionPromptPayload {
   promptId: string;
   workspaceId: string;
@@ -58,30 +56,14 @@ export interface PermissionPromptPayload {
   permissions: BrowserPermissionKind[];
 }
 
-interface PendingPrompt extends PermissionPromptPayload {}
-
-let queue: PendingPrompt[] = [];
-const bus = createListenerBus();
-
-function getActive(): PendingPrompt | null {
-  return queue[0] ?? null;
-}
+const prompts = createPromptQueue<PermissionPromptPayload, void>(undefined);
 
 export function showPermissionPrompt(payload: PermissionPromptPayload): void {
-  queue.push({ ...payload });
-  bus.notify();
-}
-
-function dequeueActive(): void {
-  queue = queue.slice(1);
-  bus.notify();
+  void prompts.ask({ ...payload });
 }
 
 export function dismissPermissionPrompt(promptId: string): void {
-  const next = queue.filter((prompt) => prompt.promptId !== promptId);
-  if (next.length === queue.length) return;
-  queue = next;
-  bus.notify();
+  prompts.withdraw((prompt) => prompt.promptId === promptId);
 }
 
 type IconComponent = React.ForwardRefExoticComponent<
@@ -131,29 +113,19 @@ function resolvePermissionIcon(permissions: BrowserPermissionKind[]): IconCompon
 }
 
 interface PermissionPromptModalProps {
-  prompt: PendingPrompt;
+  prompt: PermissionPromptPayload;
   onDone: () => void;
 }
 
 function PermissionPromptModal({ prompt, onDone }: PermissionPromptModalProps): React.JSX.Element {
   const { t } = useTranslation("settings");
   const [remember, setRemember] = useState(true);
-  const mountAtRef = useRef<number>(0);
+  const isResidualKeyboardClick = useResidualKeyboardClick(prompt);
 
   useEffect(() => {
     const release = useBrowserSuspendStore.getState().claim({ captureSnapshot: true });
     return release;
   }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new prompt is the trigger; it is not read.
-  useEffect(() => {
-    mountAtRef.current = performance.now();
-  }, [prompt]);
-
-  const isResidualKeyboardClick = (e: React.MouseEvent): boolean => {
-    if (e.detail !== 0) return false;
-    return performance.now() - mountAtRef.current < MOUNT_CLICK_GRACE_MS;
-  };
 
   const handleAllow = (e: React.MouseEvent): void => {
     if (isResidualKeyboardClick(e)) {
@@ -248,16 +220,14 @@ function PermissionPromptModal({ prompt, onDone }: PermissionPromptModalProps): 
   );
 }
 
-export function PermissionPromptRoot(): React.JSX.Element {
-  const [active, setActive] = useState<PendingPrompt | null>(getActive());
-
-  useEffect(() => {
-    return bus.subscribe(() => setActive(getActive()));
-  }, []);
+export function PermissionPromptRoot(): React.JSX.Element | null {
+  const active = prompts.useActive();
 
   if (active === null) {
-    return <></>;
+    return null;
   }
 
-  return <PermissionPromptModal key={active.promptId} prompt={active} onDone={dequeueActive} />;
+  return (
+    <PermissionPromptModal key={active.promptId} prompt={active} onDone={() => prompts.answer()} />
+  );
 }
