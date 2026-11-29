@@ -10,6 +10,7 @@ import {
   type LinkedFile,
   type LinkFound,
   LinkGrantError,
+  passing,
 } from "../chat/chat-files";
 import {
   type ChatMediaAccess,
@@ -31,6 +32,7 @@ interface ReadAccess {
 interface PeerAccess {
   scopeId: number;
   read: ReadAccess | null;
+  grants: boolean;
 }
 
 interface CacheLimits<T> {
@@ -272,7 +274,7 @@ function linkBatches(
       ).then(
         (result) => {
           if (!result.ok) {
-            const failure = new Error(result.message);
+            const failure = new LinkGrantError(result.message, failureKind(result));
             for (const one of part) one.reject(failure);
             return;
           }
@@ -334,8 +336,15 @@ export function peerImageLoader(
                   : {}),
             },
             { signal },
-          );
-          if (!result.ok) throw new Error(result.message);
+          ).catch((error: unknown) => {
+            if (known) return null;
+            throw error;
+          });
+          if (result === null) return known as Attachment;
+          if (!result.ok) {
+            if (known && result.kind === "unavailable") return known;
+            throw new Error(result.message);
+          }
           const { mediaType, data, version, notModified } = result.value;
           if (notModified) {
             if (!known || version !== known.version || data !== "") {
@@ -350,6 +359,7 @@ export function peerImageLoader(
     },
     {
       access: mediaAccess(access, site, current),
+      known: (ref: RemoteImageRef) => attachments.peek(current, key(ref))?.image,
       subscribe: (ref: RemoteImageRef, listener: (image: ImageBlock | null) => void) =>
         attachments.subscribe(current, key(ref), (next) => listener(next?.image ?? null)),
     },
@@ -372,7 +382,7 @@ export function peerChatFiles(
   const current = visible ? (access?.read ?? null) : null;
   const key = (path: string) => JSON.stringify([deviceId, workspaceId, path]);
   const grants =
-    current?.grants === true && tabId !== undefined ? grantsFor({ ...where, tabId }, current) : {};
+    access?.grants === true && tabId !== undefined ? grantsFor({ ...where, tabId }, current) : {};
   const namesIn = (path: string) =>
     folderNames.read(current, key(path), async (signal) => {
       const result = await ipcCallResult("remote", "peerFilesList", { ...where, path }, { signal });
@@ -392,7 +402,7 @@ export function peerChatFiles(
       );
       if (result.ok) return result.value.kind === "bytes";
       if (result.kind === "not-found") return false;
-      throw new Error(result.message);
+      throw new LinkGrantError(result.message, failureKind(result));
     });
   const picture = (path: string, recheckPending = false) =>
     pictures.read(
@@ -404,8 +414,16 @@ export function peerChatFiles(
           "peerFilesRead",
           { ...where, path },
           { signal },
-        );
-        if (!result.ok) throw new LinkGrantError(result.message, failureKind(result));
+        ).catch((error: unknown) => {
+          if (known) return null;
+          throw error;
+        });
+        if (result === null) return known as ImageBlock;
+        if (!result.ok) {
+          const failure = new LinkGrantError(result.message, failureKind(result));
+          if (known && passing(failure)) return known;
+          throw failure;
+        }
         if (result.value.kind !== "image") throw new Error("not an image");
         const { data, mediaType } = result.value;
         return known?.data === data && known.mediaType === mediaType ? known : { data, mediaType };
@@ -416,7 +434,7 @@ export function peerChatFiles(
     access: mediaAccess(access, [deviceId, workspaceId], current),
     epoch: current?.id ?? null,
     connection: current?.cacheId ?? null,
-    async there(paths) {
+    async there(paths, shown) {
       if (!current || current.signal.aborted) return new Set<string>();
       const byDir = new Map<string, { path: string; name: string }[]>();
       for (const path of paths) {
@@ -443,7 +461,10 @@ export function peerChatFiles(
       for (let i = 0; i < unlisted.length && !current.signal.aborted; i += MAX_ACTIVE) {
         await Promise.all(
           unlisted.slice(i, i + MAX_ACTIVE).map(async (path) => {
-            if (await fileThere(path).catch(() => false)) found.add(path);
+            const there = await fileThere(path).catch(
+              (error: unknown) => shown?.has(path) === true && passing(error),
+            );
+            if (there) found.add(path);
           }),
         );
       }
@@ -465,6 +486,13 @@ export function peerChatFiles(
     picture,
     knownPicture(path) {
       return pictures.peek(current, key(path));
+    },
+    knownThere(path) {
+      if (presence.peek(current, key(path)) === true) return true;
+      const parts = splitPath(path);
+      return (
+        parts !== null && folderNames.peek(current, key(parts.dir))?.files.has(parts.name) === true
+      );
     },
     subscribePicture(path, listener) {
       if (!current || current.signal.aborted) return () => {};
@@ -491,16 +519,26 @@ function failureKind(result: { kind: string }): string {
 
 function grantsFor(
   where: { deviceId: string; workspaceId: string; tabId: string },
-  current: ReadAccess,
-): Pick<ChatFiles, "resolve" | "open"> {
-  const ask = linkBatches(where, current.signal);
+  current: ReadAccess | null,
+): Pick<ChatFiles, "resolve" | "open" | "knownLink"> {
+  const ask = current ? linkBatches(where, current.signal) : null;
   const key = (link: LinkedFile) =>
     JSON.stringify([where.deviceId, where.workspaceId, where.tabId, link.href, link.source]);
   return {
+    knownLink(link) {
+      return resolved.peek(current, key(link));
+    },
     resolve(links) {
-      return Promise.all(links.map((link) => resolved.read(current, key(link), () => ask(link))));
+      return Promise.all(
+        links.map((link) =>
+          resolved.read(current, key(link), () =>
+            ask ? ask(link) : Promise.reject(new Error("peer connection unavailable")),
+          ),
+        ),
+      );
     },
     async open(link, purpose = "open") {
+      if (!current) throw new LinkGrantError("peer connection unavailable", "unavailable");
       const result = await ipcCallResult(
         "remote",
         "peerFilesGrant",
@@ -564,11 +602,20 @@ function reset(
         grants,
       }
     : null;
-  peer.access = reads === null ? null : { scopeId, read };
+  const kept = keep === true && previous?.grants === true;
+  peer.access = reads === null ? null : { scopeId, read, grants: read ? grants : kept };
   peer.listeners.notify(undefined);
 }
 
+function reconnecting(state: RoomState | null): boolean {
+  return state?.status === "connecting" || state?.status === "waiting";
+}
+
 function updatePeer(id: string, watcher: WatchedPeer, refresh = false) {
+  if (reconnecting(room)) {
+    if (watcher.connection !== null) reset(watcher, null, watcher.reads);
+    return;
+  }
   const peer = room?.status === "online" ? room.peers.find((p) => p.id === id) : undefined;
   const serves = peer?.serves?.slice().sort();
   const connection = peer?.online ? JSON.stringify([peerRejoins(peer), peer.schema, serves]) : null;

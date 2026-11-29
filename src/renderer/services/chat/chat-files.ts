@@ -25,14 +25,20 @@ export class LinkGrantError extends Error {
   }
 }
 
+export function passing(error: unknown): boolean {
+  return !(error instanceof LinkGrantError) || error.kind === "unavailable";
+}
+
 export interface ChatFiles {
   access: ChatMediaAccess | null;
   epoch: number | null;
   connection: number | null;
-  there(paths: readonly string[]): Promise<ReadonlySet<string>>;
+  there(paths: readonly string[], shown?: ReadonlySet<string>): Promise<ReadonlySet<string>>;
   gone?(paths: readonly string[]): Promise<ReadonlySet<string>>;
   picture(path: string): Promise<ImageBlock>;
   knownPicture?(path: string): ImageBlock | undefined;
+  knownThere?(path: string): boolean;
+  knownLink?(link: LinkedFile): LinkFound | undefined;
   subscribePicture(path: string, listener: (image: ImageBlock | null) => void): () => void;
   resolve?(links: readonly LinkedFile[]): Promise<readonly LinkFound[]>;
   open?(link: LinkedFile, purpose?: FileGrantPurpose): Promise<string>;

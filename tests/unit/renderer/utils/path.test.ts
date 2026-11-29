@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
+  basename,
+  folderName,
   isWithinWorkspace,
   shownPath,
   workspacePathParts,
@@ -73,5 +75,32 @@ describe("workspacePathParts", () => {
     ["/Work/plan.md", "/work", "/Work/", "plan.md"],
   ])("splits %s against %s", (path, root, directory, fileName) => {
     expect(workspacePathParts(path, root)).toEqual({ directory, fileName });
+  });
+});
+
+describe("basename", () => {
+  it("takes the last part of a Windows path with backslashes", () => {
+    expect(basename("C:\\Users\\dev\\repo")).toBe("repo");
+    expect(basename("C:\\Users\\dev\\repo/src/main.ts")).toBe("main.ts");
+  });
+
+  it("takes the last part of a UNC path", () => {
+    expect(basename("\\\\server\\share\\repo")).toBe("repo");
+  });
+
+  it("keeps a backslash inside a POSIX file name", () => {
+    expect(basename("/home/dev/a\\b.txt")).toBe("a\\b.txt");
+  });
+});
+
+describe("folderName", () => {
+  it("names a folder whose path ends with a separator", () => {
+    expect(folderName("/home/dev/repo/")).toBe("repo");
+    expect(folderName("C:\\Users\\dev\\repo\\")).toBe("repo");
+  });
+
+  it("names a root by its drive or the whole path", () => {
+    expect(folderName("/")).toBe("/");
+    expect(folderName("C:\\")).toBe("C:");
   });
 });

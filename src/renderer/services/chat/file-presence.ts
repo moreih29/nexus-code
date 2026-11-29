@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ipcCallResult } from "@/ipc/client";
 import {
   isAbsoluteOutsidePath,
@@ -151,7 +151,7 @@ export function useFoundFiles(
     scope,
     paths: new Set(
       paths.filter((path) => {
-        if (files) return files.knownPicture?.(path);
+        if (files) return files.knownPicture?.(path) !== undefined || files.knownThere?.(path);
         if (presence.known(workspaceId, path)) return true;
         const relPath = pathToLookUp(path, root);
         return relPath !== null && lastImageVersion(localImageVersionKey(workspaceId, relPath));
@@ -159,13 +159,17 @@ export function useFoundFiles(
     ),
   }));
   if (found.scope !== scope) setFound({ scope, paths: EMPTY_PATHS });
+  const shown = useRef(found.paths);
+  shown.current = found.scope === scope ? found.paths : EMPTY_PATHS;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `recheck` only says when to look again
   useEffect(() => {
     const signal = files?.access?.signal;
     if (files && (!signal || signal.aborted)) return;
     let live = true;
     const wanted = key === "" ? [] : key.split("\n");
-    const looked = files ? files.there(wanted) : filesThere(workspaceId, root, wanted);
+    const looked = files
+      ? files.there(wanted, shown.current)
+      : filesThere(workspaceId, root, wanted);
     void looked.then((next) => {
       if (!live || signal?.aborted) return;
       setFound((was) =>

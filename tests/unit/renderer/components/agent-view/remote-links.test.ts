@@ -10,6 +10,7 @@ import {
   useFilePicture,
 } from "../../../../../src/renderer/services/chat/chat-files";
 import { useFoundFiles } from "../../../../../src/renderer/services/chat/file-presence";
+import { linkKey, useLinksFound } from "../../../../../src/renderer/services/chat/linked-files";
 import type { ImageBlock } from "../../../../../src/renderer/services/chat/model";
 import { IPC_RESULT_BRAND } from "../../../../../src/shared/ipc/result";
 import type { RoomState } from "../../../../../src/shared/remote/room";
@@ -47,6 +48,13 @@ const pictureResult = (data: string) => ({
   size: data.length,
   mediaType: "image/png",
   data,
+});
+
+const ipcFailure = (kind: string, message = kind) => ({
+  [IPC_RESULT_BRAND]: true,
+  ok: false,
+  kind,
+  message,
 });
 
 const attachment = (itemKey = "u-1"): ImageBlock => ({
@@ -127,6 +135,8 @@ interface MediaDispatcher {
   useContext(): unknown;
   useDebugValue(): void;
   useEffect(effect: React.EffectCallback, deps: React.DependencyList): void;
+  useMemo(create: () => unknown): unknown;
+  useRef(initial: unknown): { current: unknown };
   useState(initial: unknown): [unknown, (next: unknown) => void];
   useSyncExternalStore(_subscribe: unknown, getSnapshot: () => unknown): unknown;
 }
@@ -142,6 +152,7 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
   let value: C;
   let state: unknown;
   let initialized = false;
+  let ref: { current: unknown } | undefined;
   let deps: React.DependencyList | undefined;
   let cleanup: ReturnType<React.EffectCallback>;
   let commit: (() => void) | undefined;
@@ -160,6 +171,11 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
         deps = next;
         cleanup = effect();
       };
+    },
+    useMemo: (create) => create(),
+    useRef(initial) {
+      ref ??= { current: initial };
+      return ref;
     },
     useState(initial) {
       if (!initialized) {
@@ -250,7 +266,7 @@ describe("another computer's chat, read from there", () => {
       expect(peerChatAccess("d1")).toBeNull();
       events.get("roomChanged")?.(online());
     }
-    if (change === "room closes") events.get("roomChanged")?.({ ...offline(), status: "waiting" });
+    if (change === "room closes") events.get("roomChanged")?.({ ...offline(), status: "stopped" });
     if (change === "read permission removed") {
       const room = online(1);
       events.get("roomChanged")?.({
@@ -276,7 +292,7 @@ describe("another computer's chat, read from there", () => {
     expect(calls).toHaveLength(2);
     expect(calls.at(-1)?.args.ifVersion).toBe(keep ? "v1" : undefined);
 
-    if (outcome === "failure") reply.reject(new Error("attachment removed"));
+    if (outcome === "failure") reply.resolve(ipcFailure("not-found", "attachment removed"));
     else if (outcome === "notModified") {
       reply.resolve({ mediaType: "image/jpeg", data: "", version: "v1", notModified: true });
     } else reply.resolve({ mediaType: "image/jpeg", data: "BBB", version: "v2" });
@@ -286,6 +302,113 @@ describe("another computer's chat, read from there", () => {
     if (outcome === "notModified") expect(shown.image).toBe(original);
     else if (outcome === "failure") expect(shown.image).toBeNull();
     else expect(shown.image?.data).toBe("BBB");
+  });
+
+  test.each([
+    "unavailable",
+    "thrown",
+  ])("a recheck that fails in passing keeps what is shown (%s)", async (how) => {
+    events.get("roomChanged")?.({
+      ...online(),
+      peers: online().peers.map((peer) => ({
+        ...peer,
+        serves: ["chat.read", "files", "files.grants"],
+      })),
+    });
+    const image = attachment();
+    const card = "/w/src/a.ts";
+    const link = { href: "/outside/qa.txt", source: { kind: "answer", itemKey: "a-1" } as const };
+    const links = [link];
+    const loader = () => peerImageLoader(target, peerChatAccess("d1"));
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    answer = (method, args) => {
+      const probing = args.probe === true;
+      return method === "peerChatImage"
+        ? { mediaType: "image/jpeg", data: "AAA", version: "v1" }
+        : method === "peerFilesList"
+          ? {
+              entries: [
+                { name: "a.png", kind: "file" },
+                { name: "a.ts", kind: "file" },
+              ],
+            }
+          : method === "peerFilesResolve"
+            ? { found: [{ path: "/outside/qa.txt", readable: true }] }
+            : method === "peerFilesRead" && probing
+              ? { kind: "bytes", path: card, data: "", offset: 0, size: 1 }
+              : pictureResult("PPP");
+    };
+    const renderImage = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    const renderPicture = mountMedia(ChatFilesContext, () =>
+      useFilePicture(useChatFiles(), picturePath),
+    );
+    const renderCards = mountMedia(ChatFilesContext, () =>
+      useFoundFiles("peer-workspace", "/w", [card]),
+    );
+    const renderLinks = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    const all = () => ({
+      image: renderImage(loader()).image?.data,
+      picture: renderPicture(files()).image?.data,
+      card: renderCards(files()).has(card),
+      link: renderLinks(files())?.get(linkKey(link)),
+    });
+    all();
+    await Bun.sleep(0);
+    const before = all();
+    expect(before).toEqual({
+      image: "AAA",
+      picture: "PPP",
+      card: true,
+      link: { path: "/outside/qa.txt", readable: true },
+    });
+
+    answer = () => {
+      if (how === "thrown") throw new Error("relay went away");
+      return ipcFailure("unavailable", "the device did not answer");
+    };
+    desktop.dispatchEvent(new Event("focus"));
+    all();
+    await Bun.sleep(0);
+    await Bun.sleep(0);
+    expect(all()).toEqual(before);
+  });
+
+  test.each([
+    "connecting",
+    "waiting",
+  ])("what a chat shows stays while this computer is %s to the room again", async (status) => {
+    const image = attachment();
+    const card = "/w/src/a.ts";
+    const loader = () => peerImageLoader(target, peerChatAccess("d1"));
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    answer = (method) =>
+      method === "peerChatImage"
+        ? { mediaType: "image/jpeg", data: "AAA", version: "v1" }
+        : { entries: [{ name: "a.ts", kind: "file" }] };
+    const renderImage = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    const renderCards = mountMedia(ChatFilesContext, () =>
+      useFoundFiles("peer-workspace", "/w", [card]),
+    );
+    renderImage(loader());
+    renderCards(files());
+    await Bun.sleep(0);
+    const original = renderImage(loader()).image;
+    expect(original?.data).toBe("AAA");
+    expect(renderCards(files()).has(card)).toBe(true);
+
+    events.get("roomChanged")?.({ status, peers: [] } as RoomState);
+    expect(renderImage(loader())).toEqual({ image: original, failed: false });
+    expect(renderCards(files()).has(card)).toBe(true);
+    await Bun.sleep(0);
+    const asked = calls.length;
+
+    answer = () => ({ mediaType: "image/jpeg", data: "", version: "v1", notModified: true });
+    events.get("roomChanged")?.(online());
+    expect(renderImage(loader()).image).toBe(original);
+    await Bun.sleep(0);
+    expect(renderImage(loader()).image).toBe(original);
+    expect(calls.length).toBeGreaterThan(asked);
+    expect(calls.findLast((c) => c.method === "peerChatImage")?.args.ifVersion).toBe("v1");
   });
 
   test("an aborted attachment recheck leaves the displayed bytes in place", async () => {
@@ -313,6 +436,28 @@ describe("another computer's chat, read from there", () => {
     expect(render(latest).image).toBe(original);
     await Bun.sleep(0);
     expect(render(latest).image).toBe(original);
+  });
+
+  test.each([
+    "same access",
+    "window focus",
+  ])("a remounted attachment shows the bytes already read, with %s", async (change) => {
+    const image = attachment();
+    const current = () => peerImageLoader(target, peerChatAccess("d1"));
+    answer = () => ({ mediaType: "image/jpeg", data: "AAA", version: "v1" });
+    const first = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    first(current());
+    await Bun.sleep(0);
+    const original = first(current()).image;
+    expect(original?.data).toBe("AAA");
+
+    if (change === "window focus") desktop.dispatchEvent(new Event("focus"));
+    answer = () => ({ mediaType: "image/jpeg", data: "", version: "v1", notModified: true });
+    const again = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    expect(again(current())).toEqual({ image: original, failed: false });
+    await Bun.sleep(0);
+    expect(again(current()).image).toBe(original);
+    expect(calls.at(-1)?.args.ifVersion).toBe("v1");
   });
 
   test.each([
@@ -361,10 +506,23 @@ describe("another computer's chat, read from there", () => {
     expect(renderLinks(front).has(picturePath)).toBe(true);
     await Bun.sleep(0);
     expect(calls).toHaveLength(trigger === "panel switch" ? 3 : 4);
-    reply.reject(new Error("file removed"));
+    reply.resolve(ipcFailure("not-found", "file removed"));
     await Bun.sleep(0);
     expect(renderPicture(front)).toMatchObject({ image: null, failed: true });
     expect(renderLinks(front).has(picturePath)).toBe(trigger === "panel switch");
+  });
+
+  test("a remounted file card shows at once when its folder was just listed", async () => {
+    const card = "/w/src/a.ts";
+    answer = () => ({ entries: [{ name: "a.ts", kind: "file" }] });
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    const first = mountMedia(ChatFilesContext, () => useFoundFiles("peer-workspace", "/w", [card]));
+    first(files());
+    await Bun.sleep(0);
+    expect(first(files()).has(card)).toBe(true);
+
+    const again = mountMedia(ChatFilesContext, () => useFoundFiles("peer-workspace", "/w", [card]));
+    expect(again(files()).has(card)).toBe(true);
   });
 
   test("a file the conversation names is there when its folder lists it", async () => {
@@ -455,7 +613,7 @@ describe("another computer's chat, read from there", () => {
 
     answer = () => pictureResult("BBB");
     await anotherView.picture(picturePath);
-    answer = () => Promise.reject(new Error("access denied"));
+    answer = () => ipcFailure("permission-denied", "access denied");
     await expect(anotherView.picture(picturePath)).rejects.toThrow("access denied");
     expect(seen.map((image) => image?.data)).toEqual(["AAA", "BBB", undefined]);
     expect(calls.map(({ method }) => method)).toEqual(Array(3).fill("peerFilesRead"));
@@ -514,7 +672,7 @@ describe("another computer's chat, read from there", () => {
     const seen: (ImageBlock | null)[] = [];
     const off = load.subscribe(image.remote!, (next) => seen.push(next));
     await load(image);
-    answer = () => Promise.reject(new Error("tab removed"));
+    answer = () => ipcFailure("not-found", "tab removed");
     await expect(load(image)).rejects.toThrow("tab removed");
     expect(seen.map((value) => value?.data)).toEqual(["AAA", undefined]);
     answer = () => ({ mediaType: "image/jpeg", data: "CCC", version: "v2" });
@@ -866,6 +1024,61 @@ describe("a host that serves file grants", () => {
       { path: "/outside/qa-2.txt", readable: false },
     ]);
     expect(calls).toEqual([]);
+  });
+
+  test("a remounted outside link shows what the host already resolved", async () => {
+    events.get("roomChanged")?.(grantsRoom());
+    answer = () => ({ found: [{ path: "/outside/qa.txt", readable: true }] });
+    const link = { href: "/outside/qa.txt", source: answerSource };
+    const links = [link];
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    const first = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    first(files());
+    await Bun.sleep(0);
+    const resolvedFirst = first(files());
+    expect(resolvedFirst?.get(linkKey(link))).toEqual({ path: "/outside/qa.txt", readable: true });
+
+    const again = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    expect(again(files())?.get(linkKey(link))).toEqual({
+      path: "/outside/qa.txt",
+      readable: true,
+    });
+  });
+
+  test.each([
+    "the host goes offline",
+    "this computer reconnects",
+    "the panel is hidden",
+  ])("resolved outside links stay while %s", async (change) => {
+    events.get("roomChanged")?.(grantsRoom());
+    answer = () => ({ found: [{ path: "/outside/qa.txt", readable: true }] });
+    const link = { href: "/outside/qa.txt", source: answerSource };
+    const links = [link];
+    const render = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    const files = (visible = true) => peerChatFiles(target, peerChatAccess("d1"), visible);
+    render(files());
+    await Bun.sleep(0);
+    const resolvedLink = render(files())?.get(linkKey(link));
+    expect(resolvedLink).toEqual({ path: "/outside/qa.txt", readable: true });
+
+    if (change === "the host goes offline") {
+      const room = grantsRoom();
+      events.get("roomChanged")?.({
+        ...room,
+        peers: room.peers.map((peer) =>
+          peer.id === target.deviceId ? { ...peer, online: false } : peer,
+        ),
+      });
+    }
+    if (change === "this computer reconnects") {
+      events.get("roomChanged")?.({ status: "connecting", peers: [] } as RoomState);
+    }
+    const now = files(change !== "the panel is hidden");
+    expect(now.resolve).toBeDefined();
+    expect(render(now)?.get(linkKey(link))).toEqual(resolvedLink);
+    await Bun.sleep(0);
+    expect(render(now)?.get(linkKey(link))).toEqual(resolvedLink);
+    await expect(now.open?.(link)).rejects.toThrow("unavailable");
   });
 
   test("resolving reads nothing and asks for no grant", async () => {

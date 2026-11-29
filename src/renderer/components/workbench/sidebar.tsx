@@ -39,6 +39,7 @@ import { PinToggle } from "./pin-toggle";
 import { SidebarResizeHandle } from "./sidebar-resize-handle";
 import { WorkspaceMenuContent } from "./workspace-menu";
 import { WorkspaceNameInput } from "./workspace-name-input";
+import { secondaryWorkspaceText } from "./workspace-path-text";
 import { useWorkspaceRename, useWorkspaceUpdate } from "./workspace-rename";
 
 const NO_TASKS: readonly string[] = [];
@@ -540,12 +541,6 @@ export function connectionStatusClassName(status: WorkspaceConnectionStatus): st
     case "unstable":
       return "bg-[var(--state-warning-fg)]";
   }
-}
-
-function secondaryWorkspaceText(workspace: WorkspaceMeta): string {
-  const path =
-    workspace.location.kind !== "local" ? workspace.location.remotePath : workspace.rootPath;
-  return path.split("/").filter(Boolean).slice(-2).join("/");
 }
 
 function groupTaskIds(workspaces: readonly WorkspaceMeta[]): Map<string, string[]> {

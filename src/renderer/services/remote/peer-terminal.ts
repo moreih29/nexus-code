@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { createLogger } from "../../../shared/log/renderer";
 import type { RoomState } from "../../../shared/remote/room";
@@ -79,6 +79,17 @@ function screenOf(text: string, caret: TerminalCaret | undefined): PeerScreen {
   return caret ? { text, caret } : { text };
 }
 
+export const TERMINAL_QUIET_MS = 5000;
+export const TERMINAL_RECHECK_MS = 60_000;
+
+export function screenMissedUpdate(current: PeerScreen, fresh: PeerScreen): boolean {
+  return (
+    current.text !== fresh.text ||
+    current.caret?.line !== fresh.caret?.line ||
+    current.caret?.column !== fresh.caret?.column
+  );
+}
+
 interface TerminalWatch {
   id: string;
   rev: number;
@@ -91,6 +102,11 @@ export function usePeerTerminal(
 ): PeerRead<PeerScreen> {
   const { deviceId, workspaceId, tabId } = ref;
   const [read, setRead] = useState<PeerRead<PeerScreen>>({ status: "loading" });
+  const latest = useRef(read);
+  latest.current = read;
+  const heardAt = useRef(0);
+  const checkedAt = useRef(0);
+  const changedSinceCheck = useRef(false);
 
   const { online } = usePeerWatch<TerminalWatch, "peerTerminalUpdate">({
     deviceId,
@@ -100,6 +116,7 @@ export function usePeerTerminal(
     start(session) {
       const target = { deviceId, workspaceId, tabId };
       let poll: ReturnType<typeof setTimeout> | undefined;
+      let probing = false;
       const failed = (result: { kind: string; message?: string }) => {
         if (result.kind === "not-found") {
           setRead({ status: "gone" });
@@ -127,6 +144,9 @@ export function usePeerTerminal(
         (watchId) => ipcCallResult("remote", "peerTerminalUnwatch", { deviceId, watchId }),
         (result) => {
           if (result.ok) {
+            heardAt.current = Date.now();
+            checkedAt.current = heardAt.current;
+            changedSinceCheck.current = false;
             session.opened({ id: result.value.watchId, rev: 0 });
             setRead({ status: "ready", value: screenOf(result.value.text, result.value.caret) });
             return;
@@ -138,6 +158,8 @@ export function usePeerTerminal(
       );
       return {
         update(update) {
+          heardAt.current = Date.now();
+          changedSinceCheck.current = true;
           setRead((now) =>
             now.status === "ready"
               ? {
@@ -147,12 +169,44 @@ export function usePeerTerminal(
               : now,
           );
         },
-        probe() {
-          void ipcCallResult("remote", "peerTerminal", { ...target, lines: 1 }).then((result) => {
-            if (session.live() && !result.ok && result.kind === "not-found") {
-              setRead({ status: "gone" });
-            }
-          });
+        probe(w) {
+          const before = latest.current;
+          if (probing) return;
+          const now = Date.now();
+          const quiet =
+            before.status === "ready" &&
+            now - heardAt.current > TERMINAL_QUIET_MS &&
+            (changedSinceCheck.current || now - checkedAt.current >= TERMINAL_RECHECK_MS);
+          if (quiet) {
+            checkedAt.current = now;
+            changedSinceCheck.current = false;
+          }
+          const revision = w.rev;
+          probing = true;
+          void ipcCallResult(
+            "remote",
+            "peerTerminal",
+            quiet ? { ...target, lines, ansi: true } : { ...target, lines: 1 },
+          )
+            .then((result) => {
+              if (!session.live()) return;
+              if (!result.ok) {
+                if (result.kind === "not-found") setRead({ status: "gone" });
+                return;
+              }
+              if (
+                quiet &&
+                session.current() === w &&
+                w.rev === revision &&
+                latest.current === before &&
+                screenMissedUpdate(before.value, screenOf(result.value.text, result.value.caret))
+              ) {
+                session.again();
+              }
+            })
+            .finally(() => {
+              probing = false;
+            });
         },
         stop() {
           clearTimeout(poll);

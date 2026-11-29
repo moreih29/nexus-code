@@ -28,6 +28,7 @@ export function useImageBytes(image: ImageBlock | undefined): {
       void load(image).then(show, () => show(null));
       return off;
     },
+    () => (load && remote ? load.known(remote) : undefined),
   );
   return remote ? shown : { image: image ?? null, failed: false };
 }

@@ -266,3 +266,114 @@ test("a peer terminal unwatches exactly once on unmount, even when the watch ans
     calls.mockRestore();
   }
 });
+
+test.each([
+  {
+    name: "a screen the watch missed opens the watch again",
+    host: "$ make\ndone\n$ ",
+    again: true,
+  },
+  { name: "a screen that matches keeps the watch", host: "$ make\n", again: false },
+])("$name", async ({ host, again }) => {
+  let now = 1_000_000;
+  const clock = spyOn(Date, "now").mockImplementation(() => now);
+  let watches = 0;
+  const calls = spyOn(ipc, "ipcCallResult").mockImplementation((async (
+    _channel: string,
+    method: string,
+  ) => {
+    if (method === "peerTerminalWatch") {
+      watches++;
+      return ipcOk({ watchId: `watch-${watches}`, text: watches === 1 ? "$ make\n" : host });
+    }
+    if (method === "peerTerminal") return ipcOk({ text: host });
+    return ipcOk(undefined);
+  }) as unknown as typeof ipc.ipcCallResult);
+  try {
+    let read: ReturnType<typeof usePeerTerminal> | undefined;
+    const view = mount(() => {
+      read = usePeerTerminal({ deviceId, workspaceId: "repo", tabId: "t" }, 10, true);
+    });
+    view.render();
+    await settled();
+    view.render();
+    expect(read).toEqual({ status: "ready", value: { text: "$ make\n" } });
+
+    const probe = intervals.find((interval) => interval.delay === ALIVE_MS);
+    probe?.run();
+    await settled();
+    expect(calls.mock.calls.filter(([, method]) => method === "peerTerminal").at(-1)?.[2]).toEqual({
+      deviceId,
+      workspaceId: "repo",
+      tabId: "t",
+      lines: 1,
+    });
+
+    now += 61_000;
+    probe?.run();
+    await settled();
+    expect(calls.mock.calls.filter(([, method]) => method === "peerTerminal").at(-1)?.[2]).toEqual({
+      deviceId,
+      workspaceId: "repo",
+      tabId: "t",
+      lines: 10,
+      ansi: true,
+    });
+    view.render();
+    await settled();
+    view.render();
+    expect(watches).toBe(again ? 2 : 1);
+    expect(read).toEqual({ status: "ready", value: { text: again ? host : "$ make\n" } });
+    view.unmount();
+    await settled();
+  } finally {
+    clock.mockRestore();
+    calls.mockRestore();
+  }
+});
+
+test("a terminal that goes quiet after an update is checked once, then each minute", async () => {
+  let now = 1_000_000;
+  const clock = spyOn(Date, "now").mockImplementation(() => now);
+  const calls = spyOn(ipc, "ipcCallResult").mockImplementation((async (
+    _channel: string,
+    method: string,
+  ) => {
+    if (method === "peerTerminalWatch") return ipcOk({ watchId: "watch-1", text: "$ " });
+    if (method === "peerTerminal") return ipcOk({ text: "$ ls\n" });
+    return ipcOk(undefined);
+  }) as unknown as typeof ipc.ipcCallResult);
+  const fullReads = () =>
+    calls.mock.calls.filter(
+      ([, method, args]) => method === "peerTerminal" && (args as { ansi?: boolean }).ansi,
+    ).length;
+  try {
+    const view = mount(() => {
+      usePeerTerminal({ deviceId, workspaceId: "repo", tabId: "t" }, 10, true);
+    });
+    view.render();
+    await settled();
+    view.render();
+    const probe = intervals.find((interval) => interval.delay === ALIVE_MS);
+    updates?.({ deviceId, update: { watchId: "watch-1", rev: 1, start: 2, text: "ls\n" } });
+    view.render();
+
+    now += 6_000;
+    probe?.run();
+    await settled();
+    expect(fullReads()).toBe(1);
+    now += 15_000;
+    probe?.run();
+    await settled();
+    expect(fullReads()).toBe(1);
+    now += 60_000;
+    probe?.run();
+    await settled();
+    expect(fullReads()).toBe(2);
+    view.unmount();
+    await settled();
+  } finally {
+    clock.mockRestore();
+    calls.mockRestore();
+  }
+});

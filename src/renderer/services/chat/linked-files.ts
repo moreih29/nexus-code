@@ -7,6 +7,7 @@ import {
   type LinkedFile,
   type LinkFound,
   LinkGrantError,
+  passing,
   useChatFiles,
 } from "./chat-files";
 import { relativeLinkPath, resolveFilePath } from "./links";
@@ -31,6 +32,19 @@ export function grantsOf(
   return files?.resolve !== undefined && files.open !== undefined;
 }
 
+function knownLinks(
+  files: ChatFiles | null,
+  links: readonly LinkedFile[] | null,
+): ReadonlyMap<string, LinkState> {
+  if (!files?.knownLink || !links) return NONE;
+  const known = new Map<string, LinkState>();
+  for (const link of links) {
+    const found = files.knownLink(link);
+    if (found !== undefined) known.set(linkKey(link), found);
+  }
+  return known.size > 0 ? known : NONE;
+}
+
 export function useLinksFound(
   links: readonly LinkedFile[] | null,
 ): ReadonlyMap<string, LinkState> | null {
@@ -41,7 +55,7 @@ export function useLinksFound(
   const [found, setFound] = useState<{
     scope: string | null;
     links: ReadonlyMap<string, LinkState>;
-  }>(() => ({ scope, links: NONE }));
+  }>(() => ({ scope, links: knownLinks(grants, links) }));
   if (found.scope !== scope) setFound({ scope, links: NONE });
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `links`
   useEffect(() => {
@@ -51,13 +65,24 @@ export function useLinksFound(
     void Promise.all(
       links.map((link) =>
         grants.resolve([link]).then(
-          ([one]): [string, LinkState] => [linkKey(link), one ?? null],
-          (): [string, LinkState] => [linkKey(link), "failed"],
+          ([one]): [string, LinkState | undefined] => [linkKey(link), one ?? null],
+          (error: unknown): [string, LinkState | undefined] => [
+            linkKey(link),
+            passing(error) ? undefined : "failed",
+          ],
         ),
       ),
     ).then((entries) => {
       if (!live || signal.aborted) return;
-      setFound({ scope, links: new Map(entries) });
+      setFound((was) => {
+        const before = was.scope === scope ? was.links : NONE;
+        const next = new Map<string, LinkState>();
+        for (const [at, state] of entries) {
+          const kept = state === undefined ? before.get(at) : state;
+          next.set(at, kept ?? "failed");
+        }
+        return { scope, links: next };
+      });
     });
     return () => {
       live = false;
