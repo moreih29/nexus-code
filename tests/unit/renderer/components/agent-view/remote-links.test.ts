@@ -316,6 +316,28 @@ describe("another computer's chat, read from there", () => {
   });
 
   test.each([
+    "same access",
+    "window focus",
+  ])("a remounted attachment shows the bytes already read, with %s", async (change) => {
+    const image = attachment();
+    const current = () => peerImageLoader(target, peerChatAccess("d1"));
+    answer = () => ({ mediaType: "image/jpeg", data: "AAA", version: "v1" });
+    const first = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    first(current());
+    await Bun.sleep(0);
+    const original = first(current()).image;
+    expect(original?.data).toBe("AAA");
+
+    if (change === "window focus") desktop.dispatchEvent(new Event("focus"));
+    answer = () => ({ mediaType: "image/jpeg", data: "", version: "v1", notModified: true });
+    const again = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    expect(again(current())).toEqual({ image: original, failed: false });
+    await Bun.sleep(0);
+    expect(again(current()).image).toBe(original);
+    expect(calls.at(-1)?.args.ifVersion).toBe("v1");
+  });
+
+  test.each([
     "window focus",
     "panel switch",
     "peer reconnect",

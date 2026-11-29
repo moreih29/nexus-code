@@ -350,6 +350,7 @@ export function peerImageLoader(
     },
     {
       access: mediaAccess(access, site, current),
+      known: (ref: RemoteImageRef) => attachments.peek(current, key(ref))?.image,
       subscribe: (ref: RemoteImageRef, listener: (image: ImageBlock | null) => void) =>
         attachments.subscribe(current, key(ref), (next) => listener(next?.image ?? null)),
     },
