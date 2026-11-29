@@ -10,6 +10,7 @@ import {
   type LinkedFile,
   type LinkFound,
   LinkGrantError,
+  passing,
 } from "../chat/chat-files";
 import {
   type ChatMediaAccess,
@@ -272,7 +273,7 @@ function linkBatches(
       ).then(
         (result) => {
           if (!result.ok) {
-            const failure = new Error(result.message);
+            const failure = new LinkGrantError(result.message, failureKind(result));
             for (const one of part) one.reject(failure);
             return;
           }
@@ -334,8 +335,15 @@ export function peerImageLoader(
                   : {}),
             },
             { signal },
-          );
-          if (!result.ok) throw new Error(result.message);
+          ).catch((error: unknown) => {
+            if (known) return null;
+            throw error;
+          });
+          if (result === null) return known as Attachment;
+          if (!result.ok) {
+            if (known && result.kind === "unavailable") return known;
+            throw new Error(result.message);
+          }
           const { mediaType, data, version, notModified } = result.value;
           if (notModified) {
             if (!known || version !== known.version || data !== "") {
@@ -393,7 +401,7 @@ export function peerChatFiles(
       );
       if (result.ok) return result.value.kind === "bytes";
       if (result.kind === "not-found") return false;
-      throw new Error(result.message);
+      throw new LinkGrantError(result.message, failureKind(result));
     });
   const picture = (path: string, recheckPending = false) =>
     pictures.read(
@@ -405,8 +413,16 @@ export function peerChatFiles(
           "peerFilesRead",
           { ...where, path },
           { signal },
-        );
-        if (!result.ok) throw new LinkGrantError(result.message, failureKind(result));
+        ).catch((error: unknown) => {
+          if (known) return null;
+          throw error;
+        });
+        if (result === null) return known as ImageBlock;
+        if (!result.ok) {
+          const failure = new LinkGrantError(result.message, failureKind(result));
+          if (known && passing(failure)) return known;
+          throw failure;
+        }
         if (result.value.kind !== "image") throw new Error("not an image");
         const { data, mediaType } = result.value;
         return known?.data === data && known.mediaType === mediaType ? known : { data, mediaType };
@@ -417,7 +433,7 @@ export function peerChatFiles(
     access: mediaAccess(access, [deviceId, workspaceId], current),
     epoch: current?.id ?? null,
     connection: current?.cacheId ?? null,
-    async there(paths) {
+    async there(paths, shown) {
       if (!current || current.signal.aborted) return new Set<string>();
       const byDir = new Map<string, { path: string; name: string }[]>();
       for (const path of paths) {
@@ -444,7 +460,10 @@ export function peerChatFiles(
       for (let i = 0; i < unlisted.length && !current.signal.aborted; i += MAX_ACTIVE) {
         await Promise.all(
           unlisted.slice(i, i + MAX_ACTIVE).map(async (path) => {
-            if (await fileThere(path).catch(() => false)) found.add(path);
+            const there = await fileThere(path).catch(
+              (error: unknown) => shown?.has(path) === true && passing(error),
+            );
+            if (there) found.add(path);
           }),
         );
       }

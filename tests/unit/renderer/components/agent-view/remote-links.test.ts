@@ -50,6 +50,13 @@ const pictureResult = (data: string) => ({
   data,
 });
 
+const ipcFailure = (kind: string, message = kind) => ({
+  [IPC_RESULT_BRAND]: true,
+  ok: false,
+  kind,
+  message,
+});
+
 const attachment = (itemKey = "u-1"): ImageBlock => ({
   mediaType: "image/jpeg",
   data: "",
@@ -129,6 +136,7 @@ interface MediaDispatcher {
   useDebugValue(): void;
   useEffect(effect: React.EffectCallback, deps: React.DependencyList): void;
   useMemo(create: () => unknown): unknown;
+  useRef(initial: unknown): { current: unknown };
   useState(initial: unknown): [unknown, (next: unknown) => void];
   useSyncExternalStore(_subscribe: unknown, getSnapshot: () => unknown): unknown;
 }
@@ -144,6 +152,7 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
   let value: C;
   let state: unknown;
   let initialized = false;
+  let ref: { current: unknown } | undefined;
   let deps: React.DependencyList | undefined;
   let cleanup: ReturnType<React.EffectCallback>;
   let commit: (() => void) | undefined;
@@ -164,6 +173,10 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
       };
     },
     useMemo: (create) => create(),
+    useRef(initial) {
+      ref ??= { current: initial };
+      return ref;
+    },
     useState(initial) {
       if (!initialized) {
         state = typeof initial === "function" ? initial() : initial;
@@ -279,7 +292,7 @@ describe("another computer's chat, read from there", () => {
     expect(calls).toHaveLength(2);
     expect(calls.at(-1)?.args.ifVersion).toBe(keep ? "v1" : undefined);
 
-    if (outcome === "failure") reply.reject(new Error("attachment removed"));
+    if (outcome === "failure") reply.resolve(ipcFailure("not-found", "attachment removed"));
     else if (outcome === "notModified") {
       reply.resolve({ mediaType: "image/jpeg", data: "", version: "v1", notModified: true });
     } else reply.resolve({ mediaType: "image/jpeg", data: "BBB", version: "v2" });
@@ -289,6 +302,75 @@ describe("another computer's chat, read from there", () => {
     if (outcome === "notModified") expect(shown.image).toBe(original);
     else if (outcome === "failure") expect(shown.image).toBeNull();
     else expect(shown.image?.data).toBe("BBB");
+  });
+
+  test.each([
+    "unavailable",
+    "thrown",
+  ])("a recheck that fails in passing keeps what is shown (%s)", async (how) => {
+    events.get("roomChanged")?.({
+      ...online(),
+      peers: online().peers.map((peer) => ({
+        ...peer,
+        serves: ["chat.read", "files", "files.grants"],
+      })),
+    });
+    const image = attachment();
+    const card = "/w/src/a.ts";
+    const link = { href: "/outside/qa.txt", source: { kind: "answer", itemKey: "a-1" } as const };
+    const links = [link];
+    const loader = () => peerImageLoader(target, peerChatAccess("d1"));
+    const files = () => peerChatFiles(target, peerChatAccess("d1"));
+    answer = (method, args) => {
+      const probing = args.probe === true;
+      return method === "peerChatImage"
+        ? { mediaType: "image/jpeg", data: "AAA", version: "v1" }
+        : method === "peerFilesList"
+          ? {
+              entries: [
+                { name: "a.png", kind: "file" },
+                { name: "a.ts", kind: "file" },
+              ],
+            }
+          : method === "peerFilesResolve"
+            ? { found: [{ path: "/outside/qa.txt", readable: true }] }
+            : method === "peerFilesRead" && probing
+              ? { kind: "bytes", path: card, data: "", offset: 0, size: 1 }
+              : pictureResult("PPP");
+    };
+    const renderImage = mountMedia(ImageLoaderContext, () => useImageBytes(image));
+    const renderPicture = mountMedia(ChatFilesContext, () =>
+      useFilePicture(useChatFiles(), picturePath),
+    );
+    const renderCards = mountMedia(ChatFilesContext, () =>
+      useFoundFiles("peer-workspace", "/w", [card]),
+    );
+    const renderLinks = mountMedia(ChatFilesContext, () => useLinksFound(links));
+    const all = () => ({
+      image: renderImage(loader()).image?.data,
+      picture: renderPicture(files()).image?.data,
+      card: renderCards(files()).has(card),
+      link: renderLinks(files())?.get(linkKey(link)),
+    });
+    all();
+    await Bun.sleep(0);
+    const before = all();
+    expect(before).toEqual({
+      image: "AAA",
+      picture: "PPP",
+      card: true,
+      link: { path: "/outside/qa.txt", readable: true },
+    });
+
+    answer = () => {
+      if (how === "thrown") throw new Error("relay went away");
+      return ipcFailure("unavailable", "the device did not answer");
+    };
+    desktop.dispatchEvent(new Event("focus"));
+    all();
+    await Bun.sleep(0);
+    await Bun.sleep(0);
+    expect(all()).toEqual(before);
   });
 
   test("an aborted attachment recheck leaves the displayed bytes in place", async () => {
@@ -386,7 +468,7 @@ describe("another computer's chat, read from there", () => {
     expect(renderLinks(front).has(picturePath)).toBe(true);
     await Bun.sleep(0);
     expect(calls).toHaveLength(trigger === "panel switch" ? 3 : 4);
-    reply.reject(new Error("file removed"));
+    reply.resolve(ipcFailure("not-found", "file removed"));
     await Bun.sleep(0);
     expect(renderPicture(front)).toMatchObject({ image: null, failed: true });
     expect(renderLinks(front).has(picturePath)).toBe(trigger === "panel switch");
@@ -493,7 +575,7 @@ describe("another computer's chat, read from there", () => {
 
     answer = () => pictureResult("BBB");
     await anotherView.picture(picturePath);
-    answer = () => Promise.reject(new Error("access denied"));
+    answer = () => ipcFailure("permission-denied", "access denied");
     await expect(anotherView.picture(picturePath)).rejects.toThrow("access denied");
     expect(seen.map((image) => image?.data)).toEqual(["AAA", "BBB", undefined]);
     expect(calls.map(({ method }) => method)).toEqual(Array(3).fill("peerFilesRead"));
@@ -552,7 +634,7 @@ describe("another computer's chat, read from there", () => {
     const seen: (ImageBlock | null)[] = [];
     const off = load.subscribe(image.remote!, (next) => seen.push(next));
     await load(image);
-    answer = () => Promise.reject(new Error("tab removed"));
+    answer = () => ipcFailure("not-found", "tab removed");
     await expect(load(image)).rejects.toThrow("tab removed");
     expect(seen.map((value) => value?.data)).toEqual(["AAA", undefined]);
     answer = () => ({ mediaType: "image/jpeg", data: "CCC", version: "v2" });
