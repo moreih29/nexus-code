@@ -7,6 +7,7 @@ import {
   type LinkedFile,
   type LinkFound,
   LinkGrantError,
+  passing,
   useChatFiles,
 } from "./chat-files";
 import { relativeLinkPath, resolveFilePath } from "./links";
@@ -64,13 +65,24 @@ export function useLinksFound(
     void Promise.all(
       links.map((link) =>
         grants.resolve([link]).then(
-          ([one]): [string, LinkState] => [linkKey(link), one ?? null],
-          (): [string, LinkState] => [linkKey(link), "failed"],
+          ([one]): [string, LinkState | undefined] => [linkKey(link), one ?? null],
+          (error: unknown): [string, LinkState | undefined] => [
+            linkKey(link),
+            passing(error) ? undefined : "failed",
+          ],
         ),
       ),
     ).then((entries) => {
       if (!live || signal.aborted) return;
-      setFound({ scope, links: new Map(entries) });
+      setFound((was) => {
+        const before = was.scope === scope ? was.links : NONE;
+        const next = new Map<string, LinkState>();
+        for (const [at, state] of entries) {
+          const kept = state === undefined ? before.get(at) : state;
+          next.set(at, kept ?? "failed");
+        }
+        return { scope, links: next };
+      });
     });
     return () => {
       live = false;
