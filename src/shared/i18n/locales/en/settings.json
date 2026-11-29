@@ -7,7 +7,7 @@
     "terminal": "Terminal",
     "notifications": "Notifications",
     "notes": "Notes",
-    "browserPermissions": "Browser",
+    "browserPermissions": "Browser Permissions",
     "keybindings": "Keyboard Shortcuts",
     "about": "About",
     "agent": "Agents",
@@ -15,8 +15,8 @@
     "codex": "Codex",
     "profileRules": "Profiles by workspace",
     "instructions": "Instructions",
-    "remote": "Account & Devices",
-    "crossWorkspace": "Permissions"
+    "remote": "Remote",
+    "crossWorkspace": "Workspace permissions"
   },
   "dialog": {
     "close": "Close settings",
@@ -271,25 +271,27 @@
   },
   "agentCli": {
     "enabled": {
-      "label": "nexus commands",
-      "description": "See and drive other tabs and chats"
+      "label": "Allow nexus commands",
+      "description": "Agents can see and drive other tabs and sessions"
     },
     "crossWorkspace": {
-      "label": "Changes to other workspaces",
+      "label": "Cross-workspace approval",
       "ask": "Ask each time",
       "allow": "Allow",
-      "deny": "Block",
-      "description": "Commands that change a workspace or its worktrees · Read-only commands excluded",
+      "deny": "Don't allow",
+      "description": "Agent commands that change another workspace or its worktrees · Read-only commands excluded",
+      "remoteDescription": "Access to this computer from other devices",
+      "openRemote": "Remote access settings",
+      "manage": "Manage workspace permissions",
       "preallowed": "Pre-approved workspaces",
-      "preallowedDescription": "Changes without asking · Includes worktrees",
-      "sessions": "Per-chat approvals",
-      "sessionsDescription": "Applies to that chat only",
+      "preallowedDescription": "Changes without asking under the Ask policy · Includes all worktrees",
+      "sessions": "Chat session approvals",
+      "sessionsDescription": "Destination workspace and worktrees · Only for the chat session shown",
       "choose": "Choose workspace",
       "add": "Pre-approve",
       "revoke": "Revoke",
       "empty": "No approvals",
-      "saveFailed": "Couldn't save permissions.",
-      "localAgents": "Agents on this computer"
+      "saveFailed": "Couldn't save workspace permissions."
     },
     "agentContext": {
       "label": "Tell Claude Code about nexus",
@@ -537,7 +539,7 @@
       "profile_rule_applies_other": "Applies now to {{count}} workspaces",
       "profile_rule_others_one": "Includes {{count}} other workspace",
       "profile_rule_others_other": "Includes {{count}} other workspaces",
-      "workspaceSetting": "Settings › {{page}} · {{setting}}",
+      "workspaceSetting": "Settings › Agents › {{page}} · {{setting}}",
       "workspaceScope": "Session approval covers {{workspace}} and its worktrees",
       "changeInSettings": "Change in Settings",
       "chatSession": "Allow for session",
@@ -1397,25 +1399,21 @@
       "aliasLabel": "Alias",
       "aliasConfirm": "Save"
     },
-    "controlTitle": "Control of this computer from other devices",
+    "controlTitle": "Control from other devices",
     "control": {
-      "label": "Chat control",
-      "description": "Send messages · Answer requests · Stop turns",
-      "allow": "Allow",
-      "deny": "Block"
+      "label": "Allow chat control",
+      "description": "Send messages, answer requests and stop turns"
     },
     "terminal": {
-      "label": "Terminal control",
-      "description": "Type · Open · Close · Can run any command",
-      "allow": "Allow",
-      "deny": "Block"
+      "label": "Allow terminal control",
+      "description": "Type into, open and close terminals: anything can run"
     },
     "agents": {
-      "label": "Requests from agents",
+      "label": "Agents on your other computers",
       "ask": "Ask each time",
       "allow": "Allow",
-      "deny": "Block",
-      "description": "Only the control allowed above"
+      "deny": "Don't allow",
+      "description": "Only what's on above, plus reading"
     },
     "phonePush": {
       "label": "Phone notifications",
@@ -1548,7 +1546,6 @@
         "offline": "This device is not connected to remote. Try again in a while.",
         "unavailable": "The server cannot be reached. Try again in a while."
       }
-    },
-    "controlSignedOut": "Available after signing in to your NexusCode account"
+    }
   }
 }
