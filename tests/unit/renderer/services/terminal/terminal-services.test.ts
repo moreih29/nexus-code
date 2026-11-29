@@ -197,6 +197,9 @@ const { startTerminalExitListener } = await import(
 const { useLayoutStore } = await import("../../../../../src/renderer/state/stores/layout");
 const { useTabsStore } = await import("../../../../../src/renderer/state/stores/tabs");
 const { useTerminalStore } = await import("../../../../../src/renderer/state/stores/terminal");
+const { useTerminalProgressStore } = await import(
+  "../../../../../src/renderer/state/stores/terminal-progress"
+);
 
 const WS = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
 const OTHER_WS = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
@@ -1963,6 +1966,44 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
       await new Promise((r) => setTimeout(r, 0));
       expect(copied().slice(before)).toEqual([{ text: "저장 ✓" }, { text: "npm test" }]);
       controller.dispose();
+    });
+  });
+
+  describe("a program's OSC 9;4 progress", () => {
+    const progressOfTab = (tabId: string) => useTerminalProgressStore.getState().byTab[tabId];
+
+    it("shows on the tab until the program clears it", async () => {
+      const { harness, controller } = await setupHandler("tab-progress");
+      harness.osc(9, "4;1;37");
+      expect(progressOfTab("tab-progress")).toEqual({ state: "normal", percent: 37 });
+      harness.osc(9, "4;2");
+      expect(progressOfTab("tab-progress")).toEqual({ state: "error", percent: 37 });
+      harness.osc(9, "4;3;");
+      expect(progressOfTab("tab-progress")).toEqual({ state: "indeterminate", percent: null });
+      harness.osc(9, "4;0;");
+      expect(progressOfTab("tab-progress")).toBeUndefined();
+      controller.dispose();
+    });
+
+    it("leaves other OSC 9 payloads to notifications", async () => {
+      const { harness, controller } = await setupHandler("tab-progress-text");
+      harness.osc(9, "Build finished");
+      harness.osc(9, "4");
+      expect(progressOfTab("tab-progress-text")).toBeUndefined();
+      controller.dispose();
+    });
+
+    it("clears on Ctrl+C, a new prompt, and when the terminal goes away", async () => {
+      const { harness, controller } = await setupHandler("tab-progress-clear");
+      harness.osc(9, "4;1;10");
+      harness.termData("\x03");
+      expect(progressOfTab("tab-progress-clear")).toBeUndefined();
+      harness.osc(9, "4;1;20");
+      harness.osc(133, "A");
+      expect(progressOfTab("tab-progress-clear")).toBeUndefined();
+      harness.osc(9, "4;4;50");
+      controller.dispose();
+      expect(progressOfTab("tab-progress-clear")).toBeUndefined();
     });
   });
 
