@@ -165,6 +165,15 @@ export function nextThreadModel(prev: CodexModel): CodexModel {
   };
 }
 
+export function withAskedCompaction(model: CodexModel, askedAt: number | undefined): CodexModel {
+  if (askedAt === undefined || model.running) return model;
+  return {
+    ...model,
+    running: true,
+    turn: { startedAt: askedAt, outputTokens: 0, thinkingTokens: 0, status: "compacting" },
+  };
+}
+
 export function idKey(id: unknown): string | null {
   return typeof id === "string" || typeof id === "number" ? JSON.stringify(id) : null;
 }
@@ -279,6 +288,13 @@ function applyIn(draft: CodexDraft, message: Rec, seq: number, at: number | unde
         }
         return;
       }
+      case "thread/compact/start":
+        if (!m.running) {
+          m.running = true;
+          m.turn = { startedAt: at, outputTokens: 0, thinkingTokens: 0, status: "compacting" };
+          noteTurnActivity(m, at);
+        }
+        return;
       case "turn/interrupt":
         if (m.running && key && params.turnId === m.turnId) {
           m.interrupting = true;
@@ -359,7 +375,10 @@ function applyResponse(
       });
       return;
     }
-    if (sent.subtype === "turn/start") {
+    if (
+      sent.subtype === "turn/start" ||
+      (sent.subtype === "thread/compact/start" && m.turn?.status === "compacting" && !m.turnId)
+    ) {
       m.running = false;
       m.turn = null;
       clearInterrupt(m);
@@ -1062,6 +1081,10 @@ function applyNotification(
       return;
     }
     case "thread/compacted":
+      if (m.turn?.status === "compacting" && !m.turnId) {
+        m.running = false;
+        m.turn = null;
+      }
       pushCompacted(draft, `n${keySeq}`, at);
       return;
     case "thread/goal/updated":

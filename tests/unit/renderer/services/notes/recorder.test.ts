@@ -263,3 +263,37 @@ test.each([
     hardware.restore();
   }
 });
+
+test("a live line stays undecided until its voice print settles the speaker", async () => {
+  const hardware = mockHardware();
+  let onSamples: ((samples: Float32Array) => void) | undefined;
+  hardware.start.mockImplementation(async (_stream, _rate, _send, options) => {
+    onSamples = options?.onSamples;
+    return hardware.running;
+  });
+  const printed = Promise.withResolvers<number[] | null>();
+  let asked = 0;
+  notesApi.voicePrint = async (audio) => {
+    if (audio.length === 8000) return [1, 0];
+    asked++;
+    return printed.promise;
+  };
+  startVoice = () => ({ ...ready, sampleRate: 16_000 });
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent || !onSamples) throw new Error("missing voice listener");
+    onSamples(new Float32Array(16_000 * 3));
+    voiceEvent({
+      id: ready.id,
+      event: { t: "final", text: "one", speaker: "1", startMs: 0, endMs: 2000 },
+    });
+    expect(useRecorderStore.getState().undecided).toEqual([0]);
+    while (!asked) await Bun.sleep(1);
+    expect(useRecorderStore.getState().undecided).toEqual([0]);
+    printed.resolve([1, 0]);
+    while (useRecorderStore.getState().undecided.length) await Bun.sleep(1);
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines[0]?.speaker).toBe("1");
+  } finally {
+    hardware.restore();
+  }
+});

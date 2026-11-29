@@ -38,21 +38,22 @@ import { usePreviewDefaultsStore } from "../../state/stores/preview-defaults";
 import { useWorkspace } from "../../state/stores/workspaces";
 import { cn } from "../../utils/cn";
 import { fileErrorMessage } from "../../utils/file-error";
+import { DocxPreview } from "../editor/preview/docx-preview";
 import { ImagePreview } from "../editor/preview/image-preview";
+import { PptxPreview } from "../editor/preview/pptx-preview";
 import { usePreviewDraft } from "../editor/preview/preview-draft";
 import { PreviewFindScope } from "../editor/preview/preview-find";
+import { SpreadsheetPreview } from "../editor/preview/spreadsheet-preview";
 import { PeerPreviewVersion } from "../editor/preview/use-file-version";
 import { ViewModeToggle } from "../editor/preview/view-mode-toggle";
 import { EmptyState } from "../ui/empty-state";
 import { IconButton } from "../ui/icon-button";
-import { DocxEditorView } from "../workspace/content/docx-editor-view";
 import { useSharedModelAttach } from "../workspace/content/editor-mount/use-shared-model-attach";
 import { PreviewPane, useModelSource } from "../workspace/content/editor-view";
 import { FontEditorView } from "../workspace/content/font-editor-view";
 import { MediaEditorView } from "../workspace/content/media-editor-view";
 import { PdfEditorView } from "../workspace/content/pdf-editor-view";
-import { PptxEditorView } from "../workspace/content/pptx-editor-view";
-import { SpreadsheetEditorView } from "../workspace/content/spreadsheet-editor-view";
+import { DocumentEditorView } from "../workspace/content/preview-frame";
 import { LookDiff, PeerLookDiff } from "./look-diff";
 
 export interface FileLookOptions {
@@ -332,13 +333,32 @@ function LookBody({
     return <PdfEditorView breadcrumbs={toolbar} filePath={path} workspaceId={workspaceId} />;
   if (isSpreadsheetFile(path)) {
     return (
-      <SpreadsheetEditorView breadcrumbs={toolbar} filePath={path} workspaceId={workspaceId} />
+      <DocumentEditorView
+        preview={SpreadsheetPreview}
+        breadcrumbs={toolbar}
+        filePath={path}
+        workspaceId={workspaceId}
+      />
     );
   }
   if (isDocxFile(path))
-    return <DocxEditorView breadcrumbs={toolbar} filePath={path} workspaceId={workspaceId} />;
+    return (
+      <DocumentEditorView
+        preview={DocxPreview}
+        breadcrumbs={toolbar}
+        filePath={path}
+        workspaceId={workspaceId}
+      />
+    );
   if (isPresentationFile(path))
-    return <PptxEditorView breadcrumbs={toolbar} filePath={path} workspaceId={workspaceId} />;
+    return (
+      <DocumentEditorView
+        preview={PptxPreview}
+        breadcrumbs={toolbar}
+        filePath={path}
+        workspaceId={workspaceId}
+      />
+    );
   if (draft) {
     return <DraftLookText file={draft} workspaceId={workspaceId} path={path} preview={preview} />;
   }

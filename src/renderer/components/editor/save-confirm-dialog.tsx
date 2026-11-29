@@ -1,58 +1,26 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogHeader } from "@/components/ui/dialog-header";
-import { createListenerBus } from "../../../shared/util/listener-bus";
+import { createPromptQueue } from "@/components/ui/prompt-queue";
 
 export type SaveConfirmChoice = "save" | "dont-save" | "cancel";
 
-interface PendingPrompt {
-  filename: string;
-  resolve: (choice: SaveConfirmChoice) => void;
-}
-
-let queue: PendingPrompt[] = [];
-const bus = createListenerBus();
-
-function getActive(): PendingPrompt | null {
-  return queue[0] ?? null;
-}
-
-function pushPrompt(filename: string): Promise<SaveConfirmChoice> {
-  return new Promise((resolve) => {
-    queue.push({ filename, resolve });
-    bus.notify();
-  });
-}
-
-function resolveActive(choice: SaveConfirmChoice): void {
-  const active = queue[0];
-  if (!active) return;
-  queue = queue.slice(1);
-  active.resolve(choice);
-  bus.notify();
-}
+const prompts = createPromptQueue<{ filename: string }, SaveConfirmChoice>("cancel");
+const resolveActive = prompts.answer;
 
 export function showSaveConfirm(filename: string): Promise<SaveConfirmChoice> {
-  return pushPrompt(filename);
+  return prompts.ask({ filename });
 }
 
 export function SaveConfirmDialogRoot(): React.JSX.Element {
   const { t } = useTranslation();
-  const [active, setActive] = useState<PendingPrompt | null>(getActive());
-
-  useEffect(() => {
-    return bus.subscribe(() => setActive(getActive()));
-  }, []);
+  const active = prompts.useActive();
 
   const open = active !== null;
 
   const handleOpenChange = (next: boolean): void => {
-    if (next) return;
-    if (queue[0] === active && active !== null) {
-      resolveActive("cancel");
-    }
+    if (!next) prompts.dismiss(active);
   };
 
   return (

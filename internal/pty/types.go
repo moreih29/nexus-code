@@ -8,7 +8,8 @@ const (
 
 	HighWatermarkBytes = 100_000
 	LowWatermarkBytes  = 5_000
-	MaxChunkSize       = 4 * 1024
+	MaxChunkSize       = 64 * 1024
+	readQueueChunks    = 64
 	maxWriteChunkSize  = 1024
 	exitDrainGrace     = 150 * time.Millisecond
 

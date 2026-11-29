@@ -87,11 +87,15 @@ export function conversationLook(
   return { files, index, images, ...(Object.keys(paths).length > 0 ? { paths } : {}) };
 }
 
-export async function lookAtImage(
+export interface ImageLookPlan {
+  wanted: string[];
+  look(found: ReadonlySet<string>): ImageLook;
+}
+
+export function planImageLook(
   shown: readonly ShownImage[],
   target: ShownImage,
-  filesThere: (files: string[]) => Promise<ReadonlySet<string>>,
-): Promise<ImageLook | null> {
+): ImageLookPlan | null {
   let list = shown;
   let at = shownIndex(shown, target);
   if (at < 0) {
@@ -104,8 +108,18 @@ export async function lookAtImage(
   const wanted = list.flatMap(({ file, image, placed }, i) =>
     file && i !== at && !placed && !hasData(image) ? [file] : [],
   );
-  const found = wanted.length > 0 ? await filesThere(wanted) : new Set<string>();
-  return conversationLook(list, at, (file) => found.has(file));
+  return { wanted, look: (found) => conversationLook(list, at, (file) => found.has(file)) };
+}
+
+export async function lookAtImage(
+  shown: readonly ShownImage[],
+  target: ShownImage,
+  filesThere: (files: string[]) => Promise<ReadonlySet<string>>,
+): Promise<ImageLook | null> {
+  const plan = planImageLook(shown, target);
+  if (!plan) return null;
+  const found = plan.wanted.length > 0 ? await filesThere(plan.wanted) : new Set<string>();
+  return plan.look(found);
 }
 
 export function imageSrc(image: ImageBlock): string {

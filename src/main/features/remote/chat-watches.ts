@@ -6,6 +6,7 @@ import {
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
 import type { CliServices } from "../cli/context";
+import { DeviceWatches } from "./device-watches";
 import { fitsInFrame, RpcFailure } from "./room";
 import { DEFAULT_READ_ITEMS, fitOversizeCodexChildren, fitPage } from "./serving/chat-details";
 import { fitsAsResult, tabOf, unavailable } from "./serving/common";
@@ -23,15 +24,9 @@ export interface ChatWatchesDeps {
   notify(to: string, update: ChatUpdate): Promise<boolean>;
 }
 
-export class ChatWatches {
-  private readonly watches = new Map<string, Watch>();
-
-  constructor(private readonly deps: ChatWatchesDeps) {}
-
-  private servicesOrFail(): CliServices {
-    const services = this.deps.services();
-    if (!services) throw new RpcFailure(RpcErrorCode.Unavailable, "the app is still starting");
-    return services;
+export class ChatWatches extends DeviceWatches<Watch> {
+  constructor(private readonly deps: ChatWatchesDeps) {
+    super(deps.services, "chat.unwatch", MAX_WATCHES_PER_DEVICE);
   }
 
   async watch(
@@ -40,11 +35,7 @@ export class ChatWatches {
   ): Promise<RpcResult<"chat.watch">> {
     const services = this.servicesOrFail();
     await tabOf(services, workspaceId, tabId, ["claude", "codex"]);
-    const mine = [...this.watches].filter(([, w]) => w.from === from);
-    if (mine.length >= MAX_WATCHES_PER_DEVICE) {
-      const [oldest] = mine[0] ?? [];
-      if (oldest) await this.end(oldest);
-    }
+    await this.makeRoom(from);
     let count = limit ?? DEFAULT_READ_ITEMS;
     for (;;) {
       const watchId = randomUUID();
@@ -84,19 +75,14 @@ export class ChatWatches {
     from: string,
     { watchId }: RpcParams<"chat.unwatch">,
   ): Promise<RpcResult<"chat.unwatch">> {
-    const watch = this.watches.get(watchId);
-    if (!watch || watch.from !== from) throw new RpcFailure(RpcErrorCode.NotFound, "no such watch");
-    await this.end(watchId);
+    await this.endOwned(from, watchId);
     return {};
   }
 
   async changed(watchId: string, change: Omit<ChatUpdate, "watchId" | "rev">): Promise<void> {
     const watch = this.watches.get(watchId);
     if (!watch) {
-      void this.deps
-        .services()
-        ?.ui("chat.unwatch", { watchId })
-        .catch(() => {});
+      void this.stopInApp(watchId);
       return;
     }
     watch.rev += 1;
@@ -116,31 +102,5 @@ export class ChatWatches {
       tasks: {},
       agentItems: {},
     });
-  }
-
-  ended(watchId: string): void {
-    this.watches.delete(watchId);
-  }
-
-  async dropDevice(deviceId: string): Promise<void> {
-    for (const [id, watch] of [...this.watches]) {
-      if (watch.from === deviceId) await this.end(id);
-    }
-  }
-
-  async dropAll(): Promise<void> {
-    for (const id of [...this.watches.keys()]) await this.end(id);
-  }
-
-  watchers(): string[] {
-    return [...new Set([...this.watches.values()].map((w) => w.from))];
-  }
-
-  private async end(watchId: string): Promise<void> {
-    this.watches.delete(watchId);
-    await this.deps
-      .services()
-      ?.ui("chat.unwatch", { watchId })
-      .catch(() => {});
   }
 }

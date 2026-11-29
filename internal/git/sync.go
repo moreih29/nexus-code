@@ -63,7 +63,7 @@ func (s *Service) Pull(ctx context.Context, raw json.RawMessage) (any, error) {
 		args = append(args, p.Args...)
 	}
 
-	stdout, stderr, code, err := s.runSyncGit(ctx, p.Cwd, args, true)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, true)
 	if err != nil {
 		return nil, err
 	}
@@ -72,15 +72,7 @@ func (s *Service) Pull(ctx context.Context, raw json.RawMessage) (any, error) {
 		if isConflictExit(code, stdout, stderr) {
 			return nil, classifiedFailure(KindConflict, "Pull produced conflicts — resolve them before continuing.")
 		}
-		kind := Classify(stderr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderr, Args: args, ExitCode: &code})
-		if strings.TrimSpace(msg) == "" {
-			msg = strings.TrimSpace(stderr)
-		}
-		if msg == "" {
-			msg = "git pull exited with code " + strconv.Itoa(code)
-		}
-		return nil, classifiedFailure(kind, msg)
+		return nil, gitError(args, stderr, code)
 	}
 
 	return parsePullOutput(stdout, stderr), nil
@@ -136,21 +128,13 @@ func (s *Service) Push(ctx context.Context, raw json.RawMessage) (any, error) {
 	}
 	defer done()
 
-	stdout, stderr, code, err := s.runSyncGit(ctx, p.Cwd, args, true)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, true)
 	if err != nil {
 		return nil, err
 	}
 
 	if code != 0 {
-		kind := Classify(stderr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderr, Args: args, ExitCode: &code})
-		if strings.TrimSpace(msg) == "" {
-			msg = strings.TrimSpace(stderr)
-		}
-		if msg == "" {
-			msg = "git push exited with code " + strconv.Itoa(code)
-		}
-		return nil, classifiedFailure(kind, msg)
+		return nil, gitError(args, stderr, code)
 	}
 
 	return parsePushOutput(stdout, stderr), nil
@@ -175,18 +159,6 @@ func parsePushOutput(stdout, stderr string) PushResult {
 		Pushed:  pushed,
 		Summary: combined,
 	}
-}
-
-func (s *Service) runSyncGit(ctx context.Context, cwd string, args []string, interactive bool) (string, string, int, error) {
-	cmd, err := s.command(ctx, args, cwd, nil, interactive)
-	if err != nil {
-		return "", "", 0, err
-	}
-	stdout, stderr, code, fatal := runCapturedCommand(ctx, cmd)
-	if fatal != nil {
-		return "", "", 0, fatal
-	}
-	return stdout, stderr, code, nil
 }
 
 func nonEmpty(parts ...string) []string {

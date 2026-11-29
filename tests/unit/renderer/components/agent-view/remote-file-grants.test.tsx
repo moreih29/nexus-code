@@ -44,7 +44,14 @@ interface Seen {
   toasts: string[];
 }
 
-function capture(files: Partial<ChatFiles>, remoteTarget = target) {
+type LookUpdate = QuickLookList | null | ((current: QuickLookList | null) => QuickLookList | null);
+
+function capture(
+  files: Partial<ChatFiles>,
+  remoteTarget = target,
+  model: Parameters<typeof useRemoteLinks>[1]["model"] = { items: [], tools: {}, agentItems: {} },
+  onLook?: (look: LookUpdate) => void,
+) {
   const seen: Seen = { there: [], open: [], shows: [], toasts: [] };
   const all = {
     access: null,
@@ -69,9 +76,9 @@ function capture(files: Partial<ChatFiles>, remoteTarget = target) {
   function CaptureLinks() {
     links = useRemoteLinks(
       remoteTarget,
-      { model: { items: [], tools: {}, agentItems: {} } },
+      { model },
       all,
-      (look) => seen.shows.push(look),
+      onLook ?? ((look) => seen.shows.push(look as QuickLookList | null)),
       () => true,
     );
     return null;
@@ -91,6 +98,56 @@ afterEach(() => {
 const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
+
+test("an image opens at once and gains the conversation's other images once they are found", async () => {
+  const pasted = { mediaType: "image/png", data: "p" };
+  const items = [
+    { kind: "user", key: "u1", text: "@/tmp/a/before.png", images: [], state: "taken" },
+    { kind: "user", key: "u2", text: "look", images: [pasted], state: "taken" },
+  ] as unknown as Parameters<typeof useRemoteLinks>[1]["model"]["items"];
+  let found: (paths: ReadonlySet<string>) => void = () => {};
+  let look: QuickLookList | null = null;
+  const { links } = capture(
+    { there: () => new Promise((resolve) => (found = resolve)) },
+    target,
+    { items, tools: {}, agentItems: {} },
+    (next) => {
+      look = typeof next === "function" ? next(look) : next;
+    },
+  );
+  links.openImages([pasted], 0);
+  expect(look).toEqual({ files: ["image:1"], index: 0, images: { "image:1": pasted } });
+  found(new Set(["/tmp/a/before.png"]));
+  await settle();
+  expect(look).toEqual({
+    files: ["/tmp/a/before.png", "image:1"],
+    index: 1,
+    images: { "image:1": pasted },
+  });
+});
+
+test("a click elsewhere while the other images are looked up keeps what it showed", async () => {
+  const pasted = { mediaType: "image/png", data: "p" };
+  const items = [
+    { kind: "user", key: "u1", text: "@/tmp/a/before.png", images: [], state: "taken" },
+    { kind: "user", key: "u2", text: "look", images: [pasted], state: "taken" },
+  ] as unknown as Parameters<typeof useRemoteLinks>[1]["model"]["items"];
+  let found: (paths: ReadonlySet<string>) => void = () => {};
+  let look: QuickLookList | null = null;
+  const { links } = capture(
+    { there: () => new Promise((resolve) => (found = resolve)) },
+    target,
+    { items, tools: {}, agentItems: {} },
+    (next) => {
+      look = typeof next === "function" ? next(look) : next;
+    },
+  );
+  links.openImages([pasted], 0);
+  look = null;
+  found(new Set(["/tmp/a/before.png"]));
+  await settle();
+  expect(look).toBeNull();
+});
 
 test("a click on a link outside the workspace asks for a grant and opens the path it gives", async () => {
   const { links, seen } = capture({ open: async () => "/outside/qa-a.txt" });

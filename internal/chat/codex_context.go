@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/nexus-code/nexus-code/internal/envmap"
 )
 
 const (
@@ -184,13 +186,13 @@ func (p *process) codexHome() string {
 		if !ok {
 			continue
 		}
-		if sameEnvKey(key, "CODEX_HOME") && value != "" {
+		if envmap.SameKey(key, "CODEX_HOME") && value != "" {
 			if !filepath.IsAbs(value) {
 				return filepath.Join(p.cmd.Dir, value)
 			}
 			return value
 		}
-		if sameEnvKey(key, homeKey) {
+		if envmap.SameKey(key, homeKey) {
 			home = value
 		}
 	}

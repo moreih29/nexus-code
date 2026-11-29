@@ -6,15 +6,18 @@ import "@xterm/xterm/css/xterm.css";
 import { ipcListen } from "@/ipc/client";
 import { registerTabFocusTarget, requestTabFocus } from "@/services/tab-focus";
 import { createTerminalController } from "@/services/terminal/controller";
+import type { TerminalProgress } from "@/services/terminal/osc-progress";
 import { subscribeTerminalReopenRequest } from "@/services/terminal/reopen-requests";
 import { registerTerminalController } from "@/services/terminal/terminal-registry";
 import type { TerminalController } from "@/services/terminal/types";
 import { useTabsStore } from "@/state/stores/tabs";
+import { useTerminalProgress } from "@/state/stores/terminal-progress";
 import { selectIsWorkspaceOnline, useWorkspacesStore } from "@/state/stores/workspaces";
 import { cn } from "@/utils/cn";
 import type { TerminalTabProps } from "../../../../shared/types/layout";
 import { bannerEventId, useBannerDismissal } from "../../../hooks/use-banner-dismissal";
 import { Banner, type BannerDismiss } from "../../ui/banner";
+import { TerminalProgressEdge } from "./terminal-progress";
 
 interface TerminalViewProps {
   workspaceId: string;
@@ -44,6 +47,7 @@ interface TerminalViewLayoutProps {
   held?: boolean;
   banner?: ReactNode;
   containerRef?: Ref<HTMLDivElement>;
+  progress?: TerminalProgress;
 }
 
 export function terminalEndedMessage(reopenState: ReopenState): string {
@@ -82,17 +86,21 @@ export function TerminalViewLayout({
   held = false,
   banner,
   containerRef,
+  progress,
 }: TerminalViewLayoutProps) {
   return (
     <div className="w-full h-full flex flex-col min-h-0">
       {banner}
-      <div
-        ref={containerRef}
-        className={cn(
-          "w-full min-h-0 flex-1 pointer-events-auto",
-          (terminalEnded || held) && "opacity-60",
-        )}
-      />
+      <div className="relative w-full min-h-0 flex-1 flex flex-col">
+        <div
+          ref={containerRef}
+          className={cn(
+            "w-full min-h-0 flex-1 pointer-events-auto",
+            (terminalEnded || held) && "opacity-60",
+          )}
+        />
+        {progress && <TerminalProgressEdge progress={progress} />}
+      </div>
     </div>
   );
 }
@@ -122,6 +130,7 @@ export function TerminalView({
   const [showInputHint, setShowInputHint] = useState(false);
   const [graceMinutes, setGraceMinutes] = useState<number>(Math.ceil(REATTACH_GRACE_SECONDS / 60));
   const isHeld = heldAt !== null;
+  const progress = useTerminalProgress(tabId);
 
   useEffect(() => {
     const unlistenHeld = ipcListen("pty", "held", (args) => {
@@ -330,6 +339,7 @@ export function TerminalView({
       held={isHeld}
       containerRef={containerRef}
       banner={activeBanner}
+      progress={progress}
     />
   );
 }

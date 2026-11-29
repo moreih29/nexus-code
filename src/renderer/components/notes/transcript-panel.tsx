@@ -89,6 +89,8 @@ const NO_SUMMARIES: RecordingSummaries = {};
 
 const NO_TASK_TIMES: SummaryTaskTimes = new Map();
 
+const NO_UNDECIDED: readonly number[] = [];
+
 const NO_SUGGESTIONS: ReadonlyMap<string, readonly VoiceNameSuggestion[]> = new Map();
 
 export interface TranscriptReading {
@@ -149,6 +151,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   );
   const liveId = useRecorderStore((s) => (recordingHere ? s.recordingId : null));
   const partial = useRecorderStore((s) => (recordingHere ? s.partial : null));
+  const undecidedLines = useRecorderStore((s) => (recordingHere ? s.undecided : NO_UNDECIDED));
+  const undecided = useMemo(() => new Set(undecidedLines), [undecidedLines]);
   const panel = useRef<HTMLElement>(null);
   const width = useUIStore((s) => s.noteTranscriptWidth);
   const share = useUIStore((s) => s.noteTranscriptShare);
@@ -619,6 +623,12 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                     workspaceId={workspaceId}
                     noteId={noteId}
                     live={row.recording.id === liveId}
+                    undecided={
+                      row.recording.id === liveId &&
+                      (row.kind === "line"
+                        ? undecided.has(row.line.startMs)
+                        : row.kind === "partial" && row.recording.voicePrint === true)
+                    }
                     latest={row.recording.id === latest?.id}
                     first={item.index === 0}
                     picked={speaker}
@@ -679,6 +689,7 @@ function Row({
   workspaceId,
   noteId,
   live,
+  undecided,
   latest,
   first,
   picked,
@@ -704,6 +715,7 @@ function Row({
   workspaceId: string;
   noteId: string;
   live: boolean;
+  undecided: boolean;
   latest: boolean;
   first: boolean;
   picked: SpeakerFilter | null;
@@ -775,6 +787,7 @@ function Row({
               : speakerName(recording, row.line.speaker, unnamed)
           }
           suggested={suggestion !== undefined}
+          undecided={undecided}
           color={speakerColor(cast.colorOf(row.line.speaker))}
           marks={row.marks}
           narrowed={narrowed}
@@ -796,6 +809,7 @@ function Row({
               : speakerName(recording, row.speaker, unnamed)
           }
           suggested={suggestion !== undefined}
+          undecided={undecided}
           color={speakerColor(cast.colorOf(row.speaker))}
           text={row.text}
           marks={row.marks}

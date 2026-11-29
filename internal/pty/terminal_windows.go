@@ -205,7 +205,3 @@ func (t *terminal) Close() error {
 	}
 	return nil
 }
-
-func sameEnvKey(a, b string) bool {
-	return strings.EqualFold(a, b)
-}

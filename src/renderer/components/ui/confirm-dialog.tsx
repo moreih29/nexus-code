@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogHeader } from "@/components/ui/dialog-header";
-import { createListenerBus } from "../../../shared/util/listener-bus";
-
-export const MOUNT_CLICK_GRACE_MS = 120;
+import { createPromptQueue, useResidualKeyboardClick } from "@/components/ui/prompt-queue";
 
 export interface ConfirmDialogRequest {
   title: string;
@@ -19,44 +16,11 @@ export interface ConfirmDialogRequest {
   signal?: AbortSignal;
 }
 
-interface PendingPrompt extends ConfirmDialogRequest {
-  resolve: (confirmed: boolean) => void;
-}
-
-let queue: PendingPrompt[] = [];
-const bus = createListenerBus();
-
-function getActive(): PendingPrompt | null {
-  return queue[0] ?? null;
-}
+const prompts = createPromptQueue<ConfirmDialogRequest, boolean>(false);
+const resolveActive = prompts.answer;
 
 export function showConfirmDialog(request: ConfirmDialogRequest): Promise<boolean> {
-  return new Promise((resolve) => {
-    const { signal } = request;
-    if (signal?.aborted) {
-      resolve(false);
-      return;
-    }
-    const prompt: PendingPrompt = { ...request, resolve };
-    signal?.addEventListener("abort", () => withdraw(prompt), { once: true });
-    queue.push(prompt);
-    bus.notify();
-  });
-}
-
-function withdraw(prompt: PendingPrompt): void {
-  if (!queue.includes(prompt)) return;
-  queue = queue.filter((queued) => queued !== prompt);
-  prompt.resolve(false);
-  bus.notify();
-}
-
-function resolveActive(confirmed: boolean): void {
-  const active = queue[0];
-  if (!active) return;
-  queue = queue.slice(1);
-  active.resolve(confirmed);
-  bus.notify();
+  return prompts.ask(request, request.signal);
 }
 
 export function startsOnCancel({
@@ -70,16 +34,8 @@ export const CONFIRM_TEXT_CLASS = "break-keep wrap-break-word";
 
 export function ConfirmDialogRoot(): React.JSX.Element {
   const { t } = useTranslation();
-  const [active, setActive] = useState<PendingPrompt | null>(getActive());
-  const mountAtRef = useRef<number>(0);
-
-  useEffect(() => {
-    return bus.subscribe(() => setActive(getActive()));
-  }, []);
-
-  useEffect(() => {
-    if (active !== null) mountAtRef.current = performance.now();
-  }, [active]);
+  const active = prompts.useActive();
+  const isResidualKeyboardClick = useResidualKeyboardClick(active);
 
   const open = active !== null;
   const cancelLabel = active?.cancelLabel ?? t("action.cancel");
@@ -88,15 +44,7 @@ export function ConfirmDialogRoot(): React.JSX.Element {
   const focusCancel = startsOnCancel({ variant, focus: active?.focus });
 
   const handleOpenChange = (next: boolean): void => {
-    if (next) return;
-    if (queue[0] === active && active !== null) {
-      resolveActive(false);
-    }
-  };
-
-  const isResidualKeyboardClick = (e: React.MouseEvent): boolean => {
-    if (e.detail !== 0) return false;
-    return performance.now() - mountAtRef.current < MOUNT_CLICK_GRACE_MS;
+    if (!next) prompts.dismiss(active);
   };
 
   const handleCancelClick = (e: React.MouseEvent): void => {

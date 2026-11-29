@@ -30,6 +30,7 @@ export interface ChatTabState {
   card?: CommandCard;
   reveal?: Reveal;
   goalClosed?: string;
+  compactAskedAt?: number;
 }
 
 export type RevealPart =

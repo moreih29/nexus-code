@@ -28,8 +28,7 @@ import { createCommitPickerSource } from "../commit/picker-source";
 import type { GitGroupActions } from "../file-row/group";
 import { useGitHelperOccupancy } from "../hooks/use-helper-prompts";
 import { useGitOpHotkey } from "../hooks/use-op-hotkey";
-import { createMergeTargetPickerSource } from "../pickers/merge-target-picker-source";
-import { createRebaseTargetPickerSource } from "../pickers/rebase-target-picker-source";
+import { createBranchTargetPickerSource } from "../pickers/branch-target-picker-source";
 import { useGitPanelPickers } from "../pickers/use-panel-pickers";
 import { buildPushGuardBannerView } from "../utils/push-guard-banner";
 import { buildGitGroups, collectGitEntryPaths } from "../utils/status-utils";
@@ -273,7 +272,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
 
   const mergeTargetSource = useMemo(
     () =>
-      createMergeTargetPickerSource({
+      createBranchTargetPickerSource("merge", {
         workspaceId,
         currentBranch: currentBranchName,
         listBranches: directOps.listBranches,
@@ -285,7 +284,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
   );
   const rebaseTargetSource = useMemo(
     () =>
-      createRebaseTargetPickerSource({
+      createBranchTargetPickerSource("rebase", {
         workspaceId,
         currentBranch: currentBranchName,
         listBranches: directOps.listBranches,
@@ -320,7 +319,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
   );
   const commitBranchSource = useMemo(
     () =>
-      createMergeTargetPickerSource({
+      createBranchTargetPickerSource("merge", {
         workspaceId,
         currentBranch: currentBranchName,
         title: t("git.commitPicker.pickFromBranch"),

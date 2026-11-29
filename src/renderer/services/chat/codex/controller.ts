@@ -1970,6 +1970,14 @@ export class CodexController {
     }
   }
 
+  markCompactAsked(asked: boolean): void {
+    if (asked) this.update((prev) => ({ ...prev, compactAskedAt: Date.now() }));
+    else {
+      this.flushNow();
+      this.update(({ compactAskedAt: _asked, ...prev }) => prev);
+    }
+  }
+
   private patchModel(patch: Partial<CodexModel>): void {
     this.update((prev) => ({ ...prev, model: { ...prev.model, ...patch } }));
   }

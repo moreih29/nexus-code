@@ -353,6 +353,56 @@ describe("codex model", () => {
     expect(run([set(T, null)], fast).serviceTier).toBeNull();
   });
 
+  test("reports compaction as soon as it is asked for", () => {
+    const asked = run([
+      ...started(),
+      inn({ id: "compact-req", method: "thread/compact/start", params: { threadId: T } }),
+    ]);
+    expect(asked.running).toBe(true);
+    expect(asked.turn?.status).toBe("compacting");
+    const turnId = "compact-2";
+    const item = { threadId: T, turnId, item: { id: "c2", type: "contextCompaction" } };
+    const working = run(
+      [
+        out({ id: "compact-req", result: {} }),
+        note("turn/started", { threadId: T, turn: { id: turnId } }),
+        note("item/started", item),
+      ],
+      asked,
+    );
+    expect(working.turn?.status).toBe("compacting");
+    const done = run(
+      [
+        note("item/completed", item),
+        note("turn/completed", { threadId: T, turn: { id: turnId, status: "completed" } }),
+      ],
+      working,
+    );
+    expect(done.running).toBe(false);
+    expect(done.turn).toBeNull();
+    expect(done.items.at(-1)).toMatchObject({ kind: "notice", code: "compacted" });
+  });
+
+  test("stops reporting compaction when the request fails or only a compacted notice arrives", () => {
+    const ask = () =>
+      inn({ id: "compact-req", method: "thread/compact/start", params: { threadId: T } });
+    const failed = run([
+      ...started(),
+      ask(),
+      out({ id: "compact-req", error: { message: "no thread" } }),
+    ]);
+    expect(failed.running).toBe(false);
+    expect(failed.turn).toBeNull();
+    expect(failed.items.at(-1)).toMatchObject({
+      kind: "notice",
+      code: "error",
+      detail: "no thread",
+    });
+    const noticed = run([...started(), ask(), note("thread/compacted", { threadId: T })]);
+    expect(noticed.running).toBe(false);
+    expect(noticed.items.at(-1)).toMatchObject({ kind: "notice", code: "compacted" });
+  });
+
   test("reports compaction until its item completes or the turn is interrupted", () => {
     const turnId = "compact-1";
     const params = { threadId: T, turnId, item: { id: "c", type: "contextCompaction" } };

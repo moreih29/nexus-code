@@ -1,50 +1,27 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { type MediaKind, mediaDuration } from "../../../services/editor/preview/media";
-import { useWorkspace } from "../../../state/stores/workspaces";
 import { type MediaInfo, MediaPreview } from "../../editor/preview/media-preview";
-import { EditorBreadcrumbs } from "./editor-breadcrumbs";
+import { HEADER_CHIP_CLASS, type PreviewFileProps, PreviewFrame } from "./preview-frame";
 
-interface MediaEditorViewProps {
-  filePath: string;
-  workspaceId: string;
-  breadcrumbs?: ReactNode;
+interface MediaEditorViewProps extends PreviewFileProps {
   tabId?: string | undefined;
   kind: MediaKind;
 }
 
-export function MediaEditorView({
-  filePath,
-  workspaceId,
-  tabId,
-  kind,
-  breadcrumbs,
-}: MediaEditorViewProps) {
-  const workspaceRootAbsPath = useWorkspace(workspaceId, (w) => w?.rootPath ?? "");
+export function MediaEditorView({ tabId, kind, ...file }: MediaEditorViewProps) {
   const [info, setInfo] = useState<MediaInfo | null>(null);
   const label = info && mediaLabel(info);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-2 overflow-hidden px-2 py-1 border-b border-[var(--surface-island-border)]">
-        {breadcrumbs ?? (
-          <EditorBreadcrumbs filePath={filePath} workspaceRootAbsPath={workspaceRootAbsPath} />
-        )}
-        {label && (
-          <span className="shrink-0 whitespace-nowrap text-app-ui-sm tabular-nums text-muted-foreground px-1 select-none">
-            {label}
-          </span>
-        )}
-      </div>
-      <div className="flex-1 min-h-0 flex">
-        <MediaPreview
-          workspaceId={workspaceId}
-          tabId={tabId}
-          filePath={filePath}
-          kind={kind}
-          onInfo={setInfo}
-        />
-      </div>
-    </div>
+    <PreviewFrame {...file} aside={label && <span className={HEADER_CHIP_CLASS}>{label}</span>}>
+      <MediaPreview
+        workspaceId={file.workspaceId}
+        tabId={tabId}
+        filePath={file.filePath}
+        kind={kind}
+        onInfo={setInfo}
+      />
+    </PreviewFrame>
   );
 }
 

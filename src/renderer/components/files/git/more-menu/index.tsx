@@ -16,7 +16,7 @@ import { RemotesSubmenu } from "./remotes-submenu";
 import { StashSubmenu } from "./stash-submenu";
 import { TagSubmenu } from "./tag-submenu";
 
-interface GitMoreMenuProps {
+export interface GitMoreMenuProps {
   disabled?: boolean;
   canInit?: boolean;
   gitMissing?: boolean;

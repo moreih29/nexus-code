@@ -36,6 +36,7 @@ import { YamlTreePreview } from "../../editor/preview/yaml-tree-preview";
 import { EmptyState } from "../../ui/empty-state";
 import { ConflictResolvedBanner } from "./conflict-resolved-banner";
 import { EditorBreadcrumbs } from "./editor-breadcrumbs";
+import { EDITOR_HEADER_CLASS, HEADER_CHIP_CLASS, PreviewFrame } from "./preview-frame";
 import { ReadOnlyBanner } from "./read-only-banner";
 import { useEditorMount } from "./use-editor-mount";
 
@@ -57,6 +58,7 @@ interface EditorViewProps {
   workspaceId: string;
   tabId: string;
   origin?: "workspace" | "external" | "untitled";
+  built?: boolean;
 }
 
 const editorOptions = {
@@ -192,7 +194,13 @@ function useModelHasMarkers(model: Monaco.editor.ITextModel | null): boolean {
   return hasMarkers;
 }
 
-export function EditorView({ filePath, workspaceId, tabId, origin }: EditorViewProps) {
+export function EditorView({
+  filePath,
+  workspaceId,
+  tabId,
+  origin,
+  built = true,
+}: EditorViewProps) {
   const { t } = useTranslation();
   const { model, phase, errorCode, readOnly } = useSharedModel({ workspaceId, filePath, origin });
   const monacoTheme = useMonacoThemeName();
@@ -313,7 +321,7 @@ export function EditorView({ filePath, workspaceId, tabId, origin }: EditorViewP
         />
       )}
 
-      <div className="flex items-center justify-between gap-2 overflow-hidden px-2 py-1 border-b border-[var(--surface-island-border)]">
+      <div className={EDITOR_HEADER_CLASS}>
         <EditorBreadcrumbs filePath={filePath} workspaceRootAbsPath={workspaceRootAbsPath} />
         {previewSupport !== "none" && (
           <ViewModeToggle
@@ -328,14 +336,16 @@ export function EditorView({ filePath, workspaceId, tabId, origin }: EditorViewP
       </div>
 
       <div className={cn("flex-1 min-h-0", showPreview && "hidden")}>
-        <Editor
-          height="100%"
-          keepCurrentModel
-          saveViewState={false}
-          onMount={onMount}
-          theme={monacoTheme}
-          options={editorOptions}
-        />
+        {built && (
+          <Editor
+            height="100%"
+            keepCurrentModel
+            saveViewState={false}
+            onMount={onMount}
+            theme={monacoTheme}
+            options={editorOptions}
+          />
+        )}
       </div>
 
       {showPreview && (
@@ -359,7 +369,6 @@ interface ImageEditorViewProps {
 }
 
 export function ImageEditorView({ filePath, workspaceId }: ImageEditorViewProps) {
-  const workspaceRootAbsPath = useWorkspace(workspaceId, (w) => w?.rootPath ?? "");
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
 
   const handleNaturalSize = useCallback((size: { w: number; h: number }) => {
@@ -367,19 +376,17 @@ export function ImageEditorView({ filePath, workspaceId }: ImageEditorViewProps)
   }, []);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-2 overflow-hidden px-2 py-1 border-b border-[var(--surface-island-border)]">
-        <EditorBreadcrumbs filePath={filePath} workspaceRootAbsPath={workspaceRootAbsPath} />
-        {naturalSize && <ImageResolutionChip size={naturalSize} />}
-      </div>
-      <div className="flex-1 min-h-0 flex">
-        <ImagePreview
-          workspaceId={workspaceId}
-          filePath={filePath}
-          onNaturalSize={handleNaturalSize}
-        />
-      </div>
-    </div>
+    <PreviewFrame
+      filePath={filePath}
+      workspaceId={workspaceId}
+      aside={naturalSize && <ImageResolutionChip size={naturalSize} />}
+    >
+      <ImagePreview
+        workspaceId={workspaceId}
+        filePath={filePath}
+        onNaturalSize={handleNaturalSize}
+      />
+    </PreviewFrame>
   );
 }
 
@@ -387,10 +394,7 @@ function ImageResolutionChip({ size }: { size: { w: number; h: number } }) {
   const { t } = useTranslation();
   const label = `${size.w} × ${size.h}`;
   return (
-    <span
-      className="shrink-0 whitespace-nowrap text-app-ui-sm tabular-nums text-muted-foreground px-1 select-none"
-      title={t("imagePreview.resolution", { size: label })}
-    >
+    <span className={HEADER_CHIP_CLASS} title={t("imagePreview.resolution", { size: label })}>
       {label}
     </span>
   );

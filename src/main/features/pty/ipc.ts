@@ -92,6 +92,7 @@ export function registerPtyChannel(options: PtyChannelOptions): void {
     };
     broadcast("pty", "exit", { workspaceId, tabId, code });
     sessionShellPaths.delete(sessionKey(workspaceId, tabId));
+    dispatcher.forget(workspaceId, tabId);
   });
 
   agentHost.on("held", (args) => {

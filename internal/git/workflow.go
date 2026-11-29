@@ -71,8 +71,25 @@ func (s *Service) resolveGitDirFromCwd(ctx context.Context, cwd string) (string,
 	return strings.TrimSpace(string(out)), nil
 }
 
-func (s *Service) runWorkflowGit(ctx context.Context, cwd string, args []string) (string, string, int, error) {
-	return s.capture(ctx, cwd, args, false)
+func (s *Service) runToConflicts(ctx context.Context, cwd string, args []string) (any, error) {
+	stdout, stderr, code, err := s.capture(ctx, cwd, args, false)
+	if err != nil {
+		return nil, err
+	}
+	if code == 0 {
+		return WorkflowResult{Result: "clean"}, nil
+	}
+	if !isConflictExit(code, stdout, stderr) {
+		return nil, gitError(args, stderr, code)
+	}
+	refreshed, err := s.statusCore(ctx, cwd)
+	if err != nil {
+		return nil, err
+	}
+	if len(refreshed.Merge) == 0 {
+		return nil, gitError(args, stderr, code)
+	}
+	return WorkflowResult{Result: "conflicts", ConflictCount: len(refreshed.Merge)}, nil
 }
 
 func isConflictExit(code int, stdout, stderr string) bool {
@@ -107,27 +124,7 @@ func (s *Service) WorkflowMerge(ctx context.Context, raw json.RawMessage) (any, 
 	}
 
 	args := buildMergeArgs(strings.TrimSpace(p.Branch), p.Mode)
-	stdout, stderr, code, runErr := s.runWorkflowGit(ctx, p.Cwd, args)
-	if runErr != nil {
-		return nil, runErr
-	}
-
-	if code == 0 {
-		return WorkflowResult{Result: "clean"}, nil
-	}
-
-	if !isConflictExit(code, stdout, stderr) {
-		return nil, workflowGitError(args, stderr, code)
-	}
-
-	refreshed, err := s.statusCore(ctx, p.Cwd)
-	if err != nil {
-		return nil, err
-	}
-	if len(refreshed.Merge) == 0 {
-		return nil, workflowGitError(args, stderr, code)
-	}
-	return WorkflowResult{Result: "conflicts", ConflictCount: len(refreshed.Merge)}, nil
+	return s.runToConflicts(ctx, p.Cwd, args)
 }
 
 func buildMergeArgs(branch, mode string) []string {
@@ -165,7 +162,7 @@ func (s *Service) WorkflowRebase(ctx context.Context, raw json.RawMessage) (any,
 
 	totalCount := s.countRebaseCommits(ctx, p.Cwd, onto)
 
-	_, stderr, code, runErr := s.runWorkflowGit(ctx, p.Cwd, []string{"rebase", onto})
+	_, stderr, code, runErr := s.capture(ctx, p.Cwd, []string{"rebase", onto}, false)
 	if runErr != nil {
 		return nil, runErr
 	}
@@ -182,7 +179,7 @@ func (s *Service) WorkflowRebase(ctx context.Context, raw json.RawMessage) (any,
 	}
 
 	if !isConflictExit(code, "", stderr) {
-		return nil, workflowGitError([]string{"rebase", onto}, stderr, code)
+		return nil, gitError([]string{"rebase", onto}, stderr, code)
 	}
 
 	refreshed, err := s.statusCore(ctx, p.Cwd)
@@ -210,7 +207,7 @@ func (s *Service) WorkflowRebase(ctx context.Context, raw json.RawMessage) (any,
 			TotalCount:    &total,
 		}, nil
 	}
-	return nil, workflowGitError([]string{"rebase", onto}, stderr, code)
+	return nil, gitError([]string{"rebase", onto}, stderr, code)
 }
 
 func (s *Service) countRebaseCommits(ctx context.Context, cwd, onto string) int {
@@ -244,27 +241,7 @@ func (s *Service) WorkflowCherryPick(ctx context.Context, raw json.RawMessage) (
 	}
 
 	args := []string{"cherry-pick", sha}
-	stdout, stderr, code, runErr := s.runWorkflowGit(ctx, p.Cwd, args)
-	if runErr != nil {
-		return nil, runErr
-	}
-
-	if code == 0 {
-		return WorkflowResult{Result: "clean"}, nil
-	}
-
-	if !isConflictExit(code, stdout, stderr) {
-		return nil, workflowGitError(args, stderr, code)
-	}
-
-	refreshed, err := s.statusCore(ctx, p.Cwd)
-	if err != nil {
-		return nil, err
-	}
-	if len(refreshed.Merge) == 0 {
-		return nil, workflowGitError(args, stderr, code)
-	}
-	return WorkflowResult{Result: "conflicts", ConflictCount: len(refreshed.Merge)}, nil
+	return s.runToConflicts(ctx, p.Cwd, args)
 }
 
 func (s *Service) WorkflowAbort(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -283,12 +260,12 @@ func (s *Service) WorkflowAbort(ctx context.Context, raw json.RawMessage) (any, 
 	}
 
 	args := abortArgs(kind)
-	_, stderr, code, runErr := s.runWorkflowGit(ctx, p.Cwd, args)
+	_, stderr, code, runErr := s.capture(ctx, p.Cwd, args, false)
 	if runErr != nil {
 		return nil, runErr
 	}
 	if code != 0 {
-		return nil, workflowGitError(args, stderr, code)
+		return nil, gitError(args, stderr, code)
 	}
 	return nil, nil
 }
@@ -331,14 +308,14 @@ func (s *Service) WorkflowContinue(ctx context.Context, raw json.RawMessage) (an
 	}
 
 	args := continueArgs(kind)
-	contStdout, stderr, code, runErr := s.runWorkflowGit(ctx, p.Cwd, args)
+	contStdout, stderr, code, runErr := s.capture(ctx, p.Cwd, args, false)
 	if runErr != nil {
 		return nil, runErr
 	}
 
 	if code != 0 {
 		if !isConflictExit(code, contStdout, stderr) {
-			return nil, workflowGitError(args, stderr, code)
+			return nil, gitError(args, stderr, code)
 		}
 		refreshed, err := s.statusCore(ctx, p.Cwd)
 		if err != nil {
@@ -354,7 +331,7 @@ func (s *Service) WorkflowContinue(ctx context.Context, raw json.RawMessage) (an
 				return WorkflowResult{Result: "conflicts", ConflictCount: newCC}, nil
 			}
 		}
-		return nil, workflowGitError(args, stderr, code)
+		return nil, gitError(args, stderr, code)
 	}
 
 	refreshed, err := s.statusCore(ctx, p.Cwd)
@@ -418,10 +395,6 @@ func workflowAlreadyInProgressError(kind string) error {
 	default:
 		return proto.CodedError{Code: proto.CodeRequestFailed, Msg: "merge-already-in-progress: A workflow operation is already in progress."}
 	}
-}
-
-func workflowGitError(args []string, stderr string, code int) error {
-	return gitError(args, stderr, code)
 }
 
 func toInt(v any) int {

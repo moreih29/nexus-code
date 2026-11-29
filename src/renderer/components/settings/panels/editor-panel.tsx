@@ -1,16 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import type { EditorFontLineHeight, EditorFontSize } from "../../../state/stores/editor-font";
+import type { EditorFontLineHeight } from "../../../state/stores/editor-font";
 import { useEditorFontStore } from "../../../state/stores/editor-font";
-import { NumberInput } from "../../ui/number-input";
-import { FontFamilyRow } from "../font-family-row";
+import { FontFamilyRow, FontSizeRow } from "../font-family-row";
 import { SettingsGroup, SettingsPage, SettingsRow, SettingsSwitch } from "../section";
 import type { SegmentedOption } from "../segmented-control";
 import { SegmentedControl } from "../segmented-control";
 import { PreviewDefaultsSection } from "./preview-defaults-section";
-
-const FONT_SIZE_MIN: EditorFontSize = 8;
-const FONT_SIZE_MAX: EditorFontSize = 32;
 
 const LINE_HEIGHT_OPTIONS: SegmentedOption<string>[] = [
   { value: "1", label: "1.0" },
@@ -61,21 +57,12 @@ export function EditorPanel() {
 
         <FontFamilyRow scope="editor" family={family} setFamily={setFamily} />
 
-        <SettingsRow
-          label={t("editor.fontSize")}
-          dirty={size !== undefined}
-          onReset={() => setSize(undefined)}
-        >
-          <NumberInput
-            value={effectiveSize}
-            onChange={(n) => setSize(n as EditorFontSize)}
-            min={FONT_SIZE_MIN}
-            max={FONT_SIZE_MAX}
-            step={1}
-            suffix="px"
-            ariaLabel={t("editor.ariaFontSize")}
-          />
-        </SettingsRow>
+        <FontSizeRow
+          scope="editor"
+          size={size}
+          fallback={DEFAULT_FONT_SIZE_TOKEN}
+          setSize={setSize}
+        />
 
         <SettingsRow
           label={t("editor.lineHeight")}

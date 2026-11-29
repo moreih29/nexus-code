@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { MOUNT_CLICK_GRACE_MS } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogHeader } from "@/components/ui/dialog-header";
+import { useResidualKeyboardClick } from "@/components/ui/prompt-queue";
 import type { SessionFamily } from "../../services/agent-sessions/model";
 import { listed } from "../../services/agent-sessions/rows";
 import { sessionsInputNow } from "../../services/agent-sessions/use-inbox";
@@ -29,7 +29,7 @@ export function RemoveTaskDialogRoot(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [unsavedCount, setUnsavedCount] = useState(0);
   const [closing, setClosing] = useState<readonly ClosingConversation[]>([]);
-  const mountAtRef = useRef(0);
+  const isResidualKeyboardClick = useResidualKeyboardClick(taskId);
   const branchId = useId();
 
   useEffect(() => {
@@ -45,7 +45,6 @@ export function RemoveTaskDialogRoot(): React.JSX.Element {
         taskId,
       ),
     );
-    mountAtRef.current = performance.now();
   }, [taskId]);
 
   function cancel(): void {
@@ -53,7 +52,7 @@ export function RemoveTaskDialogRoot(): React.JSX.Element {
   }
 
   async function remove(event: React.MouseEvent): Promise<void> {
-    if (event.detail === 0 && performance.now() - mountAtRef.current < MOUNT_CLICK_GRACE_MS) {
+    if (isResidualKeyboardClick(event)) {
       event.preventDefault();
       return;
     }

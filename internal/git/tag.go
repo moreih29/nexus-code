@@ -78,19 +78,12 @@ func (s *Service) TagList(ctx context.Context, raw json.RawMessage) (any, error)
 	}
 
 	args := []string{"for-each-ref", fmt.Sprintf("--format=%s", tagFormat), "refs/tags"}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, false)
 	if err != nil {
 		return nil, err
 	}
-	stdout, stderr, code, fatal := runCapturedCommand(ctx, cmd)
-	if fatal != nil {
-		return nil, fatal
-	}
 	if code != 0 {
-		stderrStr := stderr
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
+		return nil, gitError(args, stderr, code)
 	}
 
 	tags := parseTagList(stdout)
@@ -117,19 +110,12 @@ func (s *Service) TagListRemote(ctx context.Context, raw json.RawMessage) (any, 
 	}
 	defer done()
 
-	cmd, err := s.command(ctx, args, p.Cwd, nil, true)
+	stdout, stderr, code, err := s.capture(ctx, p.Cwd, args, true)
 	if err != nil {
 		return nil, err
 	}
-	stdout, stderr, code, fatal := runCapturedCommand(ctx, cmd)
-	if fatal != nil {
-		return nil, fatal
-	}
 	if code != 0 {
-		stderrStr := stderr
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
+		return nil, gitError(args, stderr, code)
 	}
 
 	tags := parseRemoteTagList(stdout, remote)
@@ -162,28 +148,7 @@ func (s *Service) TagCreate(ctx context.Context, raw json.RawMessage) (any, erro
 		args = []string{"tag", tagName, targetRef}
 	}
 
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, nil, false)
 }
 
 func (s *Service) TagDelete(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -200,28 +165,7 @@ func (s *Service) TagDelete(ctx context.Context, raw json.RawMessage) (any, erro
 	}
 
 	args := []string{"tag", "-d", tagName}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, nil, false)
 }
 
 func (s *Service) TagDeleteRemote(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -248,28 +192,7 @@ func (s *Service) TagDeleteRemote(ctx context.Context, raw json.RawMessage) (any
 	}
 	defer done()
 
-	cmd, err := s.command(ctx, args, p.Cwd, nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, nil, true)
 }
 
 func (s *Service) TagPush(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -297,28 +220,7 @@ func (s *Service) TagPush(ctx context.Context, raw json.RawMessage) (any, error)
 	}
 	defer done()
 
-	cmd, err := s.command(ctx, args, p.Cwd, nil, true)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, nil, true)
 }
 
 func parseTagList(stdout string) []Tag {

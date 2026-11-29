@@ -4,10 +4,15 @@ export const LIVE_MATCH = 0.5;
 export const SHORT_MATCH = 0.35;
 export const NEW_VOICE_MS = 3000;
 export const SMALL_GROUP = 4;
+export const SMALL_GROUP_MS = 20_000;
 export const SMALL_MATCH = 0.3;
 export const COUNTED_GROUP_MIN_MS = 2000;
+export const DIFFERENT_VOICES = 0.45;
+export const NEIGHBOR_GAP_MS = 2000;
+const NEIGHBOR_LOOKBACK = 12;
 const COUNTED_LIVE_MATCH = 0.45;
 const COUNTED_NEW_VOICE_MS = 2200;
+const CENTROID_MATCH = 0.66;
 
 export interface VoiceLine {
   at: number;
@@ -95,11 +100,70 @@ export function liveVoice(
   return fallback ?? (counted ? near?.key : null) ?? nextVoiceKey(keys);
 }
 
+export function turnVoice(before: readonly VoiceLine[], at: number): string | null {
+  const previous = before.at(-1);
+  if (!previous || at - (previous.at + previous.ms) > NEIGHBOR_GAP_MS) return null;
+  for (let i = before.length - 2; i >= Math.max(0, before.length - 1 - NEIGHBOR_LOOKBACK); i--) {
+    const key = (before[i] as VoiceLine).key;
+    if (key !== previous.key) return key;
+  }
+  return null;
+}
+
 interface Cluster {
   members: number[];
   weight: number;
   pinned: string | null;
   alive: boolean;
+}
+
+interface VoiceGroup extends Cluster {
+  sum: Float64Array;
+}
+
+function apart(a: Cluster, b: Cluster): boolean {
+  return a.pinned !== null && b.pinned !== null && a.pinned !== b.pinned;
+}
+
+function mergeCentroids(
+  groups: readonly VoiceGroup[],
+  samples: readonly VoiceSample[],
+  minSpeechMs: number,
+): void {
+  const eligible = groups.filter(
+    (g) =>
+      g.alive &&
+      (minSpeechMs === 0 ||
+        g.members.reduce((ms, i) => ms + (samples[i] as VoiceSample).ms, 0) >= minSpeechMs),
+  );
+  for (;;) {
+    let left: VoiceGroup | undefined;
+    let right: VoiceGroup | undefined;
+    let best = CENTROID_MATCH;
+    for (let i = 0; i < eligible.length; i++) {
+      const a = eligible[i] as VoiceGroup;
+      if (!a.alive) continue;
+      const norm = dot(a.sum, a.sum);
+      for (let j = i + 1; j < eligible.length; j++) {
+        const b = eligible[j] as VoiceGroup;
+        if (!b.alive || apart(a, b)) continue;
+        const scale = Math.sqrt(norm * dot(b.sum, b.sum));
+        const score = dot(a.sum, b.sum) / scale;
+        if (score > best) {
+          left = a;
+          right = b;
+          best = score;
+        }
+      }
+    }
+    if (!left || !right) return;
+    if (right.pinned !== null || (left.pinned === null && left.weight < right.weight))
+      [left, right] = [right, left];
+    left.members.push(...right.members);
+    left.weight += right.weight;
+    addInto(left.sum, right.sum);
+    right.alive = false;
+  }
 }
 
 export function regroupVoices(input: {
@@ -108,10 +172,14 @@ export function regroupVoices(input: {
   sameVoice?: number;
   lines?: readonly VoiceLine[];
   target?: number;
+  followTurns?: boolean;
+  minCentroidSpeechMs?: number;
 }): Map<number, string> {
   const { samples, names } = input;
   const threshold = input.sameVoice ?? SAME_VOICE;
   const counted = input.target !== undefined;
+  const minCentroidSpeechMs = input.followTurns ? 0 : input.minCentroidSpeechMs;
+  const consolidate = !counted && minCentroidSpeechMs !== undefined;
   const lines = input.lines ?? samples;
   const protectedKeys = new Map<string, string>();
   for (const line of lines) {
@@ -173,8 +241,6 @@ export function regroupVoices(input: {
       sim[b * n + a] = v;
     }
   }
-  const apart = (a: Cluster, b: Cluster) =>
-    a.pinned !== null && b.pinned !== null && a.pinned !== b.pinned;
   const best = new Int32Array(n).fill(-1);
   const bestSim = new Float64Array(n).fill(Number.NEGATIVE_INFINITY);
   const findBest = (a: number) => {
@@ -193,7 +259,7 @@ export function regroupVoices(input: {
     }
   };
   for (let a = 0; a < n; a++) findBest(a);
-  for (let remaining = n; !counted || remaining > limit; remaining--) {
+  for (let remaining = n; ; remaining--) {
     let a = -1;
     for (let i = 0; i < n; i++) {
       if (
@@ -203,7 +269,8 @@ export function regroupVoices(input: {
       )
         a = i;
     }
-    if (a === -1 || (!counted && (bestSim[a] as number) < threshold)) break;
+    const over = counted && remaining > limit;
+    if (a === -1 || (bestSim[a] as number) < (over ? DIFFERENT_VOICES : threshold)) break;
     const b = best[a] as number;
     const ca = clusters[a] as Cluster;
     const cb = clusters[b] as Cluster;
@@ -234,11 +301,9 @@ export function regroupVoices(input: {
   const groups = clusters
     .map((c, i) => ({ ...c, sum: sums[i] as Float64Array }))
     .filter((c) => c.alive);
-  const small = (g: (typeof groups)[number]) => g.pinned === null && g.members.length < SMALL_GROUP;
-  for (const g of counted ? [] : [...groups].sort((x, y) => x.weight - y.weight)) {
-    if (!g.alive || !small(g)) continue;
-    let into: (typeof groups)[number] | null = null;
-    let most = SMALL_MATCH;
+  const absorb = (g: VoiceGroup, floor: number) => {
+    let into: VoiceGroup | null = null;
+    let most = floor;
     for (const h of groups) {
       if (h === g || !h.alive) continue;
       const v = dot(g.sum, h.sum) / (g.weight * h.weight);
@@ -247,12 +312,28 @@ export function regroupVoices(input: {
         into = h;
       }
     }
-    if (!into) continue;
+    if (!into) return false;
     into.members.push(...g.members);
     into.weight += g.weight;
     addInto(into.sum, g.sum);
     g.alive = false;
+    return true;
+  };
+  const byWeight = [...groups].sort((x, y) => x.weight - y.weight);
+  if (counted) {
+    let alive = groups.length;
+    for (const g of byWeight) {
+      if (alive <= limit) break;
+      if (g.pinned === null && absorb(g, Number.NEGATIVE_INFINITY)) alive--;
+    }
+  } else {
+    for (const g of byWeight) {
+      if (!g.alive || g.pinned !== null || g.members.length >= SMALL_GROUP) continue;
+      const ms = g.members.reduce((total, m) => total + (samples[m] as VoiceSample).ms, 0);
+      if (ms < SMALL_GROUP_MS) absorb(g, SMALL_MATCH);
+    }
   }
+  if (consolidate) mergeCentroids(groups, samples, minCentroidSpeechMs);
   for (let i = groups.length - 1; i >= 0; i--)
     if (!(groups[i] as (typeof groups)[number]).alive) groups.splice(i, 1);
 
@@ -310,11 +391,17 @@ export function regroupVoices(input: {
     const key = keyOfGroup.get(gi) as string;
     for (const m of g.members) keys.set((samples[m] as VoiceSample).at, key);
   });
-  for (const s of lines) if (protectedPerson(s) !== null) keys.set(s.at, s.key);
+  const supported = new Set([...keyOfGroup.values(), ...protectedKeys.values()]);
+  for (const line of lines) {
+    if (protectedPerson(line) === null) continue;
+    keys.set(line.at, line.key);
+    if (consolidate) supported.add(line.key);
+  }
   for (const i of short) {
     const s = samples[i] as VoiceSample;
     let bestKey: string | null = null;
-    let most = counted ? Number.NEGATIVE_INFINITY : SHORT_MATCH;
+    const orphan = consolidate && !supported.has(s.key);
+    let most = counted || orphan ? Number.NEGATIVE_INFINITY : SHORT_MATCH;
     groups.forEach((g, gi) => {
       if (!g.weight) return;
       const v = dot(g.sum, s.vector) / g.weight;
@@ -325,12 +412,22 @@ export function regroupVoices(input: {
     });
     keys.set(s.at, bestKey ?? s.key);
   }
-  if (counted) {
+  if (input.followTurns) {
+    const heard: VoiceLine[] = [];
+    for (const line of [...lines].sort((x, y) => x.at - y.at)) {
+      if (!keys.has(line.at)) {
+        const turn = turnVoice(heard, line.at);
+        if (turn !== null) keys.set(line.at, turn);
+      }
+      heard.push({ ...line, key: keys.get(line.at) ?? line.key });
+    }
+  }
+  if (counted || (consolidate && groups.length)) {
     const anchors = groups.flatMap((g) => g.members.map((m) => samples[m] as VoiceSample));
-    const supported = new Set([...keyOfGroup.values(), ...protectedKeys.values()]);
     const fallback = anchors[0]?.key ?? supported.values().next().value ?? lines[0]?.key;
     for (const line of lines) {
-      if (keys.has(line.at) || supported.has(line.key)) continue;
+      const key = keys.get(line.at);
+      if ((counted && key !== undefined) || supported.has(key ?? line.key)) continue;
       let nearest: string | undefined = fallback;
       let distance = Number.POSITIVE_INFINITY;
       const mid = line.at + line.ms / 2;

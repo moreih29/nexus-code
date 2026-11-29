@@ -40,28 +40,7 @@ func (s *Service) RemoteAdd(ctx context.Context, raw json.RawMessage) (any, erro
 	}
 
 	args := []string{"remote", "add", remoteName, url}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
-	if err != nil {
-		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
-	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
-	}
-	return nil, nil
+	return nil, s.mustRun(ctx, p.Cwd, args, nil, false)
 }
 
 func (s *Service) RemoteRemove(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -78,29 +57,15 @@ func (s *Service) RemoteRemove(ctx context.Context, raw json.RawMessage) (any, e
 	}
 
 	args := []string{"remote", "remove", remoteName}
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
+	stderr, code, err := s.runQuiet(ctx, p.Cwd, args, nil, false)
 	if err != nil {
 		return nil, err
 	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, err)
-	if fatal != nil {
-		return nil, fatal
-	}
 	if code != 0 {
-		stderrStr := stderr.String()
-		kind := Classify(stderrStr)
-		if kind == KindRemoteNotFound || isNoSuchRemoteStderr(stderrStr) {
+		if Classify(stderr) == KindRemoteNotFound || isNoSuchRemoteStderr(stderr) {
 			return nil, classifiedFailure(KindRemoteNotFound, MessageForKind(KindRemoteNotFound, MessageContext{Args: args}))
 		}
-		msg := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-		return nil, classifiedFailure(kind, msg)
+		return nil, gitError(args, stderr, code)
 	}
 	return nil, nil
 }

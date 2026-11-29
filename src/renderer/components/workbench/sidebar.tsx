@@ -422,6 +422,35 @@ export const Sidebar = memo(function Sidebar({
     );
   }
 
+  function renderRows(group: typeof pinnedGroup, slots: SlotInfo[]) {
+    if (group.length === 0) return null;
+    return (
+      <>
+        {renderSlot(slots[0])}
+        {group.map((ws, i) => (
+          <React.Fragment key={ws.id}>
+            <WorkspaceRow
+              ws={ws}
+              taskIds={taskIdsByParent.get(ws.id) ?? NO_TASKS}
+              isActive={ws.id === activeRowId}
+              isDragSource={dragSourceId === ws.id}
+              rowDragProps={getRowDragSourceProps(ws.id, ws.pinned)}
+              connectionStatus={
+                ws.location.kind !== "local"
+                  ? (connectionStatusByWorkspaceId[ws.id] ?? "idle")
+                  : "idle"
+              }
+              onSelectWorkspace={onSelectWorkspace}
+              onTogglePin={togglePin}
+              onRemoveWorkspace={onRemoveWorkspace}
+            />
+            {renderSlot(slots[i + 1])}
+          </React.Fragment>
+        ))}
+      </>
+    );
+  }
+
   return (
     <aside className="relative shrink-0 flex flex-col" style={{ width: sidebarWidth }}>
       <div className="relative flex flex-col flex-1 min-h-0 island-surface rounded-(--radius-island) overflow-hidden">
@@ -436,27 +465,7 @@ export const Sidebar = memo(function Sidebar({
               {t("sidebar.pinned")}
             </div>
           )}
-          {pinnedGroup.length > 0 && renderSlot(pinnedSlots[0])}
-          {pinnedGroup.map((ws, i) => (
-            <React.Fragment key={ws.id}>
-              <WorkspaceRow
-                ws={ws}
-                taskIds={taskIdsByParent.get(ws.id) ?? NO_TASKS}
-                isActive={ws.id === activeRowId}
-                isDragSource={dragSourceId === ws.id}
-                rowDragProps={getRowDragSourceProps(ws.id, ws.pinned)}
-                connectionStatus={
-                  ws.location.kind !== "local"
-                    ? (connectionStatusByWorkspaceId[ws.id] ?? "idle")
-                    : "idle"
-                }
-                onSelectWorkspace={onSelectWorkspace}
-                onTogglePin={togglePin}
-                onRemoveWorkspace={onRemoveWorkspace}
-              />
-              {renderSlot(pinnedSlots[i + 1])}
-            </React.Fragment>
-          ))}
+          {renderRows(pinnedGroup, pinnedSlots)}
 
           {hasBothGroups && (
             <div
@@ -469,27 +478,7 @@ export const Sidebar = memo(function Sidebar({
             </div>
           )}
 
-          {unpinnedGroup.length > 0 && renderSlot(unpinnedSlots[0])}
-          {unpinnedGroup.map((ws, i) => (
-            <React.Fragment key={ws.id}>
-              <WorkspaceRow
-                ws={ws}
-                taskIds={taskIdsByParent.get(ws.id) ?? NO_TASKS}
-                isActive={ws.id === activeRowId}
-                isDragSource={dragSourceId === ws.id}
-                rowDragProps={getRowDragSourceProps(ws.id, ws.pinned)}
-                connectionStatus={
-                  ws.location.kind !== "local"
-                    ? (connectionStatusByWorkspaceId[ws.id] ?? "idle")
-                    : "idle"
-                }
-                onSelectWorkspace={onSelectWorkspace}
-                onTogglePin={togglePin}
-                onRemoveWorkspace={onRemoveWorkspace}
-              />
-              {renderSlot(unpinnedSlots[i + 1])}
-            </React.Fragment>
-          ))}
+          {renderRows(unpinnedGroup, unpinnedSlots)}
           {peerSection}
         </div>
 

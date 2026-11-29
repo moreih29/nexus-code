@@ -4,6 +4,9 @@ import { ClaudeTabView } from "@/components/chat/claude-tab";
 import { CodexTabView } from "@/components/chat/codex-tab";
 import { CommitTab } from "@/components/editor/commit-tab";
 import { DiffTab } from "@/components/editor/diff-tab";
+import { DocxPreview } from "@/components/editor/preview/docx-preview";
+import { PptxPreview } from "@/components/editor/preview/pptx-preview";
+import { SpreadsheetPreview } from "@/components/editor/preview/spreadsheet-preview";
 import { sessionKey } from "@/services/agent-sessions/model";
 import { leafShowing } from "@/services/agent-view/layout";
 import { reconcileWatchedModel } from "@/services/editor/model/cache";
@@ -21,15 +24,13 @@ import { useWorkspacesStore } from "@/state/stores/workspaces";
 import { relativeTo } from "@/utils/path";
 import { NoteTab } from "../../notes/note-tab";
 import { BrowserTabView } from "./browser-view";
-import { DocxEditorView } from "./docx-editor-view";
 import { EditorView, ImageEditorView } from "./editor-view";
 import { FontEditorView } from "./font-editor-view";
 import { MediaEditorView } from "./media-editor-view";
 import { movePortalTarget } from "./move-portal-target";
 import { PdfEditorView } from "./pdf-editor-view";
-import { PptxEditorView } from "./pptx-editor-view";
+import { DocumentEditorView } from "./preview-frame";
 import { AGENT_VIEW_SLOTS, useSlotElement } from "./slot-registry";
-import { SpreadsheetEditorView } from "./spreadsheet-editor-view";
 import { useViewPark } from "./view-park";
 
 const TerminalView = lazy(() =>
@@ -164,19 +165,22 @@ export const ContentHost = memo(function ContentHost({
               workspaceId={workspaceId}
             />
           ) : isSpreadsheetFile(tab.props.filePath) ? (
-            <SpreadsheetEditorView
+            <DocumentEditorView
+              preview={SpreadsheetPreview}
               key={tab.props.filePath}
               filePath={tab.props.filePath}
               workspaceId={workspaceId}
             />
           ) : isDocxFile(tab.props.filePath) ? (
-            <DocxEditorView
+            <DocumentEditorView
+              preview={DocxPreview}
               key={tab.props.filePath}
               filePath={tab.props.filePath}
               workspaceId={workspaceId}
             />
           ) : isPresentationFile(tab.props.filePath) ? (
-            <PptxEditorView
+            <DocumentEditorView
+              preview={PptxPreview}
               key={tab.props.filePath}
               filePath={tab.props.filePath}
               workspaceId={workspaceId}
@@ -188,6 +192,7 @@ export const ContentHost = memo(function ContentHost({
               filePath={tab.props.filePath}
               workspaceId={workspaceId}
               origin={tab.props.origin}
+              built={shown}
             />
           )
         ) : tab.type === "untitled" ? (
@@ -197,6 +202,7 @@ export const ContentHost = memo(function ContentHost({
             filePath={`Untitled-${tab.props.untitledIndex}`}
             workspaceId={workspaceId}
             origin="untitled"
+            built={shown}
           />
         ) : tab.type === "editor.diff" ? (
           <DiffTab tabId={tab.id} {...tab.props} />
@@ -236,7 +242,7 @@ export const ContentHost = memo(function ContentHost({
         ) : null}
       </div>
     );
-  }, [viewTab, workspaceId, isVisible, leafId, parentEl, deferred]);
+  }, [viewTab, workspaceId, isVisible, leafId, parentEl, deferred, shown]);
 
   return createPortal(inner, portalTarget);
 });

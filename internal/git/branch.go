@@ -119,31 +119,16 @@ func (s *Service) BranchDelete(ctx context.Context, raw json.RawMessage) (any, e
 	}
 	args := []string{"branch", flag, p.Name}
 
-	cmd, err := s.command(ctx, args, p.Cwd, nil, false)
+	stderr, code, err := s.runQuiet(ctx, p.Cwd, args, nil, false)
 	if err != nil {
 		return nil, err
-	}
-	var stderr gitStderr
-	cmd.Stderr = &stderr
-
-	runErr := cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	code, fatal := gitExitCode(cmd.ProcessState, runErr)
-	if fatal != nil {
-		return nil, fatal
 	}
 	if code == 0 {
 		return BranchDeleteResult{}, nil
 	}
 
-	stderrStr := stderr.String()
-	kind := Classify(stderrStr)
-	message := MessageForKind(kind, MessageContext{Stderr: stderrStr, Args: args, ExitCode: &code})
-	if strings.TrimSpace(message) == "" {
-		message = strings.TrimSpace(stderrStr)
-	}
+	kind := Classify(stderr)
+	message := MessageForKind(kind, MessageContext{Stderr: stderr, Args: args, ExitCode: &code})
 
 	var hint *ActionHint
 	if kind == KindBranchNotFullyMerged || kind == KindBranchNotMerged {

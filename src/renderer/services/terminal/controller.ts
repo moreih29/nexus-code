@@ -15,6 +15,7 @@ import {
   resolvedTerminalFontLigatures,
   resolvedTerminalFontSize,
 } from "../../state/stores/terminal";
+import { useTerminalProgressStore } from "../../state/stores/terminal-progress";
 import { copyTextViaIpc } from "../../utils/clipboard";
 import { isWindows } from "../../utils/platform";
 import {
@@ -26,6 +27,7 @@ import {
 } from "./buffer-ansi";
 import { installCursorBlink } from "./cursor-blink";
 import { clipboardTextOf } from "./osc-clipboard";
+import { progressOf, type TerminalProgress } from "./osc-progress";
 import { createPtyClient, STARTUP_INPUT_MAX_WAIT_MS, STARTUP_INPUT_QUIET_MS } from "./pty-client";
 import { requestTerminalReopen } from "./reopen-requests";
 import type {
@@ -152,6 +154,7 @@ const FOCUS_REPORTING_MODE = 1004;
 const BRACKETED_PASTE_MODE = 2004;
 const CURSOR_MODE = 25;
 const FOCUS_REPORT_DELAY_MS = 250;
+const STALE_PROGRESS_MS = 10 * 60_000;
 const FOCUS_OUT_REPORT = "\x1b[O";
 
 function hasKeyboardFocus(term: Pick<TerminalLike, "textarea">): boolean {
@@ -276,6 +279,7 @@ class XtermTerminalController implements TerminalController {
   private cursorBlink: ReturnType<typeof installCursorBlink> | undefined;
   private focusReportTimer: ReturnType<typeof setTimeout> | null = null;
   private selectionWriteTimer: ReturnType<typeof setTimeout> | null = null;
+  private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private oscDisposables: Disposable[] = [];
   private resizeObserver: ResizeObserverLike | null = null;
   private pendingRaf: number | null = null;
@@ -426,6 +430,7 @@ class XtermTerminalController implements TerminalController {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.setProgress(null);
     clearTimeout(this.readyQuietTimer);
     clearTimeout(this.readyMaxTimer);
     for (const waiter of [...this.readyWaiters]) waiter(false);
@@ -623,12 +628,16 @@ class XtermTerminalController implements TerminalController {
           this.replayWritesPending -= 1;
         });
       },
-      onExit: (args) => this.options.onExit?.(args),
+      onExit: (args) => {
+        this.setProgress(null);
+        this.options.onExit?.(args);
+      },
     });
     this.ptyClient = ptyClient;
 
     this.dataDisposable = term.onData((data) => {
       if (this.replayWritesPending > 0) return;
+      if (data.includes("\x03")) this.setProgress(null);
       ptyClient.write(data);
     });
 
@@ -972,6 +981,13 @@ class XtermTerminalController implements TerminalController {
     else if (text !== "") term.paste(text);
   }
 
+  private setProgress(next: TerminalProgress | null): void {
+    if (this.progressTimer !== null) clearTimeout(this.progressTimer);
+    this.progressTimer =
+      next === null ? null : setTimeout(() => this.setProgress(null), STALE_PROGRESS_MS);
+    useTerminalProgressStore.getState().setProgress(this.options.tabId, next);
+  }
+
   private registerOscHandlers(term: TerminalLike): void {
     const writeClipboardFromBase64 = (b64: string): void => {
       if (!hasKeyboardFocus(term)) return;
@@ -1000,7 +1016,23 @@ class XtermTerminalController implements TerminalController {
       }),
     );
 
-    this.oscDisposables.push(term.parser.registerOscHandler(133, () => true));
+    this.oscDisposables.push(
+      term.parser.registerOscHandler(133, (data) => {
+        if (this.replayWritesPending === 0 && (data.startsWith("A") || data.startsWith("D")))
+          this.setProgress(null);
+        return true;
+      }),
+    );
+
+    this.oscDisposables.push(
+      term.parser.registerOscHandler(9, (data) => {
+        const store = useTerminalProgressStore.getState();
+        const next = progressOf(data, store.byTab[this.options.tabId] ?? null);
+        if (next === undefined) return false;
+        if (this.replayWritesPending === 0 && !this.disposed) this.setProgress(next);
+        return true;
+      }),
+    );
 
     this.oscDisposables.push(
       term.parser.registerOscHandler(1337, (data) => {

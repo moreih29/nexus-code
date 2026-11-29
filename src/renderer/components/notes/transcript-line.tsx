@@ -46,6 +46,7 @@ export const LineRow = memo(function LineRow({
   line,
   name,
   suggested = false,
+  undecided = false,
   color,
   marks,
   narrowed,
@@ -60,6 +61,7 @@ export const LineRow = memo(function LineRow({
   line: TranscriptLine;
   name: string;
   suggested?: boolean;
+  undecided?: boolean;
   color: string;
   marks: readonly number[];
   narrowed: boolean;
@@ -71,6 +73,7 @@ export const LineRow = memo(function LineRow({
 }) {
   const { t } = useTranslation("notes");
   const time = clockOf(line.startMs);
+  const quiet = suggested || undecided;
   return (
     <div
       className={cn(
@@ -104,23 +107,30 @@ export const LineRow = memo(function LineRow({
           aria-haspopup="menu"
           className={cn(
             "mr-1.5 rounded-(--radius-control) font-medium hover:bg-[var(--state-hover-bg)]",
-            suggested && "text-muted-foreground",
+            quiet && "text-muted-foreground",
+            undecided && "italic",
           )}
-          style={suggested ? undefined : { color }}
+          style={quiet ? undefined : { color }}
           title={t("transcript.moveLine")}
           onClick={(e) => {
             const box = e.currentTarget.getBoundingClientRect();
             onSpeaker(recordingId, line, { x: box.left, y: box.bottom + 4 });
           }}
           data-testid="transcript-line-speaker"
+          data-undecided={undecided || undefined}
         >
           {name}
         </button>
       ) : (
         <span
-          className={cn("mr-1.5 font-medium", suggested && "text-muted-foreground")}
-          style={suggested ? undefined : { color }}
+          className={cn(
+            "mr-1.5 font-medium",
+            quiet && "text-muted-foreground",
+            undecided && "italic",
+          )}
+          style={quiet ? undefined : { color }}
           data-testid="transcript-line-speaker"
+          data-undecided={undecided || undefined}
         >
           {name}
         </span>
@@ -144,19 +154,25 @@ export const LineRow = memo(function LineRow({
 export function PartialRow({
   name,
   suggested = false,
+  undecided = false,
   color,
   text,
   marks,
 }: {
   name: string;
   suggested?: boolean;
+  undecided?: boolean;
   color: string;
   text: string;
   marks: readonly number[];
 }) {
   return (
     <div className="text-app-ui-sm leading-5 text-muted-foreground italic">
-      <span className="mr-1.5 font-medium not-italic" style={suggested ? undefined : { color }}>
+      <span
+        className={cn("mr-1.5 font-medium", !undecided && "not-italic")}
+        style={suggested || undecided ? undefined : { color }}
+        data-undecided={undecided || undefined}
+      >
         {name}
       </span>
       <Marked text={text} marks={marks} />

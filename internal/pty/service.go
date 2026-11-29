@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/nexus-code/nexus-code/internal/agentpaths"
 	"github.com/nexus-code/nexus-code/internal/dispatch"
+	"github.com/nexus-code/nexus-code/internal/envmap"
 	"github.com/nexus-code/nexus-code/internal/ports"
 	"github.com/nexus-code/nexus-code/internal/proto"
 )
@@ -437,19 +437,60 @@ func newSession(service *Service, key tabKey, child *child, master *terminal) *s
 
 func (s *session) readLoop() {
 	defer close(s.readDone)
-	buf := make([]byte, MaxChunkSize)
+	reads := make(chan []byte, readQueueChunks)
+	go func() {
+		defer close(reads)
+		buf := make([]byte, MaxChunkSize)
+		for {
+			n, err := s.master.Read(buf)
+			if n > 0 {
+				reads <- append([]byte(nil), buf[:n]...)
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	defer func() {
+		go func() {
+			for range reads {
+			}
+		}()
+	}()
+	var held []byte
 	for {
+		chunk := held
+		held = nil
+		if chunk == nil {
+			var open bool
+			if chunk, open = <-reads; !open {
+				return
+			}
+		}
 		if err := s.waitForOutputWindow(context.Background(), nil); err != nil {
 			return
 		}
-		n, err := s.master.Read(buf)
-		if n > 0 {
-			s.deliver(append([]byte(nil), buf[:n]...))
-		}
-		if err != nil {
-			return
+		chunk, held = gatherReads(chunk, reads)
+		s.deliver(chunk)
+	}
+}
+
+func gatherReads(chunk []byte, reads <-chan []byte) (batch, held []byte) {
+	for len(chunk) < MaxChunkSize {
+		select {
+		case more, open := <-reads:
+			if !open {
+				return chunk, nil
+			}
+			if len(chunk)+len(more) > MaxChunkSize {
+				return chunk, more
+			}
+			chunk = append(chunk, more...)
+		default:
+			return chunk, nil
 		}
 	}
+	return chunk, nil
 }
 
 func (s *session) deliver(chunk []byte) {
@@ -596,80 +637,28 @@ func validateSize(cols int, rows int, method string) error {
 	return nil
 }
 
-func hasUTF8Locale(merged map[string]string) bool {
-	for _, key := range []string{"LANG", "LC_ALL", "LC_CTYPE"} {
-		if v, ok := merged[key]; ok && v != "" {
-			return true
-		}
-	}
-	return false
-}
-
 const wrapperDirEnv = "NEXUS_WRAPPER_SELF_DIR"
 
-func hasEnvKey(env map[string]string, key string) bool {
-	for existing := range env {
-		if sameEnvKey(existing, key) {
-			return true
-		}
-	}
-	return false
-}
-
-func prependPath(env map[string]string, dir string) {
-	for key, value := range env {
-		if sameEnvKey(key, "PATH") {
-			if value != "" {
-				dir += string(os.PathListSeparator) + value
-			}
-			env[key] = dir
-			return
-		}
-	}
-	env["PATH"] = dir
-}
-
 func mergeEnv(overrides map[string]string) []string {
-	merged := make(map[string]string)
-	for _, entry := range os.Environ() {
-		key, value, ok := strings.Cut(entry, "=")
-		if !ok {
-			continue
-		}
-		merged[key] = value
-	}
+	merged := envmap.FromProcess(nil)
 	for key, value := range overrides {
-		for existing := range merged {
-			if sameEnvKey(existing, key) {
-				delete(merged, existing)
-			}
-		}
-		merged[key] = agentpaths.ProfileEnvDir(key, value)
+		envmap.Set(merged, key, agentpaths.ProfileEnvDir(key, value))
 	}
-	if !hasEnvKey(overrides, "PATH") {
+	if !envmap.HasKey(overrides, "PATH") {
 		if dir := overrides[wrapperDirEnv]; dir != "" {
-			prependPath(merged, dir)
+			envmap.PrependPath(merged, dir)
 		}
 	}
 	if dir := overrides["NEXUS_CMD_CODEX_DIR"]; runtime.GOOS == "windows" && dir != "" {
-		prependPath(merged, dir)
+		envmap.PrependPath(merged, dir)
 	}
 	if _, ok := merged["TERM"]; !ok {
 		merged["TERM"] = "xterm-256color"
 	}
-	if !hasUTF8Locale(merged) {
+	if !envmap.HasLocale(merged) {
 		merged["LANG"] = "C.UTF-8"
 	}
-	keys := make([]string, 0, len(merged))
-	for key := range merged {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	env := make([]string, 0, len(keys))
-	for _, key := range keys {
-		env = append(env, key+"="+merged[key])
-	}
-	return env
+	return envmap.List(merged)
 }
 
 func writeFull(writer io.Writer, data []byte) error {

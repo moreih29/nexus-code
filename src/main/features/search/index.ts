@@ -6,6 +6,7 @@ import type {
   ipcContract,
 } from "../../../shared/ipc/contract";
 import type { FileMatch } from "../../../shared/search/types";
+import { AsyncQueue } from "../../../shared/util/async-queue";
 import type { StreamContext } from "../../infra/ipc-router";
 import { isAgentBackedProvider } from "../fs/bridge/provider";
 import { findWorkspace } from "../workspace/guards";
@@ -54,7 +55,7 @@ export function searchTextStream(manager: WorkspaceManager): SearchTextStreamHan
       throw new Error("workspace agent provider is not available");
     }
 
-    const queue = new AsyncBatchQueue<FileMatch[]>();
+    const queue = new AsyncQueue<FileMatch[]>();
     const session = createAgentSearchSession(provider, (batch) => queue.push(batch));
     const abort = (): void => {
       queue.fail(createAbortError());
@@ -87,64 +88,6 @@ export function searchTextStream(manager: WorkspaceManager): SearchTextStreamHan
       session.dispose();
     }
   };
-}
-
-type QueueResult<T> = { done: false; value: T } | { done: true };
-
-class AsyncBatchQueue<T> {
-  private values: T[] = [];
-  private waiters: Array<{
-    resolve: (value: QueueResult<T>) => void;
-    reject: (error: unknown) => void;
-  }> = [];
-  private closed = false;
-  private error: unknown;
-
-  push(value: T): void {
-    if (this.closed || this.error) return;
-    const waiter = this.waiters.shift();
-    if (waiter) {
-      waiter.resolve({ done: false, value });
-      return;
-    }
-    this.values.push(value);
-  }
-
-  close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.flushDone();
-  }
-
-  fail(error: unknown): void {
-    if (this.closed || this.error) return;
-    this.error = error;
-    for (const waiter of this.waiters.splice(0)) {
-      waiter.reject(error);
-    }
-  }
-
-  next(): Promise<QueueResult<T>> {
-    if (this.values.length > 0) {
-      return Promise.resolve({ done: false, value: this.values.shift() as T });
-    }
-    if (this.error) {
-      return Promise.reject(this.error);
-    }
-    if (this.closed) {
-      return Promise.resolve({ done: true });
-    }
-    return new Promise<QueueResult<T>>((resolve, reject) => {
-      this.waiters.push({ resolve, reject });
-    });
-  }
-
-  private flushDone(): void {
-    if (this.values.length > 0) return;
-    for (const waiter of this.waiters.splice(0)) {
-      waiter.resolve({ done: true });
-    }
-  }
 }
 
 function normalizeSearchError(error: unknown): unknown {

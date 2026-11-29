@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   GROUP_MIN_MS,
   liveVoice,
+  NEIGHBOR_GAP_MS,
   NEW_VOICE_MS,
   nextVoiceKey,
   regroupVoices,
+  turnVoice,
   type VoiceSample,
   voiceSums,
 } from "../../../../src/shared/notes/voices";
@@ -72,6 +74,34 @@ describe("voices", () => {
       expect(samples.map((s) => keys.get(s.at))).toEqual(["1", "2", "3"]);
   });
 
+  test("treats the participant count as an upper bound, not a number of voices to reach", () => {
+    const samples = [
+      sample(0, "1"),
+      sample(0, "1"),
+      sample(0, "3"),
+      sample(0, "3"),
+      sample(1, "2"),
+      sample(1, "2"),
+    ];
+    const keys = regroupVoices({ samples, names: {}, target: 3 });
+    expect(samples.map((s) => keys.get(s.at))).toEqual(["1", "1", "1", "1", "2", "2"]);
+  });
+
+  test("keeps different people apart under a count and folds a tiny stray voice into the nearest", () => {
+    const looks = [
+      [1, 0, 0, 0],
+      [0, 1, 0, 0],
+      [0, 0.4, 0.92, 0],
+    ];
+    const people = looks.flatMap((vector, i) =>
+      Array.from({ length: 5 }, () => sample(0, String(i + 1), { vector })),
+    );
+    const stray = sample(3, "4", { vector: [0.3, 0, 0, 0.95] });
+    const keys = regroupVoices({ samples: [...people, stray], names: {}, target: 3 });
+    expect(people.map((s) => keys.get(s.at))).toEqual(people.map((s) => s.key));
+    expect(keys.get(stray.at)).toBe("1");
+  });
+
   test("uses a protected slot for a pinned line without a voice print", () => {
     const samples = [sample(0, "1"), sample(1, "2")];
     const pinned = { at: 1, ms: 150, key: "3", pinned: true };
@@ -135,5 +165,104 @@ describe("voices", () => {
     const keys = regroupVoices({ samples, names: {} });
     expect(keys.get(900_000)).toBe("1");
     expect(keys.get(910_000)).toBe("1");
+  });
+
+  test("gives a line too short to print the other voice in the exchange it falls into", () => {
+    const heard = [
+      { at: 0, ms: 4000, key: "1" },
+      { at: 5000, ms: 4000, key: "2" },
+      { at: 10_000, ms: 4000, key: "1" },
+    ];
+    expect(turnVoice(heard, 14_300)).toBe("2");
+    expect(turnVoice(heard, 14_000 + NEIGHBOR_GAP_MS + 1)).toBeNull();
+    expect(turnVoice(heard.slice(0, 1), 4100)).toBeNull();
+    expect(turnVoice([], 0)).toBeNull();
+  });
+
+  test("lets lines too short to print follow their neighbors only when asked", () => {
+    const samples = [sample(0, "1"), sample(1, "2"), sample(0, "1")];
+    const last = samples[2] as VoiceSample;
+    const short = { at: last.at + last.ms + 100, ms: 200, key: "1" };
+    const lines = [...samples, short];
+    expect(regroupVoices({ samples, lines, names: {} }).get(short.at)).toBeUndefined();
+    expect(regroupVoices({ samples, lines, names: {}, followTurns: true }).get(short.at)).toBe("2");
+  });
+
+  test("merges similar centroids in finished auto grouping and keeps a distinct voice", () => {
+    const group = (key: string, similarity: number, noiseAt: number) =>
+      Array.from({ length: 4 }, (_, i) => {
+        const vector = Array<number>(11).fill(0);
+        vector[0] = Math.sqrt(0.7) * similarity;
+        vector[1] = Math.sqrt(0.7 * (1 - similarity ** 2));
+        vector[noiseAt + i] = Math.sqrt(0.3);
+        return sample(0, key, { vector });
+      });
+    const first = group("1", 1, 2);
+    const second = group("2", 0.75, 6);
+    const distinct = sample(0, "3", {
+      ms: 43_000,
+      vector: [...Array<number>(10).fill(0), 1],
+    });
+    const samples = [...first, ...second, distinct];
+    const live = regroupVoices({ samples, names: {} });
+    expect(new Set(live.values()).size).toBe(3);
+    const belowMin = regroupVoices({ samples, names: {}, minCentroidSpeechMs: 20_000 });
+    expect(new Set(belowMin.values()).size).toBe(3);
+    const enoughSpeech = regroupVoices({ samples, names: {}, minCentroidSpeechMs: 16_000 });
+    expect(new Set(enoughSpeech.values()).size).toBe(2);
+    const finished = regroupVoices({ samples, names: {}, followTurns: true });
+    expect(new Set(finished.values()).size).toBe(2);
+    expect(finished.get(second[0]!.at)).toBe(finished.get(first[0]!.at));
+    expect(finished.get(distinct.at)).toBe("3");
+    const named = regroupVoices({
+      samples,
+      names: { "1": "Alex", "2": "Pat" },
+      followTurns: true,
+    });
+    expect(new Set(named.values()).size).toBe(3);
+    expect(named.get(second[0]!.at)).toBe("2");
+  });
+
+  test("reassigns orphan labels on short lines after auto grouping when anchors exist", () => {
+    const first = sample(0, "1", { at: 0, ms: 24_000, vector: [1, 0, 0, 0] });
+    const second = sample(1, "2", { at: 50_000, ms: 24_000, vector: [0, 1, 0, 0] });
+    const short = sample(2, "3", { at: 30_000, ms: 480, vector: [0.2, 0.1, 0.97, 0] });
+    const unprinted = { at: 35_000, ms: 180, key: "4" };
+    const pinned = { at: 39_000, ms: 180, key: "5", pinned: true };
+    const samples = [first, second, short];
+    const lines = [first, short, unprinted, pinned, second];
+    const live = regroupVoices({ samples, lines, names: {} });
+    expect(live.get(short.at)).toBe("3");
+    expect(live.has(unprinted.at)).toBe(false);
+
+    const finished = regroupVoices({ samples, lines, names: {}, followTurns: true });
+    expect(finished.get(short.at)).toBe("1");
+    expect(finished.get(unprinted.at)).toBe("1");
+    expect(finished.get(pinned.at)).toBe("5");
+
+    const noAnchors = regroupVoices({ samples: [short], names: {}, followTurns: true });
+    expect(noAnchors.get(short.at)).toBe("3");
+
+    const duringLive = regroupVoices({ samples, lines, names: {}, minCentroidSpeechMs: 20_000 });
+    expect(duringLive.get(short.at)).toBe("1");
+    expect(duringLive.get(unprinted.at)).toBe("1");
+    expect(duringLive.get(pinned.at)).toBe("5");
+  });
+
+  test("keeps one long line as a voice of its own rather than a stray", () => {
+    const samples = [
+      ...Array.from({ length: 5 }, () => sample(0, "1")),
+      { at: 900_000, ms: 43_000, vector: [0.35, 0, 0.94, 0], key: "2" },
+      { at: 950_000, ms: 4000, vector: [0.35, 0, 0.94, 0], key: "3" },
+    ];
+    const keys = regroupVoices({ samples, names: {} });
+    expect(keys.get(900_000)).toBe("2");
+    expect(keys.get(950_000)).toBe("2");
+    expect(
+      regroupVoices({
+        samples: samples.slice(0, 5).concat(samples[6] as VoiceSample),
+        names: {},
+      }).get(950_000),
+    ).toBe("1");
   });
 });
