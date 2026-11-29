@@ -192,6 +192,7 @@ export const ContentHost = memo(function ContentHost({
               filePath={tab.props.filePath}
               workspaceId={workspaceId}
               origin={tab.props.origin}
+              built={shown}
             />
           )
         ) : tab.type === "untitled" ? (
@@ -201,6 +202,7 @@ export const ContentHost = memo(function ContentHost({
             filePath={`Untitled-${tab.props.untitledIndex}`}
             workspaceId={workspaceId}
             origin="untitled"
+            built={shown}
           />
         ) : tab.type === "editor.diff" ? (
           <DiffTab tabId={tab.id} {...tab.props} />
@@ -240,7 +242,7 @@ export const ContentHost = memo(function ContentHost({
         ) : null}
       </div>
     );
-  }, [viewTab, workspaceId, isVisible, leafId, parentEl, deferred]);
+  }, [viewTab, workspaceId, isVisible, leafId, parentEl, deferred, shown]);
 
   return createPortal(inner, portalTarget);
 });
