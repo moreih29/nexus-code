@@ -50,6 +50,26 @@ describe("extractOscNotifications", () => {
     expect(results[1]).toEqual({ kind: "osc777", title: "Title", body: "Second" });
   });
 
+  test("OSC 9;4 progress reports from cargo are not notifications", () => {
+    const chunk =
+      "\x1b]9;4;1;0\x1b\\   Compiling serde\r\n\x1b]9;4;1;37\x1b\\\x1b]9;4;1;100\x07\x1b]9;4;0;\x1b\\";
+    expect(extractOscNotifications(chunk)).toEqual([]);
+  });
+
+  test("other ConEmu OSC 9 commands are not notifications", () => {
+    for (const body of ["1;500", "3;title", "5", "9;/Users/me/project", "12"]) {
+      expect(extractOscNotifications(`\x1b]9;${body}\x07`)).toEqual([]);
+    }
+  });
+
+  test("OSC 9 text that starts with a number is still a notification", () => {
+    const chunk = "\x1b]9;3 tests failed\x07\x1b]9;42;answer\x07";
+    expect(extractOscNotifications(chunk)).toEqual([
+      { kind: "osc9", body: "3 tests failed" },
+      { kind: "osc9", body: "42;answer" },
+    ]);
+  });
+
   test("OSC 9 title field is undefined", () => {
     const chunk = "\x1b]9;body only\x07";
     const [n] = extractOscNotifications(chunk);
