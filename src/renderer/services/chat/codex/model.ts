@@ -165,6 +165,15 @@ export function nextThreadModel(prev: CodexModel): CodexModel {
   };
 }
 
+export function withAskedCompaction(model: CodexModel, askedAt: number | undefined): CodexModel {
+  if (askedAt === undefined || model.running) return model;
+  return {
+    ...model,
+    running: true,
+    turn: { startedAt: askedAt, outputTokens: 0, thinkingTokens: 0, status: "compacting" },
+  };
+}
+
 export function idKey(id: unknown): string | null {
   return typeof id === "string" || typeof id === "number" ? JSON.stringify(id) : null;
 }

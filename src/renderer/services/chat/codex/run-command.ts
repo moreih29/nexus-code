@@ -42,6 +42,17 @@ export interface CodexCommandContext {
 
 const IDLE_ONLY = new Set(["new", "compact", "review", "init"]);
 
+async function runCompact({ controller }: CodexCommandContext): Promise<void> {
+  await controller.prepareSend();
+  if (controller.model.running) {
+    showToast({ kind: "warning", message: i18next.t("chat.codex.commands.busy") });
+    return;
+  }
+  const threadId = controller.currentThread();
+  if (!threadId) throw new Error("Codex has no thread to compact");
+  await controller.ask("thread/compact/start", { threadId });
+}
+
 export async function runCodexCommand(
   command: { name: string; args: string },
   ctx: CodexCommandContext,
@@ -49,7 +60,16 @@ export async function runCodexCommand(
   const t = i18next.t.bind(i18next);
   const { controller } = ctx;
   const title = `/${command.name}${command.args ? ` ${command.args}` : ""}`;
-  if (command.name === "compact" || command.name === "review") await controller.prepareSend();
+  if (command.name === "compact") {
+    controller.markCompactAsked(true);
+    try {
+      await runCompact(ctx);
+    } finally {
+      controller.markCompactAsked(false);
+    }
+    return;
+  }
+  if (command.name === "review") await controller.prepareSend();
   const threadId = controller.currentThread();
   if (IDLE_ONLY.has(command.name) && controller.model.running) {
     showToast({ kind: "warning", message: t("chat.codex.commands.busy") });
@@ -109,10 +129,6 @@ export async function runCodexCommand(
       await controller.ask("thread/name/set", { threadId, name });
       return;
     }
-    case "compact":
-      if (!threadId) throw new Error("Codex has no thread to compact");
-      await controller.ask("thread/compact/start", { threadId });
-      return;
     case "review":
       if (!threadId) throw new Error("Codex has no thread to review");
       await controller.ask("review/start", {
