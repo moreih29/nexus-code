@@ -9,7 +9,7 @@ import type { ChatFiles, LinkedFile } from "../../services/chat/chat-files";
 import {
   imageLook,
   latestReadFile,
-  lookAtImage,
+  planImageLook,
   type ShownImage,
 } from "../../services/chat/image-look";
 import { findLinkPlace, linkPlaceIndex, linkPlaces } from "../../services/chat/link-places";
@@ -42,7 +42,9 @@ export function useRemoteLinks(
   target: RemoteTarget,
   source: RemoteLinkSource,
   files: ChatFiles,
-  setLook: (look: QuickLookList | null) => void,
+  setLook: (
+    look: QuickLookList | null | ((current: QuickLookList | null) => QuickLookList | null),
+  ) => void,
   placeFile?: OpenRemoteFileBeside,
 ): ChatLinks & { openBeside: OpenRemoteFileBeside } {
   const { deviceId, deviceName, tabId, path: workspaceRoot } = target;
@@ -85,10 +87,18 @@ export function useRemoteLinks(
           return;
         }
       }
-      show(
-        lookAtImage(shown, image, (paths) => files.there(paths)).then(
-          (look) => look ?? alone?.() ?? null,
-        ),
+      const plan = planImageLook(shown, image);
+      const mine = ++opened;
+      const first = plan?.look(new Set()) ?? alone?.() ?? null;
+      if (first) setLook(first);
+      if (!plan || plan.wanted.length === 0) return;
+      void files.there(plan.wanted).then(
+        (found) => {
+          if (opened !== mine || found.size === 0) return;
+          const full = plan.look(found);
+          setLook((current) => (current === first ? full : current));
+        },
+        () => {},
       );
     };
     const showFile = ({ path, line, column }: FileLink) => {
