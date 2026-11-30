@@ -47,6 +47,7 @@ import {
   peerImageLoader,
   usePeerChatAccess,
 } from "../../services/remote/peer-chat-media";
+import { sentToPeerChat } from "../../services/remote/peer-chat-sent";
 import { usePeerComposer } from "../../services/remote/peer-composer";
 import {
   putPeerDraft,
@@ -730,7 +731,9 @@ function RemoteChatView({
       throw new Error(t("agentView.remote.viewOnlyNote", { device: target.deviceName }));
     if (!claude) {
       await asked(
-        ipcCallResult("remote", "peerChatCommand", { ...ref, name: "goal", args: "clear" }),
+        sentToPeerChat(ref, () =>
+          ipcCallResult("remote", "peerChatCommand", { ...ref, name: "goal", args: "clear" }),
+        ),
       );
       return;
     }
@@ -741,7 +744,11 @@ function RemoteChatView({
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
-    await asked(ipcCallResult("remote", "peerChatSend", { ...ref, text: "/goal clear" }));
+    await asked(
+      sentToPeerChat(ref, () =>
+        ipcCallResult("remote", "peerChatSend", { ...ref, text: "/goal clear" }),
+      ),
+    );
   };
   const goalBar = tabGoal ? (
     <GoalBar
@@ -806,13 +813,24 @@ function RemoteChatView({
       onShowCall={showCall}
       onCompact={
         claude
-          ? () => told(ipcCallResult("remote", "peerChatSend", { ...ref, text: "/compact" }))
+          ? () =>
+              told(
+                sentToPeerChat(ref, () =>
+                  ipcCallResult("remote", "peerChatSend", { ...ref, text: "/compact" }),
+                ),
+              )
           : (hasCodexCommands || can?.mcpStatus) &&
               page.status.phase === "ready" &&
               !page.status.signedOut
             ? () =>
                 asked(
-                  ipcCallResult("remote", "peerChatCommand", { ...ref, name: "compact", args: "" }),
+                  sentToPeerChat(ref, () =>
+                    ipcCallResult("remote", "peerChatCommand", {
+                      ...ref,
+                      name: "compact",
+                      args: "",
+                    }),
+                  ),
                 )
             : undefined
       }

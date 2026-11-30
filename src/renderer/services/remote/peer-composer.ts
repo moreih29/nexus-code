@@ -28,6 +28,7 @@ import type { QueuedMessage } from "../chat/transport/queue";
 import { bytesToBase64 } from "../editor/encoding/text-encoding";
 import { fitImage } from "./chat-image";
 import { hereCommandOf, hereCommandsOf, hereLinkOf, inTerminalLineOf } from "./here-commands";
+import { sentToPeerChat } from "./peer-chat-sent";
 import { clearPeerDraft, restorePeerComposition } from "./peer-drafts";
 import {
   beginPeerSubmission,
@@ -172,13 +173,15 @@ export function peerComposerController(deps: PeerComposerDeps): ComposerControll
     }
     attachments.push(...uploads);
     dispatch?.();
-    return call("remote", "peerChatSend", {
-      ...ref,
-      text,
-      ...(attachments.length > 0 ? { attachments } : {}),
-      ...(when ? { when } : {}),
-      ...(clientNonce ? { clientNonce } : {}),
-    });
+    return sentToPeerChat(ref, () =>
+      call("remote", "peerChatSend", {
+        ...ref,
+        text,
+        ...(attachments.length > 0 ? { attachments } : {}),
+        ...(when ? { when } : {}),
+        ...(clientNonce ? { clientNonce } : {}),
+      }),
+    );
   };
   const sendChecked = async (
     text: string,
@@ -677,13 +680,15 @@ export function usePeerComposer({
           setCard({ id, title, loading: true });
         }, CARD_AFTER_MS);
         void answerOf(
-          ipcCallResult("remote", "peerChatCommand", {
-            deviceId,
-            workspaceId,
-            tabId,
-            name: found.name,
-            ...(found.args ? { args: found.args } : {}),
-          }),
+          sentToPeerChat({ deviceId, workspaceId, tabId }, () =>
+            ipcCallResult("remote", "peerChatCommand", {
+              deviceId,
+              workspaceId,
+              tabId,
+              name: found.name,
+              ...(found.args ? { args: found.args } : {}),
+            }),
+          ),
         ).then(
           (said) => {
             clearTimeout(timer);
