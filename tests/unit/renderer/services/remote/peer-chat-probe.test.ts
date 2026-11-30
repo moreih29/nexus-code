@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import * as React from "react";
 import type { ChatPage } from "../../../../../packages/remote-protocol/src";
 import * as ipc from "../../../../../src/renderer/ipc/client";
-import { usePeerChat } from "../../../../../src/renderer/services/remote/peer-chat";
+import { ECHO_WAIT_MS, usePeerChat } from "../../../../../src/renderer/services/remote/peer-chat";
+import { peerChatSent } from "../../../../../src/renderer/services/remote/peer-chat-sent";
 import { ALIVE_MS } from "../../../../../src/renderer/services/remote/peer-watch";
 import * as room from "../../../../../src/renderer/services/remote/room";
 import { ipcOk } from "../../../../../src/shared/ipc/result";
@@ -125,6 +126,7 @@ function pageOf(total: number, limit: number): ChatPage {
 
 let now: number;
 let intervals: { delay: number | undefined; run: () => void }[];
+let echoWaits: (() => void)[];
 let updates: ((event: { deviceId: string; update: unknown }) => void) | undefined;
 let reads: { limit: number; bytes: number }[];
 let watches: number;
@@ -137,6 +139,7 @@ const restore: (() => void)[] = [];
 beforeEach(() => {
   now = 1_000_000;
   intervals = [];
+  echoWaits = [];
   updates = undefined;
   reads = [];
   watches = 0;
@@ -177,6 +180,14 @@ beforeEach(() => {
     return ipcOk(undefined);
   }) as unknown as typeof ipc.ipcCallResult);
   const realInterval = globalThis.setInterval;
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((run: () => void, delay?: number) => {
+    if (delay === ECHO_WAIT_MS) {
+      echoWaits.push(run);
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }
+    return realTimeout(run, delay);
+  }) as typeof setTimeout;
   globalThis.setInterval = ((run: () => void, delay?: number) => {
     intervals.push({ delay, run });
     return 0 as unknown as ReturnType<typeof setInterval>;
@@ -199,6 +210,7 @@ beforeEach(() => {
     () => calls.mockRestore(),
     () => {
       globalThis.setInterval = realInterval;
+      globalThis.setTimeout = realTimeout;
       if (hadDocument) (globalThis as { document?: unknown }).document = realDocument;
       else delete (globalThis as { document?: unknown }).document;
     },
@@ -324,5 +336,56 @@ test("a probe that finds a message the watch missed watches again with the loade
   await settled();
   expect(reads.map((read) => read.limit)).toEqual([1]);
   expect(watchLimits).toEqual([undefined, LOADED]);
+  view.unmount();
+});
+
+test.each([
+  {
+    name: "a send with no echo from a silent watch checks at once and watches again",
+    echo: false,
+    reads: [1],
+    watched: 2,
+  },
+  { name: "a send whose echo arrives reads nothing more", echo: true, reads: [], watched: 1 },
+])("$name", async ({ echo, reads: expected, watched }) => {
+  const view = await openChat("chat");
+  now += 1_000;
+  const since = now;
+  hostTotal = TOTAL + 1;
+  peerChatSent({ deviceId, workspaceId: "repo", tabId: "chat" }, since);
+  if (echo) {
+    now += 200;
+    updates?.({
+      deviceId,
+      update: {
+        watchId: "w1",
+        rev: 1,
+        total: TOTAL + 1,
+        items: [
+          {
+            index: TOTAL,
+            item: {
+              kind: "user",
+              key: "u",
+              text: "Is the build green?",
+              images: [],
+              state: "sent",
+              at: now,
+            },
+          },
+        ],
+        tools: {},
+        tasks: {},
+        agentItems: {},
+      },
+    });
+  }
+  now += ECHO_WAIT_MS;
+  for (const wait of echoWaits.splice(0)) wait();
+  await settled();
+  view.render();
+  await settled();
+  expect(reads.map((read) => read.limit)).toEqual(expected);
+  expect(watches).toBe(watched);
   view.unmount();
 });
