@@ -64,6 +64,21 @@ export function holdPeerWatch<T extends { watchId: string }>(
   };
 }
 
+export function pageVisible(): boolean {
+  return typeof document === "undefined" || document.visibilityState !== "hidden";
+}
+
+function onPageShown(act: () => void): () => void {
+  if (typeof document === "undefined" || typeof document.addEventListener !== "function") {
+    return () => {};
+  }
+  const shown = () => {
+    if (pageVisible()) act();
+  };
+  document.addEventListener("visibilitychange", shown);
+  return () => document.removeEventListener("visibilitychange", shown);
+}
+
 export interface PeerOnline {
   online: boolean;
   rejoins: number;
@@ -157,13 +172,16 @@ export function usePeerWatch<W extends PeerWatched, E extends PeerUpdateEvent>(
         run.update(update, w);
       },
     );
-    const alive = setInterval(() => {
+    const probe = () => {
       const w = watch.current;
-      if (w) run.probe(w);
-    }, ALIVE_MS);
+      if (w && pageVisible()) run.probe(w);
+    };
+    const alive = setInterval(probe, ALIVE_MS);
+    const offVisible = onPageShown(probe);
     return () => {
       live = false;
       off();
+      offVisible();
       clearTimeout(retry);
       clearInterval(alive);
       watch.current = null;
