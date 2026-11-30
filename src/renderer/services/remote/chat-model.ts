@@ -318,3 +318,42 @@ export function keepEarlier<P extends ChatPage>(old: ChatPage, fresh: P): P {
   if (!agrees) return fresh;
   return withEarlier(fresh, { ...old, items: old.items.slice(0, at) });
 }
+
+export function changedFrom(page: ChatPage, update: ChatUpdate): number {
+  const tail = Math.max(page.start, update.total - 1);
+  let from = update.status || update.streamAppends ? tail : update.total;
+  for (const { index } of update.items) from = Math.min(from, index);
+  for (const { index } of update.appends ?? []) from = Math.min(from, index);
+  const toolIds = [
+    ...Object.keys(update.tools),
+    ...Object.keys(update.agentItems),
+    ...Object.values(update.tasks).map((task) => task.toolUseId),
+  ];
+  if (toolIds.length === 0) return from;
+  const placed = new Map<string, number>();
+  for (const streaming of [page.status.streaming, update.status?.streaming]) {
+    for (const block of streaming?.blocks ?? []) {
+      if (block.toolUseId) placed.set(block.toolUseId, tail);
+    }
+  }
+  for (const [i, item] of page.items.entries()) {
+    if (item.kind !== "assistant") continue;
+    for (const block of (item as ViewAssistantItem).blocks) {
+      if (block.type === "tool" && !placed.has(block.toolUseId)) {
+        placed.set(block.toolUseId, page.start + i);
+      }
+    }
+  }
+  const placeOf = (id: string | undefined): number => {
+    const seen = new Set<string>();
+    while (id !== undefined && !seen.has(id)) {
+      const at = placed.get(id);
+      if (at !== undefined) return at;
+      seen.add(id);
+      id = (update.tools[id] ?? page.tools[id])?.parentToolUseId ?? undefined;
+    }
+    return page.start;
+  };
+  for (const id of toolIds) from = Math.min(from, placeOf(id));
+  return from;
+}
