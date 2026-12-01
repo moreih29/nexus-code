@@ -36,7 +36,6 @@ import {
 } from "../../services/chat/print-runs";
 import { relayedOf, withRelayed } from "../../services/chat/relayed";
 import { jobToolStatuses } from "../../services/chat/running";
-import { useRenderSentFiles } from "../../services/chat/sent-render";
 import {
   type ComposerDraft,
   chatKey,
@@ -320,14 +319,6 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     tasks,
     split: () => shell.place === "beside",
     changesOf: claudeChangesOf,
-  });
-  useRenderSentFiles({
-    workspaceId,
-    tabId,
-    cwd: props.cwd,
-    rootPath,
-    tools: liveTools,
-    visible: isVisible,
   });
 
   const [config, setConfig] = useState<{ focus?: string } | null>(null);
