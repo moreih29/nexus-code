@@ -181,14 +181,15 @@ beforeEach(() => {
   }) as unknown as typeof ipc.ipcCallResult);
   const realInterval = globalThis.setInterval;
   const realTimeout = globalThis.setTimeout;
-  globalThis.setTimeout = ((run: () => void, delay?: number) => {
+  globalThis.setTimeout = ((run: () => void, delay?: number, ...args: unknown[]) => {
     if (delay === ECHO_WAIT_MS) {
       echoWaits.push(run);
       return 0 as unknown as ReturnType<typeof setTimeout>;
     }
-    return realTimeout(run, delay);
+    return realTimeout(run, delay, ...args);
   }) as typeof setTimeout;
-  globalThis.setInterval = ((run: () => void, delay?: number) => {
+  globalThis.setInterval = ((run: () => void, delay?: number, ...args: unknown[]) => {
+    if (delay !== ALIVE_MS) return realInterval(run, delay, ...args);
     intervals.push({ delay, run });
     return 0 as unknown as ReturnType<typeof setInterval>;
   }) as typeof setInterval;
