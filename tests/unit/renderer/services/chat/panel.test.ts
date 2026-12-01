@@ -463,7 +463,7 @@ describe("chat panel", () => {
       ["../qa/notes.md", { kind: "answer", itemKey: answerKey }],
       ["src/app.ts", { kind: "answer", itemKey: answerKey }],
     ]);
-    const [extras] = answerExtras(model.items, model.tools, "/p", "/p", true).values();
+    const [extras] = answerExtras(model.items, model.tools, "/p", true).values();
     expect(answerLinks(extras!)).toEqual({
       "/p/report.md": { href: "/p/report.md", source: { kind: "tool", toolUseId: "w" } },
       "/qa/notes.md": { href: "../qa/notes.md", source: { kind: "answer", itemKey: answerKey } },
@@ -528,7 +528,7 @@ describe("chat panel", () => {
     expect(resultFiles(results, "C:\\w")).toEqual(["C:/w/src/greet.ts", "C:/w/lib/util.ts"]);
   });
 
-  test("a finished turn's answer ends with its files and its tools' images", () => {
+  test("a finished turn's answer ends with its files, not the images its tools read", () => {
     seq = 0;
     const ask = (text: string): ChatLine => ({
       seq: ++seq,
@@ -568,20 +568,15 @@ describe("chat panel", () => {
       assistant("m4", [{ type: "text", text: "See [b](b.md)." }]),
     ]);
     const answers = (done: boolean) =>
-      [...answerExtras(model.items, model.tools, "/p", "/p", done)].map(([item, extras]) => [
+      [...answerExtras(model.items, model.tools, "/p", done)].map(([item, extras]) => [
         item.kind === "assistant" ? item.messageId : item.kind,
-        extras.files,
-        extras.images.length,
+        extras,
       ]);
     expect(answers(true)).toEqual([
-      ["m3", ["/p/out/chart.md"], 1],
-      ["m4", ["/p/b.md"], 0],
+      ["m3", { files: ["/p/out/chart.md"] }],
+      ["m4", { files: ["/p/b.md"] }],
     ]);
-    expect(answers(false)).toEqual([["m3", ["/p/out/chart.md"], 1]]);
-    const [first] = answerExtras(model.items, model.tools, "/p", "/p", true).values();
-    expect(first.images).toEqual([
-      { image: { mediaType: "image/png", data: "AAAA" }, file: "/p/shot.png" },
-    ]);
+    expect(answers(false)).toEqual([["m3", { files: ["/p/out/chart.md"] }]]);
   });
 
   test("keeps files beyond the former candidate limit for quick look", () => {
@@ -590,11 +585,11 @@ describe("chat panel", () => {
     const model = applyLines(emptyModel(), [
       assistant("m", [{ type: "text", text: files.map((file) => `[${file}](${file})`).join(" ") }]),
     ]);
-    const [extras] = answerExtras(model.items, model.tools, "/p", "/p", true).values();
+    const [extras] = answerExtras(model.items, model.tools, "/p", true).values();
     expect(extras?.files).toEqual(files.map((file) => `/p/${file}`));
   });
 
-  test("an image file read again shows once, and one the answer links is left to its card", () => {
+  test("images read in a turn get no card; the one the answer links does", () => {
     seq = 0;
     const read = (id: string, path: string, data: string): ChatLine[] => [
       assistant(`a-${id}`, [{ type: "tool_use", id, name: "Read", input: { file_path: path } }]),
@@ -615,33 +610,24 @@ describe("chat panel", () => {
         },
       }),
     ];
+    const ask = (text: string): ChatLine => ({
+      seq: ++seq,
+      dir: "in",
+      message: { type: "user", message: { role: "user", content: text } },
+    });
     const model = applyLines(emptyModel(), [
-      {
-        seq: ++seq,
-        dir: "in",
-        message: { type: "user", message: { role: "user", content: "draw the mockup" } },
-      },
-      ...read("r1", "/tmp/mock.png", "AAAA"),
-      ...read("r2", "/tmp/shot.png", "BBBB"),
-      ...read("r3", "/tmp/mock.png", "CCCC"),
-      assistant("m", [{ type: "text", text: "Here it is: [mockup](/tmp/mock.png)." }]),
+      ask("draw the mockup"),
+      ...read("r1", "/p/mock.png", "AAAA"),
+      ...read("r2", "/p/shot.png", "BBBB"),
+      assistant("m", [{ type: "text", text: "Here it is: [mockup](/p/mock.png)." }]),
+      ask("check it"),
+      ...read("r3", "/p/shot.png", "CCCC"),
+      assistant("n", [{ type: "text", text: "Looks right." }]),
     ]);
-    const images = (cardsAnywhere: boolean) => {
-      const [extras] = answerExtras(
-        model.items,
-        model.tools,
-        "/p",
-        "/p",
-        true,
-        cardsAnywhere,
-      ).values();
-      return extras?.images.map(({ image, file }) => [image.data, file]);
-    };
-    expect(images(false)).toEqual([
-      ["BBBB", "/tmp/shot.png"],
-      ["CCCC", "/tmp/mock.png"],
-    ]);
-    expect(images(true)).toEqual([["BBBB", "/tmp/shot.png"]]);
+    const answers = [...answerExtras(model.items, model.tools, "/p", true)].map(
+      ([item, extras]) => [item.kind === "assistant" ? item.messageId : item.kind, extras],
+    );
+    expect(answers).toEqual([["m", { files: ["/p/mock.png"] }]]);
   });
 
   test("files sent the user, and images a reply shows, are results with no card of their own", () => {
@@ -688,7 +674,7 @@ describe("chat panel", () => {
       { kind: "file", target: "out/plot.png", created: false },
       { kind: "file", target: "notes.md", created: false },
     ]);
-    const [extras] = answerExtras(model.items, model.tools, "/p", "/p", true).values();
+    const [extras] = answerExtras(model.items, model.tools, "/p", true).values();
     expect(extras.files).toEqual(["/p/notes.md"]);
     expect(outsideLinksOf(model.items, model.tools, "/p", "/p").files).toEqual(["/tmp/report.pdf"]);
   });
@@ -948,7 +934,7 @@ describe("links written from where the agent's shell went", () => {
       result("b", "ok", undefined),
       assistant("m2", [{ type: "text", text: "See [plot](outputs/a.png) and [log](/p/run.log)." }]),
     ]);
-    const [extras] = answerExtras(model.items, model.tools, "/p", "/p", true).values();
+    const [extras] = answerExtras(model.items, model.tools, "/p", true).values();
     expect(extras.files).toEqual(["/p/outputs/a.png", "/p/run.log"]);
     expect(extras.elsewhere).toEqual({
       "/p/outputs/a.png": ["/tmp/x/outputs/a.png", "/p/tracks/P/outputs/a.png"],

@@ -116,11 +116,7 @@ function sameRecord(a: Readonly<Record<string, unknown>>, b: Readonly<Record<str
 function sameExtras(a: AnswerExtras | undefined, b: AnswerExtras | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return (
-    sameList(a.files, b.files) &&
-    a.images.length === b.images.length &&
-    a.images.every((x, i) => x.image === b.images[i]?.image && x.file === b.images[i]?.file)
-  );
+  return sameList(a.files, b.files);
 }
 
 function sameEarlier(a: ItemView["earlier"], b: ItemView["earlier"]): boolean {

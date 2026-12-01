@@ -14,7 +14,6 @@ import { type AnswerExtras, answerLinks, MAX_ANSWER_FILES } from "../../services
 import { useImageFileSrc } from "../editor/preview/use-image-file-src";
 import { useWorkspaceFile } from "../editor/preview/use-workspace-file";
 import { useDecodedImageSrc } from "../ui/use-decoded-image-src";
-import { ChatImage } from "./chat-image";
 import { LinkMenu, useChatLinks } from "./chat-links";
 import { FileKindIcon } from "./file-kind-icon";
 
@@ -72,42 +71,23 @@ export function AnswerExtrasView({
     }
     return { files: [...shown], links, bare, unread };
   }, [extras, found, viaHost, resolved]);
-  const images = useMemo(() => extras.images.map(({ image }) => image), [extras]);
-  if (extras.images.length === 0 && files.length === 0) return null;
+  if (files.length === 0) return null;
   return (
-    <div className="mt-2 flex flex-col gap-2" data-testid="chat-answer-extras">
-      {extras.images.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {extras.images.map(({ file }, i) => (
-            <ChatImage
-              // biome-ignore lint/suspicious/noArrayIndexKey: a turn's images keep their order
-              key={i}
-              images={images}
-              index={i}
-              file={file}
-              className="max-h-48 max-w-full rounded-(--radius-control) border border-border object-contain"
-            />
-          ))}
-        </div>
-      )}
-      {files.length > 0 && (
-        <div className="flex flex-wrap items-start gap-1.5">
-          {files.slice(0, MAX_ANSWER_FILES).map((path, index) => (
-            <FileCard
-              key={path}
-              path={path}
-              workspaceId={workspaceId}
-              cwd={cwd}
-              gallery={files}
-              more={index === MAX_ANSWER_FILES - 1 ? files.length - MAX_ANSWER_FILES : 0}
-              link={links[path]}
-              links={links}
-              bare={bare.has(path)}
-              unread={unread.has(path)}
-            />
-          ))}
-        </div>
-      )}
+    <div className="mt-2 flex flex-wrap items-start gap-1.5" data-testid="chat-answer-extras">
+      {files.slice(0, MAX_ANSWER_FILES).map((path, index) => (
+        <FileCard
+          key={path}
+          path={path}
+          workspaceId={workspaceId}
+          cwd={cwd}
+          gallery={files}
+          more={index === MAX_ANSWER_FILES - 1 ? files.length - MAX_ANSWER_FILES : 0}
+          link={links[path]}
+          links={links}
+          bare={bare.has(path)}
+          unread={unread.has(path)}
+        />
+      ))}
     </div>
   );
 }
@@ -151,25 +131,35 @@ export function FileCard({
   const hasThumbnail =
     src !== undefined || (isImage && !bare && (files ? !picture.failed : file.kind === "inside"));
   const folder = folderOf(path, cwd);
+  const picturedOnly = isImage && hasThumbnail && !unread;
+  const open = () => {
+    if (isImage && more === 0) {
+      links?.openFile(path, link ? { link } : undefined);
+      return;
+    }
+    links?.openFile(
+      path,
+      gallery || link
+        ? {
+            ...(gallery ? { gallery } : {}),
+            ...(link ? { link } : {}),
+            ...(galleryLinks ? { links: galleryLinks } : {}),
+          }
+        : undefined,
+    );
+  };
   return (
     <LinkMenu target={path} kind="file" link={link}>
       <button
         type="button"
-        onClick={() =>
-          links?.openFile(
-            path,
-            gallery || link
-              ? {
-                  ...(gallery ? { gallery } : {}),
-                  ...(link ? { link } : {}),
-                  ...(galleryLinks ? { links: galleryLinks } : {}),
-                }
-              : undefined,
-          )
-        }
+        onClick={open}
         title={path}
         aria-label={
-          more > 0 ? t("chat.more_files", { name: baseName(path), count: more }) : undefined
+          more > 0
+            ? t("chat.more_files", { name: baseName(path), count: more })
+            : picturedOnly
+              ? baseName(path)
+              : undefined
         }
         className="flex max-w-64 min-w-0 flex-col overflow-hidden rounded-(--radius-control) border border-border text-left hover:bg-[var(--state-hover-bg)]"
         data-testid="chat-file-card"
@@ -194,26 +184,31 @@ export function FileCard({
             )}
           </span>
         )}
-        <span className="flex min-w-0 items-center gap-1.5 px-2 py-1">
-          <FileKindIcon path={path} className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate text-app-ui-sm">{baseName(path)}</span>
-          {!hasThumbnail && more > 0 && (
-            <span aria-hidden className="shrink-0 rounded bg-muted px-1 font-semibold tabular-nums">
-              +{more}
-            </span>
-          )}
-          {unread ? (
-            <span className="min-w-0 shrink-[4] truncate text-app-micro text-muted-foreground">
-              {t("chat.links.load_failed")}
-            </span>
-          ) : (
-            folder && (
-              <span className="min-w-0 shrink-[4] truncate text-app-micro text-muted-foreground">
-                {folder}
+        {!picturedOnly && (
+          <span className="flex min-w-0 items-center gap-1.5 px-2 py-1">
+            <FileKindIcon path={path} className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 truncate text-app-ui-sm">{baseName(path)}</span>
+            {!hasThumbnail && more > 0 && (
+              <span
+                aria-hidden
+                className="shrink-0 rounded bg-muted px-1 font-semibold tabular-nums"
+              >
+                +{more}
               </span>
-            )
-          )}
-        </span>
+            )}
+            {unread ? (
+              <span className="min-w-0 shrink-[4] truncate text-app-micro text-muted-foreground">
+                {t("chat.links.load_failed")}
+              </span>
+            ) : (
+              folder && (
+                <span className="min-w-0 shrink-[4] truncate text-app-micro text-muted-foreground">
+                  {folder}
+                </span>
+              )
+            )}
+          </span>
+        )}
       </button>
     </LinkMenu>
   );

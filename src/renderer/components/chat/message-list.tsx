@@ -303,18 +303,9 @@ export function MessageList({
     [history, model.tools],
   );
   const turnDone = items ? itemsDone : !model.running && !streaming;
-  const chatFiles = useChatFiles();
   const extras = useMemo(
-    () =>
-      answerExtras(
-        items ?? [...(history?.items ?? []), ...model.items],
-        tools,
-        cwd,
-        rootPath,
-        turnDone,
-        !chatFiles,
-      ),
-    [items, history, model.items, tools, cwd, rootPath, turnDone, chatFiles],
+    () => answerExtras(items ?? [...(history?.items ?? []), ...model.items], tools, cwd, turnDone),
+    [items, history, model.items, tools, cwd, turnDone],
   );
   const shownItems = useMemo(() => [...historyItems, ...liveItems], [historyItems, liveItems]);
   const heldStart = useRef(0);
