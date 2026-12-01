@@ -73,7 +73,14 @@ export function localChatLinks(env: LocalLinksEnv): LocalChatLinks {
   };
   const lookAt = (target: ShownImage, alone?: () => QuickLookList) => {
     const { source, rootPath } = env.now();
-    const shown = imagesOf(source.items, source.tools, cwd, source.agentItems);
+    const shown = imagesOf(
+      source.items,
+      source.tools,
+      cwd,
+      source.agentItems,
+      undefined,
+      target.image !== undefined,
+    );
     const held = target.image ? latestReadFile(shown, target) : undefined;
     if (held && showHeldLocalFile(workspaceId, held)) {
       env.look(null);

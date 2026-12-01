@@ -609,6 +609,7 @@ export function imagesOf(
   cwd: string,
   agentItems: Readonly<Record<string, readonly ChatItem[]>> = {},
   served: (attached: string) => boolean = () => false,
+  reads = true,
 ): ShownImage[] {
   const out: ShownImage[] = [];
   const byFile = new Map<string, number>();
@@ -660,13 +661,15 @@ export function imagesOf(
         }
         const tool = block.type === "tool" ? tools[block.toolUseId] : undefined;
         if (!tool) continue;
-        const read = imageFileOf(tool.input);
-        const given = tool.result?.images ?? [];
-        for (const image of given) {
-          if (read) addFile(read, image);
-          else addData(image);
+        if (reads) {
+          const read = imageFileOf(tool.input);
+          const given = tool.result?.images ?? [];
+          for (const image of given) {
+            if (read) addFile(read, image);
+            else addData(image);
+          }
+          if (read && given.length === 0 && LOOK_TOOLS.has(tool.name)) addFile(read);
         }
-        if (read && given.length === 0 && LOOK_TOOLS.has(tool.name)) addFile(read);
         const sent = new Set(placedImages(block, tools, cwd));
         for (const file of sentFilesOf(tool)) addFile(file, undefined, sent);
         const written = str(rec(tool.input)?.file_path);

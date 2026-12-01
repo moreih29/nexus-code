@@ -78,6 +78,7 @@ export function useRemoteLinks(
         cwd,
         model.agentItems,
         (file) => attachShaped(peerWorkspace, file) && !gone.has(file),
+        image.image !== undefined,
       );
       const held = image.image ? latestReadFile(shown, image) : undefined;
       if (held) {
