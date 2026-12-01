@@ -132,8 +132,7 @@ describe("itemView", () => {
   });
 
   test("the same files under an answer, made again, leave it as it was", () => {
-    const extras = (files: string[]): Map<ChatItem, AnswerExtras> =>
-      new Map([[b, { files, images: [] }]]);
+    const extras = (files: string[]): Map<ChatItem, AnswerExtras> => new Map([[b, { files }]]);
     const one = sources(items, tools, { extras: extras(["/w/a.ts"]) });
     expect(rendersAgain(b, one, sources(items, tools, { extras: extras(["/w/a.ts"]) }))).toBe(
       false,
