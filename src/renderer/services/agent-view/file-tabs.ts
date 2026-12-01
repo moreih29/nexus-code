@@ -9,12 +9,7 @@ import { requestEditorReveal } from "../editor/tabs/pending-reveal";
 import { requestTabFocus } from "../tab-focus";
 import { leafHolding, leafShowing, selectHeldKey, showBeside } from "./layout";
 
-export function showHeldLocalFile(
-  workspaceId: string,
-  path: string,
-  at?: LineAt,
-  focus = true,
-): boolean {
+export function showHeldLocalFile(workspaceId: string, path: string, at?: LineAt): boolean {
   const view = useAgentViewStore.getState();
   if (view.mode !== "agents") return false;
   const existing = findEditorTab(
@@ -25,7 +20,7 @@ export function showHeldLocalFile(
   if (!existing) return false;
   const key = sessionKey(workspaceId, existing.tabId);
   view.update((layout) => selectHeldKey(layout, key) ?? layout);
-  revealLocalFile(workspaceId, existing.tabId, at, focus);
+  revealLocalFile(workspaceId, existing.tabId, at);
   return true;
 }
 
@@ -35,12 +30,11 @@ export function placeLocalFile(
   path: string,
   inside: boolean,
   at?: LineAt,
-  focus = true,
 ): void {
   const view = useAgentViewStore.getState();
   const fromLeaf = leafShowing(view.root, sessionKey(workspaceId, fromTabId));
   if (view.mode !== "agents" || fromLeaf === null) return;
-  if (showHeldLocalFile(workspaceId, path, at, focus)) return;
+  if (showHeldLocalFile(workspaceId, path, at)) return;
   const { tabId } =
     findEditorTab(workspaceId, path) ??
     openOrRevealEditor(
@@ -49,10 +43,10 @@ export function placeLocalFile(
     );
   useTabsStore.getState().promoteFromPreview(workspaceId, tabId);
   view.update((layout) => showBeside(layout, sessionKey(workspaceId, tabId), fromLeaf));
-  revealLocalFile(workspaceId, tabId, at, focus);
+  revealLocalFile(workspaceId, tabId, at);
 }
 
-function revealLocalFile(workspaceId: string, tabId: string, at?: LineAt, focus = true): void {
+function revealLocalFile(workspaceId: string, tabId: string, at?: LineAt): void {
   const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
   if (tab?.type !== "editor") return;
   if (at?.line) {
@@ -63,7 +57,7 @@ function revealLocalFile(workspaceId: string, tabId: string, at?: LineAt, focus 
       preserveFocus: true,
     });
   }
-  if (focus) requestTabFocus(tabId);
+  requestTabFocus(tabId);
 }
 
 export function showHeldRemoteFile(file: RemoteFileRef, at?: LineAt): boolean {
