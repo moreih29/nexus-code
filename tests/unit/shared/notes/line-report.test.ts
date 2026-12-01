@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import i18next from "i18next";
 import { titleOf } from "../../../../src/renderer/services/chat/tab-title";
+import { mentionLine, selectionPrompt } from "../../../../src/renderer/services/notes/prompt";
 import { noteTaskPrompt } from "../../../../src/renderer/services/notes/task";
-import { noteLabel, shownNoteText } from "../../../../src/shared/notes/line-report";
+import {
+  noteLabel,
+  shownNoteText,
+  splitNoteMentions,
+} from "../../../../src/shared/notes/line-report";
 
 const mention = "Note ‘Review’: `nexus note read n1234567`";
 const written = [
@@ -87,5 +92,48 @@ describe("titleOf", () => {
     expect(titleOf(noteTaskPrompt("Fix <App> {x} 한글", "Plan", "", "n1234567"))).toBe(
       'To-do: "Fix <App> {x} 한글"',
     );
+  });
+});
+
+describe("splitNoteMentions", () => {
+  test("note mentions the app appends come off the message as notes", async () => {
+    await i18next.changeLanguage("ko");
+    try {
+      const ko = `${mentionLine({ noteId: "n1234567", title: "엔솔-누액-주간회의" })}\n${mentionLine({ noteId: "n7654321", title: "A ‘quoted’ `x`" })}`;
+      expect(splitNoteMentions(`관련해서 정리해 줘.\n\n${ko}`)).toEqual({
+        text: "관련해서 정리해 줘.",
+        notes: [
+          { noteId: "n1234567", title: "엔솔-누액-주간회의" },
+          { noteId: "n7654321", title: "A ‹quoted› ˋxˋ" },
+        ],
+      });
+      expect(splitNoteMentions(ko).text).toBe("");
+    } finally {
+      await i18next.changeLanguage("en");
+    }
+    expect(splitNoteMentions(`Look\n\n${mention}`)).toEqual({
+      text: "Look",
+      notes: [{ noteId: "n1234567", title: "Review" }],
+    });
+    const quote = selectionPrompt({ noteId: "n1234567", title: "Review" }, "line", "Why?");
+    expect(splitNoteMentions(quote)).toEqual({
+      text: quote.slice(0, quote.lastIndexOf("\n\n")),
+      notes: [{ noteId: "n1234567", title: "Review" }],
+    });
+  });
+
+  test("a message whose last part is not only note mentions stays whole", () => {
+    for (const message of [
+      `Look\n\n${mention}\nand this`,
+      `${mention}\n\nLook`,
+      "Run `nexus note read n1234567` yourself",
+    ]) {
+      expect(splitNoteMentions(message)).toEqual({ text: message, notes: [] });
+    }
+  });
+
+  test("a tab named from a message with only a note mention takes the note title", () => {
+    expect(titleOf(mention)).toBe("Review");
+    expect(titleOf(`Check this\n\n${mention}`)).toBe("Check this");
   });
 });

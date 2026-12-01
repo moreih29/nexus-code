@@ -333,6 +333,9 @@ export class NotesStore {
           title: note.title,
           updatedAt: links[0].link.updatedAt,
           ...(line ? { line } : {}),
+          ...(links.every(({ link }) => link.kind === "mention" || link.kind === "selection")
+            ? { mentionedOnly: true as const }
+            : {}),
         };
       })
       .sort((a, b) => b.updatedAt - a.updatedAt || b.noteId.localeCompare(a.noteId));

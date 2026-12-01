@@ -1,11 +1,13 @@
-import { shownNoteText } from "../../../shared/notes/line-report";
+import { shownNoteText, splitNoteMentions } from "../../../shared/notes/line-report";
 
 export const TITLE_CHARS = 60;
 
 const SENTENCE_END = /[.!?。！？]+(?=\s|$)/;
 
 export function titleOf(text: string): string {
-  const line = shortenPaths(shownNoteText(text).trim().split("\n")[0].trim());
+  const mentions = splitNoteMentions(text);
+  const shown = mentions.text.trim() || mentions.notes[0]?.title || text;
+  const line = shortenPaths(shownNoteText(shown).trim().split("\n")[0].trim());
   const end = SENTENCE_END.exec(line);
   if (!end) return clipTitle(line);
   const stop = end[0] === "." || end[0] === "。" ? "" : end[0];

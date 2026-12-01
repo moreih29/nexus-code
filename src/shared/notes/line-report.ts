@@ -167,3 +167,46 @@ export function shownNoteText(text: string): string {
   if (!NOTE_PROMPT.test(text)) return text;
   return text.split("\n").map(shownLine).join("\n");
 }
+
+export interface MentionedNote {
+  noteId: string;
+  title: string;
+}
+
+const MENTION_LINES: RegExp[] = Object.values(resources).flatMap(({ notes: { connections } }) =>
+  [connections.mention, connections.read].map(
+    (template) =>
+      new RegExp(
+        `^${template
+          .split(/(\{\{(?:title|id)\}\})/)
+          .map((part) =>
+            part === "{{title}}"
+              ? "(?<title>[^’\\n]*)"
+              : part === "{{id}}"
+                ? "(?<id>[^`\\s]+)"
+                : part.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"),
+          )
+          .join("")}$`,
+      ),
+  ),
+);
+
+function mentionedNote(line: string): MentionedNote | undefined {
+  for (const pattern of MENTION_LINES) {
+    const groups = pattern.exec(line)?.groups;
+    if (groups?.id && groups.title !== undefined) return { noteId: groups.id, title: groups.title };
+  }
+}
+
+export function splitNoteMentions(text: string): { text: string; notes: MentionedNote[] } {
+  if (!NOTE_PROMPT.test(text)) return { text, notes: [] };
+  const cut = text.lastIndexOf("\n\n");
+  const last = cut >= 0 ? text.slice(cut + 2) : text;
+  const notes: MentionedNote[] = [];
+  for (const line of last.trimEnd().split("\n")) {
+    const note = mentionedNote(line);
+    if (!note) return { text, notes: [] };
+    notes.push(note);
+  }
+  return { text: cut >= 0 ? text.slice(0, cut) : "", notes };
+}
