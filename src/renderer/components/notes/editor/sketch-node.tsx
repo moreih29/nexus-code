@@ -5,6 +5,7 @@ import { Maximize2, Minimize2, Pencil } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
+import { beginDragInFlight } from "@/utils/drag-in-flight";
 import { showToast } from "../../ui/toast";
 import type { AssetNodeOptions } from "./asset-nodes";
 import type { NoteHost } from "./host";
@@ -286,9 +287,11 @@ function SketchEditor({
       last = Math.min(SKETCH_MAX_HEIGHT, Math.max(SKETCH_MIN_HEIGHT, startH + ev.clientY - startY));
       setH(last);
     };
+    const endFlight = beginDragInFlight();
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      endFlight();
       onHeight(last);
     };
     window.addEventListener("pointermove", move);
