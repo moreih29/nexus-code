@@ -64,6 +64,7 @@ export const LinkedNoteSchema = z.object({
   title: z.string(),
   updatedAt: NonnegativeNumberSchema,
   line: z.string().optional(),
+  mentionedOnly: z.literal(true).optional(),
 });
 export type LinkedNote = z.infer<typeof LinkedNoteSchema>;
 

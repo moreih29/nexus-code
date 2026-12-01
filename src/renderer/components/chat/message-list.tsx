@@ -11,6 +11,7 @@ import {
   FileText,
   GitFork,
   MessageSquareShare,
+  NotebookPen,
   RotateCcw,
   SquareTerminal,
 } from "lucide-react";
@@ -28,7 +29,11 @@ import {
 import { useTranslation } from "react-i18next";
 import { profileOf } from "../../../shared/agent-profiles/profiles";
 import { RELAY_MARK, type RelayedMessage } from "../../../shared/chat/relay";
-import { shownNoteText } from "../../../shared/notes/line-report";
+import {
+  type MentionedNote,
+  shownNoteText,
+  splitNoteMentions,
+} from "../../../shared/notes/line-report";
 import type { ProfileMove } from "../../../shared/types/layout";
 import { shortId } from "../../../shared/util/short-id";
 import { sharedClock, useSharedClock } from "../../hooks/use-now";
@@ -75,6 +80,8 @@ import { RELAY_KINDS, withRelayed } from "../../services/chat/relayed";
 import type { ToolRowStatuses } from "../../services/chat/running";
 import { isOwnScroll, nearBottom, scrolledDown } from "../../services/chat/stick-to-bottom";
 import { foldToolRuns, tallyRun } from "../../services/chat/tool-runs";
+import { useChatNotes } from "../../services/notes/chat-notes";
+import { openConversationNote } from "../../services/notes/open-conversation-note";
 import { showPeerSession } from "../../services/remote/show-peer";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { isAgentViewShown } from "../../state/stores/agent-view";
@@ -875,6 +882,47 @@ function AttachedFile({ path, namedOnly }: { path: string; namedOnly: boolean })
   );
 }
 
+function MentionedNoteChip({ note }: { note: MentionedNote }) {
+  const { t } = useTranslation("notes");
+  const scope = useChatNotes();
+  const title = note.title || t("panel.untitled");
+  const chip =
+    "flex max-w-56 items-center gap-1.5 rounded-(--radius-control) border border-border px-2 py-1 text-app-ui-sm";
+  const content = (
+    <>
+      <NotebookPen className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="truncate">{title}</span>
+    </>
+  );
+  if (!scope) {
+    return (
+      <span title={title} className={chip}>
+        {content}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        openConversationNote(scope.chat.workspaceId, scope.chat.tabId, {
+          noteId: note.noteId,
+          title: note.title,
+          updatedAt: 0,
+        })
+      }
+      title={title}
+      className={cn(
+        chip,
+        "hover:bg-[var(--state-hover-bg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      )}
+      data-testid="chat-mentioned-note"
+    >
+      {content}
+    </button>
+  );
+}
+
 function UserBubble({ item, ctx }: { item: UserItem; ctx: ItemContext }) {
   const { t } = useTranslation();
   const agent = useAgentContext();
@@ -882,7 +930,8 @@ function UserBubble({ item, ctx }: { item: UserItem; ctx: ItemContext }) {
   const taken = item.uuid !== undefined;
   const optimistic = item.optimistic;
   const parts = splitAttachments(item.text);
-  const text = shownNoteText(optimistic ? item.text : parts.text);
+  const mentions = splitNoteMentions(optimistic ? item.text : parts.text);
+  const text = shownNoteText(mentions.text);
   const files = optimistic?.fileNames ?? parts.files;
   const status = optimistic?.status;
   const submittedAt = optimistic?.submittedAt;
@@ -924,6 +973,13 @@ function UserBubble({ item, ctx }: { item: UserItem; ctx: ItemContext }) {
                 path={path}
                 namedOnly={optimistic !== undefined || item.text.startsWith(RELAY_MARK)}
               />
+            ))}
+          </div>
+        )}
+        {mentions.notes.length > 0 && (
+          <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+            {mentions.notes.map((note) => (
+              <MentionedNoteChip key={note.noteId} note={note} />
             ))}
           </div>
         )}
