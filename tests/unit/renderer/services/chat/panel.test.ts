@@ -1180,6 +1180,30 @@ describe("imagesOf, the images a chat shows in full", () => {
     expect(shown).toEqual([{ file: "/tmp/s/a.png", placed: true }]);
   });
 
+  test("leaves out what tools only read when the reads are not wanted", () => {
+    const tools = {
+      r: tool("r", "Read", { file_path: "/tmp/s/read.png" }, [image("read")]),
+      v: tool("v", "ViewImage", { file_path: "/tmp/s/viewed.png" }),
+      m: tool("m", "mcp__browser__screenshot", {}, [image("shot")]),
+      s: tool("s", "SendUserFile", { files: ["/tmp/s/sent.png"] }),
+    };
+    const items = [
+      turn([
+        { type: "tool", toolUseId: "r" },
+        { type: "tool", toolUseId: "v" },
+        { type: "tool", toolUseId: "m" },
+        { type: "tool", toolUseId: "s" },
+        { type: "text", text: "[read](/tmp/s/read.png) and [y](/tmp/s/linked.png)" },
+      ]),
+    ];
+    expect(imagesOf(items, tools, "/ws", {}, undefined, false)).toEqual([
+      { file: "/tmp/s/sent.png", placed: true },
+      { file: "/tmp/s/read.png" },
+      { file: "/tmp/s/linked.png" },
+    ]);
+    expect(imagesOf(items, tools, "/ws")).toHaveLength(5);
+  });
+
   test("does not place what a send not yet done names", () => {
     const sending = {
       ...tool("s", "SendUserFile", { files: ["/tmp/s/a.png"] }),
