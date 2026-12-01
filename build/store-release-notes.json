@@ -1,5 +1,5 @@
 {
-  "version": "0.48.3",
-  "ko-kr": "• 대화에 @로 첨부한 노트를 메시지 위 칩으로 표시. 메시지 아래 붙던 안내 줄과 대화 위쪽에 남던 칩 정리\n• HTML 미리보기 옆에서 패널 경계선이나 노트 스케치 크기를 끌 때 중간에 멈추던 문제 수정",
-  "en-us": "• A note attached to a chat with @ shows as a chip above the message, without the extra line under it or a chip left at the top of the chat\n• Dragging a panel divider or a note sketch's size next to an HTML preview no longer stops partway"
+  "version": "0.48.4",
+  "ko-kr": "• 대화 끝의 이미지 카드는 답변에 링크한 이미지만 표시. 읽기만 한 이미지는 제외하고 경로 줄 없이 표시\n• 이미지 미리보기에서 좌우 방향키로 이전·다음 이미지 이동",
+  "en-us": "• Image cards at the end of a chat now show only images the answer links, without the path line, and leave out images that were only read\n• Use the left and right arrow keys to move between images in the image preview"
 }
