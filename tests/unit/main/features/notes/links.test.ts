@@ -497,3 +497,20 @@ test("a live fallback title drops lone surrogates while preserving paired charac
   expect((await store.links(location, note.id))[0].link.title).toBe("Title 😀");
   expect(await readFile(path.join(note.dir, "note.md"), "utf8")).toBe("# Note\n\n> Title 😀\n");
 });
+
+test("a note only mentioned or quoted in a conversation is marked as such", async () => {
+  const mentioned = await store.create(location, "Mentioned");
+  const quoted = await store.create(location, "Quoted");
+  const chat = { ...base, tabId: "mentions" };
+  await store.addLink(location, mentioned.id, { ...chat, kind: "mention" });
+  await store.addLink(location, quoted.id, { ...chat, kind: "selection" });
+  await store.addLink(location, quoted.id, { ...chat, kind: "mention" }, true);
+  await store.addLink(location, note.id, { ...chat, kind: "mention" });
+  await store.addLink(location, note.id, chat);
+  const linked = await store.linksOfConversation(location, chat);
+  expect(Object.fromEntries(linked.map((entry) => [entry.title, entry.mentionedOnly]))).toEqual({
+    Mentioned: true,
+    Quoted: true,
+    Note: undefined,
+  });
+});

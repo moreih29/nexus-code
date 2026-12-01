@@ -14,6 +14,7 @@ import type {
   RolloutEvent,
   TranscriptPageResult,
 } from "../../../shared/ipc/contract";
+import { splitNoteMentions } from "../../../shared/notes/line-report";
 import { historyModel } from "../chat/claude/history";
 import { TranscriptPages } from "../chat/claude/transcript-pages";
 import { splitAttachments } from "../chat/composer-input";
@@ -76,7 +77,9 @@ export function peekTurnsOf(
         begin({ received: { from: senderOf(item.text), text: withoutRelayHeader(item.text) } });
         continue;
       }
-      const { text, files } = splitAttachments(item.text);
+      const parts = splitAttachments(item.text);
+      const { files } = parts;
+      const { text } = splitNoteMentions(parts.text);
       begin({
         user: {
           text,

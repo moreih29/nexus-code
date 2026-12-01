@@ -13,7 +13,7 @@ import {
 export function ConversationNoteChip() {
   const { t } = useTranslation("notes");
   const scope = useChatNotes();
-  const notes = scope?.notes;
+  const notes = scope?.notes?.filter((note) => !note.mentionedOnly);
   const latest = notes?.[0];
   if (!scope || !notes || !latest) return null;
   const multiple = notes.length > 1;

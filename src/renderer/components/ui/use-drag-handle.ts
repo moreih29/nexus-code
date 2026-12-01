@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { beginDragInFlight } from "../../utils/drag-in-flight";
 
 export interface UseDragHandleOptions {
   orientation: "horizontal" | "vertical";
@@ -38,6 +39,7 @@ export function useDragHandle({
 
     document.body.style.cursor = dragCursor;
     document.body.style.userSelect = "none";
+    const endFlight = beginDragInFlight();
 
     function onMouseMove(e: MouseEvent) {
       const delta =
@@ -52,6 +54,7 @@ export function useDragHandle({
       document.removeEventListener("mouseup", onMouseUp);
       document.body.style.cursor = originalCursor;
       document.body.style.userSelect = originalUserSelect;
+      endFlight();
       onDragEndRef.current();
       setIsDragging(false);
     }
@@ -64,6 +67,7 @@ export function useDragHandle({
       document.removeEventListener("mouseup", onMouseUp);
       document.body.style.cursor = originalCursor;
       document.body.style.userSelect = originalUserSelect;
+      endFlight();
     };
   }, [isDragging, dragCursor, orientation]);
 
