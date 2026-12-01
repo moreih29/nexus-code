@@ -1,5 +1,5 @@
 {
-  "version": "0.48.2",
-  "ko-kr": "• 다른 컴퓨터의 대화: 메시지를 보낸 뒤 화면 갱신이 오지 않으면 바로 확인해 다시 연결함\n• 다른 컴퓨터의 대화: 조용한 대화를 확인할 때 대화 전체 대신 마지막 항목만 읽음. 창이 숨겨진 동안에는 확인하지 않음",
-  "en-us": "• Another computer's chat: when a sent message gets no update back, the chat is checked at once and followed again\n• Another computer's chat: a quiet chat is checked by reading only its last item instead of the whole chat, and not while the window is hidden"
+  "version": "0.48.3",
+  "ko-kr": "• 대화에 @로 첨부한 노트를 메시지 위 칩으로 표시. 메시지 아래 붙던 안내 줄과 대화 위쪽에 남던 칩 정리\n• HTML 미리보기 옆에서 패널 경계선이나 노트 스케치 크기를 끌 때 중간에 멈추던 문제 수정",
+  "en-us": "• A note attached to a chat with @ shows as a chip above the message, without the extra line under it or a chip left at the top of the chat\n• Dragging a panel divider or a note sketch's size next to an HTML preview no longer stops partway"
 }
