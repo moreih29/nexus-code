@@ -433,7 +433,7 @@ describe("the hrefs a chat's cards send", () => {
     const results = resultsOf(itemsOf(text), {}, CWD);
     const [kept] = distinctResults(results, CWD);
     expect(kept && resultHref(kept)).toBe(String.raw`C:\x\.y.txt`);
-    const extras = [...answerExtras(itemsOf(text), {}, CWD, CWD, true, true).values()];
+    const extras = [...answerExtras(itemsOf(text), {}, CWD, true).values()];
     const links = extras.flatMap((extra) => Object.values(answerLinks(extra)));
     expect(links.map((linked) => linked.href)).toContain(String.raw`C:\x\.y.txt`);
   });

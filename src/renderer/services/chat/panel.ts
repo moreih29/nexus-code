@@ -609,6 +609,7 @@ export function imagesOf(
   cwd: string,
   agentItems: Readonly<Record<string, readonly ChatItem[]>> = {},
   served: (attached: string) => boolean = () => false,
+  reads = true,
 ): ShownImage[] {
   const out: ShownImage[] = [];
   const byFile = new Map<string, number>();
@@ -660,13 +661,15 @@ export function imagesOf(
         }
         const tool = block.type === "tool" ? tools[block.toolUseId] : undefined;
         if (!tool) continue;
-        const read = imageFileOf(tool.input);
-        const given = tool.result?.images ?? [];
-        for (const image of given) {
-          if (read) addFile(read, image);
-          else addData(image);
+        if (reads) {
+          const read = imageFileOf(tool.input);
+          const given = tool.result?.images ?? [];
+          for (const image of given) {
+            if (read) addFile(read, image);
+            else addData(image);
+          }
+          if (read && given.length === 0 && LOOK_TOOLS.has(tool.name)) addFile(read);
         }
-        if (read && given.length === 0 && LOOK_TOOLS.has(tool.name)) addFile(read);
         const sent = new Set(placedImages(block, tools, cwd));
         for (const file of sentFilesOf(tool)) addFile(file, undefined, sent);
         const written = str(rec(tool.input)?.file_path);
@@ -742,15 +745,9 @@ export function imagesShownEarlier(
   return { byPart, inLastTurn: seen };
 }
 
-export interface GivenImage {
-  image: ImageBlock;
-  file?: string;
-}
-
 export interface AnswerExtras {
   files: string[];
   elsewhere?: Record<string, string[]>;
-  images: GivenImage[];
 }
 
 const answerLinkMaps = new WeakMap<AnswerExtras, Readonly<Record<string, LinkedFile>>>();
@@ -760,15 +757,12 @@ export function answerLinks(extras: AnswerExtras): Readonly<Record<string, Linke
 }
 
 export const MAX_ANSWER_FILES = 8;
-export const MAX_ANSWER_IMAGES = 4;
 
 export function answerExtras(
   items: ChatItem[],
   tools: Record<string, ToolCall>,
   cwd: string,
-  root: string,
   lastDone: boolean,
-  cardsAnywhere = false,
 ): Map<ChatItem, AnswerExtras> {
   const out = new Map<ChatItem, AnswerExtras>();
   const touched = touchedFiles(tools, cwd);
@@ -780,7 +774,6 @@ export function answerExtras(
     const named: string[] = [];
     const sources = new Map<string, FileLinkSource>();
     const hrefs = new Map<string, string>();
-    const given: (GivenImage & { from?: string; call: string })[] = [];
     const shown = new Set<string>();
     const showHere = (target: string) => {
       const path = resolveFilePath(target, cwd);
@@ -796,10 +789,6 @@ export function answerExtras(
         if (!tool) continue;
         for (const file of sentFilesOf(tool)) showHere(file);
         const path = str(rec(tool.input)?.file_path);
-        const from = path ? (resolveFilePath(path, cwd) ?? undefined) : undefined;
-        const file = from && fileKind(from) === "image" ? from : undefined;
-        for (const image of tool.result?.images ?? [])
-          given.push({ image, from, file, call: tool.id });
         if (tool.name === "Write" && tool.status === "done" && path) {
           if (rec(tool.result?.structured)?.type === "create") {
             named.push(path);
@@ -826,20 +815,10 @@ export function answerExtras(
       const source = sources.get(target);
       if (source) links[path] = { href: hrefs.get(target) ?? target, source };
     }
-    const lastRead = new Map<string, string>();
-    for (const { from, call } of given) if (from) lastRead.set(from, call);
-    const carded = (from: string) => files.includes(from) && (cardsAnywhere || isUnder(from, root));
-    const images = given
-      .filter(
-        ({ from, call }) =>
-          !from || (lastRead.get(from) === call && !shown.has(from) && !carded(from)),
-      )
-      .map(({ image, file }) => (file ? { image, file } : { image }));
-    if (files.length > 0 || images.length > 0) {
+    if (files.length > 0) {
       const extras: AnswerExtras = {
         files,
         ...(Object.keys(elsewhere).length > 0 ? { elsewhere } : {}),
-        images: images.slice(0, MAX_ANSWER_IMAGES),
       };
       answerLinkMaps.set(extras, links);
       out.set(answer, extras);
