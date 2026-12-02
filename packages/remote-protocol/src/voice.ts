@@ -24,6 +24,7 @@ export const VoiceReadySchema = z.object({
   format: z.literal("pcm_s16le"),
   sampleRate: PositiveIntegerSchema,
   maxSeconds: NonnegativeNumberSchema,
+  transcribeToken: z.string().min(1).optional(),
 });
 
 export const VoiceServerMessageSchema = z.discriminatedUnion("t", [

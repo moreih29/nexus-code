@@ -76,6 +76,7 @@ interface Open {
   id: string;
   socket: VoiceSocket;
   endTimer?: ReturnType<typeof setTimeout>;
+  cancelled?: boolean;
 }
 
 export function refusalOf(status: number | undefined, code: string | undefined): VoiceFailure {
@@ -252,6 +253,7 @@ export class VoiceSessions {
               id,
               sampleRate: message.sampleRate,
               maxSeconds: message.maxSeconds,
+              ...(message.transcribeToken ? { transcribeToken: message.transcribeToken } : {}),
             });
           } else if (message.t === "error") {
             settle(
@@ -267,8 +269,12 @@ export class VoiceSessions {
         const signedOut = code === VOICE_CLOSE_SIGNED_OUT;
         if (signedOut) account.recheckSignIn();
         settle(failed(signedOut ? "signed-out" : "network", `the voice socket closed (${code})`));
-        if (this.open?.id !== id) return;
-        clearTimeout(this.open.endTimer);
+        const open = this.open;
+        if (open?.id !== id) return;
+        if (!open.endTimer && !open.cancelled) {
+          this.noteFailure("dropped", `the voice socket closed (${code})`);
+        }
+        clearTimeout(open.endTimer);
         this.open = null;
         this.deps.emit({ id, event: { t: "closed", code } });
       });
@@ -298,6 +304,7 @@ export class VoiceSessions {
   cancel(id?: string): void {
     const open = this.open;
     if (!open || (id !== undefined && open.id !== id)) return;
+    open.cancelled = true;
     open.socket.close(1000);
   }
 

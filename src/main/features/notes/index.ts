@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { BrowserWindow, dialog, shell } from "electron";
+import { BrowserWindow, dialog, Notification, shell } from "electron";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { answerCardBlocks } from "../../../shared/notes/answer-card";
@@ -20,6 +20,10 @@ import {
   workspaceLocationKey,
 } from "../../../shared/types/workspace";
 import { broadcast, type CallContext, register, validateArgs } from "../../infra/ipc-router";
+import {
+  keepShownNotification,
+  showDesktopNotification,
+} from "../../infra/platform/desktop-notifications";
 import { appErrors } from "../../infra/recent-errors";
 import { VoicePrints } from "../voice-print";
 import { getActiveAppWindow, getAppWindows } from "../window/app-windows";
@@ -161,6 +165,7 @@ function withNoteErrors(
 export function registerNotesChannel(opts: {
   userData: string;
   workspaces: () => readonly WorkspaceMeta[];
+  notificationsEnabled?: () => boolean;
   summary?: Pick<NotesSummaryOptions, "settings" | "language" | "profile" | "runClaude">;
 }): NotesFeature {
   const store = new NotesStore(path.join(opts.userData, "notes"), (dir) => shell.trashItem(dir));
@@ -600,6 +605,24 @@ export function registerNotesChannel(opts: {
           .filter((workspace) => noteLocationOf(workspace, workspaces).key === key)
           .map((workspace) => workspace.id);
         changed({ locationKey: key, change: "removed", workspaceIds });
+        return ipcOk(undefined);
+      },
+      recordingAlert: async (args: unknown, ctx) => {
+        const { title, body } = validateArgs(c.recordingAlert.args, args);
+        const sender = ctx?.sender;
+        const win = sender && !sender.isDestroyed() ? BrowserWindow.fromWebContents(sender) : null;
+        if (!(opts.notificationsEnabled?.() ?? true) || win?.isFocused()) return ipcOk(undefined);
+        showDesktopNotification(() => {
+          const notice = new Notification({ title, body });
+          notice.on("click", () => {
+            if (!win || win.isDestroyed()) return;
+            if (win.isMinimized()) win.restore();
+            win.show();
+            win.focus();
+          });
+          keepShownNotification(notice);
+          notice.show();
+        });
         return ipcOk(undefined);
       },
       recording: async (args: unknown, ctx) => {

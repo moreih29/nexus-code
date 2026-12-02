@@ -700,6 +700,7 @@ const notesContracts = {
       removeLocation: call(NotesArgs.removeLocation, z.void()),
       revealLocation: call(NotesArgs.revealLocation, z.void()),
       recording: call(NotesArgs.recording, z.void()),
+      recordingAlert: call(NotesArgs.recordingAlert, z.void()),
       readTranscript: call(NotesArgs.readTranscript, TranscriptFileSchema),
       hasRecordingAudio: call(NotesArgs.hasRecordingAudio, z.boolean()),
       saveTranscript: call(NotesArgs.saveTranscript, z.void()),

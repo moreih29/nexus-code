@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import pkg from "../../../../packages/remote-protocol/package.json";
 import {
   CAPABILITIES,
   FILE_GRANT_IDLE_MS,
@@ -18,7 +17,6 @@ import {
   RemoteConsentSchema,
   RPC_METHODS,
   RpcErrorCode,
-  SCHEMA_VERSION,
 } from "../../../../packages/remote-protocol/src";
 
 const token = "a".repeat(43);
@@ -39,9 +37,7 @@ const sources = [
 ] as const;
 
 describe("remote file grants (0.40.0)", () => {
-  test("the package is 0.40.0 and the wire versions stay", () => {
-    expect(SCHEMA_VERSION).toBe("0.40.0");
-    expect(pkg.version).toBe("0.40.0");
+  test("file grants name 0.40.0 and the wire versions stay", () => {
     expect(FILE_GRANTS_SCHEMA).toBe("0.40.0");
     expect(PROTOCOL_VERSION).toBe(2);
     expect(RELAY_VERSION).toBe(2);

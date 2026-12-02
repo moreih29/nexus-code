@@ -57,6 +57,7 @@ export const VoiceStartResultSchema = z.discriminatedUnion("status", [
     id: z.string(),
     sampleRate: PositiveIntegerSchema,
     maxSeconds: NonnegativeNumberSchema,
+    transcribeToken: z.string().min(1).optional(),
   }),
   z.object({ status: z.literal("failed"), reason: VoiceFailureSchema, message: z.string() }),
 ]);
