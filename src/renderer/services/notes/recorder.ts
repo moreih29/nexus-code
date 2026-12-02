@@ -20,7 +20,6 @@ import {
 } from "../../../shared/remote/voice";
 import { showToast } from "../../components/ui/toast";
 import { ipcCallResult, ipcListen } from "../../ipc/client";
-import { useNotificationsStore } from "../../state/stores/notifications";
 import { reportError } from "../recent-errors/report";
 import { voiceAvailability, voiceAvailabilityNow } from "../voice/availability";
 import { type Capture, CaptureError, openMicrophone, startCapture } from "../voice/capture";
@@ -623,12 +622,7 @@ async function reconnect(a: Active, r: Reconnect): Promise<void> {
 function tellReconnecting(): void {
   const message = t("reconnect.slow");
   showToast({ kind: "error", message });
-  if (typeof Notification === "undefined" || !useNotificationsStore.getState().osEnabled) return;
-  if (typeof document !== "undefined" && document.hasFocus()) return;
-  try {
-    const notice = new Notification(t("reconnect.title"), { body: message });
-    notice.onclick = () => window.focus();
-  } catch {}
+  void ipcCallResult("notes", "recordingAlert", { title: t("reconnect.title"), body: message });
 }
 
 function splitDroppedTake(a: Active, r: Reconnect): void {

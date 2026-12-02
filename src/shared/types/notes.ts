@@ -200,6 +200,10 @@ export const NotesArgs = {
     recordingId: z.string().regex(RECORDING_ID_RE),
     text: z.boolean().optional(),
   }),
+  recordingAlert: z.object({
+    title: z.string().min(1).max(200),
+    body: z.string().min(1).max(1000),
+  }),
   recording: z.object({
     now: z
       .object({

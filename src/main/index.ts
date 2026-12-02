@@ -755,6 +755,7 @@ app.whenReady().then(async () => {
   notesFeature = registerNotesChannel({
     userData: app.getPath("userData"),
     workspaces: () => workspaceManager.list(),
+    notificationsEnabled: () => stateService.getState().osNotificationsEnabled ?? true,
     summary: {
       settings: () => stateService.getState().noteSummary,
       language: () => stateService.getState().language ?? lang,
