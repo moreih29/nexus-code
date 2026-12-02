@@ -179,10 +179,16 @@
     "stopping": "Finishing",
     "paused": "Paused",
     "recording": "Recording",
+    "reconnecting": "Reconnecting",
     "elsewhere": "Another note is being recorded",
     "unavailable": "This server has no voice features",
     "limit": {
       "quota": "Recording stopped at the monthly limit."
+    },
+    "reconnect": {
+      "title": "Recording connection lost",
+      "slow": "Can’t reconnect to the server. The recording file keeps saving, and transcription continues once connected.",
+      "back": "Reconnected to the server. Transcription continues."
     },
     "failure": {
       "signed-out": "Sign in to start recording.",

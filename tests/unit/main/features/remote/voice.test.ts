@@ -374,6 +374,36 @@ describe("voice input's socket", () => {
 });
 
 describe("a note's recording", () => {
+  test.each([
+    ["drops", 1006, true],
+    ["closes cleanly", 1000, true],
+    ["is stopped", 1000, false],
+    ["is cancelled", 1000, false],
+  ] as const)("records a session that %s (%d) only when the app did not end it", async (how, code, logged) => {
+    const errors = new RecentErrors(() => 0);
+    const { voice, socket } = setup({ purpose: "note", recordError: errors.record });
+    const started = voice.start("ko");
+    const s = await socket();
+    s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
+    const result = await started;
+    if (result.status !== "ready") throw new Error("not ready");
+    if (how === "is stopped") voice.stop(result.id);
+    if (how === "is cancelled") voice.cancel(result.id);
+    else s.emit("close", code);
+    expect(errors.list()).toEqual(
+      logged
+        ? [
+            {
+              ago: 0,
+              area: "voice",
+              code: "note:dropped",
+              message: `the voice socket closed (${code})`,
+            },
+          ]
+        : [],
+    );
+  });
+
   test("asks for a note's session, and passes its voices, times and token on", async () => {
     const { voice, events, socket } = setup({ purpose: "note" });
     const started = voice.start("ko");

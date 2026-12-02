@@ -49,6 +49,7 @@ export function RecordControls({
   const phase = useRecorderStore((s) => s.phase);
   const here = useRecorderStore((s) => s.workspaceId === workspaceId && s.noteId === noteId);
   const level = useRecorderStore((s) => s.level);
+  const reconnecting = useRecorderStore((s) => s.reconnecting);
   const availability = useVoiceAvailability();
   const voicePrint = useVoicePrintAvailable();
   const [participants, setParticipants] = useState<ParticipantCount>("auto");
@@ -132,13 +133,14 @@ export function RecordControls({
     );
   }
 
-  const busy = phase === "starting" || phase === "pausing" || phase === "stopping";
+  const busy = phase === "starting" || phase === "pausing" || phase === "stopping" || reconnecting;
   return (
     <div className="flex shrink-0 items-center gap-2">
       <div
         className="flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-(--radius-control) border border-border pr-0.5 pl-2"
         data-testid="note-recorder"
         data-phase={phase}
+        data-reconnecting={reconnecting || undefined}
       >
         {busy ? (
           <Loader2 className="size-3 animate-spin text-muted-foreground" aria-hidden="true" />
@@ -162,7 +164,9 @@ export function RecordControls({
               ? t("recorder.stopping")
               : phase === "paused"
                 ? t("recorder.paused")
-                : t("recorder.recording")}
+                : reconnecting
+                  ? t("recorder.reconnecting")
+                  : t("recorder.recording")}
         </span>
         {phase === "paused" ? (
           <button
