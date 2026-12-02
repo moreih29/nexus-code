@@ -57,10 +57,20 @@ function tell(reason: Extract<TranscribeResult, { status: "failed" }>["reason"] 
   showToast({ kind: "error", message: i18next.t(`notes:transcript.passFailed.${reason}`) });
 }
 
-export function canSecondPass(recording: {
-  takes: readonly { token?: string; pass: string }[];
-}): boolean {
-  return recording.takes.some((t) => (t.pass === "none" && t.token) || t.pass === "pending");
+export const MIN_SECOND_PASS_SECONDS = 5;
+
+interface PassTake {
+  token?: string;
+  pass: string;
+  seconds: number;
+}
+
+function refinable(take: PassTake): boolean {
+  return take.pass === "none" && !!take.token && take.seconds >= MIN_SECOND_PASS_SECONDS;
+}
+
+export function canSecondPass(recording: { takes: readonly PassTake[] }): boolean {
+  return recording.takes.some((t) => refinable(t) || t.pass === "pending");
 }
 
 export async function runSecondPass(
@@ -78,7 +88,7 @@ export async function runSecondPass(
     if (!recording) return;
     let told = false;
     for (const [index, take] of recording.takes.entries()) {
-      if (!refine || take.pass !== "none" || !take.token) continue;
+      if (!refine || !refinable(take) || !take.token) continue;
       const sent = await ipcCallResult("remote", "voiceTranscribe", {
         workspaceId,
         noteId,

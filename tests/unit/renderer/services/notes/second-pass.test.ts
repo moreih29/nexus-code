@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
+  canSecondPass,
   runSecondPass,
   summarizeIfSettled,
 } from "../../../../../src/renderer/services/notes/second-pass";
@@ -268,6 +269,44 @@ test("waits for the speaker count before summarizing a recording whose speakers 
     save.mockRestore();
     read.mockRestore();
     useNoteSummarySettings.setState(previousSettings, true);
+    dropTranscript(workspaceId, noteId);
+  }
+});
+
+test.each([
+  [4.9, false],
+  [5, true],
+  [60, true],
+])("a take of %d seconds with a token goes to a second pass: %p", async (seconds, sent) => {
+  const savedWindow = globalThis.window;
+  const transcribe = mock(() => ({ status: "failed", reason: "failed", message: "stop here" }));
+  globalThis.window = {
+    ipc: {
+      async call(_channel: string, method: string) {
+        if (method === "voiceTranscribe") return transcribe();
+      },
+    },
+  } as unknown as typeof window;
+  const take = {
+    file: "recordings/rmhz00cc0abcd-1.webm",
+    seconds,
+    offsetMs: 0,
+    pass: "none" as const,
+    token: "from-ready",
+  };
+  expect(canSecondPass({ takes: [take] })).toBe(sent);
+  const read = spyOn(notesApi, "readTranscript").mockResolvedValue({
+    version: 1,
+    recordings: [{ ...recording, takes: [take] }],
+  });
+  const save = spyOn(notesApi, "saveTranscript").mockResolvedValue(undefined as never);
+  try {
+    await runSecondPass(workspaceId, noteId, recording.id);
+    expect(transcribe).toHaveBeenCalledTimes(sent ? 1 : 0);
+  } finally {
+    save.mockRestore();
+    read.mockRestore();
+    globalThis.window = savedWindow;
     dropTranscript(workspaceId, noteId);
   }
 });
