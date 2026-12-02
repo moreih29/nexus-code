@@ -565,3 +565,32 @@ test("a take dropped for too long ends its file within the token's reach and rec
     hardware.restore();
   }
 });
+
+test("asks the app to alert once when reconnecting fails for 30 seconds", async () => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const timers = quickTimers();
+  let now = 10_000;
+  const clock = spyOn(Date, "now").mockImplementation(() => now);
+  let starts = 0;
+  startVoice = () => {
+    starts += 1;
+    if (starts === 1) return ready;
+    if (starts === 5) return { ...ready, id: "voice-2" };
+    now += 12_000;
+    return { status: "failed", reason: "network", message: "offline" };
+  };
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    await until(() => takesOf().length === 2);
+
+    expect(calls.filter((call) => call === "recordingAlert")).toHaveLength(1);
+  } finally {
+    clock.mockRestore();
+    timers.restore();
+    restoreMedia();
+    hardware.restore();
+  }
+});
