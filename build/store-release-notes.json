@@ -1,5 +1,5 @@
 {
-  "version": "0.48.4",
-  "ko-kr": "• 대화 끝의 이미지 카드는 답변에 링크한 이미지만 표시. 읽기만 한 이미지는 제외하고 경로 줄 없이 표시\n• 이미지 미리보기에서 좌우 방향키로 이전·다음 이미지 이동",
-  "en-us": "• Image cards at the end of a chat now show only images the answer links, without the path line, and leave out images that were only read\n• Use the left and right arrow keys to move between images in the image preview"
+  "version": "0.48.5",
+  "ko-kr": "• 노트 녹음 중 서버 연결이 끊겨도 녹음을 멈추지 않고 자동으로 다시 연결. 끊긴 동안에도 녹음 파일은 계속 저장\n• 다시 연결이 오래 걸리면 알림으로 표시",
+  "en-us": "• A note recording keeps going and reconnects on its own when the connection to the server drops, and the recording file keeps saving meanwhile\n• You get a notification when reconnecting takes long"
 }
