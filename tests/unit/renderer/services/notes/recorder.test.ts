@@ -330,14 +330,15 @@ function withMediaRecorder() {
   };
 }
 
-function quickTimers() {
+function quickTimers(callee = "reconnect(") {
   const delays: number[] = [];
   const original = globalThis.setTimeout;
   const spy = spyOn(globalThis, "setTimeout").mockImplementation(((
     run: () => void,
     ms?: number,
   ) => {
-    if (String(run).includes("reconnect(")) delays.push(ms ?? 0);
+    if (!String(run).includes(callee)) return original(run, ms);
+    delays.push(ms ?? 0);
     return original(run, 0);
   }) as typeof setTimeout);
   return { delays, restore: () => spy.mockRestore() };
@@ -501,6 +502,65 @@ test.each([
     expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
     expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive"]);
   } finally {
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("a take keeps the token its session gave when ready", async () => {
+  const hardware = mockHardware();
+  startVoice = () => ({ ...ready, transcribeToken: "token-1" });
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    expect(takesOf()).toMatchObject([{ offsetMs: 0, token: "token-1" }]);
+  } finally {
+    hardware.restore();
+  }
+});
+
+test("a take dropped for too long ends its file within the token's reach and records on without one", async () => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const timers = quickTimers("splitDroppedTake(");
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  const second = Promise.withResolvers<VoiceStartResult>();
+  let starts = 0;
+  startVoice = () => (++starts === 1 ? { ...ready, transcribeToken: "token-1" } : second.promise);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    clock.mockReturnValue(70_000);
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    clock.mockReturnValue(180_000);
+    await until(() => takesOf().length === 2);
+
+    expect(timers.delays).toEqual([110_000]);
+    expect(takesOf()).toMatchObject([
+      { offsetMs: 0, seconds: 170, token: "token-1" },
+      { offsetMs: 170_000, seconds: 0 },
+    ]);
+    expect(takesOf()[1]?.token).toBeUndefined();
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive", "recording"]);
+    expect(useRecorderStore.getState()).toMatchObject({ phase: "recording", reconnecting: true });
+
+    clock.mockReturnValue(200_000);
+    second.resolve({ ...ready, id: "voice-2", transcribeToken: "token-2" });
+    await until(() => takesOf().length === 3);
+
+    expect(takesOf()).toMatchObject([
+      { offsetMs: 0, seconds: 170 },
+      { offsetMs: 170_000, seconds: 20 },
+      { offsetMs: 190_000, token: "token-2" },
+    ]);
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual([
+      "inactive",
+      "inactive",
+      "recording",
+    ]);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+  } finally {
+    clock.mockRestore();
+    timers.restore();
     restoreMedia();
     hardware.restore();
   }

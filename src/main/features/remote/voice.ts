@@ -253,6 +253,7 @@ export class VoiceSessions {
               id,
               sampleRate: message.sampleRate,
               maxSeconds: message.maxSeconds,
+              ...(message.transcribeToken ? { transcribeToken: message.transcribeToken } : {}),
             });
           } else if (message.t === "error") {
             settle(

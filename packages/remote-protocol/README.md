@@ -3279,7 +3279,15 @@ GET /voice?v=1&lang=<language> upgrades to a WebSocket, signed in as
   live session's count against the quota again. An `error` may carry one
   too, when the session had audio worth hearing again; a device that gets
   none from it (or from a server that never sends one) has no second pass
-  for that session.
+  for that session;
+- since package 0.41.0, `ready` may carry the session's `transcribeToken`
+  already, so a session that drops without `done` still has one. The
+  length it allows grows with the audio the server has had, up to about
+  120 seconds past it, so a device that keeps recording to the same file
+  while the socket is down ends that file within 120 seconds of the drop.
+  A `done` or `error` that carries a token carries the same one. A server
+  before 0.41.0 sends none in `ready`, and a device before 0.41.0 drops
+  it and waits for `done` as before.
 
 The second pass (`purpose=note` sessions only), signed in as /voice is:
 - POST /voice/transcriptions?v=1&lang=<language>, header
@@ -3331,6 +3339,12 @@ The rate to send at; it may change with the provider, so it is not to be assumed
 **`VoiceReadySchema.maxSeconds`**
 
 The fewer of the session's limit and what is left of the month's quota.
+
+**`VoiceReadySchema.transcribeToken`**
+
+A note's session, since 0.41.0: the token its `done` would carry, given
+up front so a session that drops still has one. Missing from a server
+that does not send one.
 
 **`VoiceServerMessageSchema.speaker`**
 
