@@ -337,7 +337,7 @@ function quickTimers() {
     run: () => void,
     ms?: number,
   ) => {
-    if (new Error().stack?.includes("at reconnect ")) delays.push(ms ?? 0);
+    if (String(run).includes("reconnect(")) delays.push(ms ?? 0);
     return original(run, 0);
   }) as typeof setTimeout);
   return { delays, restore: () => spy.mockRestore() };
