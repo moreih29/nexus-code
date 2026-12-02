@@ -3,8 +3,10 @@ import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
   dropRecording,
   pauseRecording,
+  reconnectDelayMs,
   resumeRecording,
   startRecording,
+  stopRecording,
   useRecorderStore,
 } from "../../../../../src/renderer/services/notes/recorder";
 import { useTranscriptsStore } from "../../../../../src/renderer/services/notes/transcripts";
@@ -294,6 +296,212 @@ test("a live line stays undecided until its voice print settles the speaker", as
     while (useRecorderStore.getState().undecided.length) await Bun.sleep(1);
     expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines[0]?.speaker).toBe("1");
   } finally {
+    hardware.restore();
+  }
+});
+
+class FakeMediaRecorder {
+  static made: FakeMediaRecorder[] = [];
+  static isTypeSupported() {
+    return true;
+  }
+  state: "inactive" | "recording" = "inactive";
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(readonly stream: MediaStream) {
+    FakeMediaRecorder.made.push(this);
+  }
+  start() {
+    this.state = "recording";
+  }
+  stop() {
+    this.state = "inactive";
+    this.onstop?.();
+  }
+}
+
+function withMediaRecorder() {
+  const previous = globalThis.MediaRecorder;
+  FakeMediaRecorder.made = [];
+  globalThis.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
+  return () => {
+    globalThis.MediaRecorder = previous;
+  };
+}
+
+function quickTimers() {
+  const delays: number[] = [];
+  const original = globalThis.setTimeout;
+  const spy = spyOn(globalThis, "setTimeout").mockImplementation(((
+    run: () => void,
+    ms?: number,
+  ) => {
+    if (new Error().stack?.includes("at reconnect ")) delays.push(ms ?? 0);
+    return original(run, 0);
+  }) as typeof setTimeout);
+  return { delays, restore: () => spy.mockRestore() };
+}
+
+async function until(check: () => boolean) {
+  for (let i = 0; i < 500 && !check(); i++) await Bun.sleep(1);
+  expect(check()).toBe(true);
+}
+
+const takesOf = () => useTranscriptsStore.getState().byNote[key]?.recordings[0]?.takes ?? [];
+
+test.each([
+  [0, 0],
+  [1, 1000],
+  [2, 2000],
+  [3, 5000],
+  [4, 10_000],
+  [9, 10_000],
+])("after %d failed reconnects the next try waits %d ms", (failures, ms) => {
+  expect(reconnectDelayMs(failures)).toBe(ms);
+});
+
+test.each([
+  1006, 1000,
+])("a socket closed with %d mid-recording keeps the microphone and file going into a new take", async (code) => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  const second = Promise.withResolvers<VoiceStartResult>();
+  let starts = 0;
+  startVoice = () => (++starts === 1 ? ready : second.promise);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    clock.mockReturnValue(70_000);
+    voiceEvent({ id: ready.id, event: { t: "closed", code } });
+    await until(() => starts === 2);
+
+    expect(useRecorderStore.getState()).toMatchObject({
+      phase: "recording",
+      reconnecting: true,
+      takeSince: 10_000,
+    });
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["recording"]);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+    expect(hardware.stopCapture).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(75_000);
+    second.resolve({ ...ready, id: "voice-2" });
+    await until(() => takesOf().length === 2);
+
+    expect(useRecorderStore.getState()).toMatchObject({
+      phase: "recording",
+      reconnecting: false,
+      baseMs: 65_000,
+      takeSince: 75_000,
+    });
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive", "recording"]);
+    expect(FakeMediaRecorder.made[1]?.stream).toBe(hardware.stream);
+    expect(takesOf()).toMatchObject([
+      { offsetMs: 0, seconds: 65 },
+      { offsetMs: 65_000, seconds: 0 },
+    ]);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+  } finally {
+    clock.mockRestore();
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test.each([
+  [["network"], [1000]],
+  [
+    ["network", "busy", "failed"],
+    [1000, 2000, 5000],
+  ],
+  [
+    ["rate-limited", "unavailable", "network", "in-use", "network"],
+    [1000, 2000, 5000, 10_000, 10_000],
+  ],
+] as const)("retries a dropped take after %p with backoff %p while still recording", async (failures, delays) => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const timers = quickTimers();
+  const results: VoiceStartResult[] = [
+    ready,
+    ...failures.map((reason) => ({ status: "failed" as const, reason, message: reason })),
+    { ...ready, id: "voice-2" },
+  ];
+  startVoice = () => {
+    const next = results.shift();
+    if (!next) throw new Error("too many starts");
+    return next;
+  };
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    await until(() => takesOf().length === 2);
+
+    expect(timers.delays).toEqual([...delays]);
+    expect(useRecorderStore.getState()).toMatchObject({ phase: "recording", reconnecting: false });
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive", "recording"]);
+  } finally {
+    timers.restore();
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test.each([
+  "signed-out",
+  "quota",
+  "outdated",
+] as const)("a reconnect refused as %s ends the recording", async (reason) => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  let starts = 0;
+  startVoice = () => (++starts === 1 ? ready : { status: "failed", reason, message: reason });
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    await until(() => useRecorderStore.getState().phase === "idle");
+
+    expect(starts).toBe(2);
+    expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive"]);
+    expect(takesOf()).toHaveLength(1);
+  } finally {
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test.each([
+  ["pause", "paused"],
+  ["stop", "idle"],
+] as const)("%s while reconnecting stops retrying and the file", async (action, phase) => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  let starts = 0;
+  startVoice = () =>
+    ++starts === 1 ? ready : { status: "failed", reason: "network", message: "offline" };
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    await until(() => starts === 2);
+    await Bun.sleep(5);
+    if (action === "pause") pauseRecording();
+    else stopRecording();
+    await until(() => useRecorderStore.getState().phase === phase);
+    await Bun.sleep(1100);
+
+    expect(starts).toBe(2);
+    expect(useRecorderStore.getState().reconnecting).toBe(false);
+    expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive"]);
+  } finally {
+    restoreMedia();
     hardware.restore();
   }
 });

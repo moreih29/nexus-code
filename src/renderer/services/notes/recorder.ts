@@ -20,6 +20,8 @@ import {
 } from "../../../shared/remote/voice";
 import { showToast } from "../../components/ui/toast";
 import { ipcCallResult, ipcListen } from "../../ipc/client";
+import { useNotificationsStore } from "../../state/stores/notifications";
+import { reportError } from "../recent-errors/report";
 import { voiceAvailability, voiceAvailabilityNow } from "../voice/availability";
 import { type Capture, CaptureError, openMicrophone, startCapture } from "../voice/capture";
 import { tellFailure } from "../voice/dictation";
@@ -39,6 +41,13 @@ import { VOICE_PRINT_RATE, VoiceTracker, voicePrintAvailable } from "./voice-pri
 export const AUDIO_SLICE_MS = 3000;
 export const AUDIO_BITS_PER_SECOND = 32_000;
 export const TAKE_END_TIMEOUT_MS = 10_000;
+export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10_000] as const;
+export const RECONNECT_TELL_MS = 30_000;
+
+export function reconnectDelayMs(failures: number): number {
+  if (failures <= 0) return 0;
+  return RECONNECT_DELAYS_MS[Math.min(failures, RECONNECT_DELAYS_MS.length) - 1] ?? 0;
+}
 
 export type RecorderPhase = "idle" | "starting" | "recording" | "pausing" | "paused" | "stopping";
 
@@ -52,6 +61,7 @@ interface RecorderState {
   partial: { speaker: string; text: string } | null;
   undecided: readonly number[];
   level: number;
+  reconnecting: boolean;
 }
 
 const VOICE_NAME_SCAN_INTERVAL_MS = 3000;
@@ -66,6 +76,7 @@ const IDLE: RecorderState = {
   partial: null,
   undecided: [],
   level: 0,
+  reconnecting: false,
 };
 
 export const useRecorderStore = create<RecorderState>(() => IDLE);
@@ -75,6 +86,28 @@ export function recorderElapsedMs(s: RecorderState, now = Date.now()): number {
 }
 
 type Ending = "pause" | "stop" | "chain";
+
+type TakeFailure = VoiceFailure | CaptureError["reason"] | "dropped" | "gone";
+
+const RETRIED_FAILURES: ReadonlySet<TakeFailure> = new Set<TakeFailure>([
+  "network",
+  "failed",
+  "busy",
+  "rate-limited",
+  "in-use",
+  "unavailable",
+  "response-too-large",
+  "dropped",
+]);
+
+interface Reconnect {
+  since: number;
+  failures: number;
+  attempting: boolean;
+  told: boolean;
+  ending: "pause" | "stop" | null;
+  timer?: ReturnType<typeof setTimeout>;
+}
 
 interface StartingVoice {
   id: string | null;
@@ -106,6 +139,7 @@ interface Active {
   voicePrint: Promise<boolean>;
   voices: VoiceTracker | null;
   serverMerges: Map<string, string>;
+  reconnect: Reconnect | null;
 }
 
 let active: Active | null = null;
@@ -209,7 +243,7 @@ function onEvent({ id, event }: VoiceEvent): void {
     const starting = a.startingVoice;
     if (event.t === "closed" && starting && (!starting.id || starting.id === id)) {
       starting.closed.set(id, event.code);
-      if (starting.id === id) releaseMicrophone(a);
+      if (starting.id === id && !a.reconnect) releaseMicrophone(a);
     }
     return;
   }
@@ -286,10 +320,11 @@ function onEvent({ id, event }: VoiceEvent): void {
       return;
     case "closed": {
       const signedOut = event.code === VOICE_CLOSE_SIGNED_OUT;
-      if (signedOut) tellFailure("signed-out", "note");
-      else if (event.code !== 1000 && !a.ending) {
-        showToast({ kind: "error", message: t("failure.dropped") });
+      if (!signedOut && !a.ending) {
+        void dropped(a);
+        return;
       }
+      if (signedOut) tellFailure("signed-out", "note");
       void finishTake(a, signedOut);
       return;
     }
@@ -337,6 +372,7 @@ export async function startRecording(
     voicePrint: voicePrintAvailable(),
     voices: null,
     serverMerges: new Map(),
+    reconnect: null,
   };
   active = mine;
   set({ ...IDLE, phase: "starting", workspaceId, noteId, recordingId });
@@ -357,7 +393,9 @@ export async function startRecording(
       },
     ],
   }));
-  if (!(await startTake(mine)) && active === mine) {
+  const failure = await startTake(mine);
+  if (failure && active === mine) {
+    failedTake(mine, failure);
     updateTranscript(workspaceId, noteId, (file) => ({
       ...file,
       recordings: file.recordings.filter((r) => r.id !== recordingId),
@@ -373,35 +411,33 @@ export async function resumeRecording(): Promise<void> {
   const a = active;
   if (!a || useRecorderStore.getState().phase !== "paused") return;
   set({ phase: "starting" });
-  if (!(await startTake(a)) && active === a) set({ phase: "paused" });
+  const failure = await startTake(a);
+  if (failure && active === a) {
+    failedTake(a, failure);
+    if (active === a) set({ phase: "paused" });
+  }
 }
 
-async function startTake(a: Active): Promise<boolean> {
+async function startTake(a: Active): Promise<TakeFailure | null> {
   let availability = voiceAvailability();
   if (availability === "unknown") availability = await voiceAvailabilityNow();
-  if (active !== a) return false;
-  if (availability === "signed-out" || availability === "unavailable") {
-    tellFailure(availability, "note");
-    return false;
-  }
+  if (active !== a) return "gone";
+  if (availability === "signed-out" || availability === "unavailable") return availability;
 
   if (!a.stream) {
     const access = await ipcCallResult("remote", "voiceMicrophone", undefined);
-    if (active !== a) return false;
-    if (!access.ok || access.value === "denied") {
-      tellFailure("denied");
-      return false;
-    }
+    if (active !== a) return "gone";
+    if (!access.ok || access.value === "denied") return "denied";
     try {
       const stream = await openMicrophone();
       if (active !== a) {
         for (const track of stream.getTracks()) track.stop();
-        return false;
+        return "gone";
       }
       a.stream = stream;
     } catch (error) {
-      if (active === a) tellFailure(error instanceof CaptureError ? error.reason : "failed");
-      return false;
+      if (active !== a) return "gone";
+      return error instanceof CaptureError ? error.reason : "failed";
     }
   }
   const starting: StartingVoice = { id: null, closed: new Map() };
@@ -417,7 +453,7 @@ async function startVoiceTake(
   a: Active,
   stream: MediaStream,
   starting: StartingVoice,
-): Promise<boolean> {
+): Promise<TakeFailure | null> {
   const started = await ipcCallResult("remote", "voiceStart", {
     language: a.language,
     purpose: "note",
@@ -425,31 +461,23 @@ async function startVoiceTake(
   if (active !== a) {
     if (started.ok && started.value.status === "ready")
       void ipcCallResult("remote", "voiceCancel", { id: started.value.id });
-    return false;
+    return "gone";
   }
-  if (!started.ok || started.value.status === "failed") {
-    voiceStartFailed(
-      a,
-      started.ok && started.value.status === "failed" ? started.value.reason : "failed",
-    );
-    return false;
-  }
+  if (!started.ok) return "failed";
+  if (started.value.status === "failed") return started.value.reason;
   const { id, sampleRate } = started.value;
   starting.id = id;
-  function canCapture(): boolean {
-    if (active !== a) return false;
+  function closedFailure(): TakeFailure | null {
+    if (active !== a) return "gone";
     const code = starting.closed.get(id);
-    if (code === undefined) return true;
-    if (code === VOICE_CLOSE_SIGNED_OUT) voiceStartFailed(a, "signed-out");
-    else {
-      releaseMicrophone(a);
-      showToast({ kind: "error", message: t("failure.dropped") });
-    }
-    return false;
+    if (code === undefined) return null;
+    return code === VOICE_CLOSE_SIGNED_OUT ? "signed-out" : "dropped";
   }
-  if (!canCapture()) return false;
+  let failure = closedFailure();
+  if (failure) return failure;
   const usePrints = a.take === -1 && sampleRate === VOICE_PRINT_RATE && (await a.voicePrint);
-  if (!canCapture()) return false;
+  failure = closedFailure();
+  if (failure) return failure;
   if (usePrints) {
     const count = a.participantCount;
     a.voices = new VoiceTracker(typeof count === "number" ? count : undefined);
@@ -467,24 +495,25 @@ async function startVoiceTake(
       },
       { keepStream: true, ...(voices ? { onSamples: (s: Float32Array) => voices.hear(s) } : {}) },
     );
-    if (!canCapture()) {
+    failure = closedFailure();
+    if (failure) {
       capture.stop();
-      return false;
+      return failure;
     }
     a.capture = capture;
   } catch (error) {
-    if (canCapture()) {
-      void ipcCallResult("remote", "voiceCancel", { id });
-      tellFailure(error instanceof CaptureError ? error.reason : "failed");
-      releaseMicrophone(a);
-    }
-    return false;
+    failure = closedFailure();
+    if (failure) return failure;
+    void ipcCallResult("remote", "voiceCancel", { id });
+    return error instanceof CaptureError ? error.reason : "failed";
   }
+  const now = Date.now();
+  const resumedAt = a.reconnect ? closeDroppedTake(a, now) : null;
   a.take += 1;
   a.sessionId = id;
   a.ending = null;
-  a.offsetMs = a.take === 0 ? 0 : useRecorderStore.getState().baseMs;
-  a.takeSince = Date.now();
+  a.offsetMs = a.take === 0 ? 0 : (resumedAt ?? useRecorderStore.getState().baseMs);
+  a.takeSince = now;
   a.takeLengthMs = null;
   const file = takeFile(a.recordingId, a.take);
   a.media = recordAudio(a, stream, file);
@@ -495,14 +524,142 @@ async function startVoiceTake(
   a.levelTimer = setInterval(() => {
     if (active === a && a.capture) set({ level: a.capture.level() });
   }, 100);
-  set({ phase: "recording", baseMs: a.offsetMs, takeSince: a.takeSince, partial: null });
-  return true;
+  set({
+    phase: "recording",
+    baseMs: a.offsetMs,
+    takeSince: a.takeSince,
+    partial: null,
+    reconnecting: false,
+  });
+  return null;
 }
 
-function voiceStartFailed(a: Active, reason: VoiceFailure): void {
+function tellTakeFailure(failure: Exclude<TakeFailure, "gone">): void {
+  if (failure === "dropped") showToast({ kind: "error", message: t("failure.dropped") });
+  else tellFailure(failure, "note");
+}
+
+function failedTake(a: Active, failure: TakeFailure): void {
+  if (failure === "gone") return;
   releaseMicrophone(a);
-  tellFailure(reason, "note");
-  if (reason === "signed-out" && a.take >= 0) void finishRecording(a, false);
+  tellTakeFailure(failure);
+  if (failure === "signed-out" && a.take >= 0) void finishRecording(a, false);
+}
+
+async function dropped(a: Active): Promise<void> {
+  a.sessionId = null;
+  clearTimeout(a.endTimer);
+  a.capture?.stop();
+  a.capture = null;
+  clearInterval(a.levelTimer);
+  const r: Reconnect = {
+    since: Date.now(),
+    failures: 0,
+    attempting: false,
+    told: false,
+    ending: null,
+  };
+  a.reconnect = r;
+  set({ partial: null, level: 0, reconnecting: true });
+  if (a.voices) {
+    await a.voices.settled();
+    if (active !== a || a.reconnect !== r) return;
+    if (regrouped(a, a.voices.regroup(recordingOf(a)?.speakers ?? {}, true)))
+      clearVoiceSuggestions(a);
+  }
+  await reconnect(a, r);
+}
+
+async function reconnect(a: Active, r: Reconnect): Promise<void> {
+  if (active !== a || a.reconnect !== r || r.ending) return;
+  r.attempting = true;
+  const failure = await startTake(a);
+  r.attempting = false;
+  if (active !== a || a.reconnect !== r) return;
+  if (!failure) {
+    a.reconnect = null;
+    reportError(
+      "voice",
+      ["note", "reconnected"],
+      undefined,
+      `after ${r.failures} failed attempts in ${Math.round((Date.now() - r.since) / 1000)} s`,
+    );
+    if (r.told) showToast({ kind: "info", message: t("reconnect.back") });
+    if (r.ending) endTake(r.ending);
+    return;
+  }
+  if (failure === "gone") return;
+  reportError("voice", ["note", "reconnect", failure]);
+  if (r.ending) {
+    await settleDropped(a, r.ending);
+    return;
+  }
+  if (!RETRIED_FAILURES.has(failure)) {
+    tellTakeFailure(failure);
+    await settleDropped(a, "stop", failure === "signed-out");
+    return;
+  }
+  r.failures += 1;
+  if (!r.told && Date.now() - r.since >= RECONNECT_TELL_MS) {
+    r.told = true;
+    tellReconnecting();
+  }
+  r.timer = setTimeout(() => void reconnect(a, r), reconnectDelayMs(r.failures));
+}
+
+function tellReconnecting(): void {
+  const message = t("reconnect.slow");
+  showToast({ kind: "error", message });
+  if (typeof Notification === "undefined" || !useNotificationsStore.getState().osEnabled) return;
+  if (typeof document !== "undefined" && document.hasFocus()) return;
+  try {
+    const notice = new Notification(t("reconnect.title"), { body: message });
+    notice.onclick = () => window.focus();
+  } catch {}
+}
+
+function closeDroppedTake(a: Active, now: number): number {
+  const elapsed = Math.max(0, now - a.takeSince);
+  a.takeLengthMs = elapsed;
+  setTake((tk) => ({ ...tk, seconds: Math.max(tk.seconds, elapsed / 1000) }));
+  if (a.media && a.media.state !== "inactive") a.media.stop();
+  return a.offsetMs + elapsed;
+}
+
+function endReconnect(a: Active, r: Reconnect, ending: "pause" | "stop"): void {
+  r.ending = ending;
+  clearTimeout(r.timer);
+  if (r.attempting) set({ phase: ending === "pause" ? "pausing" : "stopping" });
+  else void settleDropped(a, ending);
+}
+
+async function settleDropped(
+  a: Active,
+  ending: "pause" | "stop",
+  signedOut = false,
+): Promise<void> {
+  clearTimeout(a.reconnect?.timer);
+  a.reconnect = null;
+  const baseMs = closeDroppedTake(a, Date.now());
+  releaseMicrophone(a);
+  set({
+    phase: ending === "pause" ? "pausing" : "stopping",
+    reconnecting: false,
+    baseMs,
+    takeSince: null,
+    partial: null,
+    level: 0,
+  });
+  await a.mediaDone;
+  await a.writes;
+  a.media = null;
+  if (active !== a) return;
+  if (ending === "pause") {
+    set({ phase: "paused" });
+    await flushTranscript(a.workspaceId, a.noteId, true);
+    return;
+  }
+  await finishRecording(a, !signedOut);
 }
 
 function recordAudio(a: Active, stream: MediaStream, file: string): MediaRecorder | null {
@@ -606,9 +763,10 @@ async function finishTake(a: Active, signedOut = false): Promise<void> {
   if (ending !== "stop") refreshLiveNames(a, baseMs, true);
   if (ending === "chain") {
     set({ partial: null });
-    if (!(await startTake(a)) && active === a) {
-      releaseMicrophone(a);
-      set({ phase: "paused", level: 0 });
+    const failure = await startTake(a);
+    if (failure && active === a) {
+      failedTake(a, failure);
+      if (active === a) set({ phase: "paused", level: 0 });
     }
     return;
   }
@@ -703,15 +861,20 @@ export function moveRecordingLines(
 }
 
 export function pauseRecording(): void {
-  if (useRecorderStore.getState().phase === "recording") endTake("pause");
+  if (useRecorderStore.getState().phase !== "recording") return;
+  const a = active;
+  if (a?.reconnect) endReconnect(a, a.reconnect, "pause");
+  else endTake("pause");
 }
 
 export function stopRecording(): void {
   const a = active;
   if (!a) return;
   const phase = useRecorderStore.getState().phase;
-  if (phase === "recording") endTake("stop");
-  else if (phase === "paused") void finishRecording(a);
+  if (phase === "recording") {
+    if (a.reconnect) endReconnect(a, a.reconnect, "stop");
+    else endTake("stop");
+  } else if (phase === "paused") void finishRecording(a);
 }
 
 export function dropRecording(workspaceId: string, noteId: string): void {
@@ -725,6 +888,8 @@ export function dropRecording(workspaceId: string, noteId: string): void {
   stopCapture(a);
   releaseMicrophone(a);
   clearTimeout(a.endTimer);
+  clearTimeout(a.reconnect?.timer);
+  a.reconnect = null;
   set(IDLE);
 }
 
