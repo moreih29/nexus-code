@@ -43,6 +43,7 @@ export const AUDIO_BITS_PER_SECOND = 32_000;
 export const TAKE_END_TIMEOUT_MS = 10_000;
 export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10_000] as const;
 export const RECONNECT_TELL_MS = 30_000;
+export const DROPPED_TAKE_MAX_MS = 110_000;
 
 export function reconnectDelayMs(failures: number): number {
   if (failures <= 0) return 0;
@@ -107,6 +108,7 @@ interface Reconnect {
   told: boolean;
   ending: "pause" | "stop" | null;
   timer?: ReturnType<typeof setTimeout>;
+  splitTimer?: ReturnType<typeof setTimeout>;
 }
 
 interface StartingVoice {
@@ -465,7 +467,7 @@ async function startVoiceTake(
   }
   if (!started.ok) return "failed";
   if (started.value.status === "failed") return started.value.reason;
-  const { id, sampleRate } = started.value;
+  const { id, sampleRate, transcribeToken } = started.value;
   starting.id = id;
   function closedFailure(): TakeFailure | null {
     if (active !== a) return "gone";
@@ -519,7 +521,16 @@ async function startVoiceTake(
   a.media = recordAudio(a, stream, file);
   update((r) => ({
     ...r,
-    takes: [...r.takes, { file, offsetMs: a.offsetMs, seconds: 0, pass: "none" }],
+    takes: [
+      ...r.takes,
+      {
+        file,
+        offsetMs: a.offsetMs,
+        seconds: 0,
+        pass: "none",
+        ...(transcribeToken ? { token: transcribeToken } : {}),
+      },
+    ],
   }));
   a.levelTimer = setInterval(() => {
     if (active === a && a.capture) set({ level: a.capture.level() });
@@ -560,6 +571,7 @@ async function dropped(a: Active): Promise<void> {
     ending: null,
   };
   a.reconnect = r;
+  r.splitTimer = setTimeout(() => splitDroppedTake(a, r), DROPPED_TAKE_MAX_MS);
   set({ partial: null, level: 0, reconnecting: true });
   if (a.voices) {
     await a.voices.settled();
@@ -578,6 +590,7 @@ async function reconnect(a: Active, r: Reconnect): Promise<void> {
   if (active !== a || a.reconnect !== r) return;
   if (!failure) {
     a.reconnect = null;
+    clearTimeout(r.splitTimer);
     reportError(
       "voice",
       ["note", "reconnected"],
@@ -618,6 +631,23 @@ function tellReconnecting(): void {
   } catch {}
 }
 
+function splitDroppedTake(a: Active, r: Reconnect): void {
+  if (active !== a || a.reconnect !== r || r.ending) return;
+  const now = Date.now();
+  const at = closeDroppedTake(a, now);
+  a.take += 1;
+  a.offsetMs = at;
+  a.takeSince = now;
+  a.takeLengthMs = null;
+  const file = takeFile(a.recordingId, a.take);
+  a.media = a.stream ? recordAudio(a, a.stream, file) : null;
+  update((rec) => ({
+    ...rec,
+    takes: [...rec.takes, { file, offsetMs: at, seconds: 0, pass: "none" }],
+  }));
+  set({ baseMs: at, takeSince: now });
+}
+
 function closeDroppedTake(a: Active, now: number): number {
   const elapsed = Math.max(0, now - a.takeSince);
   a.takeLengthMs = elapsed;
@@ -629,6 +659,7 @@ function closeDroppedTake(a: Active, now: number): number {
 function endReconnect(a: Active, r: Reconnect, ending: "pause" | "stop"): void {
   r.ending = ending;
   clearTimeout(r.timer);
+  clearTimeout(r.splitTimer);
   if (r.attempting) set({ phase: ending === "pause" ? "pausing" : "stopping" });
   else void settleDropped(a, ending);
 }
@@ -639,6 +670,7 @@ async function settleDropped(
   signedOut = false,
 ): Promise<void> {
   clearTimeout(a.reconnect?.timer);
+  clearTimeout(a.reconnect?.splitTimer);
   a.reconnect = null;
   const baseMs = closeDroppedTake(a, Date.now());
   releaseMicrophone(a);
@@ -889,6 +921,7 @@ export function dropRecording(workspaceId: string, noteId: string): void {
   releaseMicrophone(a);
   clearTimeout(a.endTimer);
   clearTimeout(a.reconnect?.timer);
+  clearTimeout(a.reconnect?.splitTimer);
   a.reconnect = null;
   set(IDLE);
 }

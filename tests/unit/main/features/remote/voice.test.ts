@@ -374,6 +374,19 @@ describe("voice input's socket", () => {
 });
 
 describe("a note's recording", () => {
+  test("passes on the token a session gives when ready", async () => {
+    const { voice, socket } = setup({ purpose: "note" });
+    const started = voice.start("ko");
+    (await socket()).say({
+      t: "ready",
+      format: "pcm_s16le",
+      sampleRate: 16000,
+      maxSeconds: 600,
+      transcribeToken: "token-1",
+    });
+    expect(await started).toMatchObject({ status: "ready", transcribeToken: "token-1" });
+  });
+
   test.each([
     ["drops", 1006, true],
     ["closes cleanly", 1000, true],
