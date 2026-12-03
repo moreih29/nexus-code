@@ -20,7 +20,7 @@ export const CLAUDE_TAB_ARGS: readonly string[] = [
 ];
 
 export const CLAUDE_TAB_PROMPT =
-  "You are running in a chat tab of NexusCode, which shows a file your reply links as a card the user opens. Whenever you point the user at a file on the machine you run on (one you made, changed, read or found), write it as a markdown link to its path, as [greet.ts](src/greet.ts) or [report.md](/abs/path/report.md), not in backticks. A file elsewhere, as on a server you reach over ssh, stays in backticks: the user cannot open it.";
+  "You are running in a chat tab of NexusCode, which shows a file your reply links as a card the user opens. Whenever you point the user at a file on the machine you run on (one you made, changed, read or found), write it as a markdown link to its path, as [greet.ts](src/greet.ts) or [report.md](/abs/path/report.md), not in backticks. A file elsewhere, as on a server you reach over ssh, stays in backticks: the user cannot open it. A folder is not a file: name it in backticks, never as a link, since there is nothing in it to open.";
 
 export const THINKING_DISPLAY_FROM = "2.1.94";
 
