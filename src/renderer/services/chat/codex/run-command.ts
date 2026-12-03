@@ -11,6 +11,7 @@ import { type ChatItem, currentModelInfo, type ToolCall } from "../model";
 import {
   CODEX_INIT_PROMPT,
   codexCommandsListed,
+  codexHooksOf,
   codexSkillsOf,
   codexStatusMarkdown,
   goalCommandOf,
@@ -153,6 +154,9 @@ export async function runCodexCommand(
       return;
     case "skills":
       await showSkills(ctx, title);
+      return;
+    case "hooks":
+      await showHooks(ctx, title);
       return;
     case "logout": {
       const yes = await showConfirmDialog({
@@ -344,6 +348,57 @@ async function showSkills(ctx: CodexCommandContext, title: string): Promise<void
               : [],
           })),
         },
+      ],
+    });
+  } catch (err) {
+    controller.updateCard(id, { loading: false, error: (err as Error).message });
+  }
+}
+
+async function showHooks(ctx: CodexCommandContext, title: string): Promise<void> {
+  const t = i18next.t.bind(i18next);
+  const { controller } = ctx;
+  const id = controller.showCard({ title, loading: true });
+  try {
+    const { hooks, problems } = codexHooksOf(
+      await controller.ask("hooks/list", { cwds: [ctx.cwd] }),
+    );
+    controller.updateCard(id, {
+      loading: false,
+      sections: [
+        {
+          title: t("chat.commands.hooks_title", { count: hooks.length }),
+          empty: t("chat.commands.no_hooks"),
+          rows: hooks.map((hook) => ({
+            id: hook.key,
+            label: hook.matcher ? `${hook.event} · ${hook.matcher}` : hook.event,
+            detail: [
+              hook.handler,
+              hook.source,
+              hook.enabled ? undefined : t("chat.commands.plugin_off"),
+              hook.trust === "untrusted" ? t("chat.commands.hook_untrusted") : undefined,
+              hook.trust === "modified" ? t("chat.commands.hook_modified") : undefined,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            actions: hook.path
+              ? [{ label: t("chat.commands.open"), run: () => ctx.openFileTab(hook.path ?? "") }]
+              : [],
+          })),
+        },
+        ...(problems.length > 0
+          ? [
+              {
+                title: t("chat.commands.hooks_problems"),
+                empty: "",
+                rows: problems.map((problem, index) => ({
+                  id: String(index),
+                  label: problem,
+                  actions: [],
+                })),
+              },
+            ]
+          : []),
       ],
     });
   } catch (err) {
