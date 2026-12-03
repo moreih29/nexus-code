@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CODEX_INIT_PROMPT,
   codexCommandsListed,
+  codexHooksOf,
   codexSkillsOf,
   codexStatusMarkdown,
   goalCommandOf,
@@ -107,6 +108,70 @@ describe("codex commands", () => {
       { name: "pdf", description: "PDFs", scope: "user", path: "/h/s/pdf/SKILL.md", enabled: true },
       { name: "off", description: "", scope: "repo", path: undefined, enabled: false },
     ]);
+  });
+
+  test("the hooks, each once, with what they run and the setup problems", () => {
+    const hook = {
+      key: "user:pre",
+      eventName: "preToolUse",
+      matcher: "Bash",
+      handlerType: "command",
+      command: "./check.sh",
+      source: "user",
+      sourcePath: "/h/.codex/hooks.json",
+      enabled: true,
+      trustStatus: "trusted",
+    };
+    expect(
+      codexHooksOf({
+        data: [
+          {
+            cwd: "/w",
+            hooks: [
+              hook,
+              {
+                key: "repo:stop",
+                eventName: "stop",
+                handlerType: "mcpTool",
+                server: "notes",
+                tool: "save",
+                source: "project",
+                enabled: false,
+                trustStatus: "untrusted",
+              },
+              { key: "broken" },
+            ],
+            errors: [{ path: "/w/.codex/hooks.json", message: "bad event" }],
+            warnings: ["slow hook"],
+          },
+          { cwd: "/w/sub", hooks: [hook], errors: [], warnings: [] },
+        ],
+      }),
+    ).toEqual({
+      hooks: [
+        {
+          key: "user:pre",
+          event: "preToolUse",
+          matcher: "Bash",
+          handler: "./check.sh",
+          source: "user",
+          path: "/h/.codex/hooks.json",
+          enabled: true,
+          trust: "trusted",
+        },
+        {
+          key: "repo:stop",
+          event: "stop",
+          handler: "notes/save",
+          source: "project",
+          enabled: false,
+          trust: "untrusted",
+        },
+      ],
+      problems: ["/w/.codex/hooks.json: bad event", "slow hook"],
+    });
+    expect(codexHooksOf({})).toEqual({ hooks: [], problems: [] });
+    expect(parseCodexCommand("/hooks")).toEqual({ name: "hooks", args: "" });
   });
 
   test("/status: what the thread is set to and has used", () => {

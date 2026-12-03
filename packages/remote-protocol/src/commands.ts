@@ -27,6 +27,7 @@ export const CODEX_COMMANDS: readonly CodexClientCommand[] = [
   { name: "export", argumentHint: "[filename]" },
   { name: "mcp" },
   { name: "skills" },
+  { name: "hooks" },
   { name: "logout" },
   { name: "help" },
   { name: "exit", aliases: ["quit"] },
