@@ -1,4 +1,5 @@
 import type { ModelInfo } from "../model";
+import { compareVersions } from "../versions";
 
 export type ConfigGroup = "conversation" | "work" | "other";
 
@@ -12,6 +13,7 @@ export interface ConfigKey {
   setting?: string;
   global?: string;
   fallback?: ConfigValue;
+  since?: string;
 }
 
 export interface ConfigShown {
@@ -36,7 +38,7 @@ export const BUILT_IN_OUTPUT_STYLES = [
 export const CONFIG_KEYS: readonly ConfigKey[] = [
   { key: "model", group: "conversation", kind: "choice", setting: "model", fallback: "default" },
   { key: "autoCompact", group: "conversation", kind: "boolean", setting: "autoCompactEnabled", global: "autoCompactEnabled", fallback: true },
-  { key: "idleCompaction", group: "conversation", kind: "boolean", setting: "idleCompaction", fallback: true },
+  { key: "idleCompaction", group: "conversation", kind: "boolean", setting: "idleCompaction", fallback: true, since: "2.1.299" },
   { key: "thinking", group: "conversation", kind: "boolean", setting: "alwaysThinkingEnabled", fallback: true },
   { key: "outputStyle", group: "conversation", kind: "choice", options: BUILT_IN_OUTPUT_STYLES, setting: "outputStyle", fallback: "default" },
   { key: "language", group: "conversation", kind: "text", setting: "language", fallback: "" },
@@ -62,7 +64,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   { key: "progressBar", group: "other", kind: "boolean", setting: "terminalProgressBarEnabled", global: "terminalProgressBarEnabled", fallback: true },
   { key: "tips", group: "other", kind: "boolean", setting: "spinnerTipsEnabled", fallback: true },
   { key: "reduceMotion", group: "other", kind: "boolean", setting: "prefersReducedMotion", fallback: false },
-  { key: "recap", group: "other", kind: "boolean", setting: "awaySummaryEnabled", fallback: true },
+  { key: "recap", group: "other", kind: "boolean", setting: "awaySummaryEnabled", fallback: true, since: "2.1.108" },
   { key: "prStatus", group: "other", kind: "boolean", global: "prStatusFooterEnabled", fallback: true },
   { key: "copyFullResponse", group: "other", kind: "boolean", global: "copyFullResponse", fallback: false },
   { key: "copyOnSelect", group: "other", kind: "boolean", global: "copyOnSelect", fallback: true },
@@ -106,10 +108,18 @@ export function parseConfigUsage(text: string): ListedKey[] {
   return keys;
 }
 
-export function configKeysOf(listed: readonly ListedKey[] | null): ConfigKey[] {
-  if (!listed || listed.length === 0) return [...CONFIG_KEYS];
+function supportedBy(key: ConfigKey, version: string | null | undefined): boolean {
+  return !key.since || !version || compareVersions(version, key.since) >= 0;
+}
+
+export function configKeysOf(
+  listed: readonly ListedKey[] | null,
+  version?: string | null,
+): ConfigKey[] {
+  const supported = CONFIG_KEYS.filter((key) => supportedBy(key, version));
+  if (!listed || listed.length === 0) return supported;
   const byKey = new Map(listed.map((k) => [k.key, k]));
-  const known = CONFIG_KEYS.flatMap((key) => {
+  const known = supported.flatMap((key) => {
     const from = byKey.get(key.key);
     if (!from) return [];
     if (from.kind !== key.kind) return [{ ...key, kind: from.kind, options: from.options }];

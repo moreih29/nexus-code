@@ -1869,11 +1869,15 @@ export class ChatController {
     };
   }
 
+  cliVersion(): string {
+    return this.state.version ?? this.state.model.version ?? "";
+  }
+
   private configKeysPlace(): { place: string; version: string } {
     const { workspaceId, profileId } = this.target;
     return {
       place: [workspaceId, profileId ?? ""].join("\n"),
-      version: this.state.version ?? this.state.model.version ?? "",
+      version: this.cliVersion(),
     };
   }
 

@@ -46,7 +46,7 @@ export function controllerConfigSource(controller: ChatController): ConfigSource
       const shown = () => {
         if (!live || !read) return;
         const { effective, global, model } = read;
-        const keys = configKeysOf(listed);
+        const keys = configKeysOf(listed, controller.cliVersion());
         show({
           keys,
           values: configValues(effective, global, keys),
