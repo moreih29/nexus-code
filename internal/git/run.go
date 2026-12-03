@@ -321,7 +321,7 @@ func withSafeGitConfig(env []string) []string {
 	if err != nil || count < 0 {
 		count = 0
 	}
-	for _, kv := range safeGitConfig {
+	for _, kv := range append(safeGitConfig, platformGitConfig...) {
 		env = appendOrReplaceEnv(env, fmt.Sprintf("GIT_CONFIG_KEY_%d", count), kv[0])
 		env = appendOrReplaceEnv(env, fmt.Sprintf("GIT_CONFIG_VALUE_%d", count), kv[1])
 		count++

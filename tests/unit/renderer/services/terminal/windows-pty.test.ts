@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { windowsPtyFor } from "../../../../../src/renderer/services/terminal/windows-pty";
 
-const local = { kind: "local", rootPath: "C:\work\app" } as const;
+const local = { kind: "local", rootPath: "C:\\work\\app" } as const;
 
 describe("windowsPtyFor", () => {
   it("tells xterm a local Windows terminal runs under ConPTY of this build", () => {

@@ -116,6 +116,32 @@ describe("createTask", () => {
     expect(task.task?.branch).toBe("taken-2");
     expect(path.basename(task.task?.worktreePath ?? "")).toBe("taken-2");
   });
+
+  it("deletes the branch a failed checkout made", async () => {
+    const { deps, parent, workspaces } = setup();
+    const failing: TaskServiceDeps = {
+      ...deps,
+      getRepository: async (workspaceId) => {
+        const repo = await deps.getRepository(workspaceId);
+        if (!repo) return null;
+        repo.addWorktree = async (_worktreePath, branch) => {
+          git(repoDir, "branch", branch);
+          throw new GitError("unknown", "failed", {
+            stderr: "fatal: cannot create directory at 'deep': Filename too long",
+          });
+        };
+        return repo;
+      },
+    };
+
+    await expect(createTask(failing, { parentId: parent.id, name: "too-deep" })).rejects.toThrow(
+      "failed",
+    );
+    expect(localBranches()).not.toContain("too-deep");
+    expect(workspaces).toHaveLength(1);
+    const task = await createTask(deps, { parentId: parent.id, name: "too-deep" });
+    expect(task.task?.branch).toBe("too-deep");
+  });
 });
 
 describe("removeTask", () => {

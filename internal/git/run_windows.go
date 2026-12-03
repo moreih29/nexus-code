@@ -11,6 +11,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+var platformGitConfig = [][2]string{
+	{"core.longpaths", "true"},
+}
+
 func runGitWithOutputLimit(cmd *exec.Cmd, stdout *cappedBuffer) (runErr, cleanupErr error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
 	jobReady := make(chan struct{})
