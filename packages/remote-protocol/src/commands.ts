@@ -48,4 +48,5 @@ export const CODEX_REMOTE_COMMANDS: ReadonlySet<string> = new Set([
   "export",
   "mcp",
   "skills",
+  "hooks",
 ]);
