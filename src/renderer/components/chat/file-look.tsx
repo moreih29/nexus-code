@@ -12,7 +12,6 @@ import { FS_ERROR } from "../../../shared/fs/errors";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { useMonacoThemeName } from "../../hooks/use-monaco-theme-name";
 import { useChatFiles } from "../../services/chat/chat-files";
-import type { Size } from "../../services/chat/image-look";
 import type { LineAt } from "../../services/chat/links";
 import { useSharedModel } from "../../services/editor";
 import { decodeBytes } from "../../services/editor/encoding/text-encoding";
@@ -139,7 +138,6 @@ export function FileLookBody({
   at,
   before,
   view,
-  onImageSize,
   peerFile,
 }: {
   workspaceId: string;
@@ -148,7 +146,6 @@ export function FileLookBody({
   at?: LineAt;
   before?: string | null;
   view: ReturnType<typeof useFileLookView>;
-  onImageSize?: (size: Size) => void;
   peerFile?: PeerFileLookOptions;
 }) {
   const { t } = useTranslation();
@@ -197,7 +194,6 @@ export function FileLookBody({
       root={root}
       preview={isPreviewable(path) === "supported" && view.mode === "preview"}
       at={at}
-      onImageSize={onImageSize}
       peerImage={
         peer && chatFiles?.connection != null
           ? { watch: true, connection: chatFiles.connection }
@@ -289,7 +285,6 @@ function LookBody({
   path,
   preview,
   at,
-  onImageSize,
   toolbar,
   peerImage,
   root,
@@ -301,19 +296,12 @@ function LookBody({
   preview: boolean;
   root: string;
   at?: LineAt;
-  onImageSize?: (size: Size) => void;
 }) {
   const draft = usePreviewDraft()?.file;
   if (isImageFile(path) || (draft && /\.svg$/i.test(path))) {
     return (
       <div className="flex h-full">
-        <ImagePreview
-          workspaceId={workspaceId}
-          filePath={path}
-          onNaturalSize={onImageSize}
-          peerFile={peerImage}
-          fill
-        />
+        <ImagePreview workspaceId={workspaceId} filePath={path} peerFile={peerImage} fill />
       </div>
     );
   }
