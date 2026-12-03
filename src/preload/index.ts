@@ -7,6 +7,7 @@ import {
   REMEMBER_PICKED_FILE,
 } from "../shared/fs/picked-attachment";
 import type { IpcStreamStartResult } from "../shared/ipc/result";
+import { windowsBuildOf } from "../shared/pty/windows-build";
 import { OPAQUE_WINDOW_ARG, TRANSPARENT_WINDOW_ARG } from "../shared/window/transparent-window";
 
 type ListenCallback = (args: unknown) => void;
@@ -100,6 +101,7 @@ contextBridge.exposeInMainWorld("ipc", ipcApi);
 contextBridge.exposeInMainWorld("host", {
   platform: process.platform as NodeJS.Platform,
   windowsStore: process.windowsStore === true,
+  windowsBuild: windowsBuildOf(process.platform, process.getSystemVersion()),
   transparentWindow: process.argv.includes(TRANSPARENT_WINDOW_ARG),
   opaqueWindow: process.argv.includes(OPAQUE_WINDOW_ARG),
 });

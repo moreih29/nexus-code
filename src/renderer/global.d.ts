@@ -49,6 +49,7 @@ interface IpcBridge {
 interface HostBridge {
   platform: NodeJS.Platform;
   windowsStore?: boolean;
+  windowsBuild?: number;
   transparentWindow?: boolean;
   opaqueWindow?: boolean;
 }

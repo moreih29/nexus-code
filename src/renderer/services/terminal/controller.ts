@@ -577,6 +577,7 @@ class XtermTerminalController implements TerminalController {
       fontSize: resolvedTerminalFontSize(),
       cursorStyle: resolvedTerminalCursorStyle(),
       theme: TERMINAL_PALETTES[initialThemeId],
+      ...(this.options.windowsPty ? { windowsPty: this.options.windowsPty } : {}),
     });
     this.term = term;
 
