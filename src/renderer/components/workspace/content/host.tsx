@@ -64,7 +64,7 @@ export const ContentHost = memo(function ContentHost({
   const currentParent = isVisible ? (slotEl ?? parkEl) : parkEl;
 
   const panelFilePath =
-    agentLeafId && tab?.type === "editor" && tab.props.origin !== "external"
+    isVisible && tab?.type === "editor" && tab.props.origin !== "external"
       ? tab.props.filePath
       : null;
   const workspaceRoot = useWorkspacesStore((s) =>
