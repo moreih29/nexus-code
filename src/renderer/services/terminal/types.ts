@@ -1,3 +1,4 @@
+import type { IWindowsPty } from "@xterm/xterm";
 import type { TerminalOpener } from "../../../shared/chat/relay";
 import type { ShellChoice } from "../../../shared/pty/shell";
 import type { AnsiScreen } from "./buffer-ansi";
@@ -59,6 +60,7 @@ export interface TerminalControllerOptions {
   profile?: string;
   container: HTMLElement;
   autoSpawn?: boolean;
+  windowsPty?: IWindowsPty;
   onExit?: (args: { code: number | null }) => void;
 }
 
