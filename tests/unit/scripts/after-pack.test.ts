@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Arch } from "electron-builder";
@@ -35,7 +35,8 @@ describe.skipIf(process.platform === "win32")("afterPack POSIX permissions", () 
     ];
 
     try {
-      for (const relativePath of [...executables, ...data]) {
+      const conpty = "agent/conpty-windows-amd64/conpty.dll";
+      for (const relativePath of [...executables, ...data, conpty]) {
         const file = path.join(resources, relativePath);
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, "", { mode: 0o644 });
@@ -54,6 +55,7 @@ describe.skipIf(process.platform === "win32")("afterPack POSIX permissions", () 
       for (const file of data) {
         expect(statSync(path.join(resources, file)).mode & 0o777).toBe(0o644);
       }
+      expect(existsSync(path.join(resources, "agent/conpty-windows-amd64"))).toBe(false);
     } finally {
       rmSync(appOutDir, { recursive: true, force: true });
     }

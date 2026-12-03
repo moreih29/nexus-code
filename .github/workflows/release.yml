@@ -359,6 +359,9 @@ jobs:
         # Windows and Linux (the Mac's is in the repository).
         run: bun run scripts/voice-print-model.ts
 
+      - name: Fetch ConPTY
+        run: bun run scripts/conpty.ts
+
       - name: Package with electron-builder
         run: >
           bun x electron-builder
