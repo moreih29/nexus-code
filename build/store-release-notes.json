@@ -1,5 +1,5 @@
 {
-  "version": "0.48.5",
-  "ko-kr": "• 노트 녹음 중 서버 연결이 끊겨도 녹음을 멈추지 않고 자동으로 다시 연결. 끊긴 동안에도 녹음 파일은 계속 저장\n• 다시 연결이 오래 걸리면 알림으로 표시",
-  "en-us": "• A note recording keeps going and reconnects on its own when the connection to the server drops, and the recording file keeps saving meanwhile\n• You get a notification when reconnecting takes long"
+  "version": "0.48.6",
+  "ko-kr": "• 터미널 크기를 바꿀 때 내용이 사라지거나 겹치던 문제와 줄 끝에서 첫 글자가 사라지던 문제 수정\n• 긴 경로의 저장소에서도 작업 만들기 가능\n• 이미지 미리보기를 고정된 크기 창에서 표시하고 확대하면 창 전체를 사용\n• Codex 대화에 /hooks 명령 추가\n• 열어 둔 파일이 밖에서 바뀌면 바로 반영",
+  "en-us": "• Fixes lost or doubled terminal lines when you resize, and a first letter lost at the end of a line\n• Tasks now work in repositories with long paths\n• Image previews open in a fixed-size window and use all of it when zoomed\n• Adds the /hooks command to Codex chats\n• Open files follow changes made outside the app"
 }
