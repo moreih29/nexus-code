@@ -1169,6 +1169,7 @@ export const chatHandlers: { [K in ChatOp]: CliUiHandler<K> } = {
       return chatConfigOf({
         ...config,
         listed,
+        version: controller.cliVersion(),
         models: init?.models ?? [],
         outputStyles: init?.outputStyles,
         effort: controller.supports("update_settings"),

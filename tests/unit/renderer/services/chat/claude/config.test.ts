@@ -98,6 +98,27 @@ describe("the keys /config lists", () => {
     expect(configKeysOf(null).length).toBeGreaterThan(30);
   });
 
+  test.each([
+    ["2.1.0", false, false],
+    ["2.1.108", false, true],
+    ["2.1.298", false, true],
+    ["2.1.299", true, true],
+    ["", true, true],
+  ])("Claude %s offers idle compaction %p and recap %p", (version, idle, recap) => {
+    const fallback = configKeysOf(null, version).map((k) => k.key);
+    const listed = configKeysOf(
+      [
+        { key: "idleCompaction", kind: "boolean" },
+        { key: "recap", kind: "boolean" },
+      ],
+      version,
+    ).map((k) => k.key);
+    for (const keys of [fallback, listed]) {
+      expect(keys.includes("idleCompaction")).toBe(idle);
+      expect(keys.includes("recap")).toBe(recap);
+    }
+  });
+
   test("remote control at startup reads as on, off or the default", () => {
     const keys = configKeysOf(parseConfigUsage(USAGE));
     expect(configValues({ remoteControlAtStartup: true }, {}, keys).remoteControl).toBe("true");

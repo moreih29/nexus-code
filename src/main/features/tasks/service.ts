@@ -83,7 +83,14 @@ export async function createTask(
   });
 
   const worktreePath = join(repoDir, branch);
-  await repo.addWorktree(worktreePath, branch);
+  try {
+    await repo.addWorktree(worktreePath, branch);
+  } catch (error) {
+    if (await repo.hasBranch(branch).catch(() => false)) {
+      await repo.deleteBranch(branch, true).catch(() => {});
+    }
+    throw error;
+  }
 
   const subPath = subPathInRepo(parent.rootPath, repo.topLevel);
   const taskRoot = subPath === "" ? worktreePath : join(worktreePath, ...subPath.split("/"));

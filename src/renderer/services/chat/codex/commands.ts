@@ -224,3 +224,71 @@ export function codexStatusMarkdown(model: CodexModel, cwd: string, t: Words): s
     .map(([label, value]) => `- **${label}** ${value}`)
     .join("\n");
 }
+
+export interface CodexHook {
+  key: string;
+  event: string;
+  matcher?: string;
+  handler: string;
+  source: string;
+  path?: string;
+  enabled: boolean;
+  trust: string;
+}
+
+export interface CodexHooks {
+  hooks: CodexHook[];
+  problems: string[];
+}
+
+function handlerOf(hook: Record<string, unknown>): string {
+  if (typeof hook.command === "string" && hook.command) return hook.command;
+  if (typeof hook.server === "string" && typeof hook.tool === "string") {
+    return `${hook.server}/${hook.tool}`;
+  }
+  return typeof hook.handlerType === "string" ? hook.handlerType : "";
+}
+
+export function codexHooksOf(result: unknown): CodexHooks {
+  const data = (result as { data?: unknown } | null)?.data;
+  const hooks: CodexHook[] = [];
+  const problems: string[] = [];
+  if (!Array.isArray(data)) return { hooks, problems };
+  const seen = new Set<string>();
+  for (const entry of data) {
+    const listed = (entry ?? {}) as Record<string, unknown>;
+    if (Array.isArray(listed.errors)) {
+      for (const raw of listed.errors) {
+        const error = (raw ?? {}) as Record<string, unknown>;
+        if (typeof error.message !== "string") continue;
+        problems.push(
+          typeof error.path === "string" ? `${error.path}: ${error.message}` : error.message,
+        );
+      }
+    }
+    if (Array.isArray(listed.warnings)) {
+      for (const warning of listed.warnings)
+        if (typeof warning === "string") problems.push(warning);
+    }
+    if (!Array.isArray(listed.hooks)) continue;
+    for (const raw of listed.hooks) {
+      const hook = (raw ?? {}) as Record<string, unknown>;
+      if (typeof hook.key !== "string" || typeof hook.eventName !== "string") continue;
+      if (seen.has(hook.key)) continue;
+      seen.add(hook.key);
+      hooks.push({
+        key: hook.key,
+        event: hook.eventName,
+        ...(typeof hook.matcher === "string" && hook.matcher ? { matcher: hook.matcher } : {}),
+        handler: handlerOf(hook),
+        source: typeof hook.source === "string" ? hook.source : "",
+        ...(typeof hook.sourcePath === "string" && hook.sourcePath
+          ? { path: hook.sourcePath }
+          : {}),
+        enabled: hook.enabled !== false,
+        trust: typeof hook.trustStatus === "string" ? hook.trustStatus : "",
+      });
+    }
+  }
+  return { hooks, problems };
+}

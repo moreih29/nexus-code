@@ -25,6 +25,7 @@ type terminal struct {
 	mu     sync.Mutex
 	closed bool
 	hpc    windows.Handle
+	conpty *pseudoConsole
 
 	shellPID uint32
 }
@@ -61,8 +62,7 @@ func startTerminal(spec spawnSpec) (*terminal, *child, error) {
 		_ = windows.CloseHandle(inWrite)
 		return nil, nil, fmt.Errorf("create output pipe: %w", err)
 	}
-	var hpc windows.Handle
-	err = windows.CreatePseudoConsole(windows.Coord{X: int16(spec.cols), Y: int16(spec.rows)}, inRead, outWrite, 0, &hpc)
+	conpty, hpc, err := openPseudoConsole(windows.Coord{X: int16(spec.cols), Y: int16(spec.rows)}, inRead, outWrite)
 	_ = windows.CloseHandle(inRead)
 	_ = windows.CloseHandle(outWrite)
 	if err != nil {
@@ -71,9 +71,10 @@ func startTerminal(spec spawnSpec) (*terminal, *child, error) {
 		return nil, nil, fmt.Errorf("create pseudoconsole: %w", err)
 	}
 	t := &terminal{
-		in:  os.NewFile(uintptr(inWrite), "conpty-in"),
-		out: os.NewFile(uintptr(outRead), "conpty-out"),
-		hpc: hpc,
+		in:     os.NewFile(uintptr(inWrite), "conpty-in"),
+		out:    os.NewFile(uintptr(outRead), "conpty-out"),
+		hpc:    hpc,
+		conpty: conpty,
 	}
 
 	process, err := startInConsole(path, spec, hpc)
@@ -161,7 +162,7 @@ func (t *terminal) setSize(cols, rows int) error {
 	if t.closed {
 		return os.ErrClosed
 	}
-	return windows.ResizePseudoConsole(t.hpc, windows.Coord{X: int16(cols), Y: int16(rows)})
+	return t.conpty.resize(t.hpc, windows.Coord{X: int16(cols), Y: int16(rows)})
 }
 
 func (t *terminal) foregroundProcess(alone bool) (string, *bool) {
@@ -195,7 +196,7 @@ func (t *terminal) Close() error {
 		defer close(drained)
 		_, _ = io.Copy(io.Discard, t.out)
 	}()
-	windows.ClosePseudoConsole(t.hpc)
+	t.conpty.close(t.hpc)
 	select {
 	case <-drained:
 	case <-time.After(consoleDrainGrace):

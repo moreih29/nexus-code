@@ -10,6 +10,7 @@ import type { TerminalProgress } from "@/services/terminal/osc-progress";
 import { subscribeTerminalReopenRequest } from "@/services/terminal/reopen-requests";
 import { registerTerminalController } from "@/services/terminal/terminal-registry";
 import type { TerminalController } from "@/services/terminal/types";
+import { windowsPtyFor } from "@/services/terminal/windows-pty";
 import { useTabsStore } from "@/state/stores/tabs";
 import { useTerminalProgress } from "@/state/stores/terminal-progress";
 import { selectIsWorkspaceOnline, useWorkspacesStore } from "@/state/stores/workspaces";
@@ -204,6 +205,10 @@ export function TerminalView({
 
     const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
     const shouldAutoSpawn = !(tab?.type === "terminal" && tab.props.dead);
+    const location = useWorkspacesStore
+      .getState()
+      .workspaces.find((w) => w.id === workspaceId)?.location;
+    const windowsPty = windowsPtyFor(window.host, location);
     const controller = createTerminalController({
       workspaceId,
       tabId,
@@ -214,6 +219,7 @@ export function TerminalView({
         : {}),
       container,
       autoSpawn: shouldAutoSpawn,
+      ...(windowsPty ? { windowsPty } : {}),
       onExit: () => {
         setHeldAt(null);
         setShowInputHint(false);

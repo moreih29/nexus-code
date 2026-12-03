@@ -28,7 +28,10 @@ mock.module("../../../../../src/renderer/state/workspace-cleanup", () => ({
 }));
 
 import { useGitStore } from "../../../../../src/renderer/state/stores/git";
-import { applyRepoInfoEvent } from "../../../../../src/renderer/state/stores/git/event-subscriptions";
+import {
+  applyFsChangedEvent,
+  applyRepoInfoEvent,
+} from "../../../../../src/renderer/state/stores/git/event-subscriptions";
 import { createDefaultSession } from "../../../../../src/renderer/state/stores/git/session-defaults";
 import { GIT_STATUS_HINT_DEBOUNCE_MS } from "../../../../../src/shared/util/timing-constants";
 
@@ -90,5 +93,39 @@ describe("applyRepoInfoEvent", () => {
     await settle();
 
     expect(ipcCallResult.mock.calls.some(([, method]) => method === "getStatus")).toBe(false);
+  });
+});
+
+describe("applyFsChangedEvent", () => {
+  const detections = () =>
+    ipcCallResult.mock.calls.filter(([, method]) => method === "refreshDetection").length;
+
+  it.each([
+    [[".git"], 1],
+    [[".git/HEAD", ".git/config"], 1],
+    [["src/a.ts"], 0],
+    [[".github/workflows/ci.yml"], 0],
+  ])("a workspace that is not a repository detects again after %p changes", async (paths, times) => {
+    seed({ repoInfo: { kind: "non-repo" } });
+    ipcCallResult.mockClear();
+
+    applyFsChangedEvent(
+      WS,
+      paths.map((relPath) => ({ relPath })),
+    );
+    applyFsChangedEvent(WS, [{ relPath: ".git/index" }].slice(0, times));
+    await settle();
+
+    expect(detections()).toBe(times);
+  });
+
+  it("does not detect again for a repository that already is one", async () => {
+    seed({ repoInfo: REPO, status: STATUS as never, branchInfo: STATUS.branch });
+    ipcCallResult.mockClear();
+
+    applyFsChangedEvent(WS, [{ relPath: ".git/HEAD" }]);
+    await settle();
+
+    expect(detections()).toBe(0);
   });
 });

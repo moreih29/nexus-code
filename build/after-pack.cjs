@@ -15,8 +15,10 @@ exports.default = async function afterPack(context) {
   checkVoicePrintModel(resources);
   if (electronPlatformName === "win32") {
     dropOtherWindowsArch(appOutDir, arch);
+    checkConpty(resources, arch);
     return;
   }
+  dropConpty(resources);
   if (electronPlatformName !== "darwin" && electronPlatformName !== "linux") return;
 
   const agentDir = path.join(resources, "agent");
@@ -135,6 +137,24 @@ function addVcRuntime(dir, arch) {
   }
   for (const name of VC_RUNTIME) fs.copyFileSync(path.join(from, name), path.join(dir, name));
   console.log(`afterPack: Visual C++ runtime from ${from}`);
+}
+
+function checkConpty(resources, arch) {
+  const dir = path.join(resources, "agent", `conpty-windows-${arch === "x64" ? "amd64" : arch}`);
+  for (const name of ["conpty.dll", "OpenConsole.exe", "LICENSE.txt"]) {
+    if (!fs.existsSync(path.join(dir, name))) {
+      throw new Error(`afterPack: no ${name} in ${dir}; run scripts/conpty.ts first`);
+    }
+  }
+  console.log(`afterPack: ConPTY in ${path.relative(resources, dir)}`);
+}
+
+function dropConpty(resources) {
+  const agentDir = path.join(resources, "agent");
+  if (!fs.existsSync(agentDir)) return;
+  for (const name of fs.readdirSync(agentDir)) {
+    if (name.startsWith("conpty-windows-")) remove(path.join(agentDir, name), resources);
+  }
 }
 
 function checkVoicePrintModel(resources) {

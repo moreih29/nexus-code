@@ -83,15 +83,37 @@ export function installGitEventSubscriptions(): void {
   });
 
   ipcListen("fs", "changed", ({ workspaceId, changes }) => {
-    if (changes.length === 0) return;
-    const session = useGitStore.getState().sessions.get(workspaceId);
-    if (!session || session.repoInfo.kind !== "repo") return;
-    scheduleStatusHintRefresh(workspaceId);
-    for (const change of changes) {
-      if (shouldInvalidateIgnoredCache(change.relPath)) {
-        useIgnoredStore.getState().clearWorkspace(workspaceId);
-        break;
-      }
-    }
+    applyFsChangedEvent(workspaceId, changes);
   });
+}
+
+const redetecting = new Set<string>();
+
+export function applyFsChangedEvent(
+  workspaceId: string,
+  changes: readonly { relPath: string }[],
+): void {
+  if (changes.length === 0) return;
+  const session = useGitStore.getState().sessions.get(workspaceId);
+  if (session?.repoInfo.kind === "non-repo" && changes.some((c) => isGitDir(c.relPath))) {
+    if (redetecting.has(workspaceId)) return;
+    redetecting.add(workspaceId);
+    void useGitStore
+      .getState()
+      .refresh(workspaceId)
+      .finally(() => redetecting.delete(workspaceId));
+    return;
+  }
+  if (!session || session.repoInfo.kind !== "repo") return;
+  scheduleStatusHintRefresh(workspaceId);
+  for (const change of changes) {
+    if (shouldInvalidateIgnoredCache(change.relPath)) {
+      useIgnoredStore.getState().clearWorkspace(workspaceId);
+      break;
+    }
+  }
+}
+
+function isGitDir(relPath: string): boolean {
+  return relPath === ".git" || relPath.startsWith(".git/");
 }

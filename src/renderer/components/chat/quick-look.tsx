@@ -9,14 +9,14 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { ipcCallResult } from "../../ipc/client";
 import { type ChatFiles, type LinkedFile, useChatFiles } from "../../services/chat/chat-files";
 import { copyImage, workspaceImageSrc } from "../../services/chat/copy-image";
-import { imageLookSize, imageSrc, type Size } from "../../services/chat/image-look";
+import { imageSrc } from "../../services/chat/image-look";
 import { grantMessage } from "../../services/chat/linked-files";
 import { baseName, type LineAt } from "../../services/chat/links";
 import type { ImageBlock } from "../../services/chat/model";
@@ -151,34 +151,6 @@ export function QuickLook({
     shownAsImage &&
     !draft &&
     (image ? shownImage.image !== null : peer ? chatFiles?.epoch !== null : isUnder(path, root));
-  const [sizes, setSizes] = useState<Readonly<Record<string, Size>>>({});
-  const [lastSize, setLastSize] = useState<Size | null>(null);
-  const sized = (of: string) => (size: Size) => {
-    setSizes((known) =>
-      known[of]?.w === size.w && known[of]?.h === size.h ? known : { ...known, [of]: size },
-    );
-    setLastSize(size);
-  };
-  const layerRef = useRef<HTMLDivElement>(null);
-  const [areaSize, setAreaSize] = useState<Size | null>(null);
-  useLayoutEffect(() => {
-    const el = layerRef.current;
-    if (!el) return;
-    const measure = () => setAreaSize({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const natural = sizes[path] ?? lastSize;
-  const box =
-    shownAsImage && areaSize && natural ? imageLookSize(areaSize, natural, BORDER_PX) : null;
-  const [waited, setWaited] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), SIZE_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
   const rootRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(true);
   useEffect(() => {
@@ -228,12 +200,7 @@ export function QuickLook({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
-      className={cn(
-        "absolute flex flex-col overflow-hidden rounded-(--radius-island) border border-[var(--surface-floating-border)] bg-background outline-none",
-        box ? "inset-0 m-auto" : "inset-4 @xl:inset-8 @3xl:inset-12",
-        shownAsImage && !box && !waited && "opacity-0",
-      )}
-      style={box ? { width: box.w, height: box.h } : undefined}
+      className="absolute inset-4 flex flex-col overflow-hidden rounded-(--radius-island) border border-[var(--surface-floating-border)] bg-background outline-none @xl:inset-8 @3xl:inset-12"
       data-testid="chat-quick-look"
     >
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-2">
@@ -337,12 +304,7 @@ export function QuickLook({
         {image ? (
           shownImage.image ? (
             <div key={path} className="flex h-full">
-              <ZoomableImage
-                src={imageSrc(shownImage.image)}
-                alt={name}
-                onNaturalSize={sized(path)}
-                fill
-              />
+              <ZoomableImage src={imageSrc(shownImage.image)} alt={name} fill />
             </div>
           ) : (
             <EmptyState
@@ -354,13 +316,7 @@ export function QuickLook({
           )
         ) : draft ? (
           <PreviewDraft file={draft}>
-            <FileLookBody
-              workspaceId={workspaceId}
-              path={path}
-              root=""
-              view={fileView}
-              onImageSize={sized(path)}
-            />
+            <FileLookBody workspaceId={workspaceId} path={path} root="" view={fileView} />
           </PreviewDraft>
         ) : page.state !== "ready" ? (
           <EmptyState
@@ -377,7 +333,6 @@ export function QuickLook({
             at={line}
             before={before}
             view={fileView}
-            onImageSize={sized(path)}
           />
         )}
         {stepping && (
@@ -390,7 +345,7 @@ export function QuickLook({
     </div>
   );
   const layer = (
-    <div ref={layerRef} className="@container absolute inset-0 z-(--layer-in-panel)">
+    <div className="@container absolute inset-0 z-(--layer-in-panel)">
       <div
         aria-hidden
         className="absolute inset-0 bg-[var(--floating-scrim)]"
@@ -405,10 +360,6 @@ export function QuickLook({
   );
   return area ? createPortal(layer, area) : layer;
 }
-
-const BORDER_PX = 2;
-
-const SIZE_WAIT_MS = 300;
 
 function StepButton({
   side,

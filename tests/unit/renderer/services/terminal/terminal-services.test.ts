@@ -908,6 +908,41 @@ describe("services/terminal open and close", () => {
 
     expect(killCalls()).toEqual([]);
   });
+
+  it("tells xterm the terminal runs under ConPTY only when asked", async () => {
+    const created: Array<Record<string, unknown> | undefined> = [];
+    const open = (tabId: string, windowsPty?: { backend: "conpty"; buildNumber: number }) => {
+      const harness = makeTerminalControllerDeps();
+      const createTerminal = harness.deps.createTerminal;
+      return createTerminalController(
+        {
+          workspaceId: WS,
+          tabId,
+          cwd: "/workspace",
+          container: { clientWidth: 800, clientHeight: 480 } as HTMLElement,
+          autoSpawn: false,
+          ...(windowsPty ? { windowsPty } : {}),
+        },
+        {
+          ...harness.deps,
+          createTerminal: (options) => {
+            created.push(options as Record<string, unknown> | undefined);
+            return createTerminal(options);
+          },
+        },
+      );
+    };
+    const conpty = open("controller-conpty", { backend: "conpty", buildNumber: 26100 });
+    const plain = open("controller-plain");
+    await flushTerminalInit();
+
+    expect(created.map((options) => options?.windowsPty)).toEqual([
+      { backend: "conpty", buildNumber: 26100 },
+      undefined,
+    ]);
+    conpty.dispose();
+    plain.dispose();
+  });
 });
 
 describe("services/terminal pty-client flow control", () => {

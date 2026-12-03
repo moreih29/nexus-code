@@ -20,11 +20,12 @@ export function chatConfigOf(read: {
   global: Readonly<Record<string, unknown>>;
   model?: string;
   listed: readonly ListedKey[] | null;
+  version?: string;
   models: readonly ModelInfo[];
   outputStyles?: readonly string[];
   effort: boolean;
 }): ChatConfig {
-  const keys = configKeysOf(read.listed);
+  const keys = configKeysOf(read.listed, read.version);
   const values = configValues(read.effective, read.global, keys);
   return {
     keys: keys.map((key) => {
