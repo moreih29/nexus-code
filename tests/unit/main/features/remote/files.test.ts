@@ -295,6 +295,37 @@ describe("reading a file", () => {
     expect(await read("not-a.png")).toMatchObject({ kind: "binary" });
   });
 
+  test("with maxEdge, an image within it as it is, a larger one drawn to it", async () => {
+    const asked: (number | undefined)[] = [];
+    const sized = (answer: "as-is" | string) => ({
+      ...files(tree),
+      shrink: (_bytes: Buffer, _chars: number, maxEdge?: number) => {
+        asked.push(maxEdge);
+        return answer === "as-is" ? answer : { mediaType: "image/jpeg" as const, data: answer };
+      },
+    });
+    const thumbnail = (path: string, answer: string) =>
+      readFile(sized(answer), root, { workspaceId: ws, path, maxEdge: 512 });
+    expect(await thumbnail("pic.png", "as-is")).toEqual({
+      kind: "image",
+      path: "/src/app/pic.png",
+      mediaType: "image/png",
+      data: png.toString("base64"),
+      size: 40,
+    });
+    expect(await thumbnail("pic.png", "dGh1bWI=")).toMatchObject({
+      mediaType: "image/jpeg",
+      data: "dGh1bWI=",
+      size: 40,
+    });
+    expect(await thumbnail("huge.png", "dGh1bWI=")).toMatchObject({ data: "dGh1bWI=" });
+    expect(asked).toEqual([512, 512, 512]);
+    expect(
+      await readFile(sized("dGh1bWI="), root, { workspaceId: ws, path: "pic.png" }),
+    ).toMatchObject({ mediaType: "image/png" });
+    expect(asked).toHaveLength(3);
+  });
+
   test("as bytes, a piece of whatever it holds, from where asked", async () => {
     const bytes = (path: string, more: { offset?: number; length?: number } = {}) =>
       readFile(files(tree), root, { workspaceId: ws, path, as: "bytes", ...more });

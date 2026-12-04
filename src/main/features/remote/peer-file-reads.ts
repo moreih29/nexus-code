@@ -14,7 +14,7 @@ type Params = RpcParams<"files.read">;
 type Result = RpcResult<"files.read">;
 type Content = Exclude<Result, { kind: "notModified" }>;
 type Bytes = Extract<Content, { kind: "bytes" }>;
-type Shape = Pick<Params, "as" | "offset" | "length" | "maxBytes">;
+type Shape = Pick<Params, "as" | "offset" | "length" | "maxBytes" | "maxEdge">;
 
 interface OpenBytes {
   first: Bytes;
@@ -320,8 +320,16 @@ export class PeerFileReads {
   ): Promise<Content> {
     throwIfAborted(signal);
     throwIfAborted(scope.signal);
-    const { as, offset, length, maxBytes } = shape;
-    const key = JSON.stringify([scope.file, as, offset, length, maxBytes, grant !== undefined]);
+    const { as, offset, length, maxBytes, maxEdge } = shape;
+    const key = JSON.stringify([
+      scope.file,
+      as,
+      offset,
+      length,
+      maxBytes,
+      grant !== undefined,
+      ...(maxEdge !== undefined ? [maxEdge] : []),
+    ]);
     const versioned = scope.versioned && (!authorized || required !== undefined);
     const cached = versioned ? this.lookup(scope.file, key, shape, required) : undefined;
     if (required && !scope.versioned) throw changed();

@@ -1485,6 +1485,7 @@ export const RPC_METHODS = {
       ...ReadBy,
       grant: FileGrantTokenSchema.optional(),
       maxBytes: PositiveIntegerSchema.check(z.lte(MAX_READ_BYTES)).optional(),
+      maxEdge: PositiveIntegerSchema.check(z.lte(MAX_IMAGE_EDGE)).optional(),
       as: z.literal("bytes").optional(),
       offset: NonnegativeIntegerSchema.optional(),
       length: NonnegativeIntegerSchema.check(z.lte(MAX_BYTES_CHUNK)).optional(),

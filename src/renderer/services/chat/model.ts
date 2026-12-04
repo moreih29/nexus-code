@@ -36,11 +36,17 @@ export interface ChatMediaAccess {
   signal: AbortSignal | null;
 }
 
+export type PictureSize = "screen" | "thumbnail";
+
 export interface ImageLoader {
-  (image: ImageBlock): Promise<ImageBlock>;
+  (image: ImageBlock, size?: PictureSize): Promise<ImageBlock>;
   access: ChatMediaAccess | null;
-  known(ref: RemoteImageRef): ImageBlock | undefined;
-  subscribe(ref: RemoteImageRef, listener: (image: ImageBlock | null) => void): () => void;
+  known(ref: RemoteImageRef, size?: PictureSize): ImageBlock | undefined;
+  subscribe(
+    ref: RemoteImageRef,
+    listener: (image: ImageBlock | null) => void,
+    size?: PictureSize,
+  ): () => void;
 }
 
 export interface UserItem {

@@ -118,7 +118,7 @@ export function FileCard({
   const file = useWorkspaceFile(workspaceId, path);
   const isImage = fileKind(path) === "image";
   const files = useChatFiles();
-  const picture = useFilePicture(isImage && !bare ? files : null, path);
+  const picture = useFilePicture(isImage && !bare ? files : null, path, "thumbnail");
   const localSrc = useImageFileSrc(
     workspaceId,
     file.kind === "inside" ? file.relPath : path,
@@ -153,6 +153,11 @@ export function FileCard({
       <button
         type="button"
         onClick={open}
+        onPointerEnter={
+          isImage && !bare && files && picture.image
+            ? () => void files.picture(path).catch(() => {})
+            : undefined
+        }
         title={path}
         aria-label={
           more > 0
