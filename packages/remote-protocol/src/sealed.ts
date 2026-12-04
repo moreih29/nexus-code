@@ -5,7 +5,7 @@ import { PositiveIntegerSchema } from "./validation.js";
 
 export const PROTOCOL_VERSION = 2;
 
-export const SCHEMA_VERSION = "0.41.2";
+export const SCHEMA_VERSION = "0.41.3";
 
 export const ROOM_KEY_INFO = "nexus-remote/room-key/v1";
 
@@ -40,6 +40,10 @@ export const CAPABILITIES = [
 export const CapabilitySchema = z.string();
 export type Capability = (typeof CAPABILITIES)[number];
 
+export const DEFLATE_CODEC = "deflate";
+
+export const DEFLATED_FRAME_TAG = 0;
+
 export const HelloSchema = z.object({
   type: z.literal("hello"),
   protocol: PositiveIntegerSchema,
@@ -55,6 +59,7 @@ export const HelloSchema = z.object({
   }),
   serves: z.array(CapabilitySchema),
   schema: z.string().max(40).optional(),
+  codecs: z.array(z.string().max(16)).max(8).optional(),
   reply: z.boolean(),
 });
 export type Hello = z.infer<typeof HelloSchema>;

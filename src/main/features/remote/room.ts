@@ -5,6 +5,7 @@ import {
   ALL_DEVICES,
   type Capability,
   type ClientFrame,
+  DEFLATE_CODEC,
   type Delivered,
   EPOCH_BYTES,
   FILE_GRANTS_SCHEMA,
@@ -321,6 +322,7 @@ export class RemoteRoom {
   private readonly fileReadBudget = new FileReadBudget(8, 32);
   private status: RoomStatus = "off";
   private peers = new Map<string, RoomPeer>();
+  private readonly deflaters = new Set<string>();
   private presenceTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly readyWaiters = new Set<(ready: boolean) => void>();
   private seq = 0;
@@ -750,6 +752,7 @@ export class RemoteRoom {
           to,
           seq,
           envelope: { epoch, conn, peer, message },
+          compress: to !== ALL_DEVICES && !("type" in message) && this.deflaters.has(to),
         });
         if (!current()) return null;
         options.onSending?.(seq);
@@ -846,6 +849,7 @@ export class RemoteRoom {
       app: { ...this.deps.app, ...this.themeNow() },
       serves: [...this.serves()],
       schema: SCHEMA_VERSION,
+      codecs: [DEFLATE_CODEC],
       reply,
     };
   }
@@ -1101,6 +1105,8 @@ export class RemoteRoom {
         platform: message.device.platform,
         online: true,
       };
+      if (message.codecs?.includes(DEFLATE_CODEC)) this.deflaters.add(from);
+      else this.deflaters.delete(from);
       this.peers.set(from, {
         ...peer,
         app: message.app,
