@@ -951,6 +951,7 @@ function UserBubble({ item, ctx }: { item: UserItem; ctx: ItemContext }) {
                 key={i}
                 images={item.images}
                 index={i}
+                size="thumbnail"
                 className="max-h-32 max-w-48 rounded-(--radius-control) border border-border object-cover"
               />
             ))}

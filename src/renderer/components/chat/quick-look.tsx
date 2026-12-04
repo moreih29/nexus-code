@@ -33,7 +33,7 @@ import { EmptyState } from "../ui/empty-state";
 import { IconButton } from "../ui/icon-button";
 import { showToast } from "../ui/toast";
 import { tooltipProps } from "../ui/tooltip";
-import { useImageBytes } from "./chat-image";
+import { useImageBytes, useKnownThumbnail } from "./chat-image";
 import { FileKindIcon } from "./file-kind-icon";
 
 import { FileLookBody, FileLookControls, type FileLookOptions, useFileLookView } from "./file-look";
@@ -139,6 +139,8 @@ export function QuickLook({
   const image = list.images?.[path];
   const imageFile = image ? list.paths?.[path] : undefined;
   const shownImage = useImageBytes(image);
+  const thumbnail = useKnownThumbnail(image);
+  const drawnImage = shownImage.image ?? thumbnail ?? null;
   const name = image ? t("chat.look.image", { number: index + 1 }) : baseName(path);
   const localRoot = useWorkspacesStore((s) => {
     const location = s.workspaces.find((w) => w.id === workspaceId)?.location;
@@ -308,9 +310,9 @@ export function QuickLook({
       </div>
       <div className="group/body relative min-h-0 flex-1">
         {image ? (
-          shownImage.image ? (
+          drawnImage ? (
             <div key={path} className="flex h-full">
-              <ZoomableImage src={imageSrc(shownImage.image)} alt={name} fill />
+              <ZoomableImage src={imageSrc(drawnImage)} alt={name} fill />
             </div>
           ) : (
             <EmptyState

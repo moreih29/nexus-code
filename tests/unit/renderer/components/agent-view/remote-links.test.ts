@@ -669,6 +669,16 @@ describe("another computer's chat, read from there", () => {
     });
   });
 
+  test("a card's thumbnail is asked small and kept apart from the screen copy", async () => {
+    answer = (_method, args) => pictureResult(args.maxEdge === 512 ? "dGh1bWI=" : "c2NyZWVu");
+    const files = peerChatFiles(target, peerChatAccess("d1"));
+    expect((await files.picture(picturePath, "thumbnail")).data).toBe("dGh1bWI=");
+    expect(files.knownPicture?.(picturePath)).toBeUndefined();
+    expect((await files.picture(picturePath)).data).toBe("c2NyZWVu");
+    expect(files.knownPicture?.(picturePath, "thumbnail")?.data).toBe("dGh1bWI=");
+    expect(calls.map(({ args }) => args.maxEdge)).toEqual([512, undefined]);
+  });
+
   test("distinct workspaces and devices do not share mutable paths or folder entries", async () => {
     answer = (method, args) =>
       method === "peerFilesList"

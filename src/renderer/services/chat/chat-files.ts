@@ -4,7 +4,7 @@ import type {
   FileLinkSource,
   FileResolved,
 } from "../../../../packages/remote-protocol/src/rpc";
-import type { ChatMediaAccess, ImageBlock } from "./model";
+import type { ChatMediaAccess, ImageBlock, PictureSize } from "./model";
 import { useRemotePicture } from "./remote-picture";
 
 export type { FileGrantPurpose, FileLinkSource };
@@ -35,12 +35,16 @@ export interface ChatFiles {
   connection: number | null;
   there(paths: readonly string[], shown?: ReadonlySet<string>): Promise<ReadonlySet<string>>;
   gone?(paths: readonly string[]): Promise<ReadonlySet<string>>;
-  picture(path: string): Promise<ImageBlock>;
-  knownPicture?(path: string): ImageBlock | undefined;
+  picture(path: string, size?: PictureSize): Promise<ImageBlock>;
+  knownPicture?(path: string, size?: PictureSize): ImageBlock | undefined;
   knownThere?(path: string): boolean;
   knownLink?(link: LinkedFile): LinkFound | undefined;
   lastLink?(link: LinkedFile): LinkFound | undefined;
-  subscribePicture(path: string, listener: (image: ImageBlock | null) => void): () => void;
+  subscribePicture(
+    path: string,
+    listener: (image: ImageBlock | null) => void,
+    size?: PictureSize,
+  ): () => void;
   resolve?(links: readonly LinkedFile[]): Promise<readonly LinkFound[]>;
   open?(link: LinkedFile, purpose?: FileGrantPurpose): Promise<string>;
 }
@@ -78,16 +82,17 @@ export function useFileLinkSource(): FileLinkSource | null {
 export function useFilePicture(
   files: ChatFiles | null,
   path: string,
+  size: PictureSize = "screen",
 ): { image: ImageBlock | null; failed: boolean } {
   return useRemotePicture(
     files?.access,
-    path,
+    size === "screen" ? path : `${size}\n${path}`,
     (show) => {
       if (!files) return;
-      const off = files.subscribePicture(path, show);
-      void files.picture(path).then(show, () => show(null));
+      const off = files.subscribePicture(path, show, size);
+      void files.picture(path, size).then(show, () => show(null));
       return off;
     },
-    () => files?.knownPicture?.(path),
+    () => files?.knownPicture?.(path, size),
   );
 }
