@@ -126,6 +126,37 @@ test("an image opens at once and gains the conversation's other images once they
   });
 });
 
+test("a step taken before the other images are found moves into the full gallery where it was", async () => {
+  const pasted = { mediaType: "image/png", data: "p" };
+  const second = { mediaType: "image/png", data: "q" };
+  const items = [
+    { kind: "user", key: "u1", text: "@/tmp/a/before.png", images: [], state: "taken" },
+    { kind: "user", key: "u2", text: "look", images: [pasted], state: "taken" },
+    { kind: "user", key: "u3", text: "@/tmp/a/after.png", images: [second], state: "taken" },
+  ] as unknown as Parameters<typeof useRemoteLinks>[1]["model"]["items"];
+  let found: (paths: ReadonlySet<string>) => void = () => {};
+  let look: QuickLookList | null = null;
+  const { links } = capture(
+    { there: () => new Promise((resolve) => (found = resolve)) },
+    target,
+    { items, tools: {}, agentItems: {} },
+    (next) => {
+      look = typeof next === "function" ? next(look) : next;
+    },
+  );
+  links.openImages([pasted], 0);
+  const first = look as QuickLookList | null;
+  expect(first?.files).toEqual(["image:1", "image:2"]);
+  look = { ...first!, index: 1 };
+  found(new Set(["/tmp/a/before.png", "/tmp/a/after.png"]));
+  await settle();
+  expect(look).toEqual({
+    files: ["/tmp/a/before.png", "image:1", "image:2", "/tmp/a/after.png"],
+    index: 2,
+    images: { "image:1": pasted, "image:2": second },
+  });
+});
+
 test("a click elsewhere while the other images are looked up keeps what it showed", async () => {
   const pasted = { mediaType: "image/png", data: "p" };
   const items = [

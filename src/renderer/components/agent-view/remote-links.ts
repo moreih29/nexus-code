@@ -97,7 +97,12 @@ export function useRemoteLinks(
         (found) => {
           if (opened !== mine || found.size === 0) return;
           const full = plan.look(found);
-          setLook((current) => (current === first ? full : current));
+          setLook((current) => {
+            if (current === first) return full;
+            if (!current || !first || current.files !== first.files) return current;
+            const at = full.files.indexOf(current.files[current.index] ?? "");
+            return at < 0 ? current : { ...full, index: at };
+          });
         },
         () => {},
       );
