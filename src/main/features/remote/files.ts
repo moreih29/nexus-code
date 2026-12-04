@@ -46,7 +46,11 @@ export interface RemoteFiles {
   fs: (workspaceId: string) => Promise<FsProvider>;
   folders: (workspaceId: string) => Promise<readonly string[]>;
   named?: (workspaceId: string) => Promise<readonly string[]>;
-  shrink: (bytes: Buffer, maxChars: number) => { mediaType: "image/jpeg"; data: string } | null;
+  shrink: (
+    bytes: Buffer,
+    maxChars: number,
+    maxEdge?: number,
+  ) => { mediaType: "image/jpeg"; data: string } | "as-is" | null;
 }
 
 export type Place = { kind: "workspace"; rel: string } | { kind: "folder"; absolute: string };
@@ -560,6 +564,7 @@ export async function readFile(
     workspaceId,
     path: asked,
     maxBytes = DEFAULT_READ_BYTES,
+    maxEdge,
     as,
     offset,
     length,
@@ -680,7 +685,7 @@ export async function readFile(
       as === "bytes"
         ? bytesPreview(absolute, from, preview.base64, preview.sizeBytes)
         : mediaType
-          ? imagePreview(files, absolute, mediaType, preview.base64, preview.sizeBytes)
+          ? imagePreview(files, absolute, mediaType, preview.base64, preview.sizeBytes, maxEdge)
           : textPreview(absolute, preview.base64, preview.sizeBytes);
     return version === undefined ? content : { ...content, version };
   }
@@ -711,6 +716,7 @@ export async function readFile(
     mediaType,
     as,
     requireVersion,
+    maxEdge,
   );
   await verifyGrant();
   return legacy;
@@ -727,6 +733,7 @@ async function legacyPreview(
   mediaType: (typeof IMAGE_TYPES)[string] | undefined,
   as: "bytes" | undefined,
   requireVersion: string | undefined,
+  maxEdge: number | undefined,
 ): Promise<RpcResult<"files.read">> {
   let size: number | undefined;
   if (place.kind === "workspace") {
@@ -763,7 +770,7 @@ async function legacyPreview(
       ).catch((error: unknown) => notFound(error, asked));
       if (whole.kind === "missing")
         throw new RpcFailure(RpcErrorCode.NotFound, `${asked} does not exist`);
-      return imagePreview(files, absolute, mediaType, whole.base64, total);
+      return imagePreview(files, absolute, mediaType, whole.base64, total, maxEdge);
     }
     return { kind: "binary", path: absolute, size: total };
   }
@@ -807,13 +814,16 @@ function imagePreview(
   mediaType: (typeof IMAGE_TYPES)[string],
   data: string,
   size: number,
+  maxEdge?: number,
 ): Extract<RpcResult<"files.read">, { kind: "image" | "binary" }> {
   if (size <= MAX_IMAGE_FILE_BYTES) {
     const bytes = Buffer.from(data, "base64");
     if (decodable(bytes)) {
-      if (data.length <= IMAGE_CHARS) return { kind: "image", path, mediaType, data, size };
-      const shrunk = files.shrink(bytes, IMAGE_CHARS);
-      if (shrunk) return { kind: "image", path, ...shrunk, size };
+      const fits = data.length <= IMAGE_CHARS;
+      const shrunk =
+        fits && maxEdge === undefined ? "as-is" : files.shrink(bytes, IMAGE_CHARS, maxEdge);
+      if (shrunk === "as-is" && fits) return { kind: "image", path, mediaType, data, size };
+      if (shrunk && shrunk !== "as-is") return { kind: "image", path, ...shrunk, size };
     }
   }
   return { kind: "binary", path, size };

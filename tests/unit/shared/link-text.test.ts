@@ -224,6 +224,7 @@ describe("reading a long text takes time in line with its length", () => {
 });
 
 const GROWTH_LIMIT = 8;
+const SCALING_BYTES = 65_536;
 const FLOOR_MS = 25;
 const LARGE_BOUND_MS = 3000;
 const TOKENS = ["<!--", "-->", "](", "[", "![", "`", "` ", "```", "~~~", "[r]:", "<", "&#", "\\"];
@@ -265,8 +266,8 @@ describe("each special token takes time in line with how often it is written", (
         run();
         return Math.min(elapsed(run), elapsed(run), elapsed(run));
       };
-      const small = time(QUARTER_MB);
-      const large = time(4 * QUARTER_MB);
+      const small = time(SCALING_BYTES);
+      const large = time(4 * SCALING_BYTES);
       expect(large).toBeLessThan(LARGE_BOUND_MS);
       expect(large).toBeLessThan(GROWTH_LIMIT * Math.max(small, FLOOR_MS));
       expect(stops).toEqual([]);

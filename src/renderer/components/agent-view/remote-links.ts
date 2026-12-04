@@ -13,7 +13,7 @@ import {
   type ShownImage,
 } from "../../services/chat/image-look";
 import { findLinkPlace, linkPlaceIndex, linkPlaces } from "../../services/chat/link-places";
-import { grantMessage, pathInRoot } from "../../services/chat/linked-files";
+import { grantMessage, pathInRoot, readableInRoot } from "../../services/chat/linked-files";
 import {
   type FileLink,
   fileKind,
@@ -97,7 +97,12 @@ export function useRemoteLinks(
         (found) => {
           if (opened !== mine || found.size === 0) return;
           const full = plan.look(found);
-          setLook((current) => (current === first ? full : current));
+          setLook((current) => {
+            if (current === first) return full;
+            if (!current || !first || current.files !== first.files) return current;
+            const at = full.files.indexOf(current.files[current.index] ?? "");
+            return at < 0 ? current : { ...full, index: at };
+          });
         },
         () => {},
       );
@@ -127,26 +132,29 @@ export function useRemoteLinks(
       const open = files.open;
       if (!open || pathInRoot(link.href, cwd, workspaceRoot) !== null) return false;
       const mine = ++opened;
-      void open(link).then(
-        (path) => {
-          if (opened !== mine) return;
-          if (!gallery) {
-            const at = resolveFileLink(written, cwd);
-            showFile({ ...(at ? { ...at } : {}), path });
-            return;
-          }
-          const files = gallery.map((file) => (file === written ? path : file));
-          const links: Record<string, LinkedFile> = {};
-          for (const [file, one] of Object.entries(galleryLinks ?? {})) {
-            links[file === written ? path : file] = one;
-          }
-          setLook({ files, index: files.indexOf(path), links, granted: [path] });
-        },
-        (error: unknown) => {
-          if (opened !== mine) return;
-          showToast({ kind: "error", message: grantMessage(error) });
-        },
-      );
+      const show = (path: string) => {
+        if (opened !== mine) return;
+        if (!gallery) {
+          const at = resolveFileLink(written, cwd);
+          showFile({ ...(at ? { ...at } : {}), path });
+          return;
+        }
+        const files = gallery.map((file) => (file === written ? path : file));
+        const links: Record<string, LinkedFile> = {};
+        for (const [file, one] of Object.entries(galleryLinks ?? {})) {
+          links[file === written ? path : file] = one;
+        }
+        setLook({ files, index: files.indexOf(path), links, granted: [path] });
+      };
+      const readable = readableInRoot(files.lastLink?.(link), workspaceRoot);
+      if (readable) {
+        show(readable);
+        return true;
+      }
+      void open(link).then(show, (error: unknown) => {
+        if (opened !== mine) return;
+        showToast({ kind: "error", message: grantMessage(error) });
+      });
       return true;
     };
     const openFile = (written: string, options?: OpenFileOptions) => {

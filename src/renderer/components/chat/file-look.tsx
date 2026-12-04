@@ -1,7 +1,7 @@
 import Editor from "@monaco-editor/react";
 import { GitCompareArrows } from "lucide-react";
 import type * as Monaco from "monaco-editor";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_READ_BYTES } from "../../../../packages/remote-protocol/src/rpc";
 import { fontFamily, typeScale } from "../../../shared/design-tokens";
@@ -11,7 +11,8 @@ import { toSlashPath } from "../../../shared/fs/drive-path";
 import { FS_ERROR } from "../../../shared/fs/errors";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { useMonacoThemeName } from "../../hooks/use-monaco-theme-name";
-import { useChatFiles } from "../../services/chat/chat-files";
+import { useChatFiles, useFilePicture } from "../../services/chat/chat-files";
+import { imageSrc } from "../../services/chat/image-look";
 import type { LineAt } from "../../services/chat/links";
 import { useSharedModel } from "../../services/editor";
 import { decodeBytes } from "../../services/editor/encoding/text-encoding";
@@ -280,6 +281,43 @@ function PeerWorkspaceLook({
 const FILE_LOOK_TOOLBAR_CLASS =
   "flex shrink-0 items-center justify-between gap-2 border-b border-[var(--surface-island-border)] px-2 py-1";
 
+function PeerLookImage({
+  workspaceId,
+  path,
+  peerImage,
+}: {
+  workspaceId: string;
+  path: string;
+  peerImage: { watch: boolean; connection: number };
+}) {
+  const files = useChatFiles();
+  const { image: picture, failed } = useFilePicture(files, path);
+  const thumbnail = files?.knownPicture?.(path, "thumbnail");
+  const placeholder = useMemo(() => {
+    const shown = picture ?? thumbnail;
+    return shown ? imageSrc(shown) : undefined;
+  }, [picture, thumbnail]);
+  const [detail, setDetail] = useState(false);
+  const needsDetail = useMemo(
+    () =>
+      picture?.reduced && placeholder
+        ? { src: placeholder, ask: () => setDetail(true) }
+        : undefined,
+    [picture, placeholder],
+  );
+  return (
+    <ImagePreview
+      workspaceId={workspaceId}
+      filePath={path}
+      peerFile={peerImage}
+      placeholder={placeholder}
+      original={!files || failed || detail}
+      needsDetail={needsDetail}
+      fill
+    />
+  );
+}
+
 function LookBody({
   workspaceId,
   path,
@@ -301,7 +339,11 @@ function LookBody({
   if (isImageFile(path) || (draft && /\.svg$/i.test(path))) {
     return (
       <div className="flex h-full">
-        <ImagePreview workspaceId={workspaceId} filePath={path} peerFile={peerImage} fill />
+        {peerImage && !draft ? (
+          <PeerLookImage workspaceId={workspaceId} path={path} peerImage={peerImage} />
+        ) : (
+          <ImagePreview workspaceId={workspaceId} filePath={path} peerFile={peerImage} fill />
+        )}
       </div>
     );
   }

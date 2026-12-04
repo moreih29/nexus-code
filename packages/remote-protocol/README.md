@@ -180,6 +180,14 @@ A device's hello `schema` is the package version it bundles. So a reader that mo
 
 `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.41.3: deflated frames
+
+A hello may list `codecs`, the ways the device can read a sealed message's plaintext besides JSON. A 0.41.3 device lists `["deflate"]` (`DEFLATE_CODEC`). To a single device whose last hello listed it, a sender may seal, in place of the envelope's UTF-8 JSON, the byte `DEFLATED_FRAME_TAG` (0) followed by the JSON as raw deflate (RFC 1951, no zlib or gzip header). JSON never starts with byte 0, so a receiver tells the two apart by the first byte. A desktop deflates only plaintexts of 4096 bytes or more, and only when that makes them smaller; hellos and messages to all devices always go as JSON. A receiver inflates at most `MAX_FRAME_BYTES` and drops a frame that would inflate to more, as it drops one it cannot open. File contents, chat loads and logs travel as base64 or JSON, so deflate takes back much of base64's third and more of text. Size limits (what fits in a frame) are still measured on the JSON, before deflate, so a sender never makes a message a reader before 0.41.3 could not take. A device before 0.41.3 lists no `codecs`, drops the key as unknown, and is sent JSON only. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
+### Schema 0.41.4: image thumbnails from files.read
+
+`files.read` takes optional `maxEdge` (1 to `MAX_IMAGE_EDGE`, 4096), as `chat.image` does. For an image, a 0.41.4 host sends a copy whose longer side is at most `maxEdge` pixels, as JPEG, and sends the file itself when it is already that small and fits in a frame. `size` stays the file's size, so a reader tells a reduced copy from the file by comparing it with the bytes it got. Without `maxEdge` a host answers as before: the file, or a JPEG reduced only as far as a frame needs. A reader asks a small edge (the desktop asks 512) for a card's thumbnail and reads the larger copy only when the image is opened. A host before 0.41.4 drops `maxEdge` as an unknown key and sends the larger copy, which still shows. Text and `as: "bytes"` reads ignore it. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 In schema 0.16.0, `chat.instructions` can also return `session`, the tab's editable session text, and `layers`, its ordered persistent layers, including empty layers. The workspace layer comes from the parent for a worktree task. Hosts through desktop 0.36.1 only return the combined `instructions` text. Treat a response without `session` as read-only. With `chat.control`, a person can replace the session layer using `chat.instructions.set`. Send an empty string to clear it. The 5,000-character limit applies to both people and agents. An edit with `from` follows the receiving device's agent approval policy.
 
 Until it is published, other repos use it by a local path, e.g. `"@nexus-code/remote-protocol": "file:../nexus-code/packages/remote-protocol"`, after `npm run build` here: its exports point at `dist`.
@@ -499,6 +507,14 @@ files.grants: files.resolve and files.grant, and files.read's `grant`,
 for files outside the workspace's folders that a chat names. Served
 only where files and chat.read are, and only to people. Since 0.40.0.
 
+**`DEFLATE_CODEC`**
+
+The hello `codecs` entry for a plaintext sent as raw deflate. Since 0.41.3.
+
+**`DEFLATED_FRAME_TAG`**
+
+The first byte of a deflated plaintext, before its raw deflate (see Schema 0.41.3). Since 0.41.3.
+
 **`HelloSchema`**
 
 A device introduces itself: to all the room as it joins, and to one that
@@ -513,6 +529,10 @@ The app's color theme now, by its id ("github-dark"): a phone may follow it.
 
 The protocol package's version it speaks (SCHEMA_VERSION, "0.7.1");
 absent before 0.2.0. A method it does not have is answered MethodNotFound.
+
+**`HelloSchema.codecs`**
+
+How the device can read a sealed plaintext besides JSON: `"deflate"` since 0.41.3. Absent before.
 
 **`HelloSchema.reply`**
 

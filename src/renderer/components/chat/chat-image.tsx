@@ -4,6 +4,7 @@ import { imageFileOf, imageSrc } from "../../services/chat/image-look";
 import {
   type ImageBlock,
   type ImageLoader,
+  type PictureSize,
   remoteImageKey,
   type ToolCall,
 } from "../../services/chat/model";
@@ -13,7 +14,10 @@ import { useChatLinks } from "./chat-links";
 
 export const ImageLoaderContext = createContext<ImageLoader | null>(null);
 
-export function useImageBytes(image: ImageBlock | undefined): {
+export function useImageBytes(
+  image: ImageBlock | undefined,
+  size: PictureSize = "screen",
+): {
   image: ImageBlock | null;
   failed: boolean;
 } {
@@ -21,16 +25,22 @@ export function useImageBytes(image: ImageBlock | undefined): {
   const remote = image?.data === "" ? image.remote : undefined;
   const shown = useRemotePicture(
     load?.access ?? null,
-    remote ? remoteImageKey(remote) : null,
+    remote ? `${size}\n${remoteImageKey(remote)}` : null,
     (show) => {
       if (!load || !image || !remote) return;
-      const off = load.subscribe(remote, show);
-      void load(image).then(show, () => show(null));
+      const off = load.subscribe(remote, show, size);
+      void load(image, size).then(show, () => show(null));
       return off;
     },
-    () => (load && remote ? load.known(remote) : undefined),
+    () => (load && remote ? load.known(remote, size) : undefined),
   );
   return remote ? shown : { image: image ?? null, failed: false };
+}
+
+export function useKnownThumbnail(image: ImageBlock | undefined): ImageBlock | undefined {
+  const load = useContext(ImageLoaderContext);
+  const remote = image?.data === "" ? image.remote : undefined;
+  return load && remote ? load.known(remote, "thumbnail") : undefined;
 }
 
 export function ChatImage({
@@ -38,15 +48,18 @@ export function ChatImage({
   index,
   file,
   className,
+  size,
 }: {
   images: readonly ImageBlock[];
   index: number;
   file?: string;
   className?: string;
+  size?: PictureSize;
 }) {
   const { t } = useTranslation();
   const links = useChatLinks();
-  const bytes = useImageBytes(images[index]);
+  const load = useContext(ImageLoaderContext);
+  const bytes = useImageBytes(images[index], size);
   if (!images[index]) return null;
   const image = bytes.image;
   if (!image) {
@@ -69,6 +82,11 @@ export function ChatImage({
     <button
       type="button"
       onClick={() => links.openImages(images, index)}
+      onPointerEnter={
+        size === "thumbnail" && load
+          ? () => void load(images[index] as ImageBlock).catch(() => {})
+          : undefined
+      }
       aria-label={t("chat.links.look")}
       title={file}
       className="inline-flex max-w-full cursor-zoom-in rounded-(--radius-control) focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -99,6 +117,7 @@ export function ToolThumbs({ calls }: { calls: readonly (ToolCall | undefined)[]
           images={images}
           index={index}
           file={file}
+          size="thumbnail"
           className="h-5 max-w-8 rounded-sm border border-border object-cover"
         />
       ))}

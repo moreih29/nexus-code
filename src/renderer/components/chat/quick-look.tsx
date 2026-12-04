@@ -17,7 +17,7 @@ import { ipcCallResult } from "../../ipc/client";
 import { type ChatFiles, type LinkedFile, useChatFiles } from "../../services/chat/chat-files";
 import { copyImage, workspaceImageSrc } from "../../services/chat/copy-image";
 import { imageSrc } from "../../services/chat/image-look";
-import { grantMessage } from "../../services/chat/linked-files";
+import { grantMessage, readableInRoot } from "../../services/chat/linked-files";
 import { baseName, type LineAt } from "../../services/chat/links";
 import type { ImageBlock } from "../../services/chat/model";
 import { isImageFile } from "../../services/editor/preview/previewable";
@@ -33,7 +33,7 @@ import { EmptyState } from "../ui/empty-state";
 import { IconButton } from "../ui/icon-button";
 import { showToast } from "../ui/toast";
 import { tooltipProps } from "../ui/tooltip";
-import { useImageBytes } from "./chat-image";
+import { useImageBytes, useKnownThumbnail } from "./chat-image";
 import { FileKindIcon } from "./file-kind-icon";
 
 import { FileLookBody, FileLookControls, type FileLookOptions, useFileLookView } from "./file-look";
@@ -54,8 +54,14 @@ type PageGrant = { state: "ready" } | { state: "waiting" } | { state: "failed"; 
 
 const READY: PageGrant = { state: "ready" };
 
-function usePageGrant(list: QuickLookList, path: string, files: ChatFiles | null): PageGrant {
-  const link = list.links?.[path];
+function usePageGrant(
+  list: QuickLookList,
+  path: string,
+  files: ChatFiles | null,
+  root: string,
+): PageGrant {
+  const given = list.links?.[path];
+  const link = given && readableInRoot(files?.lastLink?.(given), root) === path ? undefined : given;
   const open = files?.open;
   const [done, setDone] = useState<{
     list: QuickLookList;
@@ -133,6 +139,8 @@ export function QuickLook({
   const image = list.images?.[path];
   const imageFile = image ? list.paths?.[path] : undefined;
   const shownImage = useImageBytes(image);
+  const thumbnail = useKnownThumbnail(image);
+  const drawnImage = shownImage.image ?? thumbnail ?? null;
   const name = image ? t("chat.look.image", { number: index + 1 }) : baseName(path);
   const localRoot = useWorkspacesStore((s) => {
     const location = s.workspaces.find((w) => w.id === workspaceId)?.location;
@@ -142,7 +150,7 @@ export function QuickLook({
   const root = peerRoot ?? localRoot;
   const peer = peerOf(workspaceId) !== null;
   const chatFiles = useChatFiles();
-  const page = usePageGrant(list, path, chatFiles);
+  const page = usePageGrant(list, path, chatFiles, root);
   const fileView = useFileLookView(path, { at: line, before });
   const { changed, showDiff } = fileView;
 
@@ -302,9 +310,9 @@ export function QuickLook({
       </div>
       <div className="group/body relative min-h-0 flex-1">
         {image ? (
-          shownImage.image ? (
+          drawnImage ? (
             <div key={path} className="flex h-full">
-              <ZoomableImage src={imageSrc(shownImage.image)} alt={name} fill />
+              <ZoomableImage src={imageSrc(drawnImage)} alt={name} fill />
             </div>
           ) : (
             <EmptyState

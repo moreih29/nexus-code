@@ -128,6 +128,7 @@ describe("a chat's commands for another device", () => {
     expect(commands.find((c) => c.name === "new")).toMatchObject({ aliases: ["clear"] });
     expect(commands.find((c) => c.name === "mcp")).toMatchObject({ runs: "command" });
     expect(commands.find((c) => c.name === "status")).toMatchObject({ runs: "command" });
+    expect(commands.find((c) => c.name === "hooks")).toMatchObject({ runs: "command" });
   });
 });
 
@@ -185,6 +186,56 @@ describe("running one for another device", () => {
       { method: "thread/compact/start", params: { threadId: "thread-1" } },
       { asked: false },
     ]);
+  });
+
+  test("Codex hooks come back as the card's text", async () => {
+    chatTab("codex");
+    let seq = 0;
+    const card = (next: (prev?: CommandCard) => CommandCard | undefined) =>
+      useChatStore.getState().update(key, (prev) => ({ ...prev, card: next(prev.card) }));
+    const asked: unknown[] = [];
+    const target: AgentTabController = {
+      agent: "codex",
+      controller: {
+        showCard: (shown: Omit<CommandCard, "id">) => {
+          const id = `h${++seq}`;
+          card(() => ({ id, ...shown }));
+          return id;
+        },
+        updateCard: (id: string, patch: Partial<CommandCard>) =>
+          card((prev) => (prev?.id === id ? { ...prev, ...patch } : prev)),
+        currentThread: () => "thread-1",
+        ask: async (method: string, params: unknown) => {
+          asked.push({ method, params });
+          return {
+            data: [
+              {
+                cwd: "/p",
+                hooks: [
+                  {
+                    key: "k1",
+                    eventName: "preToolUse",
+                    matcher: "Bash",
+                    handlerType: "command",
+                    command: "lint.sh",
+                    source: "project",
+                    sourcePath: "/p/.codex/hooks.json",
+                    enabled: true,
+                    trustStatus: "trusted",
+                  },
+                ],
+                errors: [],
+                warnings: [],
+              },
+            ],
+          };
+        },
+      } as unknown as CodexController,
+    };
+    const result = await runRemoteCommand(ws, tabId, target, "hooks", "");
+    expect(asked).toEqual([{ method: "hooks/list", params: { cwds: ["/p"] } }]);
+    expect(result.card).toBe(true);
+    expect(result.message).toContain("lint.sh");
   });
 
   test("Codex MCP refresh publishes inventory without opening a card on the host", async () => {

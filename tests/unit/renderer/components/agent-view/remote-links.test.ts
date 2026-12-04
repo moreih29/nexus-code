@@ -45,7 +45,7 @@ const picturePath = "/w/a.png";
 const pictureResult = (data: string) => ({
   kind: "image",
   path: picturePath,
-  size: data.length,
+  size: Buffer.from(data, "base64").length,
   mediaType: "image/png",
   data,
 });
@@ -209,6 +209,40 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
 }
 
 describe("another computer's chat, read from there", () => {
+  test("an image this computer sent shows at once on the host's copy, without asking", async () => {
+    const { beginPeerSubmission, forgetPeerSubmissions, observePeerEchoes } = await import(
+      "../../../../../src/renderer/services/remote/peer-submissions"
+    );
+    const picture = { mediaType: "image/png", data: "bWluZQ==" };
+    const entry = beginPeerSubmission(target, {
+      text: "look",
+      images: [picture],
+      files: [],
+      baseline: 0,
+      clientDeviceId: "me",
+    });
+    observePeerEchoes(target, [
+      {
+        index: 0,
+        item: {
+          kind: "user",
+          state: "taken",
+          key: "u-1",
+          text: "look",
+          images: [{ index: 0 }],
+          clientNonce: entry.nonce,
+          clientDeviceId: "me",
+        },
+      },
+    ] as never);
+    const remote = { kind: "user" as const, itemKey: "u-1", index: 0 };
+    const load = peerImageLoader(target, peerChatAccess("d1"));
+    expect(load.known(remote)).toEqual(picture);
+    expect(await load({ mediaType: "image/png", data: "", remote })).toEqual(picture);
+    expect(calls.filter((c) => c.method === "peerChatImage")).toEqual([]);
+    forgetPeerSubmissions(target);
+  });
+
   test.each([
     { change: "focus", keep: true, outcome: "notModified" },
     { change: "rejoin", keep: true, outcome: "new bytes" },
@@ -620,6 +654,31 @@ describe("another computer's chat, read from there", () => {
     off();
   });
 
+  test("a picture smaller than its file says it is a reduced copy", async () => {
+    answer = () => ({ ...pictureResult("QUJD"), mediaType: "image/jpeg", size: 1_744_317 });
+    const files = peerChatFiles(target, peerChatAccess("d1"));
+    expect(await files.picture(picturePath)).toEqual({
+      mediaType: "image/jpeg",
+      data: "QUJD",
+      reduced: true,
+    });
+    answer = () => pictureResult("QUJDRA==");
+    expect(await files.picture("/w/other.png")).toEqual({
+      mediaType: "image/png",
+      data: "QUJDRA==",
+    });
+  });
+
+  test("a card's thumbnail is asked small and kept apart from the screen copy", async () => {
+    answer = (_method, args) => pictureResult(args.maxEdge === 512 ? "dGh1bWI=" : "c2NyZWVu");
+    const files = peerChatFiles(target, peerChatAccess("d1"));
+    expect((await files.picture(picturePath, "thumbnail")).data).toBe("dGh1bWI=");
+    expect(files.knownPicture?.(picturePath)).toBeUndefined();
+    expect((await files.picture(picturePath)).data).toBe("c2NyZWVu");
+    expect(files.knownPicture?.(picturePath, "thumbnail")?.data).toBe("dGh1bWI=");
+    expect(calls.map(({ args }) => args.maxEdge)).toEqual([512, undefined]);
+  });
+
   test("distinct workspaces and devices do not share mutable paths or folder entries", async () => {
     answer = (method, args) =>
       method === "peerFilesList"
@@ -1024,6 +1083,23 @@ describe("a host that serves file grants", () => {
       { path: "/outside/qa-2.txt", readable: false },
     ]);
     expect(calls).toEqual([]);
+  });
+
+  test("a resolved link stays known past its freshness only for a direct open", async () => {
+    events.get("roomChanged")?.(grantsRoom());
+    answer = (method) =>
+      method === "peerFilesResolve" ? { found: [{ path: "/repo/qa-a.png", readable: true }] } : {};
+    const clock = spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const files = peerChatFiles(target, peerChatAccess("d1"));
+      const link = { href: "qa-a.png", source: answerSource };
+      await files.resolve?.([link]);
+      clock.mockReturnValue(1000 + 31_000);
+      expect(files.knownLink?.(link)).toBeUndefined();
+      expect(files.lastLink?.(link)).toEqual({ path: "/repo/qa-a.png", readable: true });
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   test("a remounted outside link shows what the host already resolved", async () => {

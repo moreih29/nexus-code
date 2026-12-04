@@ -146,7 +146,7 @@ afterEach(() => {
 });
 
 describe("a file of another computer's, kept current", () => {
-  test("a preview image URL follows the file version across polls and chat access epochs", async () => {
+  test("a preview image URL follows the file version across polls; a chat waits for its smaller copy first", async () => {
     const path = "/w/image.png";
     const url = "nexus-workspace://peer/d1/w1/w/image.png";
     function PreviewImage() {
@@ -172,8 +172,8 @@ describe("a file of another computer's, kept current", () => {
     const chat = watch(path, "image", 1);
     await settle();
     expect(render()).toContain(`src="${url}?v=v1"`);
-    expect(render(3)).toContain(`src="${url}?v=v1"`);
-    expect(render(4)).toContain(`src="${url}?v=v1"`);
+    expect(render(3)).not.toContain(url);
+    expect(render(4)).not.toContain(url);
 
     tick?.();
     await settle();
@@ -182,16 +182,16 @@ describe("a file of another computer's, kept current", () => {
     version = "v2";
     tick?.();
     await settle();
-    expect(render(4)).toContain(`src="${url}?v=v2"`);
+    expect(render(4)).not.toContain(url);
     expect(render()).toContain(`src="${url}?v=v2"`);
 
     chat.stop();
     plain.stop();
-    expect(render(5)).toContain(`src="${url}?v=v2"`);
+    expect(render(5)).not.toContain(url);
     expect(render()).toContain(`src="${url}?v=v2"`);
     watch(path, "image", 1);
     await settle();
-    expect(render(5)).toContain(`src="${url}?v=v2"`);
+    expect(render(5)).not.toContain(url);
   });
 
   test("reads once with a version, and a re-read that finds it unchanged keeps what is shown", async () => {

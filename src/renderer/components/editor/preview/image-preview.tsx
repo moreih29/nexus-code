@@ -11,8 +11,16 @@ export interface ImagePreviewProps {
   workspaceId: string;
   filePath: string;
   peerFile?: { watch: boolean; connection: number };
+  placeholder?: string;
+  original?: boolean;
+  needsDetail?: NeedsDetail;
   onNaturalSize?: (size: { w: number; h: number }) => void;
   fill?: boolean;
+}
+
+export interface NeedsDetail {
+  src: string;
+  ask(): void;
 }
 
 export function ImagePreview({
@@ -21,17 +29,20 @@ export function ImagePreview({
   onNaturalSize,
   fill,
   peerFile,
+  placeholder,
+  original = true,
+  needsDetail,
 }: ImagePreviewProps) {
   const { t } = useTranslation();
   const file = useWorkspaceFile(workspaceId, filePath);
   const requestedSrc = useImageFileSrc(
     workspaceId,
     file.kind === "inside" ? file.relPath : filePath,
-    file.kind === "inside" ? file.url : null,
+    file.kind === "inside" && original ? file.url : null,
     peerFile,
   );
   const src = useDecodedImageSrc(
-    requestedSrc,
+    requestedSrc ?? placeholder,
     JSON.stringify([workspaceId, filePath, peerFile?.connection]),
   );
 
@@ -47,7 +58,15 @@ export function ImagePreview({
     );
   }
 
-  return <ZoomableImage src={src} alt={file.relPath} onNaturalSize={onNaturalSize} fill={fill} />;
+  return (
+    <ZoomableImage
+      src={src}
+      alt={file.relPath}
+      onNaturalSize={onNaturalSize}
+      needsDetail={needsDetail}
+      fill={fill}
+    />
+  );
 }
 
 const MIN_USER_SCALE = 0.1;
@@ -70,10 +89,17 @@ export interface ZoomableImageProps {
   src: string | undefined;
   alt: string;
   onNaturalSize?: (size: { w: number; h: number }) => void;
+  needsDetail?: NeedsDetail;
   fill?: boolean;
 }
 
-export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: ZoomableImageProps) {
+export function ZoomableImage({
+  src,
+  alt,
+  onNaturalSize,
+  needsDetail,
+  fill = false,
+}: ZoomableImageProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
@@ -83,6 +109,8 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
   }, []);
   const imgRef = useRef<HTMLImageElement>(null);
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
+  const [sized, setSized] = useState<{ src: string; size: { w: number; h: number } } | null>(null);
+  const [fitFor, setFitFor] = useState<{ w: number; h: number } | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const [userScale, setUserScale] = useState(1);
   const [failed, setFailed] = useState(false);
@@ -112,6 +140,7 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
       const availH = Math.floor(rect.height) - 2 * padding;
       if (availW <= 0 || availH <= 0) return;
       setFitScale(Math.min(availW / naturalSize.w, availH / naturalSize.h));
+      setFitFor(naturalSize);
     };
     recompute();
     const ro = new ResizeObserver(recompute);
@@ -159,6 +188,18 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
     return () => el.removeEventListener("wheel", onWheel);
   }, [containerEl]);
 
+  const enlarged =
+    naturalSize !== null &&
+    sized !== null &&
+    sized.src === src &&
+    sized.src === needsDetail?.src &&
+    sized.size === naturalSize &&
+    fitFor === naturalSize &&
+    fitScale * userScale > 1.01;
+  useEffect(() => {
+    if (enlarged) needsDetail?.ask();
+  }, [enlarged, needsDetail]);
+
   if (failed) {
     return <EmptyState title={t("imagePreview.load_failed")} tone="status" className="min-h-0" />;
   }
@@ -194,6 +235,7 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
             const t = e.currentTarget;
             const size = { w: t.naturalWidth, h: t.naturalHeight };
             setNaturalSize(size);
+            if (src) setSized({ src, size });
             onNaturalSize?.(size);
           }}
           onError={() => setFailed(true)}

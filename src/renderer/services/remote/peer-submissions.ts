@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { ChatPanel, ViewItem } from "../../../../packages/remote-protocol/src";
 import type { ComposerAttachment } from "../../components/chat/composer";
 import { splitAttachments } from "../chat/composer-input";
-import type { ImageBlock, UserItem } from "../chat/model";
+import type { ImageBlock, RemoteImageRef, UserItem } from "../chat/model";
 import type { ChatRef } from "./peer-chat";
 
 export interface PeerSubmission {
@@ -43,6 +43,36 @@ const useSubmissions = create<{ byChat: Record<string, readonly PeerSubmission[]
 
 const evidence = new Map<string, Evidence>();
 
+const SENT_IMAGES = 64;
+const sentImages = new Map<string, readonly ImageBlock[]>();
+const sentByIdentity = new Map<string, readonly ImageBlock[]>();
+
+function remember(
+  into: Map<string, readonly ImageBlock[]>,
+  key: string,
+  images: readonly ImageBlock[],
+) {
+  if (!images.some((image) => image.data)) return;
+  into.delete(key);
+  into.set(key, images);
+  while (into.size > SENT_IMAGES) {
+    const oldest = into.keys().next().value;
+    if (oldest === undefined) break;
+    into.delete(oldest);
+  }
+}
+
+function keepSent(ref: ChatRef, id: string, images: readonly ImageBlock[], count: number) {
+  if (images.length === count) remember(sentImages, `${keyOf(ref)}\n${id}`, images);
+}
+
+export function sentImageOf(ref: ChatRef, image: RemoteImageRef): ImageBlock | undefined {
+  if (image.kind === "tool") return undefined;
+  const id = image.kind === "user" ? `user:${image.itemKey}` : `held:${image.id}`;
+  const sent = sentImages.get(`${keyOf(ref)}\n${id}`)?.[image.index];
+  return sent?.data ? { mediaType: sent.mediaType, data: sent.data } : undefined;
+}
+
 function update(
   ref: ChatRef,
   change: (entries: readonly PeerSubmission[]) => readonly PeerSubmission[],
@@ -69,6 +99,10 @@ export function peerSubmissionHasRoom(ref: ChatRef): boolean {
 }
 
 export function forgetPeerSubmissions(ref: ChatRef): void {
+  const chat = `${keyOf(ref)}\n`;
+  for (const kept of [sentImages, sentByIdentity]) {
+    for (const key of [...kept.keys()]) if (key.startsWith(chat)) kept.delete(key);
+  }
   evidence.delete(keyOf(ref));
   update(ref, () => NONE);
 }
@@ -88,6 +122,9 @@ export function beginPeerSubmission(
     status: "sending",
   };
   update(ref, (entries) => [...entries, entry]);
+  if (entry.clientDeviceId) {
+    remember(sentByIdentity, `${keyOf(ref)}\n${entry.clientDeviceId}/${entry.nonce}`, entry.images);
+  }
   return entry;
 }
 
@@ -106,6 +143,10 @@ export function settlePeerSubmission(
     });
   }
   const seen = evidence.get(keyOf(ref));
+  if (result.status === "accepted") {
+    if (result.itemKey) keepSent(ref, `user:${result.itemKey}`, entry.images, entry.images.length);
+    if (result.heldId) keepSent(ref, `held:${result.heldId}`, entry.images, entry.images.length);
+  }
   update(ref, (entries) => {
     if (!entries.some((pending) => pending.nonce === entry.nonce)) return entries;
     return entries.flatMap((pending) => {
@@ -210,12 +251,16 @@ export function observePeerEchoes(
     const { text, images } = item;
     const fresh = !userKeys.has(item.key);
     userKeys.add(item.key);
-    const exact =
+    const identity =
       item.clientNonce && item.clientDeviceId
-        ? byIdentity.get(`${item.clientDeviceId}/${item.clientNonce}`)
-        : byItem.get(item.key);
+        ? `${item.clientDeviceId}/${item.clientNonce}`
+        : undefined;
+    const sent = identity ? sentByIdentity.get(`${key}\n${identity}`) : undefined;
+    if (sent) keepSent(ref, `user:${item.key}`, sent, images.length);
+    const exact = identity ? byIdentity.get(identity) : byItem.get(item.key);
     if (exact) {
       matched.add(exact.nonce);
+      keepSent(ref, `user:${item.key}`, exact.images, images.length);
       continue;
     }
     if (!fresh || item.clientNonce || !pending.length) continue;
@@ -234,6 +279,7 @@ export function observePeerEchoes(
       const parts = splitAttachments(text);
       return parts.text.trim() === entry.text.trim() && parts.files.length === entry.files.length;
     });
+    if (legacy) keepSent(ref, `user:${item.key}`, legacy.images, images.length);
     if (legacy?.status === "accepted") matched.add(legacy.nonce);
     else if (legacy) provisional.set(legacy.nonce, item.key);
   }
@@ -241,11 +287,17 @@ export function observePeerEchoes(
     heldIds.clear();
     for (const item of held) {
       heldIds.add(item.id);
-      const exact =
+      const identity =
         item.clientDeviceId && item.clientNonce
-          ? byIdentity.get(`${item.clientDeviceId}/${item.clientNonce}`)
-          : byHeld.get(item.id);
-      if (exact) matched.add(exact.nonce);
+          ? `${item.clientDeviceId}/${item.clientNonce}`
+          : undefined;
+      const sent = identity ? sentByIdentity.get(`${key}\n${identity}`) : undefined;
+      if (sent) keepSent(ref, `held:${item.id}`, sent, item.images ?? 0);
+      const exact = identity ? byIdentity.get(identity) : byHeld.get(item.id);
+      if (exact) {
+        matched.add(exact.nonce);
+        keepSent(ref, `held:${item.id}`, exact.images, item.images ?? 0);
+      }
     }
   }
   while (userKeys.size > RECENT_KEYS) {

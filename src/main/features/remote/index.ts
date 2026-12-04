@@ -149,11 +149,16 @@ async function keyFlow<T = AccountKeyState>(flow: () => Promise<T>): Promise<Ipc
 function shrinkImage(
   bytes: Buffer,
   maxChars: number,
-): { mediaType: "image/jpeg"; data: string } | null {
+  maxEdge?: number,
+): { mediaType: "image/jpeg"; data: string } | "as-is" | null {
   const image = nativeImage.createFromBuffer(bytes);
   if (image.isEmpty()) return null;
-  const { width } = image.getSize();
-  let scale = 1;
+  const { width, height } = image.getSize();
+  const edge = Math.max(width, height);
+  if (maxEdge !== undefined && edge <= maxEdge && bytes.length <= (maxChars * 3) / 4) {
+    return "as-is";
+  }
+  let scale = maxEdge !== undefined && edge > maxEdge ? maxEdge / edge : 1;
   for (let tries = 0; tries < 6; tries++) {
     const drawn =
       scale === 1
@@ -828,15 +833,13 @@ export async function registerRemoteChannel(options: {
       },
       ...peerReadCalls(inRoom, askPeer),
       peerFilesRead: (args: unknown, ctx?: CallContext) => {
-        const { deviceId, workspaceId, path, as, offset, length, maxBytes, probe } = validateArgs(
-          c.peerFilesRead.args,
-          args,
-        );
+        const { deviceId, workspaceId, path, as, offset, length, maxBytes, maxEdge, probe } =
+          validateArgs(c.peerFilesRead.args, args);
         return askPeer(() =>
           peerFiles.read(
             { deviceId, workspaceId },
             path,
-            { as, offset, length, maxBytes },
+            { as, offset, length, maxBytes, maxEdge },
             ctx?.signal,
             probe === true,
           ),
