@@ -1026,6 +1026,23 @@ describe("a host that serves file grants", () => {
     expect(calls).toEqual([]);
   });
 
+  test("a resolved link stays known past its freshness only for a direct open", async () => {
+    events.get("roomChanged")?.(grantsRoom());
+    answer = (method) =>
+      method === "peerFilesResolve" ? { found: [{ path: "/repo/qa-a.png", readable: true }] } : {};
+    const clock = spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const files = peerChatFiles(target, peerChatAccess("d1"));
+      const link = { href: "qa-a.png", source: answerSource };
+      await files.resolve?.([link]);
+      clock.mockReturnValue(1000 + 31_000);
+      expect(files.knownLink?.(link)).toBeUndefined();
+      expect(files.lastLink?.(link)).toEqual({ path: "/repo/qa-a.png", readable: true });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   test("a remounted outside link shows what the host already resolved", async () => {
     events.get("roomChanged")?.(grantsRoom());
     answer = () => ({ found: [{ path: "/outside/qa.txt", readable: true }] });

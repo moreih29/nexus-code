@@ -26,6 +26,11 @@ export function pathInRoot(href: string, cwd: string, root: string): string | nu
   return path !== null && isUnder(path, root) ? path : null;
 }
 
+export function readableInRoot(found: LinkFound | undefined, root: string): string | null {
+  if (!root || !found || !("path" in found) || !found.readable) return null;
+  return isUnder(found.path, root) ? found.path : null;
+}
+
 export function grantsOf(
   files: ChatFiles | null,
 ): files is ChatFiles & Required<Pick<ChatFiles, "resolve" | "open">> {

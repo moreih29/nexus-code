@@ -11,6 +11,7 @@ export interface ImagePreviewProps {
   workspaceId: string;
   filePath: string;
   peerFile?: { watch: boolean; connection: number };
+  placeholder?: string;
   onNaturalSize?: (size: { w: number; h: number }) => void;
   fill?: boolean;
 }
@@ -21,6 +22,7 @@ export function ImagePreview({
   onNaturalSize,
   fill,
   peerFile,
+  placeholder,
 }: ImagePreviewProps) {
   const { t } = useTranslation();
   const file = useWorkspaceFile(workspaceId, filePath);
@@ -31,7 +33,7 @@ export function ImagePreview({
     peerFile,
   );
   const src = useDecodedImageSrc(
-    requestedSrc,
+    requestedSrc ?? placeholder,
     JSON.stringify([workspaceId, filePath, peerFile?.connection]),
   );
 
