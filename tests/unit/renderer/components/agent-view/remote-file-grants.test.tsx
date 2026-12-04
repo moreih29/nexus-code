@@ -161,6 +161,37 @@ test("a click on a link outside the workspace asks for a grant and opens the pat
   ]);
 });
 
+test("a link the host already found readable inside the workspace opens without a grant", async () => {
+  const { links, seen } = capture({
+    open: async () => "/never",
+    lastLink: () => ({ path: "/repo/bench/large.png", readable: true }),
+  });
+  const link = { href: "bench/large.png", source: answer };
+  links.openFile(link.href, { link, gallery: [link.href] });
+  await settle();
+  expect(seen.open).toEqual([]);
+  expect(seen.shows).toEqual([
+    { files: ["/repo/bench/large.png"], index: 0, links: {}, granted: ["/repo/bench/large.png"] },
+  ]);
+});
+
+test("a link the host found outside the workspace or unreadable still asks for a grant", async () => {
+  for (const found of [
+    { path: "/elsewhere/qa-a.txt", readable: true },
+    { path: "/repo/qa-a.txt", readable: false },
+    { blocked: true as const },
+  ]) {
+    const { links, seen } = capture({
+      open: async () => "/repo/qa-a.txt",
+      lastLink: () => found,
+    });
+    const link = { href: "qa-a.txt", source: answer };
+    links.openFile(link.href, { link });
+    await settle();
+    expect(seen.open).toEqual([link]);
+  }
+});
+
 test("a click on an absolute path inside the workspace reads it directly", async () => {
   const { links, seen } = capture({ open: async () => "/never" });
   links.openFile("/repo/src/a.ts", { link: { href: "/repo/src/a.ts", source: answer } });
@@ -335,6 +366,49 @@ test("quick look asks for a grant before it reads a page the user stepped to", (
     expect(body).not.toHaveBeenCalled();
     look(["/outside/qa-2.txt"]);
     expect(body).toHaveBeenCalled();
+  } finally {
+    body.mockRestore();
+  }
+});
+
+test("quick look reads a stepped-to page the host found inside the workspace without a grant", () => {
+  const opened: LinkedFile[] = [];
+  const files = {
+    access: null,
+    epoch: 1,
+    connection: 1,
+    there: async (paths: readonly string[]) => new Set(paths),
+    picture: async () => ({ mediaType: "image/png", data: "" }),
+    subscribePicture: () => () => {},
+    resolve: async () => [],
+    lastLink: () => ({ path: "/repo/docs/qa-2.txt", readable: true }),
+    open: async (link: LinkedFile) => {
+      opened.push(link);
+      return "/repo/docs/qa-2.txt";
+    },
+  } as ChatFiles;
+  const body = spyOn(fileLook, "FileLookBody").mockImplementation(() => null);
+  try {
+    renderToStaticMarkup(
+      <ChatFilesContext.Provider value={files}>
+        <QuickLook
+          workspaceId="peer:d1:w1"
+          peerRoot="/repo"
+          local={false}
+          area={null}
+          list={{
+            files: ["/repo/docs/qa-2.txt"],
+            index: 0,
+            links: { "/repo/docs/qa-2.txt": { href: "docs/qa-2.txt", source: answer } },
+            granted: [],
+          }}
+          onIndex={() => {}}
+          onClose={() => {}}
+        />
+      </ChatFilesContext.Provider>,
+    );
+    expect(body).toHaveBeenCalled();
+    expect(opened).toEqual([]);
   } finally {
     body.mockRestore();
   }

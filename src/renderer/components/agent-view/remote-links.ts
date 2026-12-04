@@ -13,7 +13,7 @@ import {
   type ShownImage,
 } from "../../services/chat/image-look";
 import { findLinkPlace, linkPlaceIndex, linkPlaces } from "../../services/chat/link-places";
-import { grantMessage, pathInRoot } from "../../services/chat/linked-files";
+import { grantMessage, pathInRoot, readableInRoot } from "../../services/chat/linked-files";
 import {
   type FileLink,
   fileKind,
@@ -127,26 +127,29 @@ export function useRemoteLinks(
       const open = files.open;
       if (!open || pathInRoot(link.href, cwd, workspaceRoot) !== null) return false;
       const mine = ++opened;
-      void open(link).then(
-        (path) => {
-          if (opened !== mine) return;
-          if (!gallery) {
-            const at = resolveFileLink(written, cwd);
-            showFile({ ...(at ? { ...at } : {}), path });
-            return;
-          }
-          const files = gallery.map((file) => (file === written ? path : file));
-          const links: Record<string, LinkedFile> = {};
-          for (const [file, one] of Object.entries(galleryLinks ?? {})) {
-            links[file === written ? path : file] = one;
-          }
-          setLook({ files, index: files.indexOf(path), links, granted: [path] });
-        },
-        (error: unknown) => {
-          if (opened !== mine) return;
-          showToast({ kind: "error", message: grantMessage(error) });
-        },
-      );
+      const show = (path: string) => {
+        if (opened !== mine) return;
+        if (!gallery) {
+          const at = resolveFileLink(written, cwd);
+          showFile({ ...(at ? { ...at } : {}), path });
+          return;
+        }
+        const files = gallery.map((file) => (file === written ? path : file));
+        const links: Record<string, LinkedFile> = {};
+        for (const [file, one] of Object.entries(galleryLinks ?? {})) {
+          links[file === written ? path : file] = one;
+        }
+        setLook({ files, index: files.indexOf(path), links, granted: [path] });
+      };
+      const readable = readableInRoot(files.lastLink?.(link), workspaceRoot);
+      if (readable) {
+        show(readable);
+        return true;
+      }
+      void open(link).then(show, (error: unknown) => {
+        if (opened !== mine) return;
+        showToast({ kind: "error", message: grantMessage(error) });
+      });
       return true;
     };
     const openFile = (written: string, options?: OpenFileOptions) => {

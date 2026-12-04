@@ -77,11 +77,11 @@ function peerReads<T>(limits?: CacheLimits<T>, maxActive = MAX_ACTIVE) {
 
   const scoped = (access: ReadAccess, key: string) => `${access.id}:${key}`;
   return {
-    peek(access: ReadAccess | null, key: string) {
+    peek(access: ReadAccess | null, key: string, stale = false) {
       if (!access || access.signal.aborted) return undefined;
       const scope = limits?.scope?.(access) ?? access.cacheId;
       const item = cached.get(`${scope}:${key}`);
-      return item && item.until > Date.now() ? item.value : undefined;
+      return item && (stale || item.until > Date.now()) ? item.value : undefined;
     },
     subscribe(access: ReadAccess | null, key: string, listener: (value: T | null) => void) {
       return access && !access.signal.aborted
@@ -520,13 +520,16 @@ function failureKind(result: { kind: string }): string {
 function grantsFor(
   where: { deviceId: string; workspaceId: string; tabId: string },
   current: ReadAccess | null,
-): Pick<ChatFiles, "resolve" | "open" | "knownLink"> {
+): Pick<ChatFiles, "resolve" | "open" | "knownLink" | "lastLink"> {
   const ask = current ? linkBatches(where, current.signal) : null;
   const key = (link: LinkedFile) =>
     JSON.stringify([where.deviceId, where.workspaceId, where.tabId, link.href, link.source]);
   return {
     knownLink(link) {
       return resolved.peek(current, key(link));
+    },
+    lastLink(link) {
+      return resolved.peek(current, key(link), true);
     },
     resolve(links) {
       return Promise.all(

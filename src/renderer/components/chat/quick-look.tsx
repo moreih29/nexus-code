@@ -17,7 +17,7 @@ import { ipcCallResult } from "../../ipc/client";
 import { type ChatFiles, type LinkedFile, useChatFiles } from "../../services/chat/chat-files";
 import { copyImage, workspaceImageSrc } from "../../services/chat/copy-image";
 import { imageSrc } from "../../services/chat/image-look";
-import { grantMessage } from "../../services/chat/linked-files";
+import { grantMessage, readableInRoot } from "../../services/chat/linked-files";
 import { baseName, type LineAt } from "../../services/chat/links";
 import type { ImageBlock } from "../../services/chat/model";
 import { isImageFile } from "../../services/editor/preview/previewable";
@@ -54,8 +54,14 @@ type PageGrant = { state: "ready" } | { state: "waiting" } | { state: "failed"; 
 
 const READY: PageGrant = { state: "ready" };
 
-function usePageGrant(list: QuickLookList, path: string, files: ChatFiles | null): PageGrant {
-  const link = list.links?.[path];
+function usePageGrant(
+  list: QuickLookList,
+  path: string,
+  files: ChatFiles | null,
+  root: string,
+): PageGrant {
+  const given = list.links?.[path];
+  const link = given && readableInRoot(files?.lastLink?.(given), root) === path ? undefined : given;
   const open = files?.open;
   const [done, setDone] = useState<{
     list: QuickLookList;
@@ -142,7 +148,7 @@ export function QuickLook({
   const root = peerRoot ?? localRoot;
   const peer = peerOf(workspaceId) !== null;
   const chatFiles = useChatFiles();
-  const page = usePageGrant(list, path, chatFiles);
+  const page = usePageGrant(list, path, chatFiles, root);
   const fileView = useFileLookView(path, { at: line, before });
   const { changed, showDiff } = fileView;
 

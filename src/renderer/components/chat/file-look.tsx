@@ -11,7 +11,8 @@ import { toSlashPath } from "../../../shared/fs/drive-path";
 import { FS_ERROR } from "../../../shared/fs/errors";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { useMonacoThemeName } from "../../hooks/use-monaco-theme-name";
-import { useChatFiles } from "../../services/chat/chat-files";
+import { useChatFiles, useFilePicture } from "../../services/chat/chat-files";
+import { imageSrc } from "../../services/chat/image-look";
 import type { LineAt } from "../../services/chat/links";
 import { useSharedModel } from "../../services/editor";
 import { decodeBytes } from "../../services/editor/encoding/text-encoding";
@@ -280,6 +281,27 @@ function PeerWorkspaceLook({
 const FILE_LOOK_TOOLBAR_CLASS =
   "flex shrink-0 items-center justify-between gap-2 border-b border-[var(--surface-island-border)] px-2 py-1";
 
+function PeerLookImage({
+  workspaceId,
+  path,
+  peerImage,
+}: {
+  workspaceId: string;
+  path: string;
+  peerImage: { watch: boolean; connection: number };
+}) {
+  const picture = useFilePicture(useChatFiles(), path).image;
+  return (
+    <ImagePreview
+      workspaceId={workspaceId}
+      filePath={path}
+      peerFile={peerImage}
+      placeholder={picture ? imageSrc(picture) : undefined}
+      fill
+    />
+  );
+}
+
 function LookBody({
   workspaceId,
   path,
@@ -301,7 +323,11 @@ function LookBody({
   if (isImageFile(path) || (draft && /\.svg$/i.test(path))) {
     return (
       <div className="flex h-full">
-        <ImagePreview workspaceId={workspaceId} filePath={path} peerFile={peerImage} fill />
+        {peerImage && !draft ? (
+          <PeerLookImage workspaceId={workspaceId} path={path} peerImage={peerImage} />
+        ) : (
+          <ImagePreview workspaceId={workspaceId} filePath={path} peerFile={peerImage} fill />
+        )}
       </div>
     );
   }
