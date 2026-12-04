@@ -5,8 +5,6 @@ import { errorCodeText } from "../errno-text";
 import { CANCELLED, PREPARING } from "./state-file";
 import type { Layouts, StateWriteMessage, StateWriteResult } from "./state-writer.worker";
 
-const WORKER_WRITE_TIMEOUT_MS = 5_000;
-
 export class StateWorkerError extends Error {
   constructor(
     message: string,
@@ -22,6 +20,7 @@ export class StateWriter {
   constructor(
     private readonly filePath: string,
     private readonly workerPath: string,
+    private readonly writeTimeoutMs: number,
   ) {}
 
   async write(snapshot: AppState, gate: Int32Array): Promise<boolean> {
@@ -63,7 +62,7 @@ export class StateWriter {
         failure ??= new StateWorkerError("App state worker write timed out", !current.ready);
         Atomics.compareExchange(gate, 0, PREPARING, CANCELLED);
         void worker.terminate().catch(onError);
-      }, WORKER_WRITE_TIMEOUT_MS);
+      }, this.writeTimeoutMs);
       worker.on("error", onError);
       worker.once("exit", onExit);
       worker.on("message", onMessage);
