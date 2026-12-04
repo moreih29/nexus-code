@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Worker } from "node:worker_threads";
-import { StateService } from "../../src/main/infra/storage/state-service";
+import { StateService, type StateTiming } from "../../src/main/infra/storage/state-service";
 
 const sourceWorker = fileURLToPath(
   new URL("../../src/main/infra/storage/state-writer.worker.ts", import.meta.url),
@@ -17,8 +17,14 @@ interface StateServiceInternals {
 
 const openStates = new Set<StateService>();
 
-export function openTestState(filePath: string, workerPath = sourceWorker): StateService {
-  const service = new StateService(filePath, workerPath);
+const QUICK_RETRIES: Partial<StateTiming> = { retryDelayMs: 50, maxRetryDelayMs: 400 };
+
+export function openTestState(
+  filePath: string,
+  workerPath = sourceWorker,
+  timing: Partial<StateTiming> = {},
+): StateService {
+  const service = new StateService(filePath, workerPath, { ...QUICK_RETRIES, ...timing });
   openStates.add(service);
   return service;
 }

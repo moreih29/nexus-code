@@ -353,7 +353,10 @@ fs.renameSync = (...args) => {
   rename(...args);
 };`,
     );
-    const service = openTestState(filePath, workerPath);
+    const service = openTestState(filePath, workerPath, {
+      writeTimeoutMs: 1_500,
+      renameWaitMs: 200,
+    });
     service.setState({ sidebarWidth: 250 });
     service.flushNow();
     service.setState({ sidebarWidth: 260 });
@@ -466,7 +469,7 @@ fs.writeFileSync = (fd) => {
       "-e",
       `import { StateService } from ${JSON.stringify(stateModule.href)};
 const [, filePath, workerPath] = process.argv;
-new StateService(filePath, workerPath).setState({ sidebarWidth: 288 });
+new StateService(filePath, workerPath, { retryDelayMs: 50 }).setState({ sidebarWidth: 288 });
 await Bun.sleep(10_000);`,
       filePath,
       workerPath,

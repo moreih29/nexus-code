@@ -14,9 +14,19 @@ import { StateWorkerError, StateWriter } from "./state-writer";
 
 const log = createLogger("storage");
 const WRITE_DELAY_MS = 25;
-const RETRY_DELAY_MS = 1_000;
-const MAX_RETRY_DELAY_MS = 8_000;
-const RENAME_WAIT_MS = 1_000;
+export interface StateTiming {
+  retryDelayMs: number;
+  maxRetryDelayMs: number;
+  renameWaitMs: number;
+  writeTimeoutMs: number;
+}
+
+const TIMING: StateTiming = {
+  retryDelayMs: 1_000,
+  maxRetryDelayMs: 8_000,
+  renameWaitMs: 1_000,
+  writeTimeoutMs: 5_000,
+};
 const MAX_WORKER_FAILURES = 3;
 
 export { type AppState, AppStateSchema, type WindowBounds, WindowBoundsSchema };
@@ -47,7 +57,8 @@ export class StateService {
   private writtenRevision = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private writing?: Int32Array;
-  private retryDelay = RETRY_DELAY_MS;
+  private readonly timing: StateTiming;
+  private retryDelay: number;
   private workerFailures = 0;
   private useSyncWriter = false;
   private readonly pendingPath: string;
@@ -56,13 +67,16 @@ export class StateService {
   constructor(
     private readonly filePath: string,
     workerPath: string,
+    timing: Partial<StateTiming> = {},
   ) {
+    this.timing = { ...TIMING, ...timing };
+    this.retryDelay = this.timing.retryDelayMs;
     this.pendingPath = `${filePath}.pending`;
     this.state = this.load();
-    this.writer = new StateWriter(filePath, workerPath);
+    this.writer = new StateWriter(filePath, workerPath, this.timing.writeTimeoutMs);
     if (this.pendingRevision !== undefined) {
       this.revision++;
-      this.scheduleWrite(RETRY_DELAY_MS);
+      this.scheduleWrite(this.timing.retryDelayMs);
     }
   }
 
@@ -186,7 +200,7 @@ export class StateService {
       this.writeNow(this.state);
       this.markWritten(this.revision);
     } catch (error) {
-      this.scheduleWrite(RETRY_DELAY_MS);
+      this.scheduleWrite(this.timing.retryDelayMs);
       throw error;
     }
   }
@@ -215,7 +229,7 @@ export class StateService {
       const phase = Atomics.compareExchange(writing, 0, PREPARING, CANCELLED);
       if (
         phase === RENAMING &&
-        Atomics.wait(writing, 0, RENAMING, RENAME_WAIT_MS) === "timed-out"
+        Atomics.wait(writing, 0, RENAMING, this.timing.renameWaitMs) === "timed-out"
       ) {
         throw new Error("Timed out waiting for the earlier app state rename");
       }
@@ -225,7 +239,7 @@ export class StateService {
     });
     clearTimeout(this.timer);
     this.timer = undefined;
-    this.retryDelay = RETRY_DELAY_MS;
+    this.retryDelay = this.timing.retryDelayMs;
   }
 
   private scheduleWrite(delay: number): void {
@@ -251,7 +265,7 @@ export class StateService {
         this.workerFailures = 0;
         if (written) this.markWritten(revision);
       }
-      this.retryDelay = RETRY_DELAY_MS;
+      this.retryDelay = this.timing.retryDelayMs;
     } catch (error) {
       if (error instanceof StateWorkerError) {
         this.workerFailures++;
@@ -267,7 +281,7 @@ export class StateService {
       }
       log.warn(`Could not save app state; retrying: ${errnoText(error) ?? String(error)}`);
       delay = this.retryDelay;
-      this.retryDelay = Math.min(this.retryDelay * 2, MAX_RETRY_DELAY_MS);
+      this.retryDelay = Math.min(this.retryDelay * 2, this.timing.maxRetryDelayMs);
     } finally {
       this.writing = undefined;
       this.scheduleWrite(delay);
