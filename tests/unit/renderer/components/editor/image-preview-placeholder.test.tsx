@@ -44,3 +44,29 @@ describe("an image from another computer", () => {
     expect(html).toContain('src="nexus-workspace://peer/large.png?v=1"');
   });
 });
+
+describe("the original of an image from another computer", () => {
+  test("is not asked for while the smaller copy is enough", () => {
+    const asked = spyOn(imageFileSrc, "useImageFileSrc").mockReturnValue(undefined);
+    spies.push(
+      spyOn(workspaceFile, "useWorkspaceFile").mockReturnValue({
+        kind: "inside",
+        relPath: "/repo/bench/large.png",
+        url: "nexus-workspace://peer/large.png",
+      }),
+      asked,
+    );
+    const html = renderToStaticMarkup(
+      <ImagePreview
+        workspaceId="peer:d1:w1"
+        filePath="/repo/bench/large.png"
+        peerFile={{ watch: true, connection: 1 }}
+        placeholder="data:image/jpeg;base64,c21hbGw="
+        original={false}
+        fill
+      />,
+    );
+    expect(asked.mock.calls[0]?.[2]).toBeNull();
+    expect(html).toContain('src="data:image/jpeg;base64,c21hbGw="');
+  });
+});
