@@ -1893,7 +1893,7 @@ test("peer cache transfer through sealed room requests on open, reopen and same-
     expect(reopen).toMatchObject({ requests: 1, contentBytes: 0, first: 65 });
     expect(changed).toMatchObject({ requests: 3, contentBytes: bytes.length, first: 66 });
     expect(reopen.replyFrameBytes).toBeLessThan(500);
-    expect(first.replyFrameBytes).toBeGreaterThan(bytes.length);
+    expect(first.replyFrameBytes).toBeGreaterThan(reopen.replyFrameBytes * 10);
     console.info("peer file transfer (sealed in-memory relay)", { first, reopen, changed });
   } finally {
     client.room.stop();
@@ -2252,4 +2252,72 @@ test("the 0.14 file schemas preserve 0.13 requests and tolerate old readers stri
   const list = { workspaceId: "w", path: "." };
   expect(currentList.parse(list)).toEqual(list);
   expect(oldList.parse({ ...list, anywhere: true })).toEqual(list);
+});
+
+describe("deflated frames", () => {
+  const answer = {
+    workspaces: [{ id: "w1", name: "y".repeat(300_000), path: "/ws" }],
+    sessions: [],
+  };
+
+  function withoutCodecs(relay: MockRelay, key: RoomKey, from: string) {
+    let chain = Promise.resolve();
+    relay.drop = (sender, frame) => {
+      if (sender !== from) return undefined;
+      chain = chain.then(async () => {
+        const envelope = await openMessage(key, { ...frame, t: "message", from });
+        if (!envelope) return;
+        const message =
+          "type" in envelope.message
+            ? (({ codecs: _codecs, ...hello }) => hello)(envelope.message)
+            : envelope.message;
+        const { to, seq } = frame;
+        relay.pass(
+          from,
+          await sealMessage({ room: key, from, to, seq, envelope: { ...envelope, message } }),
+        );
+      });
+      return "silent";
+    };
+    return async () => {
+      for (let i = 0; i < 4; i++) {
+        await chain;
+        await flushRelay();
+      }
+    };
+  }
+
+  test("an answer to a device whose hello lists deflate goes deflated", async () => {
+    const relay = new MockRelay();
+    const key = await roomKey();
+    const a = device(relay, "a", key);
+    const b = device(relay, "b", key, { serve: async () => answer });
+    a.room.start();
+    b.room.start();
+    await flushRelay();
+    const got = await a.room.request("b", "sessions.list", {});
+    expect(got.workspaces[0]?.name).toHaveLength(300_000);
+    const sent = relay.between("b", "a").at(-1);
+    expect(sent?.box.length).toBeLessThan(10_000);
+    const hellos = await Promise.all(relay.between("b", "a").map((f) => openMessage(key, f)));
+    expect(hellos.find((h) => h && "type" in h.message)?.message).toMatchObject({
+      codecs: ["deflate"],
+    });
+  });
+
+  test("a device whose hello lists no codecs gets plain JSON", async () => {
+    const relay = new MockRelay();
+    const key = await roomKey();
+    const a = device(relay, "a", key);
+    const b = device(relay, "b", key, { serve: async () => answer });
+    const settled = withoutCodecs(relay, key, "a");
+    a.room.start();
+    b.room.start();
+    await settled();
+    const asked = a.room.request("b", "sessions.list", {});
+    await settled();
+    expect((await asked).workspaces[0]?.name).toHaveLength(300_000);
+    const sent = relay.between("b", "a").at(-1);
+    expect(sent?.box.length).toBeGreaterThan(300_000);
+  });
 });
