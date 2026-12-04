@@ -12,6 +12,8 @@ export interface ImagePreviewProps {
   filePath: string;
   peerFile?: { watch: boolean; connection: number };
   placeholder?: string;
+  original?: boolean;
+  onNeedsDetail?: () => void;
   onNaturalSize?: (size: { w: number; h: number }) => void;
   fill?: boolean;
 }
@@ -23,13 +25,15 @@ export function ImagePreview({
   fill,
   peerFile,
   placeholder,
+  original = true,
+  onNeedsDetail,
 }: ImagePreviewProps) {
   const { t } = useTranslation();
   const file = useWorkspaceFile(workspaceId, filePath);
   const requestedSrc = useImageFileSrc(
     workspaceId,
     file.kind === "inside" ? file.relPath : filePath,
-    file.kind === "inside" ? file.url : null,
+    file.kind === "inside" && original ? file.url : null,
     peerFile,
   );
   const src = useDecodedImageSrc(
@@ -49,7 +53,15 @@ export function ImagePreview({
     );
   }
 
-  return <ZoomableImage src={src} alt={file.relPath} onNaturalSize={onNaturalSize} fill={fill} />;
+  return (
+    <ZoomableImage
+      src={src}
+      alt={file.relPath}
+      onNaturalSize={onNaturalSize}
+      onNeedsDetail={onNeedsDetail}
+      fill={fill}
+    />
+  );
 }
 
 const MIN_USER_SCALE = 0.1;
@@ -72,10 +84,17 @@ export interface ZoomableImageProps {
   src: string | undefined;
   alt: string;
   onNaturalSize?: (size: { w: number; h: number }) => void;
+  onNeedsDetail?: () => void;
   fill?: boolean;
 }
 
-export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: ZoomableImageProps) {
+export function ZoomableImage({
+  src,
+  alt,
+  onNaturalSize,
+  onNeedsDetail,
+  fill = false,
+}: ZoomableImageProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
@@ -160,6 +179,11 @@ export function ZoomableImage({ src, alt, onNaturalSize, fill = false }: Zoomabl
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [containerEl]);
+
+  const enlarged = naturalSize !== null && fitScale * userScale > 1.01;
+  useEffect(() => {
+    if (enlarged) onNeedsDetail?.();
+  }, [enlarged, onNeedsDetail]);
 
   if (failed) {
     return <EmptyState title={t("imagePreview.load_failed")} tone="status" className="min-h-0" />;

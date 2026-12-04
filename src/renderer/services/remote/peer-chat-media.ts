@@ -429,8 +429,11 @@ export function peerChatFiles(
           throw failure;
         }
         if (result.value.kind !== "image") throw new Error("not an image");
-        const { data, mediaType } = result.value;
-        return known?.data === data && known.mediaType === mediaType ? known : { data, mediaType };
+        const { data, mediaType, size } = result.value;
+        if (known?.data === data && known.mediaType === mediaType) return known;
+        return base64Bytes(data) === size
+          ? { data, mediaType }
+          : { data, mediaType, reduced: true };
       },
       recheckPending,
     );
@@ -725,4 +728,9 @@ export function usePeerChatAccess(deviceId: string): PeerAccess | null {
   );
   const snapshot = useCallback(() => peerChatAccess(deviceId), [deviceId]);
   return useSyncExternalStore(subscribe, snapshot);
+}
+
+function base64Bytes(data: string): number {
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return Math.floor((data.length * 3) / 4) - padding;
 }

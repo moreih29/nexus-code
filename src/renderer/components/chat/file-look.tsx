@@ -1,7 +1,7 @@
 import Editor from "@monaco-editor/react";
 import { GitCompareArrows } from "lucide-react";
 import type * as Monaco from "monaco-editor";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_READ_BYTES } from "../../../../packages/remote-protocol/src/rpc";
 import { fontFamily, typeScale } from "../../../shared/design-tokens";
@@ -290,13 +290,18 @@ function PeerLookImage({
   path: string;
   peerImage: { watch: boolean; connection: number };
 }) {
-  const picture = useFilePicture(useChatFiles(), path).image;
+  const files = useChatFiles();
+  const { image: picture, failed } = useFilePicture(files, path);
+  const [detail, setDetail] = useState(false);
+  const needsDetail = useCallback(() => setDetail(true), []);
   return (
     <ImagePreview
       workspaceId={workspaceId}
       filePath={path}
       peerFile={peerImage}
       placeholder={picture ? imageSrc(picture) : undefined}
+      original={!files || failed || detail}
+      onNeedsDetail={picture?.reduced ? needsDetail : undefined}
       fill
     />
   );

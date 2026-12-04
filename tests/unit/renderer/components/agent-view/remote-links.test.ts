@@ -45,7 +45,7 @@ const picturePath = "/w/a.png";
 const pictureResult = (data: string) => ({
   kind: "image",
   path: picturePath,
-  size: data.length,
+  size: Buffer.from(data, "base64").length,
   mediaType: "image/png",
   data,
 });
@@ -652,6 +652,21 @@ describe("another computer's chat, read from there", () => {
     expect(seen.map((image) => image?.data)).toEqual(["AAA", "BBB", undefined]);
     expect(calls.map(({ method }) => method)).toEqual(Array(3).fill("peerFilesRead"));
     off();
+  });
+
+  test("a picture smaller than its file says it is a reduced copy", async () => {
+    answer = () => ({ ...pictureResult("QUJD"), mediaType: "image/jpeg", size: 1_744_317 });
+    const files = peerChatFiles(target, peerChatAccess("d1"));
+    expect(await files.picture(picturePath)).toEqual({
+      mediaType: "image/jpeg",
+      data: "QUJD",
+      reduced: true,
+    });
+    answer = () => pictureResult("QUJDRA==");
+    expect(await files.picture("/w/other.png")).toEqual({
+      mediaType: "image/png",
+      data: "QUJDRA==",
+    });
   });
 
   test("distinct workspaces and devices do not share mutable paths or folder entries", async () => {

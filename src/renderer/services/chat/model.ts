@@ -18,6 +18,7 @@ export interface ImageBlock {
   mediaType: string;
   data: string;
   remote?: RemoteImageRef;
+  reduced?: boolean;
 }
 
 export type RemoteImageRef =
