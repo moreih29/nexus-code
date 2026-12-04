@@ -19,6 +19,7 @@ import {
   type RemoteImageRef,
   remoteImageKey,
 } from "../chat/model";
+import { sentImageOf } from "./peer-submissions";
 import { peerRejoins } from "./room";
 
 interface ReadAccess {
@@ -316,10 +317,13 @@ export function peerImageLoader(
   const site = [target.deviceId, target.workspaceId, target.tabId, target.runId ?? null];
   const current = visible ? (access?.read ?? null) : null;
   const key = (ref: RemoteImageRef) => JSON.stringify([...site, IMAGE_EDGE, remoteImageKey(ref)]);
+  const sent = (ref: RemoteImageRef) => (target.runId ? undefined : sentImageOf(target, ref));
   return Object.assign(
     (image: ImageBlock) => {
       const ref = image.remote;
       if (!ref || image.data) return Promise.resolve(image);
+      const mine = sent(ref);
+      if (mine) return Promise.resolve(mine);
       return attachments
         .read(current, key(ref), async (signal, known) => {
           const result = await ipcCallResult(
@@ -359,7 +363,7 @@ export function peerImageLoader(
     },
     {
       access: mediaAccess(access, site, current),
-      known: (ref: RemoteImageRef) => attachments.peek(current, key(ref))?.image,
+      known: (ref: RemoteImageRef) => sent(ref) ?? attachments.peek(current, key(ref))?.image,
       subscribe: (ref: RemoteImageRef, listener: (image: ImageBlock | null) => void) =>
         attachments.subscribe(current, key(ref), (next) => listener(next?.image ?? null)),
     },

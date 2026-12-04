@@ -209,6 +209,40 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
 }
 
 describe("another computer's chat, read from there", () => {
+  test("an image this computer sent shows at once on the host's copy, without asking", async () => {
+    const { beginPeerSubmission, forgetPeerSubmissions, observePeerEchoes } = await import(
+      "../../../../../src/renderer/services/remote/peer-submissions"
+    );
+    const picture = { mediaType: "image/png", data: "bWluZQ==" };
+    const entry = beginPeerSubmission(target, {
+      text: "look",
+      images: [picture],
+      files: [],
+      baseline: 0,
+      clientDeviceId: "me",
+    });
+    observePeerEchoes(target, [
+      {
+        index: 0,
+        item: {
+          kind: "user",
+          state: "taken",
+          key: "u-1",
+          text: "look",
+          images: [{ index: 0 }],
+          clientNonce: entry.nonce,
+          clientDeviceId: "me",
+        },
+      },
+    ] as never);
+    const remote = { kind: "user" as const, itemKey: "u-1", index: 0 };
+    const load = peerImageLoader(target, peerChatAccess("d1"));
+    expect(load.known(remote)).toEqual(picture);
+    expect(await load({ mediaType: "image/png", data: "", remote })).toEqual(picture);
+    expect(calls.filter((c) => c.method === "peerChatImage")).toEqual([]);
+    forgetPeerSubmissions(target);
+  });
+
   test.each([
     { change: "focus", keep: true, outcome: "notModified" },
     { change: "rejoin", keep: true, outcome: "new bytes" },

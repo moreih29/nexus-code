@@ -12,6 +12,7 @@ import {
   peerSubmissionsOf,
   previewOf,
   recoverPeerSubmission,
+  sentImageOf,
   settlePeerSubmission,
 } from "../../../../../src/renderer/services/remote/peer-submissions";
 
@@ -197,5 +198,48 @@ describe("optimistic remote submissions", () => {
     await Bun.sleep(0);
     expect(peerContentsOf(ref).text).toBe(expected);
     expect(peerSubmissionsOf(ref)[0]?.status).toBe(status);
+  });
+});
+
+describe("images sent from here", () => {
+  const picture = { mediaType: "image/png", data: "cGljdHVyZQ==" };
+  const withImages = { ...input, images: [picture] };
+  const echoWith = (key: string, clientNonce?: string, clientDeviceId?: string, count = 1) => ({
+    index: 10,
+    item: {
+      ...echo(key, clientNonce, clientDeviceId).item,
+      images: Array.from({ length: count }, (_, index) => ({ index })),
+    },
+  });
+
+  test("the host's copy of a sent message shows the image this computer already has", () => {
+    const entry = beginPeerSubmission(ref, { ...withImages, clientDeviceId: own });
+    observePeerEchoes(ref, [echoWith("u-1", entry.nonce, own)] as never);
+    expect(sentImageOf(ref, { kind: "user", itemKey: "u-1", index: 0 })).toEqual(picture);
+    expect(sentImageOf(ref, { kind: "user", itemKey: "u-1", index: 1 })).toBeUndefined();
+    expect(sentImageOf(other, { kind: "user", itemKey: "u-1", index: 0 })).toBeUndefined();
+  });
+
+  test("a message queued on the host and taken later keeps its image both times", () => {
+    const entry = beginPeerSubmission(ref, { ...withImages, clientDeviceId: own });
+    observePeerEchoes(ref, [], [
+      { id: "h-1", text: "repeat", images: 1, clientNonce: entry.nonce, clientDeviceId: own },
+    ] as never);
+    expect(sentImageOf(ref, { kind: "held", id: "h-1", index: 0 })).toEqual(picture);
+    observePeerEchoes(ref, [echoWith("u-2", entry.nonce, own)] as never, []);
+    expect(sentImageOf(ref, { kind: "user", itemKey: "u-2", index: 0 })).toEqual(picture);
+  });
+
+  test("an older host's answer names the item, and a count that differs keeps nothing", () => {
+    const entry = beginPeerSubmission(ref, withImages);
+    settlePeerSubmission(ref, entry, { status: "accepted", itemKey: "u-3" });
+    expect(sentImageOf(ref, { kind: "user", itemKey: "u-3", index: 0 })).toEqual(picture);
+    const second = beginPeerSubmission(ref, { ...withImages, clientDeviceId: own });
+    observePeerEchoes(ref, [echoWith("u-4", second.nonce, own, 2)] as never);
+    expect(sentImageOf(ref, { kind: "user", itemKey: "u-4", index: 0 })).toBeUndefined();
+  });
+
+  test("tool images are never taken from here", () => {
+    expect(sentImageOf(ref, { kind: "tool", toolUseId: "t-1", index: 0 })).toBeUndefined();
   });
 });
