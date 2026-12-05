@@ -137,7 +137,7 @@ NexusCode는 Claude Code와 Codex로 여러 프로젝트를 동시에 진행하�
 • 응답이 필요한 세션이 맨 위에 오고, Claude Code와 Codex를 나란히 봅니다.
 • 작업마다 브랜치와 Git 워크트리를 만들어 여러 에이전트가 서로의 변경과 섞이지 않고 동시에 일합니다.
 • 탭마다 계정, 모델, 지시를 따로 두고, 한 에이전트가 nexus 명령으로 다른 탭에 일을 맡기고 결과를 받습니다.
-• 구독 한도에 걸려 멈춘 대화는 한도가 풀리면 자동으로 이어 갑니다.
+• 설정에서 켜 두면 구독 한도에 걸려 멈춘 대화를 한도가 풀릴 때 자동으로 이어 갑니다.
 
 내 컴퓨터 여러 대를 한 창에서
 • 같은 계정으로 연결한 컴퓨터의 대화, 터미널, 파일, 노트를 이 창에서 봅니다.
@@ -166,7 +166,7 @@ NexusCode는 Claude Code와 Codex로 여러 프로젝트를 동시에 진행하�
 권한 요청에 그 세션 패널에서 바로 답하기
 작업마다 브랜치와 Git 워크트리를 만들어 에이전트 병렬 작업
 탭마다 계정, 모델, 지시를 따로 두고 에이전트끼리 일 맡기기
-구독 사용량 보기, 한도가 풀리면 Claude·Codex 탭 자동 이어하기
+구독 사용량 보기, 한도가 풀리면 Claude·Codex 탭 자동 이어하기 (설정)
 같은 계정으로 연결한 다른 컴퓨터의 대화, 터미널, 파일 열기
 기기 사이 채팅, 터미널, 파일 종단 간 암호화
 워크스페이스마다 파일 트리, 편집기, 터미널
@@ -221,7 +221,7 @@ Agents
 • Sessions that need you come first, with Claude Code and Codex side by side.
 • Each task gets its own branch and Git worktree, so several agents work at once without mixing their changes.
 • Give each tab its own account, model and instructions, and let one agent hand work to another with the nexus command and get the result back.
-• Chats stopped at a subscription limit resume when the limit resets.
+• Turn it on in Settings and chats stopped at a subscription limit resume on their own when the limit resets.
 
 All your computers, one window
 • Open chats, terminals, files and notes from every computer signed in to your account.
@@ -250,7 +250,7 @@ Claude Code and Codex sessions from every workspace on one screen
 Answer permission requests in the session's own panel
 A branch and Git worktree per task, so agents work in parallel
 Per-tab accounts, models and instructions; agents hand work to each other
-Subscription usage, and Claude and Codex tabs that resume after usage limits
+Subscription usage, and Claude and Codex tabs that resume after usage limits (optional)
 Open chats, terminals and files on your other computers
 End-to-end encryption for chats, terminals and files between devices
 A file tree, editors and terminals for every workspace
