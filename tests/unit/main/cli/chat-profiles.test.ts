@@ -496,7 +496,10 @@ test("chat profiles shows each profile's connection and only whether a key is sa
   const id = state.getState().agentProfiles?.profiles[0]?.id;
   const json = await cli(["chat", "profiles", "--json"]);
   expect(json.exitCode).toBe(0);
-  expect(JSON.parse(json.stdout).profiles).toEqual([
+  const [{ path: shownPath, ...shown }] = JSON.parse(json.stdout).profiles;
+  const slashed = (p: string) => p.replaceAll("\\", "/");
+  if (shownPath !== undefined) expect(slashed(expandHome(shownPath))).toStartWith(slashed(dir));
+  expect([shown]).toEqual([
     {
       id,
       name: "Gateway",

@@ -518,7 +518,9 @@ describeInGitBash("claude-wrapper.sh — Git Bash on Windows", () => {
     const capturePath = path.join(tmpDir, "captured-settings.json");
     const result = spawnSync(GIT_BASH, [WRAPPER_PATH], {
       env: {
-        ...process.env,
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(([key]) => !key.startsWith("NEXUS_")),
+        ),
         NEXUS_IN_APP: "1",
         NEXUS_AGENT_SOCKET: socket,
         NEXUS_AGENT_BIN: path.join(tmpDir, "nexuscode-agent.exe"),
