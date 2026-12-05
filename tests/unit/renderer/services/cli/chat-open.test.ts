@@ -33,8 +33,16 @@ function propsOf(tabId: string) {
   return useTabsStore.getState().byWorkspace[workspace.id]?.[tabId]?.props;
 }
 
+const ipcStub = { call: () => Promise.resolve(null), listen: () => {}, off: () => {} };
+
 let restore: () => void;
 beforeEach(() => {
+  const hadWindow = "window" in globalThis;
+  const previousWindow = globalThis.window;
+  if (!previousWindow?.ipc) {
+    globalThis.window = { ...previousWindow, ipc: ipcStub } as unknown as Window &
+      typeof globalThis;
+  }
   const { workspaces } = useWorkspacesStore.getState();
   const profiles = useAgentProfilesStore.getState().config;
   const tabs = useTabsStore.getState().byWorkspace;
@@ -45,6 +53,8 @@ beforeEach(() => {
     useLayoutStore.setState({ byWorkspace: layout });
     useWorkspacesStore.setState({ workspaces });
     useAgentProfilesStore.getState().hydrate(profiles);
+    if (hadWindow) globalThis.window = previousWindow;
+    else Reflect.deleteProperty(globalThis, "window");
   };
 });
 afterEach(() => restore());
