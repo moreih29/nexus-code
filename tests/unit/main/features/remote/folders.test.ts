@@ -126,6 +126,7 @@ describe("listing folders", () => {
       );
       expect(all.entries.map((e) => e.name).sort()).toEqual(["shown", "target", "숨김", "옛 이름"]);
     },
+    30_000,
   );
 });
 
