@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:test";
-import { setImmediate as flush } from "node:timers/promises";
 import type { PushSend, ServerInfo } from "../../../../../packages/remote-protocol/src";
 import type { CliServices, PendingConsent } from "../../../../../src/main/features/cli/context";
 import { MAX_REMOTE_BODY_CHARS } from "../../../../../src/main/features/remote/consents";
@@ -31,6 +30,10 @@ afterEach(() => {
   push = undefined;
   jest.useRealTimers();
 });
+
+async function flush(): Promise<void> {
+  for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+}
 
 async function tick(ms = 0): Promise<void> {
   await flush();
