@@ -47,7 +47,6 @@
   "src/main/infra/ipc-router/index.ts": 556,
   "src/main/infra/storage/global-storage.ts": 678,
   "src/renderer/services/chat/claude/controller.ts": 2491,
-  "src/renderer/services/chat/claude/stream-model.ts": 1189,
   "src/renderer/services/chat/codex/controller.ts": 2603,
   "src/renderer/services/chat/codex/model.ts": 2075,
   "src/shared/chat/link-text.ts": 982,
