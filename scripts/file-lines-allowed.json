@@ -46,7 +46,6 @@
   "src/main/infra/agent/ssh/ssh2/connect.ts": 534,
   "src/main/infra/ipc-router/index.ts": 556,
   "src/main/infra/storage/global-storage.ts": 678,
-  "src/renderer/components/files/git/history/graph/canvas.tsx": 541,
   "src/renderer/services/chat/claude/controller.ts": 2491,
   "src/renderer/services/chat/claude/run-command.ts": 611,
   "src/renderer/services/chat/claude/stream-model.ts": 1187,
