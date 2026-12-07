@@ -32,9 +32,10 @@ export function panelSummaryCounts(panel: ChatPanel | undefined, agents: readonl
     todos: todos.length
       ? { done: todos.filter((todo) => todo.status === "completed").length, total: todos.length }
       : null,
-    contextPercent: context
-      ? Math.min(100, Math.round((context.usedTokens / context.maxTokens) * 100))
-      : null,
+    contextPercent:
+      context && context.maxTokens > 0
+        ? Math.min(100, Math.round((context.usedTokens / context.maxTokens) * 100))
+        : null,
   };
 }
 

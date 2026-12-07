@@ -23,7 +23,7 @@ import type { IpcResult } from "../../../shared/ipc/result";
 import { createListenerBus } from "../../../shared/util/listener-bus";
 import { shortId } from "../../../shared/util/short-id";
 import { visibleFormatChars } from "../../../shared/util/visible-format-chars";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { cn } from "../../utils/cn";
 import { DeviceTag } from "../agent-list/session-row";
@@ -311,7 +311,7 @@ export function RemoteConsentCard({
     page.answering();
     setBusy(choice);
     setFailure(null);
-    const result = await onAnswer(choice);
+    const result = await ipcSettled(onAnswer(choice));
     if (result.ok) {
       onSettled();
       return;

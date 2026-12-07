@@ -39,7 +39,8 @@ export function profileUsageView(profile: PeerProfileUsage, now: number) {
 }
 
 export function usageLineOf(panel: ChatPanel | undefined, now = Date.now()): UsageLine | null {
-  const context = panel?.context;
+  const told = panel?.context;
+  const context = told && told.maxTokens > 0 ? told : undefined;
   const limits = (panel?.planLimits ?? [])
     .filter(hasUsageKind)
     .filter((m) => m.resetsAt === undefined || m.resetsAt > now);

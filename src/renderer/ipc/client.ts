@@ -94,6 +94,17 @@ export function ipcCallResult<C extends CallChannels, M extends CallMethods<C>>(
   }
 }
 
+export function ipcSettled<T>(sent: Promise<IpcResult<T>>): Promise<IpcResult<T>> {
+  return sent.catch(
+    (error: unknown): IpcErrResult => ({
+      [IPC_RESULT_BRAND]: true,
+      ok: false,
+      kind: "failed",
+      message: error instanceof Error ? error.message : String(error),
+    }),
+  );
+}
+
 export function unwrapIpcResult<T>(result: IpcResult<T>): T {
   if (result.ok) return result.value;
   const err = new Error(result.message);

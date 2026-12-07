@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { shownPath } from "../../../shared/fs/relative-path";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { useNow } from "../../hooks/use-now";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { configCommandOf } from "../../services/chat/claude/config";
 import type { PermissionAnswer } from "../../services/chat/claude/controller";
 import { CODEX_COMMANDS, codexStatusMarkdown } from "../../services/chat/codex/commands";
@@ -182,11 +182,13 @@ export function RemoteControls({
               ...(page.status.phase
                 ? {
                     restart: () =>
-                      void ipcCallResult("remote", "peerChatRestart", {
-                        deviceId,
-                        workspaceId,
-                        tabId,
-                      }).then((result) => {
+                      void ipcSettled(
+                        ipcCallResult("remote", "peerChatRestart", {
+                          deviceId,
+                          workspaceId,
+                          tabId,
+                        }),
+                      ).then((result) => {
                         if (!result.ok) onError(result.message);
                       }),
                   }
@@ -202,7 +204,7 @@ export function RemoteControls({
     },
   });
   const control = async (sent: Promise<IpcResult<unknown>>) => {
-    const result = await sent;
+    const result = await ipcSettled(sent);
     if (!result.ok) onError(result.message);
   };
   const answer = (request: PermissionRequest, given: PermissionAnswer) =>

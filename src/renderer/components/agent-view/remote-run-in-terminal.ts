@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import { isUnder } from "../../../shared/fs/relative-path";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { chatProfileIdThere } from "../../services/remote/room";
 import {
   type OpenRemoteSession,
@@ -47,13 +47,15 @@ function openPeerTerminal(
   open: OpenRemoteSession,
 ): void {
   const { deviceId, workspaceId } = target;
-  void ipcCallResult("remote", "peerTerminalOpen", {
-    deviceId,
-    workspaceId,
-    command,
-    profile,
-    ...(folder ? { folder } : {}),
-  }).then((result) => {
+  void ipcSettled(
+    ipcCallResult("remote", "peerTerminalOpen", {
+      deviceId,
+      workspaceId,
+      command,
+      profile,
+      ...(folder ? { folder } : {}),
+    }),
+  ).then((result) => {
     if (!result.ok) {
       failed(result.message);
       return;

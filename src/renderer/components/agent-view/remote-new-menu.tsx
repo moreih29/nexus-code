@@ -3,7 +3,8 @@ import { cloneElement, type ReactElement, type ReactNode, useState } from "react
 import { useTranslation } from "react-i18next";
 import type { RpcResult } from "../../../../packages/remote-protocol/src/rpc";
 import type { RoomPeer } from "../../../shared/remote/room";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
+import { remoteDisplayName } from "../../services/remote/display-name";
 import { peerServes } from "../../services/remote/room";
 import type { OpenRemoteSession } from "../../state/stores/remote-view";
 import { ProfileDot } from "../agent-profiles/profile-badge";
@@ -54,17 +55,21 @@ export function RemoteNewMenu({
 
   const load = () => {
     if (chats) {
-      void ipcCallResult("remote", "peerProfiles", { deviceId: peer.id }).then((result) => {
-        if (!result.ok) return;
-        knownProfiles.set(peer.id, result.value.profiles);
-        setProfiles(result.value.profiles);
-      });
+      void ipcSettled(ipcCallResult("remote", "peerProfiles", { deviceId: peer.id })).then(
+        (result) => {
+          if (!result.ok) return;
+          knownProfiles.set(peer.id, result.value.profiles);
+          setProfiles(result.value.profiles);
+        },
+      );
     }
     if (terminals) {
-      void ipcCallResult("remote", "peerTerminalShells", {
-        deviceId: peer.id,
-        workspaceId: workspace.id,
-      }).then((result) => {
+      void ipcSettled(
+        ipcCallResult("remote", "peerTerminalShells", {
+          deviceId: peer.id,
+          workspaceId: workspace.id,
+        }),
+      ).then((result) => {
         const listed = result.ok ? result.value.shells : (knownShells.get(shellsKey) ?? []);
         knownShells.set(shellsKey, listed);
         setShells(listed);
@@ -197,7 +202,7 @@ function NewTerminalItems({
       <DropdownMenuSubContent>
         {shells.map((shell) => (
           <DropdownMenuItem key={shell.id} onSelect={() => onOpen(shell)}>
-            <span className="flex-1">{shell.name}</span>
+            <span className="flex-1">{remoteDisplayName(shell.name)}</span>
             {shell.isDefault && (
               <span className="ml-4 text-muted-foreground">{t("tabBar.default_shell")}</span>
             )}

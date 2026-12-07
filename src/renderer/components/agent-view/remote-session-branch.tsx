@@ -116,7 +116,7 @@ function RemoteParentChip({
   const deviceName = self
     ? t("agentView.list.this_computer")
     : remoteDisplayName(peer?.name ?? device?.name ?? "") || remoteDisplayName(device?.id ?? "");
-  const parentName = remoteDisplayName(open?.title) || name;
+  const parentName = remoteDisplayName(open?.title) || remoteDisplayName(name);
   const isClosed = closed || (self && !open);
   const label = useParentCaption(
     parentName,
