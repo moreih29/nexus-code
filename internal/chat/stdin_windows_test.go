@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,11 @@ func TestWindowsChatStdinReachesNodeThroughCmd(t *testing.T) {
 	cmd, err := exec.LookPath("cmd.exe")
 	if err != nil {
 		t.Fatal(err)
+	}
+	warm, cancelWarm := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancelWarm()
+	if out, err := exec.CommandContext(warm, cmd, "/d", "/c", "node", "-e", "").CombinedOutput(); err != nil {
+		t.Fatalf("first cmd and Node start: %v: %s", err, out)
 	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "echo-input.cmd"), []byte("@echo off\r\nnode \"%~dp0echo-input.cjs\"\r\n"), 0o644); err != nil {
@@ -56,7 +62,7 @@ process.stdin.on("end", () => process.stdout.write('{"eof":true}\n'));
 		TabID:       key.TabID,
 		Cwd:         dir,
 		Program:     cmd,
-		Args:        []string{"/d", "/c", "echo-input.cmd"},
+		Args:        []string{"/d", "/c", filepath.Join(dir, "echo-input.cmd")},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -81,15 +87,15 @@ process.stdin.on("end", () => process.stdout.write('{"eof":true}\n'));
 			t.Fatal(err)
 		}
 		if _, err := service.Send(ctx, params); err != nil {
-			t.Fatal(err)
+			t.Fatalf("%v; %s", err, nodeState(rec, proc))
 		}
 	}
 	select {
 	case <-lastEcho:
 	case <-proc.done:
-		t.Fatal("Node exited before echoing the input")
+		t.Fatalf("Node exited before echoing the input; %s", nodeState(rec, proc))
 	case <-ctx.Done():
-		t.Fatal("Node did not echo the input")
+		t.Fatalf("Node did not echo the input; %s", nodeState(rec, proc))
 	}
 
 	want = append(want, json.RawMessage(`{"eof":true}`))
@@ -121,4 +127,20 @@ process.stdin.on("end", () => process.stdout.write('{"eof":true}\n'));
 	if len(rec.exits) != 1 || rec.exits[0].Code == nil || *rec.exits[0].Code != 0 {
 		t.Fatalf("expected a successful exit, got %+v", rec.exits)
 	}
+}
+
+func nodeState(rec *recorder, proc *process) string {
+	rec.mu.Lock()
+	echoed := 0
+	for _, line := range rec.lines {
+		if line.Dir == DirOut {
+			echoed++
+		}
+	}
+	exits := fmt.Sprintf("%+v", rec.exits)
+	rec.mu.Unlock()
+	proc.stderrMu.Lock()
+	stderr := string(proc.stderrTail)
+	proc.stderrMu.Unlock()
+	return fmt.Sprintf("echoed %d lines, exits %s, stderr %q", echoed, exits, stderr)
 }
