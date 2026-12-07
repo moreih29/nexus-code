@@ -18,7 +18,6 @@
   "src/main/features/cli/commands/workspace.ts": 838,
   "src/main/features/cli/index.ts": 517,
   "src/main/features/custom-protocols/nexus-workspace.ts": 587,
-  "src/main/features/git/bridge/agent-executor/index.ts": 1118,
   "src/main/features/notes/index.ts": 748,
   "src/main/features/pty/agent-host.ts": 744,
   "src/main/features/remote/account-keys.ts": 638,
