@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
-import { profileOf } from "../../../shared/agent-profiles/profiles";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { locationLabel, type WorkspaceLocation } from "../../../shared/types/workspace";
@@ -17,9 +16,9 @@ import { openTerminal } from "../../services/terminal/open-terminal";
 import { queueStartupInput } from "../../services/terminal/pty-client";
 import { agentCommandLine } from "../../services/workspace/tasks";
 import { openCodexTab } from "../../state/operations/tabs";
-import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { useGitStore } from "../../state/stores/git";
 import { profileName } from "../agent-profiles/profile-badge";
+import { useTabProfile } from "../agent-profiles/use-tab-profile";
 import { CodexPanelMcp, remotePanelPartOf } from "../agent-view/remote-side-panel";
 import { showToast } from "../ui/toast";
 import { CommandCardView } from "./command-card";
@@ -142,7 +141,7 @@ export function CodexTabPanel({
     const git = s.sessions.get(workspaceId);
     return git?.branchInfo?.current ?? git?.status?.branch?.current ?? null;
   });
-  const profile = useAgentProfilesStore((s) => profileOf(s.config, "codex", profileId));
+  const profile = useTabProfile("codex", profileId);
   const refreshMcp = async () => {
     await controller.listMcpServers();
   };
