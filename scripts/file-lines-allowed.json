@@ -30,7 +30,6 @@
   "src/main/features/remote/files.ts": 868,
   "src/main/features/remote/index.ts": 1204,
   "src/main/features/remote/relay-connection.ts": 533,
-  "src/main/features/remote/room.ts": 1436,
   "src/main/features/remote/serve.ts": 770,
   "src/main/features/remote/serving/chat.ts": 708,
   "src/main/features/remote/serving/sessions.ts": 544,
