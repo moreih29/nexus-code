@@ -20,8 +20,8 @@ import {
   type SshHostConfig,
   type SshTarget,
 } from "../../infra/agent/ssh/ssh2/config";
-import { register, validateArgs } from "../../infra/ipc-router";
 import { agentCallError } from "../../infra/ipc-router/agent-errors";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import { BROWSE_MAX_ENTRIES, type SshBrowseSessionRegistry } from "./browse-session-registry";
 import { parseSshConfig, type SshConfigHost } from "./config";
 

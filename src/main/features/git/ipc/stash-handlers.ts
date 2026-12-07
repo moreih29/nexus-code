@@ -1,7 +1,7 @@
 import type { InferArgs, InferComplete, InferProgress } from "../../../../shared/ipc/contract";
 import { ipcContract } from "../../../../shared/ipc/contract";
-import type { CallContext, StreamContext } from "../../../infra/ipc-router";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
+import type { CallContext, StreamContext } from "../../../infra/ipc-router/router-state";
 import { GitError } from "../domain/error";
 import type { GitRegistry } from "../domain/registry";
 import { handleGitHandlerError, withRepo } from "./git-result";

@@ -16,7 +16,7 @@ import {
   showAppWindow,
 } from "../features/window/app-windows";
 import type { WorkspaceManager } from "../features/workspace/manager";
-import { broadcast } from "../infra/ipc-router";
+import { broadcast } from "../infra/ipc-router/index";
 import { isWindows } from "../infra/platform";
 import type { StateService } from "../infra/storage/state-service";
 import { live } from "../live";

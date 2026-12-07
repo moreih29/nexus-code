@@ -8,7 +8,7 @@ import { deviceLabel } from "../../../shared/remote/account";
 import type { RoomState } from "../../../shared/remote/room";
 import type { SystemStats } from "../../../shared/system/stats";
 import type { PhonePushPolicy, RemoteAgentsPolicy } from "../../../shared/types/app-state";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 import type { CliDevice, CliServices } from "../cli/context";
 import type { FsProvider } from "../fs/bridge/provider";
 import type { Keychain } from "../keychain/gate";

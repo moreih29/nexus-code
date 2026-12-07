@@ -19,7 +19,8 @@ import {
   type WorkspaceMeta,
   workspaceLocationKey,
 } from "../../../shared/types/workspace";
-import { broadcast, type CallContext, register, validateArgs } from "../../infra/ipc-router";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import {
   keepShownNotification,
   showDesktopNotification,

@@ -1,6 +1,6 @@
 import { ipcContract } from "../../../shared/ipc/contract";
 import { type SystemStats, SystemStatsSchema } from "../../../shared/system/stats";
-import { validateArgs } from "../../infra/ipc-router";
+import { validateArgs } from "../../infra/ipc-router/index";
 import type { LocalStats } from "./local";
 
 const argsSchema = ipcContract.system.call.stats.args;

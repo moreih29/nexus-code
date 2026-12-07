@@ -1,6 +1,6 @@
 import { ipcContract } from "../../../shared/ipc/contract";
 import type { SystemStats } from "../../../shared/system/stats";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import { appErrors, type RecordError } from "../../infra/recent-errors";
 import { openNewWindowHandler } from "../window/ipc";
 import { fontNames } from "./font-names";

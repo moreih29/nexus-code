@@ -13,8 +13,9 @@ import {
   type EnsureRemoteAgentResult,
   ensureRemoteAgent,
 } from "../../infra/agent/ssh/ssh-bootstrap/index";
-import { type CallContext, register, validateArgs } from "../../infra/ipc-router";
 import { agentCallError, sshErrorCode } from "../../infra/ipc-router/agent-errors";
+import { register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { SshBrowseSessionRegistry } from "../ssh/browse-session-registry";
 import type { WorkspaceManager } from "./manager";
 

@@ -1,6 +1,7 @@
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
-import { type CallContext, validateArgs } from "../../infra/ipc-router";
+import { validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { CliServices } from "../cli/context";
 import type { ChatWatches } from "./chat-watches";
 import type { FileGrants } from "./file-grants";

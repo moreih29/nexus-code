@@ -4,7 +4,7 @@ import type {
   InferProgress,
   ipcContract,
 } from "../../../../shared/ipc/contract";
-import type { StreamContext } from "../../../infra/ipc-router";
+import type { StreamContext } from "../../../infra/ipc-router/router-state";
 import { GitError } from "../domain/error";
 import type { GitRegistry } from "../domain/registry";
 

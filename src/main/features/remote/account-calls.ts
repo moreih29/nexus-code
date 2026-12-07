@@ -4,7 +4,7 @@ import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcOk } from "../../../shared/ipc/result";
 import { createLogger } from "../../../shared/log/main";
 import type { RoomState } from "../../../shared/remote/room";
-import { validateArgs } from "../../infra/ipc-router";
+import { validateArgs } from "../../infra/ipc-router/index";
 import type { Keychain } from "../keychain/gate";
 import type { RemoteAccount } from "./account";
 import type { AccountKeys } from "./account-keys";

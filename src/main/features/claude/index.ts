@@ -1,5 +1,5 @@
 import type { ClaudeTurnResult } from "../../../shared/claude/turn-result";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 import type { PtyHostHandle } from "../pty/types";
 import { getActiveAppWindow, getFocusedAppWindow } from "../window/app-windows";
 import { ActiveContextStore } from "./active-context";

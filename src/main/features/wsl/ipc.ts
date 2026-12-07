@@ -4,8 +4,9 @@ import { type IpcResult, ipcErr, ipcOk } from "../../../shared/ipc/result";
 import type { AgentChannel } from "../../infra/agent/channel";
 import type { LspBootstrapProgressEvent } from "../../infra/agent/ssh/ssh-bootstrap/index";
 import { createWslChannel, ensureWslAgent, listWslDistros } from "../../infra/agent/wsl";
-import { type CallContext, register, validateArgs } from "../../infra/ipc-router";
 import { agentCallError } from "../../infra/ipc-router/agent-errors";
+import { register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { SshBrowseSessionRegistry } from "../ssh/browse-session-registry";
 import type { BrowseProgressBroadcast } from "../ssh/ipc";
 

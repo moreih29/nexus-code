@@ -2,7 +2,7 @@ import type { WebContents } from "electron";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcOk } from "../../../shared/ipc/result";
 import type { KeychainStatus } from "../../../shared/keychain";
-import { broadcast, register, validateArgs } from "../../infra/ipc-router";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
 import type { StateService } from "../../infra/storage/state-service";
 import { electronSecretBox } from "../remote/sealed-file";
 import { sealedItems } from "./files";

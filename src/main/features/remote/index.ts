@@ -6,7 +6,7 @@ import { createLogger } from "../../../shared/log/main";
 import { remoteAccountKey } from "../../../shared/remote/account";
 import { bugReportOsVersion } from "../../../shared/remote/bug-report";
 import type { RoomState } from "../../../shared/remote/room";
-import { broadcast, register } from "../../infra/ipc-router";
+import { broadcast, register } from "../../infra/ipc-router/index";
 import { appErrors } from "../../infra/recent-errors";
 import type { CliRemote } from "../cli/context";
 import type { PeerFileReader } from "../custom-protocols/nexus-workspace";

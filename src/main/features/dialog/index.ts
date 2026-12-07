@@ -3,7 +3,7 @@ import { dialog } from "electron";
 import { toNativeDrivePath } from "../../../shared/fs/drive-path";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { getMainT } from "../../i18n";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import { rememberPickedNetworkFile } from "../fs/outside-grants";
 
 const c = ipcContract.dialog.call;

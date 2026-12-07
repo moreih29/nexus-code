@@ -1,5 +1,5 @@
 import { withInstruction } from "../../shared/chat/instructions";
-import { broadcast } from "../infra/ipc-router";
+import { broadcast } from "../infra/ipc-router/index";
 import type { StateService } from "../infra/storage/state-service";
 
 export function forgetWorkspaceState(stateService: StateService, removedWorkspaceId: string): void {

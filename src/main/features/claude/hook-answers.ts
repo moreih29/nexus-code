@@ -1,6 +1,6 @@
 import type { PermissionAnswer } from "../../../shared/claude/activity";
 import type { HookResponse } from "../../../shared/claude/status";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 import {
   keepShownNotification,
   showDesktopNotification,

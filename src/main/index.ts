@@ -70,7 +70,7 @@ import { sweepStaleControlDirs } from "./infra/agent/ssh/master";
 import { ensureRemoteAgent } from "./infra/agent/ssh/ssh-bootstrap/index";
 import { installErrorSafetyNet } from "./infra/error-safety-net";
 import { startEventLoopMonitor } from "./infra/event-loop-monitor";
-import { broadcast, setupRouter } from "./infra/ipc-router";
+import { broadcast, setupRouter } from "./infra/ipc-router/index";
 import { isMac, isWindows, loginShell } from "./infra/platform";
 import { startDesktopNotifications } from "./infra/platform/desktop-notifications";
 import { keepLogsApart } from "./infra/platform/logs-dir";

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { registerAppStateChannel } from "../../../../../../src/main/features/app-state";
 import { ClosePersistence } from "../../../../../../src/main/features/window/close-persistence";
-import { setupRouter } from "../../../../../../src/main/infra/ipc-router";
+import { setupRouter } from "../../../../../../src/main/infra/ipc-router/index";
 import type { StateService } from "../../../../../../src/main/infra/storage/state-service";
 import { type AppState, AppStateSchema } from "../../../../../../src/shared/types/app-state";
 import type { WorkspaceLayoutSnapshot } from "../../../../../../src/shared/types/layout";

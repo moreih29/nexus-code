@@ -21,7 +21,7 @@ import {
 } from "../../../../src/main/features/custom-protocols/nexus-preview";
 import * as scopePaths from "../../../../src/main/features/custom-protocols/preview-scopes";
 import { PreviewScopes } from "../../../../src/main/features/custom-protocols/preview-scopes";
-import type { CallContext } from "../../../../src/main/infra/ipc-router";
+import type { CallContext } from "../../../../src/main/infra/ipc-router/router-state";
 
 function directives(policy: string): Record<string, string[]> {
   return Object.fromEntries(

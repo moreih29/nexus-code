@@ -1,7 +1,8 @@
 import { BrowserWindow, Menu, type WebContents } from "electron";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcOk } from "../../../shared/ipc/result";
-import { type CallContext, register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { ClosePersistence } from "./close-persistence";
 
 export function openNewWindowHandler(openWindow: () => unknown): () => { ok: true } {

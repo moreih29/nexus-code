@@ -8,7 +8,7 @@ import {
 import type { AgentProfile } from "../../../shared/agent-profiles/profiles";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcOk } from "../../../shared/ipc/result";
-import { broadcast, register, validateArgs } from "../../infra/ipc-router";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
 import type { StateService } from "../../infra/storage/state-service";
 import { readBehavior, unshareBehaviorFile, writeBehavior } from "./behavior";
 import type { ConnectionKeys } from "./connection-keys";
