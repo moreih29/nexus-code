@@ -20,7 +20,8 @@ import { StateGlyph, stateLabel } from "../agent-list/session-status";
 import { AgentMark } from "../agent-list/status-view";
 import { FileIcon } from "../files/file-tree/file-icon";
 import type { MenuItemSpec } from "../ui/context-menu";
-import { TabIcon, TabItem, useTabDirty } from "../workspace/tabs/tab-item";
+import { TabIcon } from "../workspace/tabs/tab-icons";
+import { TabItem, useTabDirty } from "../workspace/tabs/tab-item";
 import { setAgentDrag } from "./drag";
 import { DeviceChip, RemoteTabLabel } from "./remote-session-row";
 

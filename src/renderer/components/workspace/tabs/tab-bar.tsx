@@ -29,7 +29,8 @@ import { NewChatMenuItems } from "../../agent-profiles/new-chat-menu";
 import { formatDiffRefPair } from "../../editor/format-diff-refs";
 import { useTabBarDropTarget } from "../dnd/use-tab-bar-drop-target";
 import { OverflowTabsMenu } from "./overflow-tabs-menu";
-import { TabIcon, TabItem } from "./tab-item";
+import { TabIcon } from "./tab-icons";
+import { TabItem } from "./tab-item";
 
 interface TabBarProps {
   workspaceId: string;
