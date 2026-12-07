@@ -95,4 +95,34 @@ describe("watching a terminal", () => {
     await watches.dropDevice("phone");
     expect(watches.watchers()).toEqual([]);
   });
+
+  test("a device that leaves while its watch opens leaves no watch behind in the app", async () => {
+    const asked: [string, Record<string, unknown>][] = [];
+    const opened = Promise.withResolvers<void>();
+    const screen = Promise.withResolvers<{ text: string }>();
+    const services = {
+      listWorkspaces: () => [{ id: "w1", name: "app", rootPath: "/src/app" }],
+      ui: async (op: string, args: Record<string, unknown>) => {
+        if (op === "tabs.list") return { tabs: [{ id: "t1", type: "terminal", title: "zsh" }] };
+        asked.push([op, args]);
+        if (op !== "terminal.watch") return {};
+        opened.resolve();
+        return screen.promise;
+      },
+    } as unknown as CliServices;
+    const watches = new TerminalWatches({ services: () => services, notify: async () => true });
+    const watching = watches.watch("phone", tab);
+    await opened.promise;
+    await watches.dropDevice("phone");
+    screen.resolve({ text: "$ " });
+    await expect(watching).rejects.toMatchObject({
+      message: "the watch ended while it was opening",
+    });
+    const watchId = asked.find(([op]) => op === "terminal.watch")?.[1].watchId;
+    expect(asked.filter(([op]) => op === "terminal.unwatch").map(([, a]) => a.watchId)).toEqual([
+      watchId,
+      watchId,
+    ]);
+    expect(watches.watchers()).toEqual([]);
+  });
 });

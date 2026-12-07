@@ -128,6 +128,36 @@ describe("the chats watched here", () => {
     expect(asked.at(-1)).toEqual(["chat.unwatch", { watchId: c.watchId }]);
   });
 
+  test("a device that leaves while its watch opens leaves no watch behind in the app", async () => {
+    const asked: [string, Record<string, unknown>][] = [];
+    const opened = Promise.withResolvers<void>();
+    const page = Promise.withResolvers<unknown>();
+    const services = {
+      listWorkspaces: () => [{ id: "w1", name: "app", rootPath: "/src/app" }],
+      ui: async (op: string, args: Record<string, unknown>) => {
+        if (op === "tabs.list") return { tabs: [{ id: "t1", type: "claude", title: "Chat" }] };
+        asked.push([op, args]);
+        if (op !== "chat.watch") return {};
+        opened.resolve();
+        return page.promise;
+      },
+    } as unknown as CliServices;
+    const watches = new ChatWatches({ services: () => services, notify: async () => true });
+    const watching = watches.watch("d1", chat);
+    await opened.promise;
+    await watches.dropDevice("d1");
+    page.resolve({ start: 0, total: 0, items: [], tools: {}, tasks: {}, agentItems: {} });
+    await expect(watching).rejects.toMatchObject({
+      message: "the watch ended while it was opening",
+    });
+    const watchId = asked.find(([op]) => op === "chat.watch")?.[1].watchId;
+    expect(asked.filter(([op]) => op === "chat.unwatch").map(([, a]) => a.watchId)).toEqual([
+      watchId,
+      watchId,
+    ]);
+    expect(watches.watchers()).toEqual([]);
+  });
+
   test("a device watching too many ends its oldest", async () => {
     const { watches, asked } = setup();
     const first = await watches.watch("d1", chat);

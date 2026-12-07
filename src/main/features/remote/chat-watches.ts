@@ -53,7 +53,11 @@ export class ChatWatches extends DeviceWatches<Watch> {
           return unavailable(error);
         });
       const watch = this.watches.get(watchId);
-      if (watch) watch.total = page.total;
+      if (!watch) {
+        await this.stopInApp(watchId);
+        throw new RpcFailure(RpcErrorCode.Unavailable, "the watch ended while it was opening");
+      }
+      watch.total = page.total;
       const result = { ...page, watchId };
       if (fitsAsResult(result)) return result;
       const fittedChildren = fitOversizeCodexChildren(result);

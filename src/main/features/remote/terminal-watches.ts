@@ -49,6 +49,10 @@ export class TerminalWatches extends DeviceWatches<Watch> {
         this.watches.delete(watchId);
         return unavailable(error);
       });
+    if (!this.watches.has(watchId)) {
+      await this.stopInApp(watchId);
+      throw new RpcFailure(RpcErrorCode.Unavailable, "the watch ended while it was opening");
+    }
     const result = { text, watchId, ...(caret ? { caret } : {}) };
     if (fitsAsResult(result)) return result;
     await this.end(watchId);
