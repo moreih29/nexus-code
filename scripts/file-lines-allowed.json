@@ -60,7 +60,6 @@
   "src/renderer/components/notes/note-editor.tsx": 701,
   "src/renderer/components/notes/transcript-panel.tsx": 837,
   "src/renderer/components/notes/transcript-recording.tsx": 695,
-  "src/renderer/components/peer-workspace/sessions-panel.tsx": 609,
   "src/renderer/components/settings/panels/keybindings-panel.tsx": 582,
   "src/renderer/components/settings/panels/profile-connection-section.tsx": 657,
   "src/renderer/components/settings/panels/profile-dialog.tsx": 726,
