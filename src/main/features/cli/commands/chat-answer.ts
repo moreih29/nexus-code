@@ -18,7 +18,7 @@ import {
   verifiedChatMode,
 } from "./chat-shared";
 import { WORKSPACE_FLAG } from "./flags";
-import { workspaceTabs } from "./terminal";
+import { workspaceTabs } from "./terminal-support";
 
 const ASKS_TO_RUN = "asks to run ";
 

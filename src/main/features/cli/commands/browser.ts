@@ -27,7 +27,7 @@ import {
 } from "../remote";
 import { BACKGROUND_FLAG, WORKSPACE_FLAG } from "./flags";
 import { describePorts, forwardFailed, workspacePorts } from "./port";
-import { workspaceTabs } from "./terminal";
+import { workspaceTabs } from "./terminal-support";
 
 const BARE_PATH_DETAILS =
   "A bare path such as /login is on the port the workspace's terminals listen on (nexus\n" +
