@@ -800,6 +800,31 @@ describe("recording summaries and remembered voices", () => {
     }
   });
 
+  it("keeps the chosen model when the summary profile is set to the one it already is", async () => {
+    const profiles = useAgentProfilesStore.getState().config;
+    try {
+      useAgentProfilesStore.getState().hydrate({
+        profiles: [{ id: "claude-work", name: "Work", agent: "claude", color: "cyan", dir: "/w" }],
+        rules: [],
+        defaults: {},
+      });
+      useNoteSummarySettings.setState(
+        { enabled: true, agent: "claude", profileId: "claude-work", model: "opus" },
+        true,
+      );
+      expect((await set("notes.summaryProfile", "work")).setting).toMatchObject({
+        value: "claude-work",
+      });
+      expect(useNoteSummarySettings.getState().model).toBe("opus");
+      useNoteSummarySettings.setState({ enabled: true, agent: "claude", model: "opus" }, true);
+      await settingsHandlers["settings.set"]({ key: "notes.summaryProfile", value: null });
+      expect(useNoteSummarySettings.getState().model).toBe("opus");
+    } finally {
+      useAgentProfilesStore.getState().hydrate(profiles);
+      useNoteSummarySettings.setState({ enabled: false, agent: "claude" }, true);
+    }
+  });
+
   it("turns name suggestions and forgetting on only with approval, and off without it", async () => {
     const status = {
       consent: "allowed",
