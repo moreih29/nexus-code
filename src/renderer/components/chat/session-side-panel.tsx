@@ -14,7 +14,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
+import type { ChatPanel, ViewResult } from "../../../../packages/remote-protocol/src/view";
 import { peerOf } from "../../../shared/fs/peer-url";
 import { shownPath } from "../../../shared/fs/relative-path";
 import { formatBytes } from "../../../shared/util/format-bytes";
@@ -45,6 +45,7 @@ import {
 } from "../../services/chat/panel";
 import { type ActivityRow, activityOf, type JobLike } from "../../services/chat/running";
 import { formatTokens } from "../../services/chat/usage-line";
+import { givenResultsOf } from "../../services/remote/chat-results";
 import { cn } from "../../utils/cn";
 import { usageLineOf } from "../agent-view/remote-usage";
 import { useWorkspaceFile } from "../editor/preview/use-workspace-file";
@@ -296,6 +297,7 @@ export function SessionSidePanel({
       <ResultsSection
         items={items}
         tools={tools}
+        given={panel?.results}
         cwd={cwd}
         workspaceId={workspaceId}
         rootPath={rootPath}
@@ -745,18 +747,24 @@ export function TodosSection({
 export function ResultsSection({
   items,
   tools,
+  given,
   cwd,
   workspaceId,
   rootPath,
 }: {
   items: ChatItem[];
   tools: Record<string, ToolCall>;
+  given?: readonly ViewResult[];
   cwd: string;
   workspaceId: string;
   rootPath: string;
 }) {
   const { t } = useTranslation();
-  const named = useMemo(() => resultsOf(items, tools, cwd), [items, tools, cwd]);
+  const sent = useMemo(() => (given ? givenResultsOf(given) : null), [given]);
+  const named = useMemo(
+    () => (sent ? [...sent.made].reverse() : resultsOf(items, tools, cwd)),
+    [sent, items, tools, cwd],
+  );
   const grants = grantsOf(useChatFiles());
   const inRun = useLinkRun();
   const viaHost = useMemo(() => {
@@ -820,7 +828,10 @@ export function ResultsSection({
       ),
     [named, filePaths, cwd],
   );
-  const artifacts = useMemo(() => artifactsOf(tools, cwd).reverse(), [tools, cwd]);
+  const artifacts = useMemo(
+    () => sent?.pages ?? artifactsOf(tools, cwd).reverse(),
+    [sent, tools, cwd],
+  );
   const made = useMemo(() => {
     const pages = new Set(artifacts.flatMap((page) => (page.url ? [page.url] : [])));
     return results

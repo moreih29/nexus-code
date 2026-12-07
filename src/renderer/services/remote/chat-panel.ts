@@ -14,6 +14,7 @@ import type { QueuedMessage } from "../chat/transport/queue";
 import type { PeerSubmission } from "../chat/transport/submission";
 import { claudeUsageLine, codexUsageLine } from "../chat/usage-line";
 import { type ChatSource, conversationOf, viewTaskOf } from "./chat-page";
+import { panelResultsOf, shownResultsOf } from "./chat-results";
 
 function contextOfModel(source: ChatSource): ChatPanel["context"] {
   const model = source.chat.model as CodexModel;
@@ -186,6 +187,36 @@ function changedFileSummaries(tools: Record<string, ToolCall>): ChatPanel["chang
   return files;
 }
 
+interface KeptResults {
+  tools: Record<string, ToolCall>;
+  history: ChatSource["chat"]["history"];
+  relayed: ChatSource["relayed"];
+  cwd: string;
+  value: Pick<ChatPanel, "results" | "resultsTruncated">;
+}
+
+const keptResults = new WeakMap<readonly ChatItem[], KeptResults>();
+
+function resultsOfSource(source: ChatSource): Pick<ChatPanel, "results" | "resultsTruncated"> {
+  const { cwd, relayed } = source;
+  if (cwd === undefined) return {};
+  const { history, model } = source.chat;
+  const kept = keptResults.get(model.items);
+  if (
+    kept &&
+    kept.tools === model.tools &&
+    kept.history === history &&
+    kept.relayed === relayed &&
+    kept.cwd === cwd
+  ) {
+    return kept.value;
+  }
+  const { items, tools } = conversationOf(source);
+  const value = panelResultsOf(shownResultsOf(items, tools, cwd));
+  keptResults.set(model.items, { tools: model.tools, history, relayed, cwd, value });
+  return value;
+}
+
 export function chatPanelOf(source: ChatSource, now = Date.now()): ChatPanel {
   const { history, model } = source.chat;
   const tools = history ? { ...history.tools, ...model.tools } : model.tools;
@@ -216,6 +247,7 @@ export function chatPanelOf(source: ChatSource, now = Date.now()): ChatPanel {
     ...(source.can
       ? { can: { ...source.can, clientNonce: true, ...(codex ? { mcpStatus: true } : {}) } }
       : {}),
+    ...resultsOfSource(source),
     ...(source.chat.queue.length > 0
       ? {
           held: source.chat.queue.map((item) =>
