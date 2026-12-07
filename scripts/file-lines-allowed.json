@@ -1,7 +1,6 @@
 {
   "packages/remote-protocol/src/rpc.ts": 2034,
   "src/main/features/browser/registry.ts": 644,
-  "src/main/features/chat/host.ts": 1635,
   "src/main/features/claude/hook-handler.ts": 608,
   "src/main/features/claude/session-activity.ts": 975,
   "src/main/features/cli/browser/driver.ts": 1628,
