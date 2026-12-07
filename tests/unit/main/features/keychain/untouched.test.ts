@@ -9,7 +9,8 @@ import {
   RememberedVoices,
 } from "../../../../../src/main/features/notes/remembered-voices";
 import { RemoteAccount, SavedAccountSchema } from "../../../../../src/main/features/remote/account";
-import { AccountKeys, SavedKeySchema } from "../../../../../src/main/features/remote/account-keys";
+import { AccountKeys } from "../../../../../src/main/features/remote/account-keys";
+import { SavedKeySchema } from "../../../../../src/main/features/remote/account-keys-support";
 import { SealedFile, type SecretBox } from "../../../../../src/main/features/remote/sealed-file";
 import { VoiceNameSettingsSchema } from "../../../../../src/shared/notes/voice-names";
 

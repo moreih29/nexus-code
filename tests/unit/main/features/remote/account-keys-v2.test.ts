@@ -10,7 +10,8 @@ import {
   RESET_DELAY_MS,
 } from "../../../../../packages/remote-protocol/src";
 import { fromBase64Url } from "../../../../../src/main/features/remote/account-key";
-import { AccountKeys, type SavedKey } from "../../../../../src/main/features/remote/account-keys";
+import { AccountKeys } from "../../../../../src/main/features/remote/account-keys";
+import type { SavedKey } from "../../../../../src/main/features/remote/account-keys-support";
 import { certChecks } from "../../../../../src/main/features/remote/device-key";
 import { ServerError } from "../../../../../src/main/features/remote/errors";
 import { keptInMemory } from "../../../../../src/main/features/remote/sealed-file";

@@ -13,7 +13,7 @@ import type { CliDevice, CliServices } from "../cli/context";
 import type { FsProvider } from "../fs/bridge/provider";
 import type { Keychain } from "../keychain/gate";
 import type { RemoteAccount } from "./account";
-import { KeyError } from "./account-keys";
+import { KeyError } from "./account-keys-support";
 import { ServerError, SignedOutError, UnreachableError } from "./errors";
 import type { RemoteRepository } from "./git";
 import { flattenOnWhite } from "./image-flatten";

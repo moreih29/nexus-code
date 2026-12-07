@@ -15,23 +15,24 @@ import { shortId } from "../../../../shared/util/short-id";
 import type { CliServices } from "../../cli/context";
 import type { FsProvider } from "../../fs/bridge/provider";
 import type { FileGrant, FileGrants } from "../file-grants";
+import { looksBinary, textOf } from "../files";
 import {
   absoluteFilePath,
   hostFilePath,
   isAbsoluteFor,
-  looksBinary,
   namesNetworkPath,
-  networkLinkRefusal,
   networkRootOf,
-  outsideRealPath,
-  placeOrRealRoot,
   type RemoteFiles,
-  realWithin,
   sameHostPath,
   styleOf,
-  textOf,
+} from "../files-paths";
+import {
+  networkLinkRefusal,
+  outsideRealPath,
+  placeOrRealRoot,
+  realWithin,
   throughNoLink,
-} from "../files";
+} from "../files-real";
 import { RpcFailure } from "../room";
 import { unavailable, workspaceOf } from "./common";
 import type { RemoteServeRequest } from "./types";
