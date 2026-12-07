@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { peerComposerController } from "../../../../../src/renderer/services/remote/peer-composer";
+import { peerComposerController } from "../../../../../src/renderer/services/remote/peer-composer-controller";
 import {
   clearPeerComposition,
   peerContentsOf,
