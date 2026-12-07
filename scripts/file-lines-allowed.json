@@ -53,7 +53,6 @@
   "src/renderer/components/chat/message-list.tsx": 1384,
   "src/renderer/components/chat/permission-card.tsx": 969,
   "src/renderer/components/chat/running-section.tsx": 607,
-  "src/renderer/components/chat/session-side-panel.tsx": 1249,
   "src/renderer/components/files/git/history/graph/canvas.tsx": 541,
   "src/renderer/components/files/git/panel/panel.tsx": 688,
   "src/renderer/components/notes/conversation-chips.tsx": 597,
