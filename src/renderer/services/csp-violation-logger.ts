@@ -1,4 +1,5 @@
 import { createLogger } from "../../shared/log/renderer";
+import { cutText } from "../../shared/util/cut-text";
 
 const log = createLogger("csp");
 
@@ -23,7 +24,7 @@ export function isExpectedViolation(violation: CspViolation): boolean {
 export function describeViolation(violation: CspViolation): string {
   const verb = violation.disposition === "report" ? "would block" : "blocked";
   const uri = violation.blockedURI || "inline code";
-  const shown = uri.length > MAX_URI_CHARS ? `${uri.slice(0, MAX_URI_CHARS)}…` : uri;
+  const shown = uri.length > MAX_URI_CHARS ? `${cutText(uri, MAX_URI_CHARS)}…` : uri;
   const where = violation.sourceFile ? ` (${violation.sourceFile}:${violation.lineNumber})` : "";
   return `Content-Security-Policy ${verb} ${violation.effectiveDirective}: ${shown}${where}`;
 }

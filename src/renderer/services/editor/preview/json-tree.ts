@@ -1,3 +1,4 @@
+import { cutText } from "../../../../shared/util/cut-text";
 export type JsonValue =
   | { readonly kind: "object"; readonly entries: JsonEntry[] }
   | { readonly kind: "array"; readonly items: JsonValue[] }
@@ -288,7 +289,7 @@ export function valueText(value: JsonValue): string | null {
       return null;
     case "string": {
       const text = JSON.stringify(value.value);
-      return text.length > ROW_STRING_CHARS ? `${text.slice(0, ROW_STRING_CHARS)}…` : text;
+      return text.length > ROW_STRING_CHARS ? `${cutText(text, ROW_STRING_CHARS)}…` : text;
     }
     case "number":
       return value.text;

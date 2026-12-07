@@ -1,3 +1,4 @@
+import { cutText } from "../../../shared/util/cut-text";
 export function displayWidth(text: string): number {
   let width = 0;
   for (const char of text) {
@@ -60,5 +61,5 @@ export function clockAt(at: number, now: number = Date.now()): string {
 
 export function oneLine(text: string, max = 80): string {
   const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+  return flat.length > max ? `${cutText(flat, max - 1)}…` : flat;
 }

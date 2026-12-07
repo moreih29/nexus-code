@@ -4,6 +4,7 @@ import type {
   LspServerStatus,
   LspStopReason,
 } from "../../../shared/lsp/status";
+import { cutText } from "../../../shared/util/cut-text";
 import { LSP_CRASH_LIMIT, LSP_CRASH_WINDOW_MS } from "../../../shared/util/timing-constants";
 
 const LOG_LIMIT = 1000;
@@ -127,7 +128,7 @@ export class LspServerStatusTracker {
       this.logs.set(key, log);
     }
     const text =
-      message.length > LOG_MESSAGE_LIMIT ? `${message.slice(0, LOG_MESSAGE_LIMIT)}…` : message;
+      message.length > LOG_MESSAGE_LIMIT ? `${cutText(message, LOG_MESSAGE_LIMIT)}…` : message;
     log.entries.push({ seq: log.nextSeq++, time: this.now(), level, message: text });
     if (log.entries.length > LOG_LIMIT) log.entries.splice(0, log.entries.length - LOG_LIMIT);
   }

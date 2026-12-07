@@ -7,6 +7,7 @@ import {
   PROMPT_MAX_CHARS,
 } from "../../../shared/claude/status";
 import { createLogger } from "../../../shared/log/main";
+import { cutText } from "../../../shared/util/cut-text";
 import { tryGetMainT } from "../../i18n";
 import { broadcast } from "../../infra/ipc-router";
 import {
@@ -112,7 +113,7 @@ function extractPrompt(payload: unknown): string | undefined {
   if (trimmed === "" || SYSTEM_TURN.test(trimmed)) return undefined;
   const own = trimmed.replace(PASTED, "$2").trim();
   if (own === "") return undefined;
-  return own.length > PROMPT_MAX_CHARS ? `${own.slice(0, PROMPT_MAX_CHARS)}…` : own;
+  return own.length > PROMPT_MAX_CHARS ? `${cutText(own, PROMPT_MAX_CHARS)}…` : own;
 }
 
 function extractFailure(payload: unknown): string | undefined {

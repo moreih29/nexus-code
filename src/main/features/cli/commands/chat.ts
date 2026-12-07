@@ -16,6 +16,7 @@ import { createLogger } from "../../../../shared/log/main";
 import { CHAT_MODES, chatModeNamed, grants, loosens } from "../../../../shared/sessions/chat-modes";
 import type { ChatAgent } from "../../../../shared/sessions/task-agent";
 import type { WorkspaceMeta } from "../../../../shared/types/workspace";
+import { cutText } from "../../../../shared/util/cut-text";
 import { shortId } from "../../../../shared/util/short-id";
 import {
   applyRemoteControl,
@@ -107,7 +108,7 @@ const ROLE_LABELS: Readonly<Record<CliChatEntry["role"], string>> = {
 
 function cut(text: string, maxChars: number | undefined): string {
   if (maxChars === undefined || text.length <= maxChars) return text;
-  return `${text.slice(0, maxChars)}… [+${text.length - maxChars} chars]`;
+  return `${cutText(text, maxChars)}… [+${text.length - maxChars} chars]`;
 }
 
 export function chatTranscript(

@@ -11,6 +11,7 @@ import {
   type ToolRun,
 } from "../../../shared/claude/activity";
 import { shownPath } from "../../../shared/fs/relative-path";
+import { cutText } from "../../../shared/util/cut-text";
 
 const AGENT_TOOLS = new Set(["Agent", "Task"]);
 const STOP_TASK_TOOLS = new Set(["TaskStop", "KillShell", "KillBash"]);
@@ -943,7 +944,7 @@ function text(value: unknown): string | undefined {
   const trimmed = value.trim();
   if (trimmed === "") return undefined;
   return trimmed.length > ACTIVITY_TEXT_MAX_CHARS
-    ? `${trimmed.slice(0, ACTIVITY_TEXT_MAX_CHARS)}…`
+    ? `${cutText(trimmed, ACTIVITY_TEXT_MAX_CHARS)}…`
     : trimmed;
 }
 

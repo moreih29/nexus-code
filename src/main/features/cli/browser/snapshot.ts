@@ -1,3 +1,4 @@
+import { cutText } from "../../../../shared/util/cut-text";
 export interface AxNode {
   readonly nodeId: string;
   readonly ignored: boolean;
@@ -55,7 +56,7 @@ const MAX_NAME = 200;
 function clean(value: unknown): string {
   if (typeof value !== "string") return "";
   const text = value.replace(/\s+/g, " ").trim();
-  return text.length > MAX_NAME ? `${text.slice(0, MAX_NAME - 1)}…` : text;
+  return text.length > MAX_NAME ? `${cutText(text, MAX_NAME - 1)}…` : text;
 }
 
 export function roleAndName(node: AxNode): { role: string; name: string } {

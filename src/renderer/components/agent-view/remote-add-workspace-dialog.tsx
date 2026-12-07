@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { RpcResult } from "../../../../packages/remote-protocol/src/rpc";
 import { slashWindowsPath } from "../../../shared/fs/relative-path";
 import type { RoomPeer } from "../../../shared/remote/room";
+import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult } from "../../ipc/client";
 import { remoteDisplayName } from "../../services/remote/display-name";
 import { peerRejoins, peerServes, refreshPeerSessions } from "../../services/remote/room";
@@ -326,9 +327,10 @@ export function RemoteAddWorkspaceDialog({
                 onClick={() => {
                   if (!listing) return;
                   setName(
-                    (
-                      basename(slashWindowsPath(listing.path).replace(/\/+$/, "")) || listing.path
-                    ).slice(0, 200),
+                    cutText(
+                      basename(slashWindowsPath(listing.path).replace(/\/+$/, "")) || listing.path,
+                      200,
+                    ),
                   );
                   setSelected(listing.path);
                   setAddError(null);

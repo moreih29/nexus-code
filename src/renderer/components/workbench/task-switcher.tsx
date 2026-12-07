@@ -24,7 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { cardGlyph } from "./sidebar";
+import { cardGlyph } from "./workspace-row";
 
 const SHOWN_PORTS = 2;
 

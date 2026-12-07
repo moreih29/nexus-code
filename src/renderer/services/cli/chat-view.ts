@@ -9,6 +9,7 @@ import type {
   CliChatWaiting,
 } from "../../../shared/cli/ui";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
+import { cutText } from "../../../shared/util/cut-text";
 import { lastAnswer } from "../agent-sessions/codex-state";
 import { chatRowFacts, inputTarget } from "../agent-sessions/rows";
 import { shownGoalOf } from "../chat/goal";
@@ -51,7 +52,7 @@ function requestOf(model: ChatModel): CliChatRequest | undefined {
   return {
     id: request.requestId,
     tool: request.displayName || request.toolName,
-    input: whole.length > REQUEST_CHARS ? `${whole.slice(0, REQUEST_CHARS - 1)}…` : whole,
+    input: whole.length > REQUEST_CHARS ? `${cutText(whole, REQUEST_CHARS - 1)}…` : whole,
   };
 }
 

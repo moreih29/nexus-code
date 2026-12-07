@@ -11,6 +11,7 @@ import { consentProfileLayer } from "../../../shared/cli/consent-copy";
 import type { CliChange } from "../../../shared/cli/ui";
 import { CHAT_MODES, chatModeNamed, loosens } from "../../../shared/sessions/chat-modes";
 import type { RemoteAgentsPolicy } from "../../../shared/types/app-state";
+import { cutText } from "../../../shared/util/cut-text";
 import { shortId } from "../../../shared/util/short-id";
 import type { CliServices } from "../cli/context";
 import { filePathRules } from "./file-io";
@@ -268,10 +269,10 @@ export function relaySenderOf(
   const sender = RelaySenderSchema.safeParse({
     kind: from.kind,
     ...(from.agent === "claude" || from.agent === "codex" ? { agent: from.agent } : {}),
-    ...(from.name ? { name: from.name.slice(0, 200) } : {}),
+    ...(from.name ? { name: cutText(from.name, 200) } : {}),
     workspaceId: from.workspaceId,
     tabId: from.tabId,
-    device: { id: device.id, name: device.name.slice(0, 200) },
+    device: { id: device.id, name: cutText(device.name, 200) },
     ...(typeof from.waits === "boolean" ? { waits: from.waits } : {}),
   });
   if (!sender.success) throw new RpcFailure(RpcErrorCode.InvalidParams, "invalid agent sender");
