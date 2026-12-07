@@ -490,6 +490,19 @@ export function touchedFiles(tools: Record<string, ToolCall>, cwd: string): Set<
   return touched;
 }
 
+export function resultEntryOf(
+  kind: ResultEntry["kind"],
+  target: string,
+  created: boolean,
+  source: FileLinkSource,
+  href?: string,
+): ResultEntry {
+  const entry: ResultEntry = { kind, target, created };
+  resultSources.set(entry, source);
+  if (href !== undefined) resultHrefs.set(entry, href);
+  return entry;
+}
+
 export function resultsOf(
   items: ChatItem[],
   tools: Record<string, ToolCall>,
@@ -506,9 +519,7 @@ export function resultsOf(
     href?: string,
   ) => {
     if (byTarget.has(target)) return;
-    const entry: ResultEntry = { kind, target, created };
-    resultSources.set(entry, source);
-    if (href !== undefined) resultHrefs.set(entry, href);
+    const entry = resultEntryOf(kind, target, created, source, href);
     byTarget.set(target, entry);
     results.push(entry);
   };

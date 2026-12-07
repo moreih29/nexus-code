@@ -297,6 +297,7 @@ export function tabSource(
   return {
     agent,
     title: tab.title,
+    cwd: tab.props.cwd,
     chat,
     ...(twin ? { twin } : {}),
     ...(relayed ? { relayed } : {}),
