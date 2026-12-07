@@ -1,6 +1,7 @@
 import { ChevronDown, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult } from "../../ipc/client";
 import type { PeerWorkspaceTarget } from "../../state/stores/peer-workspace";
 import { SearchInput } from "../files/search/input";
@@ -172,7 +173,7 @@ export function PeerSearchPanel({
     ? files("search.unsupportedRegex", {
         error:
           reason.length > PATTERN_REASON_LIMIT
-            ? `${reason.slice(0, PATTERN_REASON_LIMIT - 1)}…`
+            ? `${cutText(reason, PATTERN_REASON_LIMIT - 1)}…`
             : reason,
       })
     : error && t(peerSearchErrorKey(error.kind));

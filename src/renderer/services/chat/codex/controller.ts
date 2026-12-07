@@ -11,6 +11,7 @@ import { type RelayedMessage, type RelaySender, relayedText } from "../../../../
 import { createLogger } from "../../../../shared/log/renderer";
 import { CHAT_MODES } from "../../../../shared/sessions/chat-modes";
 import type { ChatChosen, CodexFork, ProfileMove } from "../../../../shared/types/layout";
+import { cutText } from "../../../../shared/util/cut-text";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { useAgentProfilesStore } from "../../../state/stores/agent-profiles";
 import { registerWorkspaceCleanup } from "../../../state/workspace-cleanup";
@@ -2591,7 +2592,7 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
     return [
       {
         sessionId: id,
-        title: title.split("\n")[0].slice(0, 200),
+        title: cutText(title.split("\n")[0], 200),
         ...(preview ? { firstPrompt: preview } : {}),
         ...(branch ? { gitBranch: branch } : {}),
         lastModified: updated * 1000,

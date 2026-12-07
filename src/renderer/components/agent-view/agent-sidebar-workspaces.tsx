@@ -30,10 +30,10 @@ import { ContextMenuRoot, ContextMenuTrigger } from "../ui/context-menu";
 import { DropdownMenuContent, DropdownMenuRoot, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { IconButton } from "../ui/icon-button";
 import { useContextMenuHandoff } from "../ui/use-context-menu-handoff";
-import { connectionStatusClassName } from "../workbench/sidebar";
 import { WorkspaceMenuContent } from "../workbench/workspace-menu";
 import { WorkspaceNameInput } from "../workbench/workspace-name-input";
 import { useWorkspaceRename, useWorkspaceUpdate } from "../workbench/workspace-rename";
+import { connectionStatusClassName } from "../workbench/workspace-row";
 import { type GroupsProps, NoMatch } from "./agent-sidebar-empty";
 import { SessionBranch } from "./agent-sidebar-item";
 import {

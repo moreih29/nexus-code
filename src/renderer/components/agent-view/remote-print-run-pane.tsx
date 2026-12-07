@@ -1,6 +1,7 @@
 import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { AgentRun } from "../../../shared/claude/activity";
+import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { FileLinkRunContext } from "../../services/chat/chat-files";
 import type { ImageLook } from "../../services/chat/image-look";
@@ -85,7 +86,10 @@ export function RemotePrintRunPane({
         ...rest,
         kind: codex ? "codex" : "claude",
         tabId: result.value.tabId,
-        title: run.description ?? run.prompt?.slice(0, 80) ?? (codex ? "codex exec" : "claude -p"),
+        title:
+          run.description ??
+          (run.prompt === undefined ? undefined : cutText(run.prompt, 80)) ??
+          (codex ? "codex exec" : "claude -p"),
         state: "idle",
       });
     });

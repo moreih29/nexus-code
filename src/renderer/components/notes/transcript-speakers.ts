@@ -20,6 +20,7 @@ import {
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
+import { cutText } from "../../../shared/util/cut-text";
 import { liveVoiceNameSamples, moveLine } from "../../services/notes/recorder";
 import { nameSpeaker, transcriptKey, useTranscriptsStore } from "../../services/notes/transcripts";
 import {
@@ -78,7 +79,7 @@ export function useSpeakerEditing({
       if (!before || first === undefined) return;
       const was = personOf(before, first);
       const ref = { workspaceId, noteId, recordingId };
-      const confirmed = value.trim().slice(0, 80);
+      const confirmed = cutText(value.trim(), 80);
       if (confirmed) dismissVoiceSuggestions(ref, keys);
       for (const key of keys) nameSpeaker(workspaceId, noteId, recordingId, key, confirmed);
       const after = recordingNow();

@@ -1,4 +1,5 @@
 import { agentFromProgram } from "../../../shared/sessions/agent-state";
+import { cutText } from "../../../shared/util/cut-text";
 import { type AgentSession, buildFamily, type FamilyInput } from "../agent-sessions/model";
 
 export function pickTargets(input: FamilyInput): AgentSession[] {
@@ -26,7 +27,7 @@ export function targetLabels(sessions: readonly AgentSession[]): TargetLabel[] {
   const labels = sessions.map((s) => {
     const agent = s.agent && !s.title.toLowerCase().includes(s.agent) ? s.agent : "";
     const said = (s.prompt ?? s.message ?? "").replace(/\s+/g, " ").trim();
-    const snippet = said.length > DETAIL_MAX ? `${said.slice(0, DETAIL_MAX - 1)}…` : said;
+    const snippet = said.length > DETAIL_MAX ? `${cutText(said, DETAIL_MAX - 1)}…` : said;
     return { key: s.key, title: s.title, detail: [agent, snippet].filter(Boolean).join(" · ") };
   });
   const reading = (l: TargetLabel) => `${l.title}\n${l.detail}`;

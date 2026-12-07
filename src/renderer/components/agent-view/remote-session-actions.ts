@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import type { IpcResult } from "../../../shared/ipc/result";
+import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { remoteSessionKey, removeKey } from "../../services/agent-view/layout";
 import { forgetRemoteResult } from "../../services/agent-view/remote-results";
@@ -116,7 +117,7 @@ export async function renamePeerSession(session: PeerSessionRef, title: string):
     deviceId: session.deviceId,
     workspaceId: session.workspaceId,
     tabId: session.tabId,
-    title: title.trim().slice(0, 200),
+    title: cutText(title.trim(), 200),
   };
   const result =
     session.kind === "terminal"

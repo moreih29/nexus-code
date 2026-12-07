@@ -1,5 +1,6 @@
 import type { RemoteSession } from "../../../../packages/remote-protocol/src/rpc";
 import type { ClaudeStatus } from "../../../shared/claude/status";
+import { cutText } from "../../../shared/util/cut-text";
 import { plainPreview } from "../../services/agent-sessions/preview";
 import { STATUS_PRIORITY } from "../../state/stores/claude-status";
 
@@ -44,5 +45,5 @@ export function peerWorkspacePreview(
   }
   if (!latest?.last) return null;
   const line = plainPreview(latest.last);
-  return line.length > PREVIEW_CHARS ? `${line.slice(0, PREVIEW_CHARS)}…` : line;
+  return line.length > PREVIEW_CHARS ? `${cutText(line, PREVIEW_CHARS)}…` : line;
 }
