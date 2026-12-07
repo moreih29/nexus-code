@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { Components } from "react-markdown";
-import { isWindowsPathTarget, linkHrefOf } from "../../../../shared/chat/link-text";
+import { isWindowsPathTarget, linkHrefOf } from "../../../../shared/chat/link-text-scan";
 import { isNetworkLink, networkLinkPath } from "../../../../shared/fs/outside-url";
 import { createLogger } from "../../../../shared/log/renderer";
 import { useChatFiles } from "../../../services/chat/chat-files";

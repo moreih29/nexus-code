@@ -1,21 +1,23 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import {
+  linksTo,
+  linkTargetSet,
+  linkTargetsIn,
+  sameLinkHref,
+  textLinksTo,
+  type WrittenLink,
+  writtenLinksIn,
+} from "../../../src/shared/chat/link-text";
+import { withoutCode } from "../../../src/shared/chat/link-text-blocks";
+import {
   cleanLinkHref,
   inlineTargetAt,
   isWindowsPathTarget,
   LINK_TEXT_TIME_LIMIT_MS,
   linkDestination,
   linkHrefOf,
-  linksTo,
-  linkTargetSet,
-  linkTargetsIn,
   logLinkTextStops,
-  sameLinkHref,
-  textLinksTo,
-  type WrittenLink,
-  withoutCode,
-  writtenLinksIn,
-} from "../../../src/shared/chat/link-text";
+} from "../../../src/shared/chat/link-text-scan";
 
 describe("a link as another device sends it and as a chat wrote it", () => {
   test("are both cleaned the same way before they are compared", () => {
@@ -387,4 +389,22 @@ describe("a reading that runs past its time limit", () => {
     },
     LONG_TEST_MS,
   );
+});
+
+describe("text CommonMark does not render as a link", () => {
+  test("a backtick run with a backtick after it does not open a fence, so the code span holds", () => {
+    expect(linkTargetsIn("note ```\n[e](f.md)\n```w] `x`")).toEqual([]);
+    expect(linkTargetsIn("```js\n[e](f.md)\n```\n[g](g.md)")).toEqual(["g.md"]);
+  });
+
+  test("a code span does not change where blocks start", () => {
+    expect(linkTargetsIn("`[d](no.md)`\n[r]: q.md\n[r]")).toEqual([]);
+    expect(linkTargetsIn("`x` [a\n](n.md)")).toEqual(["n.md"]);
+    expect(linkTargetsIn("`code`\n\n[r]: q.md\n[r]")).toEqual(["q.md"]);
+  });
+
+  test("an autolink whose < is escaped", () => {
+    expect(linkTargetsIn("\\</tmp/a.txt> <file:/b.md>")).toEqual(["file:/b.md"]);
+    expect(linkTargetsIn("\\\\</tmp/a.txt>")).toEqual(["/tmp/a.txt"]);
+  });
 });

@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { app, type BrowserWindow, dialog, ipcMain, powerMonitor, session } from "electron";
 import { EMPTY_AGENT_PROFILES } from "../shared/agent-profiles/profiles";
-import { logLinkTextStops } from "../shared/chat/link-text";
+import { logLinkTextStops } from "../shared/chat/link-text-scan";
 import { limitLog } from "../shared/log/limit";
 import { createLogger, initMainLogger } from "../shared/log/main";
 import { asTaskAgent, chatAgentOf, DEFAULT_TASK_AGENT } from "../shared/sessions/task-agent";

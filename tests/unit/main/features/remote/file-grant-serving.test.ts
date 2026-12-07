@@ -7,7 +7,7 @@ import type { FsProvider } from "../../../../../src/main/features/fs/bridge/prov
 import { FileGrants } from "../../../../../src/main/features/remote/file-grants";
 import { serveWith } from "../../../../../src/main/features/remote/serve";
 import { sourcesChanged } from "../../../../../src/main/features/remote/serving/file-links";
-import { cleanLinkHref } from "../../../../../src/shared/chat/link-text";
+import { cleanLinkHref } from "../../../../../src/shared/chat/link-text-scan";
 import { networkLinkPath } from "../../../../../src/shared/fs/outside-url";
 import { fakeApp } from "../../cli/fake-services";
 

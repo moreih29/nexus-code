@@ -7,12 +7,8 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../../packages/remote-protocol/src";
-import {
-  cleanLinkHref,
-  isHtmlFile,
-  linksTo,
-  linkTargetSet,
-} from "../../../../shared/chat/link-text";
+import { isHtmlFile, linksTo, linkTargetSet } from "../../../../shared/chat/link-text";
+import { cleanLinkHref } from "../../../../shared/chat/link-text-scan";
 import { isAutoMountPath, isDevicePath, networkLinkPath } from "../../../../shared/fs/outside-url";
 import { createLogger } from "../../../../shared/log/main";
 import { shortId } from "../../../../shared/util/short-id";

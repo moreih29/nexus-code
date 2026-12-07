@@ -1,9 +1,5 @@
-import {
-  linkDestination,
-  linkHrefOf,
-  type WrittenLink,
-  writtenLinksIn,
-} from "../../../shared/chat/link-text";
+import { type WrittenLink, writtenLinksIn } from "../../../shared/chat/link-text";
+import { linkDestination, linkHrefOf } from "../../../shared/chat/link-text-scan";
 import { RELAY_MARK } from "../../../shared/chat/relay";
 import type { FileLinkSource } from "./chat-files";
 import { attachmentTarget, isFolder, splitAttachments } from "./composer-input";

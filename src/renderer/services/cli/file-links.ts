@@ -1,10 +1,6 @@
 import type { FileLinkSource } from "../../../../packages/remote-protocol/src";
-import {
-  cleanLinkHref,
-  linksTo,
-  linkTargetSet,
-  sameLinkHref,
-} from "../../../shared/chat/link-text";
+import { linksTo, linkTargetSet, sameLinkHref } from "../../../shared/chat/link-text";
+import { cleanLinkHref } from "../../../shared/chat/link-text-scan";
 import { networkLinkPath } from "../../../shared/fs/outside-url";
 import { ipcCallResult } from "../../ipc/client";
 import { useTabsStore } from "../../state/stores/tabs";
