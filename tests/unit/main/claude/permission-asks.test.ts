@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { answerHook } from "../../../../src/main/features/claude/hook-handler";
+import { answerHook } from "../../../../src/main/features/claude/hook-answers";
 import {
   alwaysOf,
   answersDialog,

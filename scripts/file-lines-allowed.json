@@ -1,7 +1,5 @@
 {
   "src/main/features/browser/registry.ts": 644,
-  "src/main/features/claude/hook-handler.ts": 608,
-  "src/main/features/claude/session-activity.ts": 975,
   "src/main/features/custom-protocols/nexus-workspace.ts": 587,
   "src/main/features/notes/index.ts": 748,
   "src/main/features/pty/agent-host.ts": 744,
