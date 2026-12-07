@@ -1,5 +1,5 @@
-import type { GitCommitOptions, LogEntry } from "../../../../shared/git/types";
-import { DEFAULT_GIT_PANEL_STATE } from "../../../../shared/git/types";
+import type { GitCommitOptions, LogEntry } from "../../../../shared/git/types-operations";
+import { DEFAULT_GIT_PANEL_STATE } from "../../../../shared/git/types-operations";
 import { ipcStream } from "../../../ipc/client";
 import type { GitOperationKind, GitSession } from "./types";
 

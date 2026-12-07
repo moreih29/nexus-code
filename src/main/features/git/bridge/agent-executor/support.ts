@@ -9,7 +9,8 @@ import {
   type AgentGitStatusParams,
   AgentGitStatusParamsSchema,
 } from "../../../../../shared/git/protocol";
-import type { DiffSpec, GitOperationState } from "../../../../../shared/git/types";
+import type { GitOperationState } from "../../../../../shared/git/types";
+import type { DiffSpec } from "../../../../../shared/git/types-operations";
 import type { AgentCallOptions } from "../../../../infra/agent/channel";
 import type { AgentBackedProvider } from "../../../fs/bridge/provider";
 import { gitErrorFromAgentError } from "../../domain/error";

@@ -1,9 +1,6 @@
 import i18next from "i18next";
-import type {
-  GitExpandedGroupKey,
-  GitStatus,
-  GitStatusEntry,
-} from "../../../../../shared/git/types";
+import type { GitStatus, GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 
 export interface GitGroupDescriptor {
   key: GitExpandedGroupKey;

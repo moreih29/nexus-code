@@ -1,13 +1,12 @@
 import { create } from "zustand";
 import {
-  movedLines,
   type ParticipantCount,
   peopleIn,
-  type SpeakerMoveScope,
   speakerKey,
   type TranscriptLine,
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
+import { movedLines, type SpeakerMoveScope } from "../../../shared/notes/transcript-edits";
 import type { VoiceSample } from "../../../shared/notes/voices";
 import type { VoiceFailure } from "../../../shared/remote/voice";
 import { ipcCallResult } from "../../ipc/client";

@@ -1,3 +1,4 @@
+import type { GitStatusEntry } from "../../../../shared/git/types";
 import type {
   GitCommitOptions,
   GitExpandedGroupKey,
@@ -5,9 +6,8 @@ import type {
   GitExpandedTreeNodes,
   GitHistoryScope,
   GitPanelSegment,
-  GitStatusEntry,
-} from "../../../../shared/git/types";
-import { DEFAULT_GIT_PANEL_STATE } from "../../../../shared/git/types";
+} from "../../../../shared/git/types-operations";
+import { DEFAULT_GIT_PANEL_STATE } from "../../../../shared/git/types-operations";
 import { setCommitDraftText } from "./commit-drafts";
 import {
   flushAllCommitDraftSaves,

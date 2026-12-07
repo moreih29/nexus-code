@@ -1,7 +1,7 @@
 import i18next from "i18next";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { CommitDetail, CommitFileChange } from "../../../shared/git/types";
+import type { CommitDetail, CommitFileChange } from "../../../shared/git/types-operations";
 import { createLogger } from "../../../shared/log/renderer";
 import { ipcCallResult, unwrapGitResult } from "../../ipc/client";
 import { closeTab, openDiffTab } from "../../state/operations/tabs";

@@ -1,4 +1,4 @@
-import type { CommitDetail, CommitSearchResult } from "../../../../shared/git/types";
+import type { CommitDetail, CommitSearchResult } from "../../../../shared/git/types-operations";
 import { ipcContract } from "../../../../shared/ipc/contract";
 import type { CallContext } from "../../../infra/ipc-router/router-state";
 import type { GitRegistry } from "../domain/registry";

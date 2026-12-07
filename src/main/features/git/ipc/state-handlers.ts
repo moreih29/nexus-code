@@ -1,4 +1,4 @@
-import type { GitPanelState } from "../../../../shared/git/types";
+import type { GitPanelState } from "../../../../shared/git/types-operations";
 import { ipcContract } from "../../../../shared/ipc/contract";
 import { validateArgs } from "../../../infra/ipc-router/index";
 import type { WorkspaceStorage } from "../../../infra/storage/workspace-storage";

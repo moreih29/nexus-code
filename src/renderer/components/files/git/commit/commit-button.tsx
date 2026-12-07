@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import { ChevronDown, Loader2 } from "lucide-react";
-import type { GitCommitOptions } from "../../../../../shared/git/types";
+import type { GitCommitOptions } from "../../../../../shared/git/types-operations";
 import type {
   GitActionButtonState,
   GitActionMenuMode,

@@ -1,5 +1,6 @@
 import i18next from "i18next";
-import type { BranchInfo, GitAutofetchIntervalMin } from "../../../../../shared/git/types";
+import type { BranchInfo } from "../../../../../shared/git/types";
+import type { GitAutofetchIntervalMin } from "../../../../../shared/git/types-operations";
 
 export type GitRemotesMenuSpec =
   | { kind: "remote"; remote: string; label: string }

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { speakerName, type TranscriptLine } from "../../../shared/notes/transcript";
+import type { TranscriptLine } from "../../../shared/notes/transcript";
+import { speakerName } from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
 import { Button } from "../ui/button";
 import type { DropdownMenuPoint } from "../ui/dropdown-menu";

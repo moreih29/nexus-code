@@ -30,7 +30,7 @@ import { registerAutofetchChannel } from "../features/git/ipc/autofetch-handlers
 import { createKeychain, registerKeychainChannel } from "../features/keychain";
 import { startConfiguredLspHost } from "../features/lsp/host";
 import { registerLspChannel } from "../features/lsp/ipc";
-import { registerNotesChannel } from "../features/notes";
+import { registerNotesChannel } from "../features/notes/index";
 import { localClaudeSummary } from "../features/notes/summary-claude";
 import type { SummaryLanguage } from "../features/notes/summary-text";
 import { PortForwards } from "../features/pty/forwards";

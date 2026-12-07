@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { GitChangeStats, GitStatus } from "../../../shared/git/types";
+import type { GitStatus } from "../../../shared/git/types";
+import type { GitChangeStats } from "../../../shared/git/types-operations";
 import { createLogger } from "../../../shared/log/renderer";
 import type { TabActivity, TerminalWait } from "../../../shared/sessions/agent-state";
 import { ipcCallResult } from "../../ipc/client";

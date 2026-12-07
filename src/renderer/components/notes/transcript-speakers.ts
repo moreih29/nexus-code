@@ -12,13 +12,12 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import type { TranscriptLine, TranscriptRecording } from "../../../shared/notes/transcript";
 import {
   newSpeakerKey,
   type SpeakerMoveScope,
   speakerName,
-  type TranscriptLine,
-  type TranscriptRecording,
-} from "../../../shared/notes/transcript";
+} from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
 import { cutText } from "../../../shared/util/cut-text";
 import { liveVoiceNameSamples, moveLine } from "../../services/notes/recorder";

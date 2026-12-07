@@ -1,7 +1,7 @@
 import i18next from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Tag } from "../../../../../shared/git/types";
+import type { Tag } from "../../../../../shared/git/types-operations";
 import { useGitStore } from "../../../../state/stores/git";
 import { Button } from "../../../ui/button";
 import { showConfirmDialog } from "../../../ui/confirm-dialog";

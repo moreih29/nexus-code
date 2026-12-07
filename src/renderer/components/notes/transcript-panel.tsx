@@ -4,7 +4,8 @@ import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useS
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import { isLongEnoughToSummarize } from "../../../shared/notes/summary";
-import { clockOf, speakerName, type TranscriptLine } from "../../../shared/notes/transcript";
+import type { TranscriptLine } from "../../../shared/notes/transcript";
+import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
 import { useRecorderStore } from "../../services/notes/recorder";
 import { resumeSecondPasses } from "../../services/notes/second-pass";
 import {

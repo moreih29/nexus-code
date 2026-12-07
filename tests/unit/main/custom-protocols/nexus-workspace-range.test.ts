@@ -14,8 +14,11 @@ mock.module("electron", () => ({
   },
 }));
 
-const { buildNexusWorkspaceHandler, requestedRange } = await import(
+const { buildNexusWorkspaceHandler } = await import(
   "../../../../src/main/features/custom-protocols/nexus-workspace"
+);
+const { requestedRange } = await import(
+  "../../../../src/main/features/custom-protocols/nexus-workspace-pieces"
 );
 
 const BYTES = Buffer.from("0123456789");

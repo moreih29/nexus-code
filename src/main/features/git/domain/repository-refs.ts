@@ -4,9 +4,8 @@ import type {
   GitSyncResult,
   PullResult,
   PushResult,
-  RemoteTag,
-  Tag,
 } from "../../../../shared/git/types";
+import type { RemoteTag, Tag } from "../../../../shared/git/types-operations";
 import { GitError } from "./error";
 import { GitRepositoryChanges } from "./repository-changes";
 import { assertHasHead, gitSyncErrorFromGitError, isAbortError } from "./repository-helpers";

@@ -1,10 +1,5 @@
-import type {
-  BranchList,
-  LogEntry,
-  RemoteTag,
-  StashEntry,
-  Tag,
-} from "../../../../shared/git/types";
+import type { BranchList } from "../../../../shared/git/types";
+import type { LogEntry, RemoteTag, StashEntry, Tag } from "../../../../shared/git/types-operations";
 import { ipcCallResult, unwrapGitResult } from "../../../ipc/client";
 import { collectRecentCommits } from "./session-defaults";
 import type { GitStoreContext } from "./store-context";

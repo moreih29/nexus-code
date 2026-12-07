@@ -9,11 +9,8 @@ import {
 } from "../../../packages/remote-protocol/src/validation";
 import { PRINT_RUN_READER_TAB_ID } from "../chat/print-run-reader";
 import { DirEntrySchema } from "../fs/types";
-import {
-  GitExpandedGroupKeySchema,
-  GitMergeModeSchema,
-  GitPanelStateUpdateSchema,
-} from "../git/types";
+import { GitMergeModeSchema } from "../git/types";
+import { GitExpandedGroupKeySchema, GitPanelStateUpdateSchema } from "../git/types-operations";
 import {
   ApplyWorkspaceEditParamsSchema,
   ApplyWorkspaceEditResultSchema,

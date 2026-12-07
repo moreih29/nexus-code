@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { GitStatusEntry } from "../../../../../shared/git/types";
 import type {
   GitCommitOptions,
   GitExpandedGroupKey,
   GitPanelSegment,
-  GitStatusEntry,
-} from "../../../../../shared/git/types";
+} from "../../../../../shared/git/types-operations";
 import type { ViewMode } from "../../../../../shared/types/panel";
 import type { useBannerDismissal } from "../../../../hooks/use-banner-dismissal";
 import type { GitStoreError } from "../../../../state/stores/git";

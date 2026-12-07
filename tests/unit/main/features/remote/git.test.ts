@@ -11,12 +11,12 @@ import {
   type RemoteRepository,
 } from "../../../../../src/main/features/remote/git";
 import { fitsInFrame } from "../../../../../src/main/features/remote/room";
+import type { GitStatus } from "../../../../../src/shared/git/types";
 import type {
   CommitDetail,
   DiffSpec,
-  GitStatus,
   LogEntry,
-} from "../../../../../src/shared/git/types";
+} from "../../../../../src/shared/git/types-operations";
 
 function status(over: Partial<GitStatus> = {}): GitStatus {
   return {

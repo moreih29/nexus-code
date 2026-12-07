@@ -1,4 +1,4 @@
-import { DEFAULT_GIT_PANEL_STATE } from "../../../shared/git/types";
+import { DEFAULT_GIT_PANEL_STATE } from "../../../shared/git/types-operations";
 import type { SqliteDb } from "./migrations";
 
 export interface WorkspaceMigration {

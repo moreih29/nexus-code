@@ -1,5 +1,5 @@
 import type { Rectangle, View, WebContents } from "electron";
-import type { BrowserHostWindow } from "../../browser/registry";
+import type { BrowserHostWindow } from "../../browser/registry-support";
 import { CliError } from "../context";
 import type { ConsoleEntry } from "./console-log";
 import { dialogText, type PageDialog } from "./dialog";

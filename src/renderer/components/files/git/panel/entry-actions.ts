@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { toNativeDrivePath } from "../../../../../shared/fs/drive-path";
-import type { GitExpandedGroupKey, GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import { ipcCallResult, unwrapGitResult } from "../../../../ipc/client";
 import { openOrRevealEditor } from "../../../../services/editor";
 import { copyText } from "../../../../utils/clipboard";

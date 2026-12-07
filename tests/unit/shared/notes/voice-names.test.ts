@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  movedLines,
   TranscriptFileSchema,
   type TranscriptRecording,
-  withRejectedVoiceName,
 } from "../../../../src/shared/notes/transcript";
+import { movedLines, withRejectedVoiceName } from "../../../../src/shared/notes/transcript-edits";
 import {
   type RememberedVoice,
   suggestVoiceNames,

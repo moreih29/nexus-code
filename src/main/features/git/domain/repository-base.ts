@@ -1,16 +1,18 @@
 import type {
   BranchList,
-  CommitDetail,
   CommitResult,
+  GitOpenFileAtHeadResult,
+  GitStatus,
+} from "../../../../shared/git/types";
+import type {
+  CommitDetail,
   DiffChunk,
   DiffComplete,
   DiffSpec,
-  GitOpenFileAtHeadResult,
-  GitStatus,
   LogChunk,
   LogComplete,
   LogEntry,
-} from "../../../../shared/git/types";
+} from "../../../../shared/git/types-operations";
 import type { GitExecutor, RunGitResult } from "../bridge/types";
 import { readHeadBlobAsText } from "./blob-text-decode";
 import { GitError } from "./error";

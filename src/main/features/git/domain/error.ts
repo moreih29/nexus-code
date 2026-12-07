@@ -3,7 +3,8 @@ import {
   AgentGitFailureDataSchema,
   type AgentGitRunResult,
 } from "../../../../shared/git/protocol";
-import type { GitActionHint, GitErrorKind } from "../../../../shared/git/types";
+import type { GitErrorKind } from "../../../../shared/git/types";
+import type { GitActionHint } from "../../../../shared/git/types-operations";
 import { formatBytes } from "../../../../shared/util/format-bytes";
 
 export type { GitErrorKind };

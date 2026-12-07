@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { GitAutofetchIntervalMin } from "../../../../../shared/git/types";
+import type { GitAutofetchIntervalMin } from "../../../../../shared/git/types-operations";
 import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
