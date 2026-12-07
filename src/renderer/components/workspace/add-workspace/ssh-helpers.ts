@@ -1,3 +1,4 @@
+import { cutText, cutTextEnd } from "../../../../shared/util/cut-text";
 import type { SshConfigHost } from "./types";
 
 export function parseSshDestination(input: string): { host: string; user?: string } | null {
@@ -125,5 +126,5 @@ export function formatRemotePath(params: {
 function middleTruncate(str: string, maxLen: number): string {
   if (str.length <= maxLen) return str;
   const keep = Math.max(4, Math.floor((maxLen - 1) / 2));
-  return `${str.slice(0, keep)}…${str.slice(-keep)}`;
+  return `${cutText(str, keep)}…${cutTextEnd(str, keep)}`;
 }
