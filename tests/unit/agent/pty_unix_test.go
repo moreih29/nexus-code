@@ -50,7 +50,7 @@ func TestTerminalOutputResumesWhenDialerLeaves(t *testing.T) {
 		}
 		return nil
 	})
-	if err := os.WriteFile(filepath.Join(root, "output"), bytes.Repeat([]byte{'x'}, 256<<10), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "output"), bytes.Repeat([]byte{'x'}, 8<<20), 0600); err != nil {
 		t.Fatal(err)
 	}
 	spawnTerminalShell(t, service, root, "detach", "cat output && printf finished > done")
