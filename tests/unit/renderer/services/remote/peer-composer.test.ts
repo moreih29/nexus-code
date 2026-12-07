@@ -2,15 +2,17 @@ import { describe, expect, test } from "bun:test";
 import type { ChatCommand, ChatSettings } from "../../../../../packages/remote-protocol/src";
 import { emptyModel } from "../../../../../src/renderer/services/chat/model";
 import {
+  mentionOf,
+  peerComposerController,
+} from "../../../../../src/renderer/services/remote/peer-composer-controller";
+import {
   commandInfosOf,
   commandOf,
   heldQueueOf,
   helpText,
-  mentionOf,
   modelsOf,
-  peerComposerController,
   withSettings,
-} from "../../../../../src/renderer/services/remote/peer-composer";
+} from "../../../../../src/renderer/services/remote/peer-composer-parts";
 
 const ref = { deviceId: "d1", workspaceId: "w1", tabId: "t1" };
 
