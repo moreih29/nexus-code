@@ -42,6 +42,7 @@
       "description": "노트 폴더(글, 그림, 파일)가 휴지통으로 이동합니다.",
       "confirm": "삭제"
     },
+    "deleteFailed": "노트를 지우지 못했습니다: {{message}}",
     "addFailed": "노트에 넣지 못했습니다: {{message}}",
     "photoAdded": "휴대폰에서 사진이 들어왔습니다"
   },
