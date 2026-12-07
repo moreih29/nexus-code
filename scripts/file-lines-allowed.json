@@ -26,7 +26,6 @@
   "src/main/features/remote/agent-gate.ts": 571,
   "src/main/features/remote/file-writes.ts": 509,
   "src/main/features/remote/files.ts": 868,
-  "src/main/features/remote/index.ts": 1204,
   "src/main/features/remote/relay-connection.ts": 533,
   "src/main/features/remote/serve.ts": 770,
   "src/main/features/remote/serving/chat.ts": 708,
