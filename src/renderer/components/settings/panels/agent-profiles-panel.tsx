@@ -19,7 +19,8 @@ import { ProfileDot, profileName } from "../../agent-profiles/profile-badge";
 import { Button } from "../../ui/button";
 import { showConfirmDialog } from "../../ui/confirm-dialog";
 import { SettingsGroup, SettingsPage } from "../section";
-import { LoginDialog, ProfileDialog } from "./profile-dialog";
+import { ProfileDialog } from "./profile-dialog";
+import { LoginDialog } from "./profile-login-dialog";
 
 const iconButtonClass = cn(
   "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center",
