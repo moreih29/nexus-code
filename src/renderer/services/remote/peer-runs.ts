@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatPage, ChatRun } from "../../../../packages/remote-protocol/src";
 import type { AgentRun } from "../../../shared/claude/activity";
 import { ipcCallResult } from "../../ipc/client";
@@ -196,6 +196,8 @@ export function usePeerRunConversation(
   const ended = row.end !== undefined;
   const [page, setPage] = useState<ChatPage | null>(null);
   const [loading, setLoading] = useState(false);
+  const shownRun = useRef("");
+  shownRun.current = JSON.stringify([deviceId, workspaceId, tabId, runId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another run's read is not this one's
   useEffect(() => {
     setPage(null);
@@ -229,6 +231,7 @@ export function usePeerRunConversation(
   const start = page?.start ?? 0;
   const load = useCallback(() => {
     if (start <= 0) return;
+    const asked = JSON.stringify([deviceId, workspaceId, tabId, runId]);
     setLoading(true);
     void ipcCallResult("remote", "peerChatRunRead", {
       deviceId,
@@ -237,6 +240,7 @@ export function usePeerRunConversation(
       runId,
       before: start,
     }).then((result) => {
+      if (shownRun.current !== asked) return;
       setLoading(false);
       if (result.ok) setPage((now) => (now ? withEarlier(now, result.value) : now));
     });
