@@ -52,7 +52,6 @@
   "src/renderer/services/chat/codex/controller.ts": 2603,
   "src/renderer/services/chat/codex/model.ts": 2075,
   "src/renderer/services/chat/panel.ts": 987,
-  "src/renderer/services/cli/actions.ts": 595,
   "src/renderer/services/cli/chat-actions.ts": 1418,
   "src/renderer/services/cli/settings.ts": 1226,
   "src/renderer/services/notes/recorder.ts": 940,
