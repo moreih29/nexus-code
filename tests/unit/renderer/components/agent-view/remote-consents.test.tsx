@@ -609,3 +609,30 @@ describe("what another computer's prompt would run", () => {
     expect(fits.className).toContain("whitespace-nowrap");
   });
 });
+
+describe("names on a consent from another computer", () => {
+  test("show the format characters they carry instead of letting them turn the text", () => {
+    const RLO = "‮";
+    const html = renderToStaticMarkup(
+      <RemoteConsentCard
+        consent={consent({
+          from: {
+            workspaceId: "w-app",
+            workspaceName: `app${RLO}`,
+            tabId: "t-zsh",
+            name: `zsh${RLO}`,
+            device: { id: "d9", name: `Work${RLO}PC` },
+          },
+        })}
+        device={`Home${RLO}`}
+        workspaceName={`api${RLO}`}
+        showDevice
+        onAnswer={() => Promise.resolve({ ok: true } as never)}
+        onSettled={() => {}}
+      />,
+    );
+    expect(html).not.toContain(RLO);
+    expect(html).toContain("zsh&lt;U+202E&gt;");
+    expect(html).toContain("api&lt;U+202E&gt;");
+  });
+});
