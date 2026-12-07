@@ -5,7 +5,8 @@ import { workspaceFile } from "../paths";
 import { type CliCommand, output } from "../registry";
 import { DEVICE_FLAG, deviceFlag, deviceRef, resolveDevice } from "../remote";
 import { WORKSPACE_FLAG } from "./flags";
-import { evenRatios, type GroupInfo, SIDES, share } from "./layout";
+import { evenRatios, SIDES, share } from "./layout";
+import type { GroupInfo } from "./layout-support";
 
 import {
   describeView,

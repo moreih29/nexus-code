@@ -3,7 +3,8 @@ import type { RequestDetails } from "../browser/driver";
 import { type NetworkEntry, requestFailed } from "../browser/network-log";
 import { oneLine, table } from "../format";
 import { type CliCommand, output } from "../registry";
-import { clockTime, PAGE_FLAGS, pageOf } from "./browser-control";
+import { clockTime } from "./browser-control";
+import { PAGE_FLAGS, pageOf } from "./browser-control-actions";
 
 const DEFAULT_LAST = 50;
 const DEFAULT_BODY_CHARS = 4_000;

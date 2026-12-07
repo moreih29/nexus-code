@@ -18,7 +18,7 @@ import {
   resolvePeerTab,
 } from "../remote";
 import { WAIT_POLL_MS, type WaitResult } from "../wait";
-import { peerWaitOutput } from "./chat-remote";
+import { peerWaitOutput } from "./chat-remote-wait";
 
 function target(peer: PeerTab) {
   return { workspaceId: peer.workspace.id, tabId: peer.session.tabId };

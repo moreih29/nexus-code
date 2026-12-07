@@ -9,7 +9,7 @@ import { askPeerCli, DEVICE_FLAG, deviceFlag, resolveDevice } from "../remote";
 import { chatAnswer, chatInstructions } from "./chat-answer";
 import { chatInterrupt, chatNew, chatSet } from "./chat-new-set";
 import { chatRead, chatSend, chatTool, chatWait } from "./chat-read-send";
-import { peerCliChat } from "./chat-remote";
+import { peerCliChat } from "./chat-remote-wait";
 import { resolveChat } from "./chat-shared";
 import { WORKSPACE_FLAG } from "./flags";
 

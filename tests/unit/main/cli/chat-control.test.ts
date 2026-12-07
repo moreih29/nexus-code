@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src";
 import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
-import { panelText } from "../../../../src/main/features/cli/commands/chat-control";
+import { panelText } from "../../../../src/main/features/cli/commands/chat-control-support";
 import { runCli } from "../../../../src/main/features/cli/registry";
 import { existingChatController } from "../../../../src/renderer/services/chat/claude/controller";
 import { chatKey, emptyTabState, useChatStore } from "../../../../src/renderer/services/chat/store";

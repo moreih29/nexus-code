@@ -21,7 +21,7 @@ import {
   resolveDevice,
   resolvePeerTab,
 } from "../remote";
-import { type GroupInfo, groupsOf } from "./layout";
+import { type GroupInfo, groupsOf } from "./layout-support";
 import { resolveAnyTab } from "./terminal-support";
 
 const VIEW_TAB_TYPES = new Set(["claude", "codex", "terminal"]);

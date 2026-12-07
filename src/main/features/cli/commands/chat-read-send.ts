@@ -19,7 +19,8 @@ import { DEVICE_FLAG, deviceFlag, requirePeerCli, resolveDevice } from "../remot
 import { mayExecute } from "../sandbox";
 import { senderOf } from "../sender";
 import { readChat } from "./chat-new-set";
-import { peerChatTool, readPeerChat, sendToPeer, waitOnPeer } from "./chat-remote";
+import { readPeerChat } from "./chat-remote";
+import { peerChatTool, sendToPeer, waitOnPeer } from "./chat-remote-wait";
 import {
   chatAboutText,
   chatTranscript,
