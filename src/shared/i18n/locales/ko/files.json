@@ -550,6 +550,7 @@
       "title_other": "변경 사항 {{count}}개를 되돌리시겠습니까?",
       "description_one": "{{description}}의 변경 사항을 되돌리시겠습니까? 이 작업은 취소할 수 없습니다.",
       "description_other": "{{description}}의 모든 변경 사항을 되돌리시겠습니까? 이 작업은 취소할 수 없습니다.",
+      "thisRepository": "이 저장소",
       "dialogConfirm": "되돌리기",
       "cancel": "취소"
     },
