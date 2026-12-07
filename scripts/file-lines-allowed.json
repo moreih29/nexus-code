@@ -55,7 +55,6 @@
   "src/renderer/services/cli/settings.ts": 1226,
   "src/renderer/services/notes/recorder.ts": 940,
   "src/renderer/services/terminal/controller.ts": 1126,
-  "src/renderer/state/stores/tabs.ts": 804,
   "src/shared/chat/link-text.ts": 982,
   "src/shared/cli/ui.ts": 1199,
   "src/shared/design-tokens/theme-sources.ts": 651,
