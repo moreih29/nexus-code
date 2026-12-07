@@ -3,7 +3,7 @@ import { type PeerWorkspace, peerOf } from "../../../shared/fs/peer-url";
 import type { ToolCall } from "../chat/model";
 import { changedFilesOf } from "../chat/panel";
 import { lastImageVersion, rememberImageVersion } from "../editor/preview/image-version-cache";
-import { refreshPeerPictures } from "./peer-chat-media";
+import { refreshPeerPictures } from "./peer-media-caches";
 import {
   type PeerText,
   probePeerVersion,
