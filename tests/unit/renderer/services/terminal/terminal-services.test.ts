@@ -2686,6 +2686,71 @@ describe("services/terminal controller — OSC title sync", () => {
     mockForegroundProcessName = "lazygit";
   });
 
+  it("keeps the title cleared when the alternate screen closes before the process name arrives", async () => {
+    mockForegroundProcessName = "less";
+    const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
+    const harness = makeTerminalControllerDeps();
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: tab.id,
+        cwd: "/workspace",
+        container: {} as HTMLElement,
+        autoSpawn: false,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    const altEnter = harness.getAltEnterHandler();
+    const altExit = harness.getAltExitHandler();
+    if (!altEnter || !altExit) throw new Error("handlers missing");
+
+    altEnter([1049]);
+    altExit([1049]);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const updated = useTabsStore.getState().byWorkspace[WS][tab.id];
+    expect(updated.processTitle).toBeUndefined();
+    expect(updated.title).toBe("Terminal");
+
+    controller.dispose();
+    mockForegroundProcessName = "lazygit";
+  });
+
+  it("keeps a title the program set while the process name was on its way", async () => {
+    mockForegroundProcessName = "node";
+    const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
+    const harness = makeTerminalControllerDeps();
+    harness.setBufferType("alternate");
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: tab.id,
+        cwd: "/workspace",
+        container: {} as HTMLElement,
+        autoSpawn: false,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    const altEnter = harness.getAltEnterHandler();
+    const titleHandler = harness.getTitleHandler();
+    if (!altEnter || !titleHandler) throw new Error("handlers missing");
+
+    altEnter([1049]);
+    titleHandler("claude");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(useTabsStore.getState().byWorkspace[WS][tab.id].title).toBe("claude");
+
+    controller.dispose();
+    mockForegroundProcessName = "lazygit";
+  });
+
   it("alt-enter param이 47/1047/1049 외면 RPC 호출 안 함 (cursor show 등 다른 ?h 시퀀스 가드)", async () => {
     const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
     const harness = makeTerminalControllerDeps();
