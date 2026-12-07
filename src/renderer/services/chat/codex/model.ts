@@ -4,27 +4,29 @@ import { CODEX_GOAL_STATUSES, type CodexGoal, type CodexGoalStatus } from "../go
 import {
   type AssistantBlock,
   type AssistantItem,
-  applySys,
   type ChatItem,
   type ChatLine,
   type ChatModel,
-  clearInterrupt,
-  Draft,
   emptyModel,
-  finishSubmittedTurn,
   type ImageBlock,
   type ModelInfo,
   noteTurnActivity,
-  num,
   type PermissionRequest,
-  rec,
-  stopRunningTasks,
-  stopRunningTools,
-  str,
   type TaskInfo,
   type ToolCall,
   type UserItem,
 } from "../model";
+import {
+  applySys,
+  clearInterrupt,
+  Draft,
+  finishSubmittedTurn,
+  num,
+  rec,
+  stopRunningTasks,
+  stopRunningTools,
+  str,
+} from "../model-draft";
 import { commandLabel, WAITED_CALL_DELAY_MS } from "../running";
 import {
   type CodexCollaborationMode,
