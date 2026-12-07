@@ -30,7 +30,6 @@
   "src/main/features/remote/serving/sessions.ts": 544,
   "src/main/features/workspace/connection/remote.ts": 621,
   "src/main/features/workspace/manager.ts": 790,
-  "src/main/index.ts": 1085,
   "src/main/infra/agent/channel/reconnecting-process-channel.ts": 526,
   "src/main/infra/agent/pipe.ts": 910,
   "src/main/infra/agent/ssh/ssh-bootstrap/index.ts": 698,
