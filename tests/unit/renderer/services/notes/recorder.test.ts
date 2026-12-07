@@ -594,3 +594,16 @@ test("asks the app to alert once when reconnecting fails for 30 seconds", async 
     hardware.restore();
   }
 });
+
+test("a voice start the app could not deliver ends the recording instead of leaving it starting", async () => {
+  const hardware = mockHardware();
+  startVoice = () => Promise.reject(new Error("channel closed"));
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    expect(useRecorderStore.getState().phase).toBe("idle");
+    expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings ?? []).toEqual([]);
+  } finally {
+    hardware.restore();
+  }
+});
