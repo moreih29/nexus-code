@@ -11,11 +11,8 @@ import { lookAreaOf } from "../../services/chat/look-area";
 import type { AssistantItem, ChatModel, UserItem } from "../../services/chat/model";
 import { agentTranscript } from "../../services/chat/panel";
 import type { WatchedChat } from "../../services/remote/peer-chat";
-import {
-  peerChatFiles,
-  peerImageLoader,
-  usePeerChatAccess,
-} from "../../services/remote/peer-chat-media";
+import { usePeerChatAccess } from "../../services/remote/peer-chat-access";
+import { peerChatFiles, peerImageLoader } from "../../services/remote/peer-chat-media";
 import { restorePeerComposition } from "../../services/remote/peer-drafts";
 import { peerRunRows, usePeerRuns } from "../../services/remote/peer-runs";
 import {

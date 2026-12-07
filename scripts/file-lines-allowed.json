@@ -81,7 +81,6 @@
   "src/renderer/services/cli/chat-actions.ts": 1418,
   "src/renderer/services/cli/settings.ts": 1226,
   "src/renderer/services/notes/recorder.ts": 940,
-  "src/renderer/services/remote/peer-chat-media.ts": 747,
   "src/renderer/services/terminal/controller.ts": 1126,
   "src/renderer/state/stores/git/operations.ts": 619,
   "src/renderer/state/stores/tabs.ts": 804,
