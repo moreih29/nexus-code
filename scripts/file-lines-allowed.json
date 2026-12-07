@@ -48,7 +48,6 @@
   "src/main/infra/storage/global-storage.ts": 678,
   "src/renderer/components/chat/claude-tab.tsx": 685,
   "src/renderer/components/chat/codex-tab.tsx": 689,
-  "src/renderer/components/chat/composer.tsx": 1568,
   "src/renderer/components/chat/file-look.tsx": 672,
   "src/renderer/components/chat/running-section.tsx": 607,
   "src/renderer/components/files/git/history/graph/canvas.tsx": 541,

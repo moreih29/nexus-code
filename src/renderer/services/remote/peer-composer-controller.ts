@@ -8,7 +8,7 @@ import {
 } from "../../../../packages/remote-protocol/src";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { CHAT_MODES } from "../../../shared/sessions/chat-modes";
-import type { ComposerController } from "../../components/chat/composer";
+import type { ComposerController } from "../../components/chat/composer-draft";
 import { ipcCallResult } from "../../ipc/client";
 import type { ImageBlock } from "../chat/model";
 import type { QueuedMessage } from "../chat/transport/queue";

@@ -26,7 +26,8 @@ import { openRemoteSession, type RemoteTarget } from "../../state/stores/remote-
 import { useChatLinks } from "../chat/chat-links";
 import { ChatRequestDock } from "../chat/chat-shell";
 import { CommandCardView } from "../chat/command-card";
-import { Composer, composerHint, composerKeys } from "../chat/composer";
+import { Composer } from "../chat/composer";
+import { composerHint, composerKeys } from "../chat/composer-chips";
 import { LimitResumeView, showsLimitResume } from "../chat/limit-resume-banner";
 import { RateLimitBanner } from "../chat/rate-limit-banner";
 import type { InstructionsChipSlot } from "../chat/session-instructions-chip";
