@@ -47,7 +47,6 @@
   "src/main/infra/ipc-router/index.ts": 556,
   "src/main/infra/storage/global-storage.ts": 678,
   "src/renderer/components/files/git/history/graph/canvas.tsx": 541,
-  "src/renderer/components/settings/panels/keybindings-panel.tsx": 582,
   "src/renderer/components/workspace/add-workspace/main-list-view.tsx": 553,
   "src/renderer/components/workspace/tabs/tab-item.tsx": 579,
   "src/renderer/services/chat/claude/controller.ts": 2491,
