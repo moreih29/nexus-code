@@ -4,8 +4,10 @@ import {
   fitScreen,
   fitText,
   screenChange,
+  startTerminalWatch,
   textChange,
 } from "../../../../../src/renderer/services/remote/terminal-watch";
+import type { TerminalController } from "../../../../../src/renderer/services/terminal/types";
 
 describe("a terminal's text as it changes", () => {
   test("sends only the bottom when the bottom is redrawn, all of it when it scrolled", () => {
@@ -75,5 +77,27 @@ describe("a terminal's cursor as it moves", () => {
     expect(fitScreen({ text, caret: { line: 2, column: 0 } }, 2000).caret).toBeUndefined();
     const small = { text: "a\nb", caret: { line: 1, column: 1 } };
     expect(fitScreen(small)).toBe(small);
+  });
+});
+
+describe("watching a terminal", () => {
+  test("a terminal already gone ends the watch at once", () => {
+    const controller = {
+      readText: () => "$ exit",
+      onOutput: (listener: (ended: boolean) => void) => {
+        listener(true);
+        return () => {};
+      },
+    } as unknown as TerminalController;
+    let gone = 0;
+    const screen = startTerminalWatch(
+      "w1",
+      controller,
+      10,
+      () => {},
+      () => gone++,
+    );
+    expect(screen).toEqual({ text: "$ exit" });
+    expect(gone).toBe(1);
   });
 });

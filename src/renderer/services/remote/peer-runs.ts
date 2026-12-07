@@ -143,7 +143,6 @@ export function usePeerRun(ref: PeerChatRef, row: AgentRun, enabled: boolean): A
   useEffect(() => {
     setRead(null);
   }, [deviceId, workspaceId, tabId, runId]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read again once its row says it ended, for how it ended
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -157,7 +156,11 @@ export function usePeerRun(ref: PeerChatRef, row: AgentRun, enabled: boolean): A
       });
       if (!live) return;
       if (result.ok) setRead(result.value.run);
-      if (result.ok && running(result.value.run)) timer = setTimeout(ask, RUN_LIVE_MS);
+      const after = runAskAfter(
+        result.ok ? null : result.kind,
+        result.ok ? running(result.value.run) : !ended,
+      );
+      if (after !== null) timer = setTimeout(ask, after);
     };
     void ask();
     return () => {
@@ -166,6 +169,10 @@ export function usePeerRun(ref: PeerChatRef, row: AgentRun, enabled: boolean): A
     };
   }, [deviceId, workspaceId, tabId, runId, enabled, ended]);
   return useMemo(() => (read ? agentRunOf(read) : row), [read, row]);
+}
+
+export function runAskAfter(failure: string | null, goesOn: boolean): number | null {
+  return goesOn && (failure === null || failure === "unavailable") ? RUN_LIVE_MS : null;
 }
 
 export function runReadAfter(failure: string | null, ended: boolean): number | null {
