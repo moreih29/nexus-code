@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RpcParams } from "../../../../packages/remote-protocol/src/rpc";
 import type { IpcResult } from "../../../shared/ipc/result";
+import { ipcSettled } from "../../ipc/client";
 import type { TerminalAsk } from "../../state/stores/remote-view";
 import { cn } from "../../utils/cn";
 import { Button } from "../ui/button";
@@ -33,7 +34,7 @@ export function RemoteTerminalAsk({
   const answer = async (decision: TerminalDecision) => {
     setSending(true);
     setFailure(null);
-    const result = await onAnswer(decision);
+    const result = await ipcSettled(onAnswer(decision));
     setSending(false);
     if (result.ok) {
       onAnswered();

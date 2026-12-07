@@ -100,7 +100,7 @@ describe("another computer's consent in the sidebar and chat", () => {
         .onClick;
       expect(allow).toBeDefined();
       allow?.({} as MouseEvent<HTMLButtonElement>);
-      await Promise.resolve();
+      await new Promise((settle) => setTimeout(settle, 0));
       expect(call).toHaveBeenCalledWith("remote", "peerConsentAnswer", {
         deviceId: "d2",
         id: prompt.id,

@@ -68,7 +68,6 @@ import {
   remoteAgentsOf,
 } from "../chat/session-side-panel";
 import { TerminalTwinBanner } from "../chat/terminal-twin-banner";
-import { showToast } from "../ui/toast";
 import { forkPeerChat, peerRewinder } from "./remote-chat-actions";
 import { remotePanelCalls, told } from "./remote-chat-calls";
 import { consentFromChat, usePeerConsents } from "./remote-consents";
@@ -232,14 +231,14 @@ export function RemoteChatView({
       ...(canBackground
         ? {
             onBackground: (toolUseId: string) =>
-              void ipcCallResult("remote", "peerChatBackground", {
-                deviceId,
-                workspaceId,
-                tabId,
-                toolUseId,
-              }).then((result) => {
-                if (!result.ok) showToast({ kind: "error", message: result.message });
-              }),
+              told(
+                ipcCallResult("remote", "peerChatBackground", {
+                  deviceId,
+                  workspaceId,
+                  tabId,
+                  toolUseId,
+                }),
+              ),
           }
         : {}),
       waiting: new Set(asking.flatMap((p) => (p.toolUseId ? [p.toolUseId] : []))),

@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import type { IpcResult } from "../../../shared/ipc/result";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { sentToPeerChat } from "../../services/remote/peer-chat-sent";
 import { showToast } from "../ui/toast";
 import { asked } from "./remote-goal-bar";
@@ -8,7 +8,7 @@ import { asked } from "./remote-goal-bar";
 type ChatRef = { deviceId: string; workspaceId: string; tabId: string };
 
 export function told(sent: Promise<IpcResult<unknown>>): void {
-  void sent.then((result) => {
+  void ipcSettled(sent).then((result) => {
     if (!result.ok) {
       showToast({
         kind: "error",

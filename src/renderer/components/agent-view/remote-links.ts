@@ -176,8 +176,12 @@ export function useRemoteLinks(
         return;
       }
       const places = linkPlaces(written, linkPlaceIndex(latest.current.model.tools, cwd));
+      const mine = ++opened;
       void findLinkPlace(places, (paths) => files.there(paths)).then(
-        (link) => link && showFile(link),
+        (link) => {
+          if (link && opened === mine) showFile(link);
+        },
+        () => {},
       );
     };
     return {
@@ -278,12 +282,15 @@ function useGoneAttachments(files: ChatFiles, paths: readonly string[]): Readonl
       return;
     }
     let live = true;
-    void files.gone(wanted).then((next) => {
-      if (!live) return;
-      setGone((was) =>
-        was.size === next.size && [...next].every((path) => was.has(path)) ? was : next,
-      );
-    });
+    void files.gone(wanted).then(
+      (next) => {
+        if (!live) return;
+        setGone((was) =>
+          was.size === next.size && [...next].every((path) => was.has(path)) ? was : next,
+        );
+      },
+      () => {},
+    );
     return () => {
       live = false;
     };

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ipcCallResult, unwrapIpcResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled, unwrapIpcResult } from "../../ipc/client";
 import { configShownOf } from "../../services/remote/chat-config";
 import type { PeerChatRef } from "../../services/remote/peer-mcp";
 import { CodexDefaultsDialog, type CodexDefaultsSource } from "../chat/codex-config-dialog";
@@ -9,7 +9,7 @@ export function peerConfigSource(ref: PeerChatRef): ConfigSource {
   return {
     load(show, fail) {
       let live = true;
-      void ipcCallResult("remote", "peerChatConfig", { ...ref }).then((result) => {
+      void ipcSettled(ipcCallResult("remote", "peerChatConfig", { ...ref })).then((result) => {
         if (!live) return;
         if (!result.ok) fail(result.message);
         else if (result.value.config) show(configShownOf(result.value.config));
