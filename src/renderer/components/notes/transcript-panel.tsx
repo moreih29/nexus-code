@@ -1,72 +1,50 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Search, X } from "lucide-react";
-import {
-  type CSSProperties,
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import { isLongEnoughToSummarize } from "../../../shared/notes/summary";
-import {
-  clockOf,
-  newSpeakerKey,
-  type SpeakerMoveScope,
-  speakerName,
-  type TranscriptLine,
-  type TranscriptRecording,
-} from "../../../shared/notes/transcript";
-import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
-import { liveVoiceNameSamples, moveLine, useRecorderStore } from "../../services/notes/recorder";
+import { clockOf, speakerName, type TranscriptLine } from "../../../shared/notes/transcript";
+import { useRecorderStore } from "../../services/notes/recorder";
 import { resumeSecondPasses } from "../../services/notes/second-pass";
 import {
   loadTranscript,
-  nameSpeaker,
   transcriptKey,
   useTranscriptsStore,
 } from "../../services/notes/transcripts";
+import { summarizeSavedRecording } from "../../services/notes/use-summaries";
 import {
-  type RecordingSummaries,
-  summarizeSavedRecording,
-} from "../../services/notes/use-summaries";
-import {
-  currentVoiceSuggestions,
-  dismissVoiceSuggestions,
-  hasVoiceAudio,
   loadVoiceMemory,
   NO_VOICE_SUGGESTIONS,
-  rememberNamedVoice,
   useVoiceMemory,
   visibleVoiceSuggestions,
   voiceSuggestionKey,
 } from "../../services/notes/voice-memory";
 import { useNoteSummarySettings } from "../../state/stores/note-summary";
 import { useUIStore } from "../../state/stores/ui";
-import { Button } from "../ui/button";
 import { showConfirmDialog } from "../ui/confirm-dialog";
-import type { DropdownMenuPoint } from "../ui/dropdown-menu";
 import { showToast } from "../ui/toast";
-import { consentToVoiceMemory, SpeakerNameDialog } from "./speaker-name-dialog";
-import { type SummaryTaskTimes, summaryTaskRows } from "./summary-task-times";
-import { LineMoveMenu, LineRow, type LineTarget, PartialRow } from "./transcript-line";
+import { SpeakerNameDialog } from "./speaker-name-dialog";
+import { summaryTaskRows } from "./summary-task-times";
+import { LineMoveMenu } from "./transcript-line";
 import {
-  PickedSpeaker,
-  RecordingAftercare,
-  RecordingHeading,
-  RecordingHeadingView,
-} from "./transcript-recording";
+  NO_RECORDINGS,
+  NO_SUGGESTIONS,
+  NO_SUMMARIES,
+  NO_TASK_TIMES,
+  NO_UNDECIDED,
+  type TranscriptPanelProps,
+} from "./transcript-panel-types";
+import { PickedSpeaker, RecordingAftercare } from "./transcript-recording";
+
+export type { TranscriptQuote, TranscriptReading } from "./transcript-panel-types";
+
+import { Row } from "./transcript-row";
 import {
   type Cast,
   castOf,
   isNamed,
   isNarrowed,
-  isPicked,
-  personOf,
   readRecordings,
   type SpeakerFilter,
   speakerColor,
@@ -76,59 +54,7 @@ import {
   transcriptRows,
 } from "./transcript-rows";
 import { NOTE_TEXT_MIN, TranscriptSash } from "./transcript-sash";
-
-export interface TranscriptQuote {
-  speaker: string;
-  time: string;
-  text: string;
-}
-
-const NO_RECORDINGS: readonly TranscriptRecording[] = [];
-
-const NO_SUMMARIES: RecordingSummaries = {};
-
-const NO_TASK_TIMES: SummaryTaskTimes = new Map();
-
-const NO_UNDECIDED: readonly number[] = [];
-
-const NO_SUGGESTIONS: ReadonlyMap<string, readonly VoiceNameSuggestion[]> = new Map();
-
-export interface TranscriptReading {
-  readonly recordings: readonly TranscriptRecording[];
-  readonly lengthMs: Readonly<Record<string, number>>;
-}
-
-type TranscriptPanelProps = {
-  workspaceId: string;
-  noteId: string;
-  onClose: () => void;
-  jump?: TranscriptJump;
-} & (
-  | {
-      reading?: undefined;
-      summaries: RecordingSummaries;
-      taskTimes: SummaryTaskTimes;
-      flushNote: () => Promise<boolean>;
-      onQuote: (quote: TranscriptQuote) => void;
-    }
-  | {
-      reading: TranscriptReading;
-      summaries?: undefined;
-      taskTimes?: undefined;
-      flushNote?: undefined;
-      onQuote?: undefined;
-    }
-);
-
-const STUCK_PX = 40;
-
-const LIT_MS = 1600;
-
-interface Moving {
-  readonly recordingId: string;
-  readonly line: TranscriptLine;
-  readonly point: DropdownMenuPoint;
-}
+import { useSpeakerEditing, useTranscriptScroll } from "./transcript-speakers";
 
 export const TranscriptPanel = memo(function TranscriptPanel({
   workspaceId,
@@ -272,56 +198,12 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     return { name: isNamed(person) ? person : unnamed(person.slice(1)), color: null };
   }, [speaker, recordings, casts, unnamed]);
 
-  const pick = useCallback((recordingId: string, person: string) => {
-    setSpeaker((now) => (isPicked(now, recordingId, person) ? null : { recordingId, person }));
-  }, []);
-
-  const name = useCallback(
-    (recordingId: string, keys: readonly string[], value: string, remember: boolean) => {
-      const recordingNow = () =>
-        useTranscriptsStore
-          .getState()
-          .byNote[transcriptKey(workspaceId, noteId)]?.recordings.find((r) => r.id === recordingId);
-      const first = keys[0];
-      const before = recordingNow();
-      if (!before || first === undefined) return;
-      const was = personOf(before, first);
-      const ref = { workspaceId, noteId, recordingId };
-      const confirmed = value.trim().slice(0, 80);
-      if (confirmed) dismissVoiceSuggestions(ref, keys);
-      for (const key of keys) nameSpeaker(workspaceId, noteId, recordingId, key, confirmed);
-      const after = recordingNow();
-      if (!after) return;
-      const is = personOf(after, first);
-      setSpeaker((now) => (isPicked(now, recordingId, was) ? { recordingId, person: is } : now));
-      if (remember && confirmed && hasVoiceAudio(after)) {
-        void consentToVoiceMemory()
-          .then(
-            (status) =>
-              status &&
-              rememberNamedVoice(ref, keys, confirmed, status, () => liveVoiceNameSamples(ref)),
-          )
-          .catch(() => showToast({ kind: "error", message: t("voiceMemory.saveFailed") }));
-      }
-    },
-    [workspaceId, noteId, t],
-  );
+  const { pick, name, accept, moving, openMove, closeMove, moveTargets, move, merge } =
+    useSpeakerEditing({ workspaceId, noteId, recordings, casts, unnamed, setSpeaker });
 
   const rename = useCallback((recordingId: string, keys: readonly string[]) => {
     setNaming({ recordingId, keys });
   }, []);
-
-  const accept = useCallback(
-    (recordingId: string, offered: readonly VoiceNameSuggestion[]) => {
-      const current = currentVoiceSuggestions({ workspaceId, noteId, recordingId });
-      for (const suggestion of offered) {
-        if (current.some((s) => s.key === suggestion.key && s.name === suggestion.name)) {
-          name(recordingId, [suggestion.key], suggestion.name, true);
-        }
-      }
-    },
-    [workspaceId, noteId, name],
-  );
 
   const scroller = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -334,71 +216,28 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     paddingEnd: 8,
   });
 
-  const stuck = useRef(true);
-  const wholeTop = useRef<{ key: string; into: number } | null>(null);
-  const wholeAt = useRef<{ top: typeof wholeTop.current; stuck: boolean } | null>(null);
-  const wasNarrowed = useRef(false);
-  const [reveal, setReveal] = useState<{ key: string }>();
-  const handled = useRef<typeof reveal>(undefined);
-  const [lit, setLit] = useState<string | null>(null);
   const viewKey = `${speaker?.recordingId ?? ""}\n${speaker?.person ?? ""}\n${query.trim()}`;
   const live = liveId !== null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs as the view changes
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    if (reveal && handled.current !== reveal) {
-      handled.current = reveal;
-      wholeAt.current = null;
-      wasNarrowed.current = false;
-      stuck.current = false;
-      const index = rows.findIndex((row) => row.key === reveal.key);
-      if (index >= 0) virtualizer.scrollToIndex(index, { align: "center" });
-      el.focus({ preventScroll: true });
-      return;
-    }
-    if (narrowed) {
-      if (!wasNarrowed.current) wholeAt.current = { top: wholeTop.current, stuck: stuck.current };
-      wasNarrowed.current = true;
-      if (!(live && stuck.current)) {
-        stuck.current = false;
-        el.scrollTop = 0;
-      }
-      return;
-    }
-    if (!wasNarrowed.current) return;
-    wasNarrowed.current = false;
-    const at = wholeAt.current;
-    wholeAt.current = null;
-    if (!at) return;
-    stuck.current = at.stuck;
-    if (at.stuck) return;
-    const { top } = at;
-    const row = top && virtualizer.measurementsCache[rows.findIndex((r) => r.key === top.key)];
-    el.scrollTop = row && top ? row.start + top.into : 0;
-  }, [viewKey, reveal]);
+  const { setReveal, lit, setLit, total, onScroll } = useTranscriptScroll({
+    scroller,
+    virtualizer,
+    rows,
+    narrowed,
+    live,
+    viewKey,
+  });
 
-  const total = virtualizer.getTotalSize();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: new rows and their sizes move the end
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
-  }, [total, rows]);
-
-  useEffect(() => {
-    if (lit === null) return;
-    const timer = setTimeout(() => setLit(null), LIT_MS);
-    return () => clearTimeout(timer);
-  }, [lit]);
-
-  const showInWhole = useCallback((key: string) => {
-    setReveal({ key });
-    setSpeaker(null);
-    setQuery("");
-    setSearching(false);
-    setLit(key);
-  }, []);
+  const showInWhole = useCallback(
+    (key: string) => {
+      setReveal({ key });
+      setSpeaker(null);
+      setQuery("");
+      setSearching(false);
+      setLit(key);
+    },
+    [setReveal, setLit],
+  );
 
   const lastJump = useRef<TranscriptJump | undefined>(undefined);
   useEffect(() => {
@@ -422,62 +261,6 @@ export const TranscriptPanel = memo(function TranscriptPanel({
       text: line.text,
     });
   }, []);
-
-  const [moving, setMoving] = useState<Moving | null>(null);
-  const openMove = useCallback(
-    (recordingId: string, line: TranscriptLine, point: DropdownMenuPoint) =>
-      setMoving({ recordingId, line, point }),
-    [],
-  );
-  const closeMove = useCallback(() => setMoving(null), []);
-  const moveTargets = useMemo((): LineTarget[] => {
-    if (!moving) return [];
-    const recording = recordings.find((r) => r.id === moving.recordingId);
-    const cast = casts.get(moving.recordingId);
-    if (!recording || !cast) return [];
-    const own = cast.personOf(moving.line.speaker);
-    return cast.people
-      .filter((p) => p.person !== own)
-      .map((p) => ({
-        key: p.keys[0] as string,
-        name: speakerName(recording, p.keys[0] as string, unnamed),
-        color: speakerColor(p.color),
-      }));
-  }, [moving, recordings, casts, unnamed]);
-  const applyMove = useCallback(
-    (recording: TranscriptRecording, line: TranscriptLine, to: string, scope: SpeakerMoveScope) => {
-      moveLine(workspaceId, noteId, recording.id, line, to, scope);
-      if (scope !== "all") return;
-      const updated = useTranscriptsStore
-        .getState()
-        .byNote[transcriptKey(workspaceId, noteId)]?.recordings.find((r) => r.id === recording.id);
-      if (!updated || updated === recording) return;
-      const source = personOf(recording, line.speaker);
-      const target = personOf(recording, to);
-      setSpeaker((now) =>
-        now?.recordingId === recording.id && (now.person === source || now.person === target)
-          ? { recordingId: recording.id, person: personOf(updated, to) }
-          : now,
-      );
-    },
-    [workspaceId, noteId],
-  );
-  const move = useCallback(
-    (to: string | null, scope: SpeakerMoveScope) => {
-      if (!moving) return;
-      const recording = current.current.recordings.find((r) => r.id === moving.recordingId);
-      if (recording) applyMove(recording, moving.line, to ?? newSpeakerKey(recording), scope);
-    },
-    [moving, applyMove],
-  );
-  const merge = useCallback(
-    (recordingId: string, from: string, to: string) => {
-      const recording = current.current.recordings.find((r) => r.id === recordingId);
-      const line = recording?.lines.find((l) => l.speaker === from);
-      if (recording && line) applyMove(recording, line, to, "all");
-    },
-    [applyMove],
-  );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -590,16 +373,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
         ref={scroller}
         className="min-h-0 flex-1 overflow-y-auto outline-none"
         tabIndex={-1}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < STUCK_PX;
-          if (!narrowed) {
-            const top = virtualizer.getVirtualItems().find((item) => item.end > el.scrollTop);
-            wholeTop.current = top
-              ? { key: String(top.key), into: el.scrollTop - top.start }
-              : null;
-          }
-        }}
+        onScroll={onScroll}
       >
         {file === undefined ? null : recordings.length === 0 ? (
           <p className="px-4 py-8 text-center text-app-ui-sm text-muted-foreground">
@@ -682,156 +456,3 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     </aside>
   );
 });
-
-function Row({
-  row,
-  cast,
-  workspaceId,
-  noteId,
-  live,
-  undecided,
-  latest,
-  first,
-  picked,
-  suggestions,
-  narrowed,
-  lit,
-  summaryTask,
-  summarizing,
-  readOnly,
-  lengthMs,
-  onRerun,
-  unnamed,
-  onPick,
-  onRename,
-  onAccept,
-  onMerge,
-  onSpeaker,
-  onQuote,
-  onShowInWhole,
-}: {
-  row: TranscriptRow;
-  cast: Cast;
-  workspaceId: string;
-  noteId: string;
-  live: boolean;
-  undecided: boolean;
-  latest: boolean;
-  first: boolean;
-  picked: SpeakerFilter | null;
-  suggestions: readonly VoiceNameSuggestion[];
-  narrowed: boolean;
-  lit: boolean;
-  summaryTask: boolean;
-  summarizing: boolean;
-  readOnly: boolean;
-  lengthMs: number | undefined;
-  onRerun: (recordingId: string) => void;
-  unnamed: (key: string) => string;
-  onPick: (recordingId: string, person: string) => void;
-  onRename: (recordingId: string, keys: readonly string[]) => void;
-  onAccept: (recordingId: string, suggestions: readonly VoiceNameSuggestion[]) => void;
-  onMerge: (recordingId: string, from: string, to: string) => void;
-  onSpeaker?: (recordingId: string, line: TranscriptLine, point: DropdownMenuPoint) => void;
-  onQuote?: (recordingId: string, line: TranscriptLine) => void;
-  onShowInWhole: (rowKey: string) => void;
-}) {
-  const { t } = useTranslation("notes");
-  const { recording } = row;
-  switch (row.kind) {
-    case "recording": {
-      const person =
-        picked && cast.people.find((p) => isPicked(picked, recording.id, p.person))?.person;
-      if (readOnly) {
-        return (
-          <RecordingHeadingView
-            recording={recording}
-            cast={cast}
-            first={first}
-            picked={person || null}
-            lengthMs={lengthMs}
-            onPick={onPick}
-          />
-        );
-      }
-      return (
-        <RecordingHeading
-          workspaceId={workspaceId}
-          noteId={noteId}
-          recording={recording}
-          cast={cast}
-          live={live}
-          promptAbove={latest}
-          summarizing={summarizing}
-          onRerun={onRerun}
-          first={first}
-          picked={person || null}
-          suggestions={suggestions}
-          onPick={onPick}
-          onRename={onRename}
-          onAccept={onAccept}
-          onMerge={onMerge}
-        />
-      );
-    }
-    case "line": {
-      const suggestion = suggestions.find((s) => s.key === row.line.speaker);
-      return (
-        <LineRow
-          rowKey={row.key}
-          recordingId={recording.id}
-          line={row.line}
-          name={
-            suggestion
-              ? t("voiceMemory.suggestion", { name: suggestion.name })
-              : speakerName(recording, row.line.speaker, unnamed)
-          }
-          suggested={suggestion !== undefined}
-          undecided={undecided}
-          color={speakerColor(cast.colorOf(row.line.speaker))}
-          marks={row.marks}
-          narrowed={narrowed}
-          lit={lit}
-          summaryTask={summaryTask}
-          onSpeaker={onSpeaker}
-          onQuote={onQuote}
-          onShowInWhole={onShowInWhole}
-        />
-      );
-    }
-    case "partial": {
-      const suggestion = suggestions.find((s) => s.key === row.speaker);
-      return (
-        <PartialRow
-          name={
-            suggestion
-              ? t("voiceMemory.suggestion", { name: suggestion.name })
-              : speakerName(recording, row.speaker, unnamed)
-          }
-          suggested={suggestion !== undefined}
-          undecided={undecided}
-          color={speakerColor(cast.colorOf(row.speaker))}
-          text={row.text}
-          marks={row.marks}
-        />
-      );
-    }
-    case "accept-suggestions":
-      return (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => onAccept(recording.id, suggestions)}
-        >
-          {t("voiceMemory.acceptAll")}
-        </Button>
-      );
-    case "quiet":
-      return (
-        <p className="py-1 text-app-ui-sm text-muted-foreground">
-          {live ? t("transcript.listening") : t("transcript.nothing")}
-        </p>
-      );
-  }
-}
