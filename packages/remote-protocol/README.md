@@ -190,7 +190,7 @@ A hello may list `codecs`, the ways the device can read a sealed message's plain
 
 ### Schema 0.41.5: a chat's results in its panel
 
-`ChatPanel` adds optional `results`, the chat's results over its whole conversation, as the desktop's panel lists them. A reader no longer has to load the whole transcript to show them. There are at most `MAX_PANEL_RESULTS` (200) entries, newest first. When there were more, the oldest are left out and `resultsTruncated` is true. Each entry (`ViewResultSchema`) has one of three kinds:
+`ChatPanel` adds optional `results`, the chat's results over its whole conversation, as the desktop's panel lists them. A reader no longer has to load the whole transcript to show them. Entries come in the desktop panel's order: pages first, then files and URLs, each newest first. There are at most `MAX_PANEL_RESULTS` (200). When there were more, the last are left out and `resultsTruncated` is true. Each entry (`ViewResultSchema`) has one of three kinds:
 
 - `file` is a file the agent wrote or named. A file is named in three ways: a `SendUserFile` call, a `Write` that created the file, or an answer's link or backticked path the agent touched. `target` is the path as written, which may be relative to the chat's folder. `href` is a link's own href, sent only when it differs. `created` is true when a `Write` made the file.
 - `url` is a web address from an answer.
