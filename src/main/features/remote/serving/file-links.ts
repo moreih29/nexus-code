@@ -289,8 +289,12 @@ async function candidatesOf(
           tabId: ctx.tabId,
           links: asked.map(({ link }) => link),
         })
-        .catch(() => {
-          throw new RpcFailure(RpcErrorCode.NotFound, "no such chat tab");
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          if (/^(no such |that tab is not )/.test(message)) {
+            throw new RpcFailure(RpcErrorCode.NotFound, "no such chat tab");
+          }
+          return unavailable(error);
         })
     : { candidates: [] };
   const byIndex = new Map(asked.map(({ i }, at) => [i, fromChat.candidates[at] ?? null]));
@@ -474,14 +478,20 @@ export async function sourcesChanged(
   if (present === null) return;
   const gone = chat.filter((_, i) => present[i] !== true).map((g) => g.token);
   const parents = held.filter((g) => g.source.kind === "file" && g.parent === undefined);
-  if (parents.length > 0) {
+  const standing =
+    parents.length > 0
+      ? await s.ui("chat.outsideFiles", { workspaceId }).then(
+          (r) => r.standing ?? [],
+          () => null,
+        )
+      : null;
+  if (standing) {
     const workspace = workspaceOf(s, workspaceId);
-    const sets = await outsideSetsOf(s, workspaceId);
     for (const g of parents) {
       const parent = (g.source as Extract<FileLinkSource, { kind: "file" }>).parent;
       const root = workspace?.rootPath ?? g.rootPath;
       const stays =
-        sets.standing.some((known) => sameHostPath(root, known, parent)) || underRoot(root, parent);
+        standing.some((known) => sameHostPath(root, known, parent)) || underRoot(root, parent);
       if (!stays) gone.push(g.token);
     }
   }

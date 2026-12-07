@@ -64,7 +64,7 @@ export async function tabOf(
   }
   const { tabs } = await reader.ui("tabs.list", { workspaceId }).catch((error: unknown) => {
     if (error instanceof RpcFailure) throw error;
-    return { tabs: [] };
+    return unavailable(error);
   });
   const tab = tabs.find((t) => t.id === tabId);
   if (!tab || !kinds.includes(tab.type)) {

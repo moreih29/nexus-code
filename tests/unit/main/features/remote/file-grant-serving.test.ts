@@ -131,6 +131,23 @@ const answer = { kind: "answer", itemKey: "a1" };
 const user = { kind: "user", itemKey: "u1" };
 
 describe("files.resolve on the host", () => {
+  test("a window that does not answer leaves the links unavailable; a tab that is not a chat is not found", async () => {
+    const { ask, app } = serving();
+    const links = [{ href: "a.txt", source: answer }];
+    app.uiAnswers.set("chat.fileLinks", () => {
+      throw new Error("NexusCode's window did not answer");
+    });
+    await expect(ask("files.resolve", { tabId: "t1", links })).rejects.toMatchObject({
+      code: RpcErrorCode.Unavailable,
+    });
+    app.uiAnswers.set("chat.fileLinks", () => {
+      throw new Error("that tab is not a Claude or Codex tab");
+    });
+    await expect(ask("files.resolve", { tabId: "t1", links })).rejects.toMatchObject({
+      code: RpcErrorCode.NotFound,
+    });
+  });
+
   test("tells each link's file, whether it reads without a grant, and blocks network paths unread", async () => {
     const { ask } = serving({
       candidates: (links) =>
@@ -335,6 +352,24 @@ describe("files.grant and a read with its token", () => {
     } finally {
       fs.rmSync(big);
     }
+  });
+
+  test("a token from a standing file stays while the window cannot tell its standing files", async () => {
+    const doc = path.join(outside, "doc.md");
+    const { ask, grants, app, workspaceId } = serving({ standing: [doc] });
+    const child = await grantFor(ask, "b.txt", { kind: "file", parent: doc });
+    app.uiAnswers.set("chat.outsideFiles", () => {
+      throw new Error("NexusCode's window did not answer");
+    });
+    await sourcesChanged(app.services, grants, workspaceId, "c1");
+    expect(await ask("files.read", { path: child.path, grant: child.grant })).toMatchObject({
+      text: "child b",
+    });
+    app.uiAnswers.set("chat.outsideFiles", { files: [], standing: [], agent: [] });
+    await sourcesChanged(app.services, grants, workspaceId, "c1");
+    await expect(ask("files.read", { path: child.path, grant: child.grant })).rejects.toMatchObject(
+      { data: { grant: "invalid" } },
+    );
   });
 
   test("a token whose part of the chat was rewound away is withdrawn", async () => {

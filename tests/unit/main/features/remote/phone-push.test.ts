@@ -321,6 +321,28 @@ describe("consent notifications", () => {
     expect(app.send).toHaveBeenCalledTimes(1);
   });
 
+  test("a push stopped by switching push off goes again with its id once it is back on", async () => {
+    const app = setup();
+    await tick();
+    app.setAway(true);
+    app.send.mockImplementationOnce(
+      (_body, signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    app.consent(null);
+    await tick();
+    expect(app.send).toHaveBeenCalledTimes(1);
+    app.setPolicy("off");
+    await tick();
+    expect(app.send.mock.calls[0]?.[1].aborted).toBe(true);
+    app.setPolicy("always");
+    await tick();
+    expect(app.send).toHaveBeenCalledTimes(2);
+    expect(app.send.mock.calls[1]?.[0].id).toBe(app.send.mock.calls[0]?.[0].id);
+  });
+
   test("an untimed prompt answered or withdrawn before its push goes is never sent", async () => {
     const app = setup({ mode: "away" });
     await tick();

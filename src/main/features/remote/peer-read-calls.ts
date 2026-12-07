@@ -27,9 +27,11 @@ export function peerReadCalls(
   askPeer: <T>(question: () => Promise<T>) => Promise<IpcResult<T>>,
 ) {
   return {
-    peerFilesList: (args: unknown) => {
+    peerFilesList: (args: unknown, ctx?: CallContext) => {
       const { deviceId, ...params } = validateArgs(c.peerFilesList.args, args);
-      return askPeer(() => inRoom().request(deviceId, PEER_READ_METHODS.peerFilesList, params));
+      return askPeer(() =>
+        inRoom().request(deviceId, PEER_READ_METHODS.peerFilesList, params, undefined, ctx?.signal),
+      );
     },
     peerFilesFind: (args: unknown, ctx?: CallContext) => {
       const { deviceId, ...params } = validateArgs(c.peerFilesFind.args, args);

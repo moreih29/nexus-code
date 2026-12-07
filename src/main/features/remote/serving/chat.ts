@@ -44,7 +44,14 @@ export async function sendChat(
   if (ids.length > 0 && !attached) {
     throw new RpcFailure(RpcErrorCode.InvalidParams, "no attachments are kept here");
   }
-  const tab = await tabOf(services, workspaceId, tabId, ["claude", "codex"]);
+  const tab = await tabOf(services, workspaceId, tabId, ["claude", "codex"]).catch(
+    (error: unknown) => {
+      if (error instanceof RpcFailure && error.code === RpcErrorCode.Unavailable) {
+        throw new RpcFailure(error.code, error.message, { outcome: "rejected" });
+      }
+      throw error;
+    },
+  );
   if (relay && tab.type === "claude" && ids.length === 0 && remoteControlCommand(text)) {
     if (when === "after")
       throw new RpcFailure(
