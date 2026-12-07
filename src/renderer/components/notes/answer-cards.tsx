@@ -1,7 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ConversationChip, useNoteConversations } from "./conversation-chips";
+import { ConversationChip } from "./conversation-chip";
+import { useNoteConversations } from "./conversation-chips";
 import { setLiveCardLinks } from "./editor/answer-card";
 
 export function NoteAnswerCards({ editor }: { editor: Editor }) {
