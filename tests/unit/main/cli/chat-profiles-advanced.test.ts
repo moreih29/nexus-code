@@ -575,3 +575,31 @@ test("edit help names the file-only values, behavior and timeouts", async () => 
   expect(edit.stdout).toContain("Values are never printed");
   expect(edit.stdout).toContain("Codex gets query values on its process command line");
 });
+
+test("edit treats header names without regard to case", async () => {
+  const { app, cli, profile } = fixture();
+  const headers = () => {
+    const gateway = profile("claude-gate0001");
+    return gateway.connection?.method === "custom"
+      ? gateway.connection.advanced?.headers
+      : undefined;
+  };
+  const edit = (...args: string[]) =>
+    cli(["chat", "profiles", "edit", "Gateway", "--agent", "claude", ...args], "");
+  await writeFile(join(dirOf(), "first.txt"), "X-Org: one\n");
+  app.answers.push("once");
+  expect((await edit("--header-file", "first.txt")).exitCode).toBe(0);
+
+  await writeFile(join(dirOf(), "twice.txt"), "X-Trace: a\nx-trace: b\n");
+  const twice = await edit("--header-file", "twice.txt");
+  expect(twice.stderr).toContain("sets x-trace twice");
+
+  await writeFile(join(dirOf(), "second.txt"), "x-org: two\n");
+  app.answers.push("once");
+  expect((await edit("--header-file", "second.txt")).exitCode).toBe(0);
+  expect(headers()).toEqual({ "x-org": "two" });
+
+  app.answers.push("once");
+  expect((await edit("--unset-header", "X-ORG")).exitCode).toBe(0);
+  expect(headers()).toBeUndefined();
+});
