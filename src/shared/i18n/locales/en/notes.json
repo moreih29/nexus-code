@@ -42,6 +42,7 @@
       "description": "The note's folder (text, sketches, files) moves to the Trash.",
       "confirm": "Delete"
     },
+    "deleteFailed": "Couldn't delete the note: {{message}}",
     "addFailed": "Couldn't add it to the note: {{message}}",
     "photoAdded": "A photo came in from your phone"
   },
