@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_FOLDERS } from "../../../../../packages/remote-protocol/src";
 import {
+  DRIVE_PROBE_MS,
+  drivesProbedBy,
   type FolderSystem,
   hiddenOf,
   listFolders,
@@ -161,5 +163,37 @@ describe("a folder another device may add", () => {
     expect(refusedFolder("/home", "/home/me", "linux")).toBe("a folder that holds the home folder");
     expect(refusedFolder("/srv/site", "/home/me", "linux")).toBeUndefined();
     expect(refusedFolder("/home/ME", "/home/me", "linux")).toBeUndefined();
+  });
+});
+
+describe("the drives a Windows device tells", () => {
+  test("a drive that does not answer in time is left out, and the others are told", async () => {
+    const hung = new Promise<never>(() => {});
+    const drives = drivesProbedBy(async (root) => {
+      if (root === "Z:\\") return hung;
+      if (root !== "C:\\" && root !== "D:\\") throw new Error("no drive");
+    }, 20);
+    const started = performance.now();
+    expect(await drives()).toEqual(["C:\\", "D:\\"]);
+    expect(performance.now() - started).toBeLessThan(DRIVE_PROBE_MS);
+  });
+
+  test("a drive still not answering is not asked again until it answers", async () => {
+    let release: () => void = () => {};
+    const asked: string[] = [];
+    const drives = drivesProbedBy((root) => {
+      asked.push(root);
+      if (root !== "Z:\\") return Promise.reject(new Error("no drive"));
+      if (asked.filter((one) => one === root).length > 1) return Promise.resolve();
+      return new Promise<void>((done) => {
+        release = done;
+      });
+    }, 20);
+    expect(await drives()).toEqual([]);
+    expect(await drives()).toEqual([]);
+    expect(asked.filter((root) => root === "Z:\\")).toHaveLength(1);
+    release();
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(await drives()).toEqual(["Z:\\"]);
   });
 });
