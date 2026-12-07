@@ -40,7 +40,6 @@
   "src/main/infra/ipc-router/index.ts": 556,
   "src/main/infra/storage/global-storage.ts": 678,
   "src/shared/chat/link-text.ts": 982,
-  "src/shared/cli/ui.ts": 1199,
   "src/shared/design-tokens/theme-sources.ts": 651,
   "src/shared/git/protocol.ts": 613,
   "src/shared/git/types.ts": 667,
