@@ -5,7 +5,7 @@ import type {
   ChatPanel,
   ChatSettings,
 } from "../../../../packages/remote-protocol/src";
-import type { ComposerController } from "../../components/chat/composer";
+import type { ComposerController } from "../../components/chat/composer-draft";
 import { showToast } from "../../components/ui/toast";
 import { ipcCallResult } from "../../ipc/client";
 import { copyText } from "../../utils/clipboard";

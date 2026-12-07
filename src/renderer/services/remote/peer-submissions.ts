@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { ChatPanel, ViewItem } from "../../../../packages/remote-protocol/src";
-import type { ComposerAttachment } from "../../components/chat/composer";
+import type { ComposerAttachment } from "../../components/chat/composer-draft";
 import { splitAttachments } from "../chat/composer-input";
 import type { ImageBlock, RemoteImageRef, UserItem } from "../chat/model";
 import type { ChatRef } from "./peer-chat";
