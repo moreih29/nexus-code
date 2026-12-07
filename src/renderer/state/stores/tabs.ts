@@ -1,178 +1,56 @@
-import i18next from "i18next";
 import { create } from "zustand";
-import type { EditorInput } from "@/services/editor/types";
 import { killSession } from "@/services/terminal/pty-client";
-import { basename } from "@/utils/path";
-import {
-  type AppMessage,
-  RELAYED_KEPT,
-  type RelayedMessage,
-  type TerminalOpener,
-  withRelayedMessage,
-} from "../../../shared/chat/relay";
-import type { ShellChoice } from "../../../shared/pty/shell";
-import {
-  type ChatAttachments,
-  type ChatChosen,
-  type CodexFork,
-  type LimitResume,
-  MAX_CHAT_PEER_SUBMISSIONS,
-  type NoteTabProps,
-  PROFILE_MOVES_KEPT,
-  type ProfileMove,
-  type SerializedTab,
-} from "../../../shared/types/layout";
+import type { RelayedMessage } from "../../../shared/chat/relay";
 import type {
-  BrowserTabPayload,
-  DiffTabPayload,
-  GitCommitTabPayload,
-} from "../../../shared/types/tab";
+  ChatAttachments,
+  ChatChosen,
+  LimitResume,
+  ProfileMove,
+} from "../../../shared/types/layout";
 import type { PeerSubmission } from "../../services/chat/transport/submission";
 import { registerWorkspaceCleanup } from "../workspace-cleanup";
+import { defaultTitle, nextTerminalTitle } from "./tab-titles";
+
+import {
+  type CreateTabArgs,
+  computeDisplayTitle,
+  type DiffTabProps,
+  type EditorTabProps,
+  type Tab,
+} from "./tab-types";
+import { chatTabSetters, withTab } from "./tabs-chat";
 import {
   recordTerminalDeathForAggregate,
   releaseTerminalDeathFromAggregate,
   useTerminalDeathStore,
 } from "./terminal-deaths";
 
-export interface TerminalTabProps {
-  cwd: string;
-  shell?: ShellChoice;
-  profile?: string;
-  openedBy?: TerminalOpener;
-  dead?: boolean;
-}
+export { defaultTitle, restoredTitles } from "./tab-titles";
+export type {
+  BrowserTab,
+  BrowserTabProps,
+  ClaudeTab,
+  ClaudeTabProps,
+  CodexTab,
+  CodexTabProps,
+  CreateTabArgs,
+  DiffTab,
+  DiffTabProps,
+  EditorTab,
+  EditorTabProps,
+  GitCommitTab,
+  GitCommitTabProps,
+  NoteTab,
+  NoteTabProps,
+  Tab,
+  TabBase,
+  TerminalTab,
+  TerminalTabProps,
+  UntitledTab,
+  UntitledTabProps,
+} from "./tab-types";
 
-export interface UntitledTabProps {
-  untitledIndex: number;
-}
-
-export type EditorTabProps = EditorInput;
-export type DiffTabProps = DiffTabPayload;
-export type GitCommitTabProps = GitCommitTabPayload;
-export type BrowserTabProps = BrowserTabPayload;
-export type { NoteTabProps };
-
-export interface ClaudeTabProps {
-  cwd: string;
-  openedBy?: TerminalOpener;
-  instructions?: string;
-  sessionId?: string;
-  fork?: { sessionId: string; at?: string; title?: string; profileId?: string };
-  profileId?: string;
-  moves?: readonly ProfileMove[];
-  relayed?: readonly RelayedMessage[];
-  fromApp?: readonly AppMessage[];
-  peerSubmissions?: Readonly<Record<string, PeerSubmission>>;
-  chosen?: ChatChosen;
-  limitResume?: LimitResume;
-  attachments?: ChatAttachments;
-}
-
-export interface CodexTabProps {
-  cwd: string;
-  openedBy?: TerminalOpener;
-  instructions?: string;
-  threadId?: string;
-  fork?: CodexFork;
-  profileId?: string;
-  moves?: readonly ProfileMove[];
-  relayed?: readonly RelayedMessage[];
-  fromApp?: readonly AppMessage[];
-  peerSubmissions?: Readonly<Record<string, PeerSubmission>>;
-  chosen?: ChatChosen;
-  limitResume?: LimitResume;
-  attachments?: ChatAttachments;
-}
-
-interface TabBase {
-  id: string;
-  openedAt?: number;
-  title: string;
-  defaultTitle: string;
-  customTitle?: string;
-  processTitle?: string;
-  isPreview: boolean;
-  isPinned: boolean;
-}
-
-function computeDisplayTitle(parts: {
-  defaultTitle: string;
-  customTitle?: string;
-  processTitle?: string;
-}): string {
-  return parts.customTitle ?? parts.processTitle ?? parts.defaultTitle;
-}
-
-export interface EditorTab extends TabBase {
-  type: "editor";
-  props: EditorTabProps;
-  viewMode?: "raw" | "preview";
-}
-
-export interface DiffTab extends TabBase {
-  type: "editor.diff";
-  props: DiffTabProps;
-}
-
-export interface TerminalTab extends TabBase {
-  type: "terminal";
-  props: TerminalTabProps;
-}
-
-export interface GitCommitTab extends TabBase {
-  type: "git.commit";
-  props: GitCommitTabProps;
-}
-
-export interface UntitledTab extends TabBase {
-  type: "untitled";
-  props: UntitledTabProps;
-}
-
-export interface BrowserTab extends TabBase {
-  type: "browser";
-  props: BrowserTabProps;
-}
-
-export interface NoteTab extends TabBase {
-  type: "note";
-  props: NoteTabProps;
-}
-
-export interface ClaudeTab extends TabBase {
-  type: "claude";
-  props: ClaudeTabProps;
-}
-
-export interface CodexTab extends TabBase {
-  type: "codex";
-  props: CodexTabProps;
-}
-
-export type Tab =
-  | EditorTab
-  | DiffTab
-  | TerminalTab
-  | GitCommitTab
-  | UntitledTab
-  | BrowserTab
-  | NoteTab
-  | ClaudeTab
-  | CodexTab;
-
-export type CreateTabArgs =
-  | { type: "editor"; props: EditorTabProps }
-  | { type: "editor.diff"; props: DiffTabProps }
-  | { type: "git.commit"; props: GitCommitTabProps }
-  | { type: "terminal"; props: TerminalTabProps }
-  | { type: "untitled"; props: UntitledTabProps }
-  | { type: "browser"; props: BrowserTabProps }
-  | { type: "note"; props: NoteTabProps }
-  | { type: "claude"; props: ClaudeTabProps }
-  | { type: "codex"; props: CodexTabProps };
-
-interface TabsState {
+export interface TabsState {
   byWorkspace: Record<string, Record<string, Tab>>;
   createTab: (workspaceId: string, args: CreateTabArgs, isPreview?: boolean) => Tab;
   removeTab: (workspaceId: string, tabId: string) => void;
@@ -244,76 +122,6 @@ function deadTerminalIdsForWorkspace(workspaceId: string): Set<string> {
     }
   }
   return ids;
-}
-
-export function defaultTitle(args: CreateTabArgs): string {
-  if (args.type === "terminal") return terminalTitle(1);
-  if (args.type === "editor.diff") {
-    if (args.props.oldRelPath) return `${args.props.oldRelPath} → ${args.props.relPath}`;
-    return basename(args.props.relPath) || "Diff";
-  }
-  if (args.type === "git.commit") return `commit ${args.props.sha.slice(0, 7)}`;
-  if (args.type === "untitled") return `Untitled-${args.props.untitledIndex}`;
-  if (args.type === "claude") return i18next.t("common:chat.tab_title");
-  if (args.type === "codex") return i18next.t("common:chat.codex.tab_title");
-  if (args.type === "note") return args.props.title?.trim() || i18next.t("notes:panel.untitled");
-  if (args.type === "browser") {
-    if (!args.props.initialUrl) return "New Tab";
-    try {
-      return new URL(args.props.initialUrl).host || "New Tab";
-    } catch {
-      return "New Tab";
-    }
-  }
-  return basename(args.props.filePath) || "Editor";
-}
-
-export function restoredTitles(
-  tab: SerializedTab,
-): Pick<TabBase, "title" | "defaultTitle" | "customTitle" | "processTitle"> {
-  const chat = tab.type === "claude" || tab.type === "codex";
-  const name = chat ? defaultTitle(tab) : (tab.defaultTitle ?? tab.title);
-  const { customTitle } = tab;
-  const older = tab.defaultTitle === undefined;
-  const processTitle =
-    older && chat ? (tab.title !== name ? tab.title : undefined) : tab.processTitle;
-  return {
-    defaultTitle: name,
-    customTitle,
-    processTitle,
-    title: computeDisplayTitle({ defaultTitle: name, customTitle, processTitle }),
-  };
-}
-
-function terminalTitle(index: number): string {
-  return index === 1
-    ? i18next.t("common:terminal.default_title")
-    : i18next.t("common:terminal.numbered_title", { index });
-}
-
-function nextTerminalTitle(tabs: Record<string, Tab> | undefined): string {
-  const used = new Set<string>();
-  for (const tab of Object.values(tabs ?? {})) {
-    if (tab.type === "terminal") used.add(tab.defaultTitle);
-  }
-  for (let index = 1; ; index++) {
-    const title = terminalTitle(index);
-    if (!used.has(title)) return title;
-  }
-}
-
-function withTab(
-  state: TabsState,
-  workspaceId: string,
-  tabId: string,
-  change: (tab: Tab) => Tab,
-): Pick<TabsState, "byWorkspace"> {
-  const wsRecord = state.byWorkspace[workspaceId];
-  const tab = wsRecord?.[tabId];
-  if (!wsRecord || !tab) return state;
-  const next = change(tab);
-  if (next === tab) return state;
-  return { byWorkspace: { ...state.byWorkspace, [workspaceId]: { ...wsRecord, [tabId]: next } } };
 }
 
 export const useTabsStore = create<TabsState>((set, get) => {
@@ -578,152 +386,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
       );
     },
 
-    setCodexThread(workspaceId, tabId, threadId) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "codex") return tab;
-          if (tab.props.threadId === threadId && !tab.props.fork) return tab;
-          const { fork: _copied, ...props } = tab.props;
-          return { ...tab, props: { ...props, threadId } };
-        }),
-      );
-    },
-
-    setChatProfile(workspaceId, tabId, profileId) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          if (tab.props.profileId === profileId) return tab;
-          const props = {
-            cwd: tab.props.cwd,
-            ...(tab.props.openedBy ? { openedBy: tab.props.openedBy } : {}),
-            ...(tab.props.instructions !== undefined
-              ? { instructions: tab.props.instructions }
-              : {}),
-            ...(profileId ? { profileId } : {}),
-            ...(tab.props.relayed ? { relayed: tab.props.relayed } : {}),
-            ...(tab.props.fromApp ? { fromApp: tab.props.fromApp } : {}),
-            ...(tab.props.peerSubmissions ? { peerSubmissions: tab.props.peerSubmissions } : {}),
-            ...(tab.type === "claude" && tab.props.chosen ? { chosen: tab.props.chosen } : {}),
-          };
-          return { ...tab, props } as Tab;
-        }),
-      );
-    },
-
-    setClaudeSession(workspaceId, tabId, sessionId) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude") return tab;
-          if (tab.props.sessionId === sessionId && !tab.props.fork) return tab;
-          const { fork: _copied, ...kept } = tab.props;
-          return { ...tab, props: { ...kept, sessionId } };
-        }),
-      );
-    },
-
-    setClaudeTarget(workspaceId, tabId, { sessionId, fork }) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude") return tab;
-          const { sessionId: _oldSession, fork: _oldFork, ...kept } = tab.props;
-          return {
-            ...tab,
-            props: { ...kept, ...(sessionId ? { sessionId } : {}), ...(fork ? { fork } : {}) },
-          };
-        }),
-      );
-    },
-
-    setChatMoves(workspaceId, tabId, moves) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          if (moves.length === 0 && !tab.props.moves) return tab;
-          const { moves: _old, ...rest } = tab.props;
-          const props =
-            moves.length > 0 ? { ...rest, moves: moves.slice(-PROFILE_MOVES_KEPT) } : rest;
-          return { ...tab, props } as Tab;
-        }),
-      );
-    },
-
-    setChatInstructions(workspaceId, tabId, instructions) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          if (tab.props.instructions === instructions) return tab;
-          return { ...tab, props: { ...tab.props, instructions } } as Tab;
-        }),
-      );
-    },
-
-    setChatChosen(workspaceId, tabId, chosen) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          const before = tab.props.chosen;
-          const empty = !chosen.model && !chosen.effort;
-          if (empty) {
-            if (!before) return tab;
-            const { chosen: _forgotten, ...props } = tab.props;
-            return { ...tab, props } as Tab;
-          }
-          const merged = { ...before, ...chosen };
-          const same = merged.model === before?.model && merged.effort === before?.effort;
-          return same ? tab : ({ ...tab, props: { ...tab.props, chosen: merged } } as Tab);
-        }),
-      );
-    },
-
-    addChatPeerSubmission(workspaceId, tabId, id, submission) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          const recent = Object.entries(tab.props.peerSubmissions ?? {}).slice(
-            1 - MAX_CHAT_PEER_SUBMISSIONS,
-          );
-          const peerSubmissions = { ...Object.fromEntries(recent), [id]: submission };
-          return { ...tab, props: { ...tab.props, peerSubmissions } } as Tab;
-        }),
-      );
-    },
-
-    addChatRelayed(workspaceId, tabId, record) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          if (record.from.kind === "app") {
-            const { from: _app, ...message } = record;
-            const kept = (tab.props.fromApp ?? []).filter((m) => m.id !== message.id);
-            const fromApp = [...kept, message].slice(-RELAYED_KEPT);
-            return { ...tab, props: { ...tab.props, fromApp } } as Tab;
-          }
-          const relayed = withRelayedMessage(tab.props.relayed, record);
-          return { ...tab, props: { ...tab.props, relayed } } as Tab;
-        }),
-      );
-    },
-
-    setLimitResume(workspaceId, tabId, record) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          if (tab.props.limitResume === record) return tab;
-          const { limitResume: _was, ...props } = tab.props;
-          return { ...tab, props: record ? { ...props, limitResume: record } : props } as Tab;
-        }),
-      );
-    },
-
-    setChatAttachments(workspaceId, tabId, attachments) {
-      set((state) =>
-        withTab(state, workspaceId, tabId, (tab) => {
-          if (tab.type !== "claude" && tab.type !== "codex") return tab;
-          return { ...tab, props: { ...tab.props, attachments } } as Tab;
-        }),
-      );
-    },
+    ...chatTabSetters(set),
 
     setBrowserLastUrl(workspaceId, tabId, lastUrl) {
       set((state) =>
