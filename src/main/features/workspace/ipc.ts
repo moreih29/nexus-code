@@ -2,7 +2,7 @@ import { createAbortError, isAbortError, throwIfAborted } from "../../../shared/
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import type { SshErrorCode } from "../../../shared/ssh/errors";
-import { messageForSshErrorCode } from "../../infra/agent/pipe";
+import { messageForSshErrorCode } from "../../infra/agent/pipe-support";
 import {
   type CreateSshChannelOptions,
   createSshChannel,

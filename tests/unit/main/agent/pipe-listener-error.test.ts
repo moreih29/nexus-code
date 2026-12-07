@@ -1,7 +1,8 @@
 import { describe, expect, it, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { PassThrough, type Readable, type Writable } from "node:stream";
-import { createNdjsonPipe, createSshError } from "../../../../src/main/infra/agent/pipe";
+import { createNdjsonPipe } from "../../../../src/main/infra/agent/pipe";
+import { createSshError } from "../../../../src/main/infra/agent/pipe-support";
 import { AGENT_PROTOCOL_VERSION } from "../../../../src/shared/agent/envelope";
 import { mainWarnMock } from "../../../log-test-spies";
 

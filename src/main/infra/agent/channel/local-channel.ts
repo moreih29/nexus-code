@@ -3,12 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { AGENT_PROTOCOL_VERSION } from "../../../../shared/agent/envelope";
 import { opaqueTag } from "../../../../shared/log/limit";
-import { createSshError } from "../pipe";
+import { createSshError } from "../pipe-support";
 import type { AgentChannel } from "./index";
-import {
-  type AgentReconnectOptions,
-  createReconnectingProcessChannel,
-} from "./reconnecting-process-channel";
+import { createReconnectingProcessChannel } from "./reconnecting-process-channel";
+import type { AgentReconnectOptions } from "./reconnecting-support";
 
 const LOCAL_AGENT_SHUTDOWN_MS = 3_500;
 const pendingLocalShutdowns = new Set<Promise<void>>();

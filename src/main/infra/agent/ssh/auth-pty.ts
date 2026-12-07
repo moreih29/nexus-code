@@ -1,7 +1,7 @@
 import type { IPty } from "node-pty";
 import type { SshAuthPrompt, SshAuthResponse } from "../../../../shared/ssh/auth-prompt";
 import type { SshErrorCode } from "../../../../shared/ssh/errors";
-import { createSshError } from "../pipe";
+import { createSshError } from "../pipe-support";
 import { AuthCancelledError } from "./auth";
 import {
   buildSshControlMasterArgs,
