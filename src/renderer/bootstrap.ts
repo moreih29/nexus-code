@@ -1,5 +1,5 @@
 import { EMPTY_INSTRUCTIONS } from "../shared/chat/instructions";
-import { logLinkTextStops } from "../shared/chat/link-text";
+import { logLinkTextStops } from "../shared/chat/link-text-scan";
 import { limitLog } from "../shared/log/limit";
 import { createLogger } from "../shared/log/renderer";
 import { lspSettingsFromState } from "../shared/lsp/settings";

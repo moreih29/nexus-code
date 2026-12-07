@@ -1,4 +1,4 @@
-import { cleanLinkHref, linkDestination } from "../../../shared/chat/link-text";
+import { cleanLinkHref, linkDestination } from "../../../shared/chat/link-text-scan";
 import { isNetworkLink } from "../../../shared/fs/outside-url";
 import { type RemoteFileRef, remoteFileKey } from "../../../shared/fs/remote-file-key";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";

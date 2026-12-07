@@ -5,7 +5,7 @@ import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
-import { isWindowsPathTarget } from "../../../shared/chat/link-text";
+import { isWindowsPathTarget } from "../../../shared/chat/link-text-scan";
 import { REMARK_PLUGINS, writtenHrefOf } from "../../utils/remark-plugins";
 import { CopyButton } from "./copy-button";
 

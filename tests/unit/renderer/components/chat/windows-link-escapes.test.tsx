@@ -24,12 +24,11 @@ import { emptyTabState } from "../../../../../src/renderer/services/chat/store";
 import { linkCandidates } from "../../../../../src/renderer/services/cli/file-links";
 import { REMARK_PLUGINS } from "../../../../../src/renderer/utils/remark-plugins";
 import {
-  cleanLinkHref,
-  linkDestination,
   linkTargetsIn,
   textLinksTo,
   writtenLinksIn,
 } from "../../../../../src/shared/chat/link-text";
+import { cleanLinkHref, linkDestination } from "../../../../../src/shared/chat/link-text-scan";
 import { isNetworkLink, networkLinkPath } from "../../../../../src/shared/fs/outside-url";
 import { withTestDom } from "../../../../helpers/test-dom";
 

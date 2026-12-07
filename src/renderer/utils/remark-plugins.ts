@@ -7,7 +7,7 @@ import {
   isWindowsPathTarget,
   linkDestination,
   linkHrefOf,
-} from "../../shared/chat/link-text";
+} from "../../shared/chat/link-text-scan";
 
 export const WRITTEN_HREF = "dataWrittenHref";
 
