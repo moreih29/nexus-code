@@ -231,6 +231,17 @@ describe("a file of another computer's, kept current", () => {
     expect(text()).toEqual({ kind: "failed" });
   });
 
+  test("a file that could not be read is read again by the periodic check", async () => {
+    missing = true;
+    watch("/w/a.md");
+    await settle();
+    expect(text()).toEqual({ kind: "failed" });
+    missing = false;
+    tick?.();
+    await settle();
+    expect(text()).toEqual({ kind: "text", text: "one" });
+  });
+
   test("a change to another file leaves this one alone", async () => {
     watch("/w/a.md");
     await settle();

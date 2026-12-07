@@ -88,8 +88,17 @@ export function startTerminalWatch(
     sent = now;
     if (change) push(change);
   };
-  const off = controller.onOutput((ended) => {
-    if (ended) {
+  let off: (() => void) | undefined;
+  let ended = false;
+  const stop = () => {
+    ended = true;
+    off?.();
+    if (timer) clearTimeout(timer);
+    if (watches.get(watchId)?.stop === stop) watches.delete(watchId);
+  };
+  watches.set(watchId, { stop });
+  off = controller.onOutput((gone) => {
+    if (gone) {
       stop();
       onGone();
       return;
@@ -98,12 +107,7 @@ export function startTerminalWatch(
     const wait = Math.max(0, last + 1000 / UPDATES_PER_SECOND - Date.now());
     timer = setTimeout(flush, wait);
   });
-  const stop = () => {
-    off();
-    if (timer) clearTimeout(timer);
-    watches.delete(watchId);
-  };
-  watches.set(watchId, { stop });
+  if (ended) off();
   return sent;
 }
 
