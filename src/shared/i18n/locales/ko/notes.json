@@ -268,6 +268,7 @@
     "refine": "다시 받아쓰기",
     "removeAudio": "녹음 파일 지우기",
     "removeAll": "녹음 지우기",
+    "removeFailed": "녹음을 지우지 못했습니다: {{message}}",
     "removeConfirm": {
       "title": "이 녹음을 지울까요?",
       "description": "녹음 파일은 휴지통으로 이동하고 녹취록도 지워집니다.",
