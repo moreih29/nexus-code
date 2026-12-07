@@ -57,7 +57,6 @@
   "src/renderer/components/notes/transcript-recording.tsx": 695,
   "src/renderer/components/settings/panels/keybindings-panel.tsx": 582,
   "src/renderer/components/settings/panels/profile-connection-section.tsx": 657,
-  "src/renderer/components/settings/panels/profile-dialog.tsx": 726,
   "src/renderer/components/settings/panels/remote-panel.tsx": 552,
   "src/renderer/components/workbench/sidebar.tsx": 594,
   "src/renderer/components/workspace/add-workspace/main-list-view.tsx": 553,
