@@ -14,7 +14,7 @@ import { table } from "../format";
 import { type CliCommand, type CliOutput, output } from "../registry";
 import { DEVICE_FLAG, deviceFlag, deviceRef, peerSessions, resolveDevice } from "../remote";
 import { WORKSPACE_FLAG } from "./flags";
-import { groupsOf } from "./layout";
+import { groupsOf } from "./layout-support";
 
 export function workspaceJson(ctx: CliContext, workspace: WorkspaceMeta) {
   const shown = ctx.services.shownTab();

@@ -8,7 +8,8 @@ import { type CliContext, CliError, mayChange, resolveTab, resolveWorkspace } fr
 import { type CliCommand, type CliOutput, output } from "../registry";
 import { askPeerCli, changePeerCli, DEVICE_FLAG, deviceFlag, resolveDevice } from "../remote";
 import { callerSandboxLevel, mayExecute, sandboxLevel } from "../sandbox";
-import { answerPeer, peerCliChat } from "./chat-remote";
+import { answerPeer } from "./chat-remote";
+import { peerCliChat } from "./chat-remote-wait";
 import {
   type CallerMode,
   isChatTab,

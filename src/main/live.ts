@@ -1,7 +1,7 @@
 import type { ConnectionKeys } from "./features/agent-profiles/connection-keys";
 import type { ChatHost } from "./features/chat/host";
-import type { CliFeature } from "./features/cli";
 import type { CliRemote } from "./features/cli/context";
+import type { CliFeature } from "./features/cli/feature-options";
 import type { PeerFileReader } from "./features/custom-protocols/nexus-workspace";
 import type { AgentFsWatcher } from "./features/fs/bridge/agent-watch";
 import type { AgentGitWatcher } from "./features/git/bridge/agent-watch";
