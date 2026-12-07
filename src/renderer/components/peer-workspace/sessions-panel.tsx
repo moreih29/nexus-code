@@ -53,10 +53,9 @@ import {
   agentRunsOf,
   FAILURE_SCHEMA,
   listedByDefault,
-  OpenRemoteSessionRow,
-  SessionMenu,
   statusGroups,
-} from "../agent-view/remote-sessions";
+} from "../agent-view/remote-session-lists";
+import { OpenRemoteSessionRow, SessionMenu } from "../agent-view/remote-session-row";
 import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { Button } from "../ui/button";
 import {
