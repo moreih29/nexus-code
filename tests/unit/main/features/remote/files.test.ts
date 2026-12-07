@@ -4,15 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { MAX_LIST_ENTRIES } from "../../../../../packages/remote-protocol/src";
 import type { FsProvider } from "../../../../../src/main/features/fs/bridge/provider";
+import { listFiles, readFile } from "../../../../../src/main/features/remote/files";
 import {
   DEFAULT_READ_BYTES,
-  folderIn,
-  listFiles,
   placeOf,
   type RemoteFiles,
-  readFile,
-  untrackedReader,
-} from "../../../../../src/main/features/remote/files";
+} from "../../../../../src/main/features/remote/files-paths";
+import { folderIn, untrackedReader } from "../../../../../src/main/features/remote/files-real";
 import { fitsInFrame } from "../../../../../src/main/features/remote/room";
 
 interface Node {

@@ -8,7 +8,7 @@ import {
 } from "../../../../packages/remote-protocol/src";
 import type { PairingState } from "../../../shared/remote/pairing";
 import { newPairSecret, openPair, type PairRouting, pairKeyOf, sealPair } from "./device-key";
-import type { RelayConnectionDeps, RelayStopReason } from "./relay-connection";
+import type { RelayConnectionDeps, RelayStopReason } from "./relay-support";
 
 const ASK_MS = 60_000;
 

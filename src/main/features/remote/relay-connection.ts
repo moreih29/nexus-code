@@ -1,110 +1,44 @@
-import type { IncomingMessage } from "node:http";
 import WebSocket from "ws";
 import {
   type ClientFrame,
   MAX_FRAME_BYTES,
-  type ServerFrame,
   ServerFrameSchema,
 } from "../../../../packages/remote-protocol/src";
-import { createLogger } from "../../../shared/log/main";
 import { OutdatedError, ServerError, SignedOutError } from "./errors";
 import { responsiveTimeout } from "./frame-stall";
+import {
+  type ActiveSocket,
+  CLOSE_FLOODING,
+  CLOSE_REPLACED,
+  CLOSE_SIGNED_OUT,
+  type ConnectReason,
+  defaultBackoff,
+  FLOOD_RETRY_INITIAL_MS,
+  FLOOD_RETRY_MAX_MS,
+  FLOOD_RETRY_RESET_MS,
+  HEARTBEAT_EVERY_MS,
+  type LocalCloseReason,
+  log,
+  MAX_DELIVERED_CHARS,
+  MAX_MISSED_PONGS,
+  PONG_WAIT_MS,
+  QUICK_RETRY_EVERY_MS,
+  RECOVERY_LOG_INTERVAL_MS,
+  RELAY_PING,
+  RELAY_PONG,
+  type RelayConnectionDeps,
+  type RelayRecoveryReason,
+  type RelayStatus,
+  type RelayStopReason,
+  type RelayWarning,
+  SEND_BUFFER_CHECK_MS,
+  SEND_BUFFER_STALL_MS,
+  SERVER_CLOSE_REASONS,
+  SOCKET_OPEN_TIMEOUT_MS,
+  type Socket,
+  WAKE_PONG_WAIT_MS,
+} from "./relay-support";
 import { retryAfterSeconds, SocketRetryAfter } from "./retry-after";
-
-const log = createLogger("remote-relay");
-
-export const CLOSE_REPLACED = 4000;
-export const CLOSE_SIGNED_OUT = 4001;
-export const CLOSE_FLOODING = 4002;
-const FLOOD_RETRY_INITIAL_MS = 60_000;
-const FLOOD_RETRY_MAX_MS = 15 * 60_000;
-const FLOOD_RETRY_RESET_MS = 10 * 60_000;
-
-export const QUICK_RETRY_EVERY_MS = 30_000;
-
-export const MAX_DELIVERED_CHARS = MAX_FRAME_BYTES + 1024;
-
-export const RELAY_PING = '{"t":"ping"}';
-export const RELAY_PONG = '{"t":"pong"}';
-
-export const HEARTBEAT_EVERY_MS = 25_000;
-export const PONG_WAIT_MS = 10_000;
-export const WAKE_PONG_WAIT_MS = 2_500;
-const MAX_MISSED_PONGS = 2;
-export const SEND_BUFFER_STALL_MS = 8_000;
-export const SOCKET_OPEN_TIMEOUT_MS = 15_000;
-const SEND_BUFFER_CHECK_MS = 1_000;
-const RECOVERY_LOG_INTERVAL_MS = 30_000;
-export type RelayRecoveryReason =
-  | "pong-timeout"
-  | "presence-timeout"
-  | "send-failed"
-  | "send-buffer-stalled"
-  | "inbox-stalled"
-  | "outbox-stalled"
-  | "peer-probes-unanswered";
-type RelayWarning = RelayRecoveryReason | "open-timeout" | `pong-miss-${number}`;
-export type RelayStopReason = "user" | "room-changed" | "pairing-ended" | "shutdown";
-type LocalCloseReason =
-  | RelayRecoveryReason
-  | RelayStopReason
-  | "open-timeout"
-  | "route-change"
-  | "upgrade-refused"
-  | "superseded";
-type ConnectReason =
-  | RelayRecoveryReason
-  | "open-timeout"
-  | "start"
-  | "route-change"
-  | "socket-closed"
-  | "rate-limited"
-  | "ticket-failed"
-  | "flooding";
-const SERVER_CLOSE_REASONS: ReadonlyMap<number, string> = new Map([
-  [CLOSE_REPLACED, "replaced"],
-  [CLOSE_SIGNED_OUT, "signed-out"],
-  [CLOSE_FLOODING, "flooding"],
-]);
-
-export type RelayStatus = "connecting" | "online" | "waiting" | "replaced" | "outdated" | "stopped";
-
-type Socket = Pick<WebSocket, "send" | "close" | "readyState"> & {
-  readonly bufferedAmount?: number;
-  addEventListener: WebSocket["addEventListener"];
-  on(
-    event: "unexpected-response",
-    listener: (request: unknown, response: UpgradeRefusal) => void,
-  ): void;
-};
-
-type UpgradeRefusal = Pick<IncomingMessage, "statusCode" | "headers" | "destroy">;
-
-export interface RelayConnectionDeps {
-  url(signal: AbortSignal): Promise<string>;
-  onOpen(): void;
-  onFrame(frame: ServerFrame): void;
-  onStatus(status: RelayStatus): void;
-  onSignedOut(): void;
-  unreachable?(url: string): void;
-  failed?(code: string, status?: number): void;
-  socket?: (url: string) => Socket;
-  retryAfter?: SocketRetryAfter;
-  backoff?: (attempt: number) => number;
-  now?: () => number;
-  heartbeat?: { every: number; wait: number };
-}
-
-interface ActiveSocket {
-  readonly socket: Socket;
-  readonly origin: string;
-  openedAt: number;
-}
-
-export function defaultBackoff(attempt: number): number {
-  const base = Math.min(30_000, 1000 * 2 ** attempt);
-  return Math.round(base * (0.8 + Math.random() * 0.4));
-}
 
 export class RelayConnection {
   private connection: ActiveSocket | null = null;

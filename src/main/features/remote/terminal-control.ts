@@ -7,7 +7,7 @@ import type { TerminalOpener } from "../../../shared/chat/relay";
 import type { CliServices } from "../cli/context";
 import { keySequence } from "../cli/keys";
 import type { FsProvider } from "../fs/bridge/provider";
-import { folderIn } from "./files";
+import { folderIn } from "./files-real";
 import { RpcFailure } from "./room";
 import { tabOf, unavailable, workspaceOf } from "./serving/common";
 

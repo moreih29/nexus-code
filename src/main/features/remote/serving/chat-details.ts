@@ -14,7 +14,7 @@ import type { AgentRun } from "../../../../shared/claude/activity";
 import { cutText } from "../../../../shared/util/cut-text";
 import type { CliServices } from "../../cli/context";
 import { MAX_MESSAGE_BYTES, RpcFailure } from "../room";
-import { chatFailure } from "./chat";
+import { chatFailure } from "./chat-send";
 import {
   chatRunOf,
   fitsAsResult,

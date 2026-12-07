@@ -13,7 +13,7 @@ import {
   sealPair,
 } from "../../../../../src/main/features/remote/device-key";
 import { Pairing, type PairingSocket } from "../../../../../src/main/features/remote/pairing";
-import type { RelayConnectionDeps } from "../../../../../src/main/features/remote/relay-connection";
+import type { RelayConnectionDeps } from "../../../../../src/main/features/remote/relay-support";
 import type { PairingState } from "../../../../../src/shared/remote/pairing";
 
 const AK = new Uint8Array(32).fill(7);

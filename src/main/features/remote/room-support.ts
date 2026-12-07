@@ -14,7 +14,7 @@ import {
 import { PEER_USAGE_REFRESH_TIMEOUT_MS } from "../../../shared/cli/ui";
 import { createLogger } from "../../../shared/log/main";
 import type { RoomPeer, RoomState } from "../../../shared/remote/room";
-import type { RelayConnectionDeps, RelayRecoveryReason, RelayStopReason } from "./relay-connection";
+import type { RelayConnectionDeps, RelayRecoveryReason, RelayStopReason } from "./relay-support";
 import type { RoomKey } from "./seal";
 
 export const log = createLogger("remote-room");

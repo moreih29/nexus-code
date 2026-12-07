@@ -4,7 +4,8 @@ import type { CliServices } from "../../cli/context";
 import { rendererRoot } from "../../cli/paths";
 import type { FsProvider } from "../../fs/bridge/provider";
 import { guardPeerViewFile } from "../../fs/read-guard";
-import { placeOf, validatePathParts } from "../files";
+import { placeOf } from "../files-paths";
+import { validatePathParts } from "../files-real";
 import { RpcFailure } from "../room";
 import { fitsAsResult, unavailable, workspaceOf } from "./common";
 

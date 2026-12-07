@@ -14,7 +14,7 @@ import {
 } from "../../../../packages/remote-protocol/src";
 import type { RoomPeer, RoomState, RoomStatus } from "../../../shared/remote/room";
 import type { FrameKind, FramePriority, OutgoingFrames } from "./outgoing";
-import { type RelayStatus, type RelayStopReason, SOCKET_OPEN_TIMEOUT_MS } from "./relay-connection";
+import { type RelayStatus, type RelayStopReason, SOCKET_OPEN_TIMEOUT_MS } from "./relay-support";
 
 import {
   FileReadBudget,

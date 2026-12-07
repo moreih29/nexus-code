@@ -25,10 +25,8 @@ import { AgentFsProvider } from "../../../../../src/main/features/fs/bridge/agen
 import type { FsProvider } from "../../../../../src/main/features/fs/bridge/provider";
 import { AgentGate } from "../../../../../src/main/features/remote/agent-gate";
 import { fileVerifyTimeoutMs } from "../../../../../src/main/features/remote/file-io";
-import {
-  FileWrites,
-  makeRemoteDirectory,
-} from "../../../../../src/main/features/remote/file-writes";
+import { FileWrites } from "../../../../../src/main/features/remote/file-writes";
+import { makeRemoteDirectory } from "../../../../../src/main/features/remote/file-writes-support";
 import { RpcFailure } from "../../../../../src/main/features/remote/room";
 
 import { serveWith } from "../../../../../src/main/features/remote/serve";

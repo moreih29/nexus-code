@@ -5,18 +5,18 @@ import {
   SignedOutError,
   UnreachableError,
 } from "../../../../../src/main/features/remote/errors";
+import { RelayConnection } from "../../../../../src/main/features/remote/relay-connection";
 import {
   CLOSE_FLOODING,
   CLOSE_REPLACED,
   CLOSE_SIGNED_OUT,
   RELAY_PING,
   RELAY_PONG,
-  RelayConnection,
   type RelayStatus,
   SEND_BUFFER_STALL_MS,
   SOCKET_OPEN_TIMEOUT_MS,
   WAKE_PONG_WAIT_MS,
-} from "../../../../../src/main/features/remote/relay-connection";
+} from "../../../../../src/main/features/remote/relay-support";
 import { SocketRetryAfter } from "../../../../../src/main/features/remote/retry-after";
 import {
   RETURN_CHECK_MS,

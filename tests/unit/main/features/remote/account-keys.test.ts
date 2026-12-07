@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { KeyBundle } from "../../../../../packages/remote-protocol/src";
 import { lockAccountKey, newAccountKey } from "../../../../../src/main/features/remote/account-key";
-import { AccountKeys, type SavedKey } from "../../../../../src/main/features/remote/account-keys";
+import { AccountKeys } from "../../../../../src/main/features/remote/account-keys";
+import type { SavedKey } from "../../../../../src/main/features/remote/account-keys-support";
 import {
   ServerError,
   SignedOutError,

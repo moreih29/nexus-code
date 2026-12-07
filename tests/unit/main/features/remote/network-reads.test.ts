@@ -16,13 +16,12 @@ import path from "node:path";
 import { RpcErrorCode } from "../../../../../packages/remote-protocol/src";
 import type { FsProvider } from "../../../../../src/main/features/fs/bridge/provider";
 import { AgentGate } from "../../../../../src/main/features/remote/agent-gate";
+import { listFiles, readFile } from "../../../../../src/main/features/remote/files";
 import {
-  listFiles,
   networkRootOf,
   outsideFileSource,
   type RemoteFiles,
-  readFile,
-} from "../../../../../src/main/features/remote/files";
+} from "../../../../../src/main/features/remote/files-paths";
 import { type FolderSystem, listFolders } from "../../../../../src/main/features/remote/folders";
 import { serveWith } from "../../../../../src/main/features/remote/serve";
 import { consentNamesNetworkPath } from "../../../../../src/shared/cli/consent-copy";
