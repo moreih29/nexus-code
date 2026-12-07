@@ -1,5 +1,5 @@
 import { ipcContract } from "../../../../shared/ipc/contract";
-import { register, validateArgs } from "../../../infra/ipc-router";
+import { register, validateArgs } from "../../../infra/ipc-router/index";
 import type { GitAutofetchScheduler } from "../domain/autofetch";
 
 const c = ipcContract.autofetch.call;

@@ -11,8 +11,8 @@ import type {
   FsStat,
 } from "../../../../shared/fs/types";
 import { ipcContract } from "../../../../shared/ipc/contract";
-import { validateArgs } from "../../../infra/ipc-router";
 import { type FsIpcErrorResult, fsCallError } from "../../../infra/ipc-router/fs-errors";
+import { validateArgs } from "../../../infra/ipc-router/index";
 import type { WorkspaceManager } from "../../workspace/manager";
 import type { FsProvider } from "../bridge/provider";
 import { networkLinkOf } from "../link-walk";

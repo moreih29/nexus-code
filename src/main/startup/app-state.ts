@@ -6,7 +6,7 @@ import { installAppMenu } from "../features/menu";
 import { updateTitleBarOverlays } from "../features/window";
 import type { WorkspaceManager } from "../features/workspace/manager";
 import { getMainI18n, getMainT } from "../i18n";
-import { broadcast } from "../infra/ipc-router";
+import { broadcast } from "../infra/ipc-router/index";
 import type { StateService } from "../infra/storage/state-service";
 import { live } from "../live";
 

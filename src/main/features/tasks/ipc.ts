@@ -1,6 +1,6 @@
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import { handleGitHandlerError } from "../git/ipc/git-result";
 import { createTask, removeTask, TaskError, type TaskServiceDeps } from "./service";
 

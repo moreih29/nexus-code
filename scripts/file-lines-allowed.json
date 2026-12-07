@@ -1,12 +1,8 @@
 {
   "src/main/features/browser/registry.ts": 644,
   "src/main/features/custom-protocols/nexus-workspace.ts": 587,
-  "src/main/features/notes/index.ts": 748,
+  "src/main/features/notes/index.ts": 749,
   "src/main/features/pty/agent-host.ts": 744,
-  "src/main/features/workspace/connection/remote.ts": 621,
-  "src/main/features/workspace/manager.ts": 790,
-  "src/main/infra/ipc-router/index.ts": 556,
-  "src/main/infra/storage/global-storage.ts": 678,
   "src/shared/design-tokens/theme-sources.ts": 651,
   "src/shared/git/protocol.ts": 613,
   "src/shared/git/types.ts": 667,

@@ -1,5 +1,5 @@
 import { ipcContract } from "../../../../shared/ipc/contract";
-import type { CallContext } from "../../../infra/ipc-router";
+import type { CallContext } from "../../../infra/ipc-router/router-state";
 import type { GitRegistry } from "../domain/registry";
 import { withRepo } from "./git-result";
 

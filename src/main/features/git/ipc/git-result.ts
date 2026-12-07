@@ -5,8 +5,8 @@ import {
   type GitIpcErrorResult,
 } from "../../../../shared/git/error-ipc";
 import { type IpcErrResult, ipcErr } from "../../../../shared/ipc/result";
-import type { CallContext } from "../../../infra/ipc-router";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
+import type { CallContext } from "../../../infra/ipc-router/router-state";
 import { GitError } from "../domain/error";
 import type { GitRegistry } from "../domain/registry";
 import type { GitRepository } from "../domain/repository";

@@ -1,5 +1,5 @@
 import { ipcContract } from "../../../shared/ipc/contract";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import type { GlobalStorage } from "../../infra/storage/global-storage";
 
 const fb = ipcContract.folderBookmark.call;

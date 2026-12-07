@@ -6,7 +6,8 @@ import {
 } from "../../../../shared/git/types";
 import { isAgentBackedProvider } from "../../fs/bridge/provider";
 import { requireLocalWorkspace, requireWorkspace } from "../../workspace/guards";
-import type { BroadcastFn, WorkspaceManager } from "../../workspace/manager";
+import type { WorkspaceManager } from "../../workspace/manager";
+import type { BroadcastFn } from "../../workspace/manager-support";
 import { AgentGitExecutor } from "../bridge/agent-executor";
 import { GitError } from "./error";
 import type { GitHelpersIpcManager } from "./helpers/ipc";

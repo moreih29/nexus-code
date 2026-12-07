@@ -2,7 +2,7 @@ import type { BrowserWindow, WebContents } from "electron";
 import { WebContentsView } from "electron";
 import { createLogger } from "../../../shared/log/main";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
-import { excludeFromBroadcast } from "../../infra/ipc-router";
+import { excludeFromBroadcast } from "../../infra/ipc-router/index";
 import { showDialogsOverWindow } from "./dialogs";
 import { installLocalFileReadGuard } from "./local-files";
 import { installAppScrollbarStyle } from "./page-style";

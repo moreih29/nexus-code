@@ -1,7 +1,8 @@
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { COMMANDS } from "../../../shared/keybindings/commands";
-import { broadcast, type CallContext, register, validateArgs } from "../../infra/ipc-router";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { GlobalStorage } from "../../infra/storage/global-storage";
 import type { WorkspaceStorage } from "../../infra/storage/workspace-storage";
 import { appWindowOf, getActiveAppWindow } from "../window/app-windows";

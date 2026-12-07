@@ -18,7 +18,8 @@ import { isLspLowMemory, lspSettingsFromState } from "../../../shared/lsp/settin
 import type { LspServerStatus } from "../../../shared/lsp/status";
 import type { AppState } from "../../../shared/types/app-state";
 import { LSP_BOOTSTRAP_PROGRESS_EVENT } from "../../infra/agent/ssh/ssh-bootstrap/index";
-import { broadcast, type CallContext, register, validateArgs } from "../../infra/ipc-router";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { StateService } from "../../infra/storage/state-service";
 import { LspRequestTimeoutError } from "./agent-host";
 import type { LspHostHandle } from "./host";

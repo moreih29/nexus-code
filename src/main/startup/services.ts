@@ -37,7 +37,7 @@ import { PortForwards } from "../features/pty/forwards";
 import { PortWatcher } from "../features/pty/ports";
 import type { PtyHostHandle } from "../features/pty/types";
 import { registerTaskChannel } from "../features/tasks/ipc";
-import { broadcast } from "../infra/ipc-router";
+import { broadcast } from "../infra/ipc-router/index";
 import { live } from "../live";
 import type { MainContext } from "./context";
 

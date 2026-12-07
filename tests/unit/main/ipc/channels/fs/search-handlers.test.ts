@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { searchTextStream } from "../../../../../../src/main/features/search";
-import type { StreamContext } from "../../../../../../src/main/infra/ipc-router";
+import type { StreamContext } from "../../../../../../src/main/infra/ipc-router/router-state";
 import type {
   FileMatch,
   SearchComplete,

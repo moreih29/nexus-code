@@ -17,7 +17,7 @@ import { createLogger } from "../../../shared/log/main";
 import { redactLogSecrets } from "../../../shared/log/redact-secrets";
 import { shortId } from "../../../shared/util/short-id";
 import { tryGetMainT } from "../../i18n";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import { getBrowserRegistry, onBrowserTabCreated } from "../browser";
 import { ActivityTracker } from "./activity";
 import { CdpBrowserDriver } from "./browser/driver";

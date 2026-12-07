@@ -1,5 +1,5 @@
 import { ipcContract } from "../../../shared/ipc/contract";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 
 const writeTextArgsSchema = ipcContract.clipboard.call.writeText.args;
 const writeImageArgsSchema = ipcContract.clipboard.call.writeImage.args;

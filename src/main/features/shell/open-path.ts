@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { toNativeDrivePath } from "../../../shared/fs/drive-path";
 import { ipcContract } from "../../../shared/ipc/contract";
-import { validateArgs } from "../../infra/ipc-router";
+import { validateArgs } from "../../infra/ipc-router/index";
 import { fileOnRootShare, isWindowsNetworkPath, pickedNetworkFile } from "../fs/outside-grants";
 
 const openPathExternalArgsSchema = ipcContract.system.call.openPathExternal.args;

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { FS_ERROR, fsCodeFromErrno, fsErrorMessage } from "../../../../shared/fs/errors";
 import { ipcContract } from "../../../../shared/ipc/contract";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
 import { getElectronSystemShell, type SystemShell } from "../../shell/open-path";
 import { UnsupportedSshWorkspaceError } from "../../workspace/guards";
 import type { WorkspaceManager } from "../../workspace/manager";
