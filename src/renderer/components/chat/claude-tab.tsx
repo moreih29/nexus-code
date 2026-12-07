@@ -1,58 +1,28 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStableHandlers } from "../../hooks/use-stable-handlers";
 import { claudeTabHooks } from "../../services/chat/agent-tab";
-import { parseAppCommand, revealOf } from "../../services/chat/app-commands";
 import { pruneAttachmentsOnce } from "../../services/chat/attach-retention";
 import { useStateBesideStream } from "../../services/chat/beside-stream";
-import { configCommandOf } from "../../services/chat/claude/config";
-import {
-  type ChatController,
-  chatController,
-  type PermissionAnswer,
-} from "../../services/chat/claude/controller";
-import { historyForDisplay } from "../../services/chat/claude/history";
+import { chatController, type PermissionAnswer } from "../../services/chat/claude/controller";
 import {
   borrowedClaudeModels,
   useClaudeModelCatalog,
 } from "../../services/chat/claude/model-catalog";
-import { runAppCommand } from "../../services/chat/claude/run-command";
-import { type ChangesOf, useLocalChatLinks } from "../../services/chat/local-chat-links";
-import type { AssistantItem, PermissionRequest, UserItem } from "../../services/chat/model";
-import { revealTabById } from "../../services/chat/open-beside";
-import {
-  agentsOf,
-  agentTranscript,
-  changedFilesOf,
-  jobsOf,
-  joinAgents,
-  pastAgentsOf,
-} from "../../services/chat/panel";
-import {
-  printRunRows,
-  stopPrintRun,
-  useAgentAsk,
-  usePrintRuns,
-} from "../../services/chat/print-runs";
-import { relayedOf, withRelayed } from "../../services/chat/relayed";
+import { useLocalChatLinks } from "../../services/chat/local-chat-links";
+import type { PermissionRequest, UserItem } from "../../services/chat/model";
+import { jobsOf } from "../../services/chat/panel";
+import { stopPrintRun, useAgentAsk } from "../../services/chat/print-runs";
+import { relayedOf } from "../../services/chat/relayed";
 import { jobToolStatuses } from "../../services/chat/running";
-import {
-  type ComposerDraft,
-  chatKey,
-  type RevealPart,
-  revealPart,
-  useChatStore,
-  useChatTab,
-} from "../../services/chat/store";
-import { useTerminalTwin } from "../../services/chat/terminal-twin";
+import { type RevealPart, revealPart, useChatTab } from "../../services/chat/store";
 import { ChatNotesProvider } from "../../services/notes/chat-notes";
 import { openClaudeTab } from "../../state/operations/tabs";
 import { dropAgentAsk } from "../../state/stores/agent-reveal";
 import { useChatFontStyle } from "../../state/stores/chat-font";
 import type { ClaudeTabProps } from "../../state/stores/tabs";
-import { useTabsStore } from "../../state/stores/tabs";
 import { useWorkspace } from "../../state/stores/workspaces";
-import { ProfileUsageChip, type TabUse } from "../agent-profiles/tab-profile";
+import type { TabUse } from "../agent-profiles/tab-profile";
 import { ConversationNoteChip } from "../notes/conversation-note-chip";
 import { showToast } from "../ui/toast";
 import { ChatLinksContext } from "./chat-links";
@@ -66,7 +36,19 @@ import {
   useShownAgent,
 } from "./chat-shell";
 import { ChatPhaseBanner } from "./chat-state-banner";
-import { CommandCardView } from "./command-card";
+import { useInstructionsChip, useProfileActions } from "./chat-tab-actions";
+import {
+  backgroundCall,
+  ClaudeComposerAbove,
+  claudeChangesOf,
+  claudeComposerCommand,
+  TwinBanner,
+  useClaudeAgents,
+  useClaudeMessageActions,
+  useClaudeUsageLine,
+  useSessionName,
+  useShownTranscript,
+} from "./claude-tab-parts";
 import { Composer } from "./composer";
 import { ConfigDialog } from "./config-dialog";
 import { ConversationParentChip } from "./conversation-tree";
@@ -77,14 +59,10 @@ import { PrintRunPane } from "./print-run-pane";
 import { RateLimitBanner } from "./rate-limit-banner";
 import { RewindDialog } from "./rewind-dialog";
 import { surfaceChatSendError } from "./send-error";
-import { type InstructionsChipSlot, SessionInstructionsChip } from "./session-instructions-chip";
 import { SessionList } from "./session-list";
 import { SidePanel } from "./side-panel";
 import { summaryCountsOf } from "./summary-line";
-import { TerminalTwinBanner } from "./terminal-twin-banner";
-import { toolSummary } from "./tool-row";
 import { TurnFailureBanner } from "./turn-failure-banner";
-import { ClaudeUsageLine } from "./usage-line";
 
 interface ClaudeTabViewProps {
   workspaceId: string;
@@ -96,12 +74,7 @@ interface ClaudeTabViewProps {
 const PANEL_PARTS: ReadonlySet<RevealPart> = new Set(["context", "usage", "mcp", "status", "jobs"]);
 
 export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTabViewProps) {
-  const instructions = useCallback(
-    (slot: InstructionsChipSlot) => (
-      <SessionInstructionsChip workspaceId={workspaceId} tabId={tabId} {...slot} />
-    ),
-    [workspaceId, tabId],
-  );
+  const instructions = useInstructionsChip(workspaceId, tabId);
   const { t } = useTranslation();
   const rootPath = useWorkspace(workspaceId, (w) => w?.rootPath ?? "");
   const isLocal = useWorkspace(workspaceId, (w) => w?.location.kind === "local");
@@ -146,14 +119,7 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     pruneAttachmentsOnce(workspaceId);
   }, [isVisible, controller, workspaceId]);
 
-  const customTitle = useTabsStore((s) => s.byWorkspace[workspaceId]?.[tabId]?.customTitle);
-  const named = useRef(customTitle);
-  useEffect(() => {
-    controller.keepName(customTitle);
-    if (customTitle === named.current) return;
-    named.current = customTitle;
-    if (customTitle) void controller.renameSession(customTitle).catch(() => {});
-  }, [customTitle, controller]);
+  useSessionName(controller, workspaceId, tabId);
 
   const [resumeError, setResumeError] = useState<string | null>(null);
   const resumeSession = (
@@ -169,25 +135,9 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     : (state.history?.items.length ?? 0) > 0 || state.model.items.length > 0
       ? "conversation"
       : "empty";
-  const switchProfile = (profileId: string) => {
-    setResumeError(null);
-    void controller
-      .switchProfile(profileId)
-      .catch((err: Error) => showToast({ kind: "error", message: err.message }));
-  };
-  const continueInProfile = (profileId: string) => {
-    setResumeError(null);
-    return controller.continueInProfile(profileId).then(
-      () => true,
-      (err: Error) => {
-        showToast({ kind: "error", message: err.message });
-        return false;
-      },
-    );
-  };
-  const resumeFailed = (message: string) => {
-    showToast({ kind: "error", message: t("chat.sessions.resume_failed", { message }) });
-  };
+  const { switchProfile, continueInProfile, resumeFailed } = useProfileActions(controller, () =>
+    setResumeError(null),
+  );
 
   const onAnswer = (request: PermissionRequest, answer: PermissionAnswer) => {
     void controller.answerPermission(request, answer).catch(surfaceChatSendError);
@@ -205,32 +155,15 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     setRewinding(null);
   }
   const running = state.model.running;
-  const canFork = controller.forkPoint("", { before: false }) !== null;
-  const asking = state.model.permissions;
-  const unverifiedStart = controller.unverifiedHistoryStart();
   const taskShower = useRef<NonNullable<MessageActions["taskShower"]>>(() => undefined);
-  const actions = useMemo<MessageActions>(
-    () => ({
-      running,
-      canFork,
-      canForkItem: (item) =>
-        !!item.uuid &&
-        (item.kind !== "user" || (item.state === "taken" && item.uuid !== unverifiedStart)),
-      canRewindItem: (item) =>
-        item.state === "taken" && !!item.uuid && item.uuid !== unverifiedStart,
-      onRewind: (item) =>
-        setRewinding({
-          item,
-          sessionId: controller.currentSession(),
-          clears: controller.state.model.clears,
-        }),
-      onFork: (item) => forkFrom(controller, workspaceId, props.cwd, item),
-      onBackground: (toolUseId) => backgroundCall(controller, toolUseId),
-      waiting: new Set(asking.flatMap((p) => (p.toolUseId ? [p.toolUseId] : []))),
-      taskShower: (item) => taskShower.current(item),
-    }),
-    [running, canFork, controller, workspaceId, props.cwd, asking, unverifiedStart],
-  );
+  const actions = useClaudeMessageActions({
+    controller,
+    state,
+    workspaceId,
+    cwd: props.cwd,
+    setRewinding,
+    taskShower,
+  });
 
   const fontStyle = useChatFontStyle();
   const shell = useChatPanelPlace(tabId, isVisible);
@@ -241,43 +174,9 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     if (reveal && PANEL_PARTS.has(reveal.part)) shell.openPanel();
   }, [reveal?.seq]);
 
-  const printRuns = usePrintRuns(workspaceId, tabId, isVisible);
-  const runRows = useMemo(() => printRunRows(printRuns), [printRuns]);
-  const pastHistory = state.history;
-  const pastModel = useMemo(
-    () => (pastHistory ? historyForDisplay(pastHistory) : null),
-    [pastHistory],
-  );
-  const { tasks: agentTasks, tools: agentTools, agentItems, items: agentCalls } = state.model;
-  const pastAgents = useMemo(() => (pastModel ? pastAgentsOf(pastModel) : []), [pastModel]);
-  const liveAgents = useMemo(
-    () => agentsOf({ tasks: agentTasks, tools: agentTools, agentItems, items: agentCalls }),
-    [agentTasks, agentTools, agentItems, agentCalls],
-  );
-  const agents = useMemo(
-    () => joinAgents(pastAgents, liveAgents, runRows),
-    [pastAgents, liveAgents, runRows],
-  );
+  const { runRows, pastModel, agents } = useClaudeAgents(workspaceId, tabId, isVisible, state);
   const { shown, showAgent, onKeyDown } = useShownAgent(agents, shell, () => dropAgentAsk(tabId));
-  const pastAgentItems = pastModel?.agentItems;
-  const shownWrote = shown
-    ? (agentItems[shown.toolUseId] ?? pastAgentItems?.[shown.toolUseId])
-    : undefined;
-  const shownTranscript = useMemo(
-    () =>
-      shown && !shown.run
-        ? agentTranscript(
-            { agentItems: shownWrote ? { [shown.toolUseId]: shownWrote } : {} },
-            shown,
-          )
-        : undefined,
-    [shown, shownWrote],
-  );
-  const unread =
-    shown && !shown.run && shown.status !== "running" && !shownWrote ? shown.toolUseId : null;
-  useEffect(() => {
-    if (unread) void controller.loadSubagent(unread);
-  }, [controller, unread]);
+  const shownTranscript = useShownTranscript(controller, state.model, pastModel, shown);
   useAgentAsk(tabId, agents, showAgent);
   taskShower.current = (item) => {
     const task = state.model.tasks[item.taskId];
@@ -324,46 +223,19 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
   const [config, setConfig] = useState<{ focus?: string } | null>(null);
   const [resumeQuery, setResumeQuery] = useState<string | null>(null);
 
-  const runCommand = (text: string): boolean => {
-    const opened = configCommandOf(text);
-    if (opened) {
-      setConfig(opened);
-      return true;
-    }
-    const part = revealOf(text);
-    if (part) {
-      revealPart(controller.key, part);
-      return true;
-    }
-    const command = parseAppCommand(
-      text,
-      state.model.init?.commands ?? state.model.slashCommands ?? [],
-    );
-    if (!command) return false;
-    if (command.name === "resume") {
-      if (state.model.running) {
-        showToast({ kind: "warning", message: t("chat.commands.resume_busy") });
-      } else setResumeQuery(command.args);
-      return true;
-    }
-    const { history, model } = state;
-    runAppCommand(command, {
-      controller,
-      workspaceId,
-      tabId,
-      cwd: props.cwd,
-      rootPath,
-      items: withRelayed(
-        history ? [...history.items, ...model.items] : model.items,
-        relayedOf(props),
-      ),
-      tools: history ? { ...history.tools, ...model.tools } : model.tools,
-      summarize: (tool) => toolSummary(tool, props.cwd),
-      openFileTab: links.openFileTab,
-      openUrl: (url) => links.openUrl(url),
-    }).catch((err: Error) => showToast({ kind: "error", message: err.message }));
-    return true;
-  };
+  const runCommand = claudeComposerCommand({
+    controller,
+    state,
+    workspaceId,
+    tabId,
+    cwd: props.cwd,
+    rootPath,
+    relayed: relayedOf(props),
+    links,
+    setConfig,
+    setResumeQuery,
+    t,
+  });
 
   const forkSession = () => {
     const point = controller.forkPoint("", { before: false });
@@ -402,30 +274,15 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
       className={className}
     />
   );
-  const { contextUsage, usage } = state.model;
-  const usageLine = useMemo(
-    () => (
-      <ClaudeUsageLine
-        workspaceId={workspaceId}
-        profileId={props.profileId}
-        visible={isVisible}
-        contextUsage={contextUsage}
-        usage={usage}
-        trailing={(compact) => (
-          <ProfileUsageChip
-            agent="claude"
-            workspaceId={workspaceId}
-            profileId={props.profileId}
-            use={tabUse}
-            onSwitch={stable.switchProfile}
-            onContinue={stable.continueInProfile}
-            compact={compact}
-          />
-        )}
-      />
-    ),
-    [workspaceId, props.profileId, isVisible, contextUsage, usage, tabUse, stable],
-  );
+  const usageLine = useClaudeUsageLine({
+    workspaceId,
+    profileId: props.profileId,
+    visible: isVisible,
+    model: state.model,
+    use: tabUse,
+    onSwitch: stable.switchProfile,
+    onContinue: stable.continueInProfile,
+  });
 
   const view = (
     // biome-ignore lint/a11y/noStaticElementInteractions: ⌘[ and ⌘] step through the agents from anywhere in the tab
@@ -561,31 +418,20 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
           local={isLocal}
           placeholder={shown ? t("chat.strip.input_to_main") : undefined}
           above={
-            resumeQuery !== null ? (
-              <SessionList
-                workspaceId={workspaceId}
-                tabId={tabId}
-                cwd={props.cwd}
-                profileId={controller.profileId}
-                query={resumeQuery}
-                exceptSessionId={controller.currentSession()}
-                onClose={() => setResumeQuery(null)}
-                onResume={(sessionId, profileId) => {
-                  setResumeQuery(null);
-                  resumeSession(sessionId, profileId, resumeFailed);
-                }}
-              />
-            ) : (
-              state.card && (
-                <CommandCardView
-                  card={state.card}
-                  workspaceId={workspaceId}
-                  cwd={props.cwd}
-                  rootPath={rootPath}
-                  onClose={() => controller.closeCard()}
-                />
-              )
-            )
+            <ClaudeComposerAbove
+              workspaceId={workspaceId}
+              tabId={tabId}
+              controller={controller}
+              cwd={props.cwd}
+              rootPath={rootPath}
+              resumeQuery={resumeQuery}
+              card={state.card}
+              onCloseResume={() => setResumeQuery(null)}
+              onResume={(sessionId, profileId) => {
+                setResumeQuery(null);
+                resumeSession(sessionId, profileId, resumeFailed);
+              }}
+            />
           }
           onCommand={stable.runCommand}
           below={usageLine}
@@ -630,56 +476,3 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     </ChatNotesProvider>
   );
 }
-
-const claudeChangesOf: ChangesOf = (path, tools) => {
-  const before = changedFilesOf(tools).find((file) => file.path === path)?.before;
-  return before !== undefined ? { [path]: before } : undefined;
-};
-
-function backgroundCall(controller: ChatController, toolUseId: string): void {
-  controller
-    .backgroundTool(toolUseId)
-    .catch((err: Error) => showToast({ kind: "error", message: err.message }));
-}
-
-function forkFrom(
-  controller: ChatController,
-  workspaceId: string,
-  cwd: string,
-  item: UserItem | AssistantItem,
-): void {
-  if (!item.uuid) return;
-  const user = item.kind === "user";
-  const fork = controller.forkPoint(item.uuid, { before: user });
-  if (!fork && !user) return;
-  const tab = openClaudeTab(workspaceId, {
-    cwd,
-    ...(fork ? { fork } : {}),
-    ...controller.inherited(),
-  });
-  if (user) {
-    const draft: ComposerDraft = { text: item.text, images: item.images, nonce: Date.now() };
-    useChatStore.getState().update(chatKey(workspaceId, tab.id), (prev) => ({ ...prev, draft }));
-  }
-}
-
-const TwinBanner = memo(function TwinBanner({
-  workspaceId,
-  tabId,
-  sessionId,
-}: {
-  workspaceId: string;
-  tabId: string;
-  sessionId: string;
-}) {
-  const twin = useTerminalTwin(workspaceId, tabId, sessionId);
-  return (
-    <TerminalTwinBanner
-      scope={["chat-terminal-twin", workspaceId, tabId, sessionId]}
-      twin={twin}
-      onShow={() => {
-        if (twin) revealTabById(workspaceId, twin);
-      }}
-    />
-  );
-});
