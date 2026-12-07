@@ -6,7 +6,7 @@ import { ago, oneLine, table } from "../format";
 import { type CliCommand, output } from "../registry";
 import { DEFAULT_WAIT_MS, MAX_WAIT_MS, WAIT_POLL_MS } from "../wait";
 import { WORKSPACE_FLAG } from "./flags";
-import { resolveTerminal } from "./terminal";
+import { resolveTerminal } from "./terminal-support";
 
 const SESSION_FLAGS = {
   tab: {

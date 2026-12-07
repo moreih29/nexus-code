@@ -82,7 +82,7 @@ function waitText(title: string, state: string, message: string | undefined): st
   }
 }
 
-export interface PeerWaitFor {
+interface PeerWaitFor {
   readonly exit?: boolean;
   readonly match?: string;
   readonly quietMs?: number;

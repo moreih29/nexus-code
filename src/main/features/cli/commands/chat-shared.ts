@@ -20,7 +20,7 @@ import { deviceRef } from "../remote";
 import { mayExecute, sandboxLevel } from "../sandbox";
 import { DEFAULT_WAIT_MS, MAX_WAIT_MS, WAIT_POLL_MS, type WaitResult } from "../wait";
 import { AGENT_NAMES, chatStateText } from "./chat-text";
-import { workspaceTabs } from "./terminal";
+import { workspaceTabs } from "./terminal-support";
 
 const log = createLogger("cli");
 

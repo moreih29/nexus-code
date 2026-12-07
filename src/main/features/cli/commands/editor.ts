@@ -5,7 +5,7 @@ import { CliError, mayChange, placementFor, resolveWorkspace } from "../context"
 import { rendererRoot, splitLocation, workspaceFile } from "../paths";
 import { type CliCommand, output } from "../registry";
 import { BACKGROUND_FLAG, WORKSPACE_FLAG } from "./flags";
-import { resolveAnyTab } from "./terminal";
+import { resolveAnyTab } from "./terminal-support";
 
 const PLACEMENT_DETAILS =
   "It opens beside this terminal rather than over it, and the keyboard stays here.";

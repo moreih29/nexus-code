@@ -17,7 +17,7 @@ import {
   resolvePeerTab,
 } from "../remote";
 import { WORKSPACE_FLAG } from "./flags";
-import { resolveAnyTab, workspaceTabs } from "./terminal";
+import { resolveAnyTab, workspaceTabs } from "./terminal-support";
 
 type Split = Extract<CliLayoutNode, { kind: "split" }>;
 
