@@ -43,15 +43,18 @@ import {
 } from "./remote-session-lists";
 
 type RenderStatus = (sources: readonly RemoteStatusSource[], results: RemoteResults) => ReactNode;
+type RenderWorkspaces = (remoteMatches: boolean) => ReactNode;
 
 export function RemoteSessions({
   query,
   shown = true,
   renderStatus,
+  renderWorkspaces,
 }: {
   query: string;
   shown?: boolean;
   renderStatus?: RenderStatus;
+  renderWorkspaces?: RenderWorkspaces;
 }) {
   const account = useRemoteAccount();
   const accountKey = remoteAccountKey(account);
@@ -64,6 +67,7 @@ export function RemoteSessions({
       query={query}
       shown={shown}
       renderStatus={renderStatus}
+      renderWorkspaces={renderWorkspaces}
     />
   );
 }
@@ -92,6 +96,7 @@ function AccountRemoteSessions({
   query,
   shown,
   renderStatus,
+  renderWorkspaces,
 }: {
   accountKey: string | null;
   selfId?: string;
@@ -99,6 +104,7 @@ function AccountRemoteSessions({
   query: string;
   shown: boolean;
   renderStatus?: RenderStatus;
+  renderWorkspaces?: RenderWorkspaces;
 }) {
   const { t } = useTranslation(["common", "settings"]);
   const room = useRemoteRoom();
@@ -270,6 +276,7 @@ function AccountRemoteSessions({
     : undefined;
   return (
     <>
+      {renderWorkspaces?.(searching && showSection && !signedOut && !outdated && peers.length > 0)}
       {statusGroups}
       {showSection && (
         <section
