@@ -46,7 +46,6 @@
   "src/main/infra/agent/ssh/ssh2/connect.ts": 534,
   "src/main/infra/ipc-router/index.ts": 556,
   "src/main/infra/storage/global-storage.ts": 678,
-  "src/renderer/components/agent-list/status-view.tsx": 545,
   "src/renderer/components/chat/claude-tab.tsx": 685,
   "src/renderer/components/chat/codex-tab.tsx": 689,
   "src/renderer/components/chat/composer.tsx": 1568,
