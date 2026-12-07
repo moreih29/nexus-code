@@ -11,23 +11,20 @@ import type {
   PullResult,
   PushResult,
 } from "../../../../shared/git/types";
-import { createLogger } from "../../../../shared/log/renderer";
 import { ipcCallResult, unwrapGitResult } from "../../../ipc/client";
 import { getCommitDraft, setCommitDraftText } from "./commit-drafts";
 import { cancelCommitDraftSave } from "./draft-persistence";
+import { createRefOperations } from "./operations-refs";
 import { persistPanelState } from "./panel-state-io";
 import { resolveCommitOptions } from "./session-defaults";
 import type { GitStoreContext } from "./store-context";
 import {
   gitStoreErrorFromUnknown,
   isAbortError,
-  isPendingNonFFError,
   normalizePushOptions,
   pendingRetryFromPushError,
 } from "./store-helpers";
 import type { CommitOptions, CreateBranchOptions, GitPushOptions } from "./types";
-
-const log = createLogger("git");
 
 export interface OperationsSlice {
   stage: (workspaceId: string, relPaths: string[]) => Promise<void>;
@@ -116,11 +113,9 @@ export function createOperationsSlice(ctx: GitStoreContext): OperationsSlice {
     get,
     isOperationLive,
     updateExistingSession,
-    upsertSession,
     beginOperation,
     finishOperation,
     runOperation,
-    runOperationStrict,
     recordEnvelopeError,
   } = ctx;
 
@@ -370,250 +365,6 @@ export function createOperationsSlice(ctx: GitStoreContext): OperationsSlice {
       return result === true;
     },
 
-    async checkout(workspaceId, ref) {
-      await runOperation(workspaceId, "checkout", async (signal) =>
-        unwrapGitResult(await ipcCallResult("git", "checkout", { workspaceId, ref }, { signal })),
-      );
-    },
-
-    async checkoutDetached(workspaceId, sha) {
-      await runOperation(workspaceId, "checkoutDetached", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "checkoutDetached", { workspaceId, sha }, { signal }),
-        ),
-      );
-    },
-
-    async checkoutTracking(workspaceId, remoteRef) {
-      await runOperation(workspaceId, "checkoutTracking", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "checkoutTracking", { workspaceId, remoteRef }, { signal }),
-        ),
-      );
-    },
-
-    async merge(workspaceId, branch, mode = "default") {
-      return runOperation(workspaceId, "merge", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "merge", { workspaceId, branch, mode }, { signal }),
-        ),
-      );
-    },
-
-    async rebase(workspaceId, onto) {
-      return runOperation(workspaceId, "rebase", async (signal) =>
-        unwrapGitResult(await ipcCallResult("git", "rebase", { workspaceId, onto }, { signal })),
-      );
-    },
-
-    async cherryPick(workspaceId, sha) {
-      const result = await runOperation(workspaceId, "cherryPick", async (signal) => {
-        unwrapGitResult(await ipcCallResult("git", "cherryPick", { workspaceId, sha }, { signal }));
-        return true;
-      });
-      return result === true;
-    },
-
-    async abortOp(workspaceId) {
-      await runOperation(workspaceId, "abortOp", async (signal) =>
-        unwrapGitResult(await ipcCallResult("git", "abortOp", { workspaceId }, { signal })),
-      );
-    },
-
-    async continueOp(workspaceId) {
-      return runOperation(workspaceId, "continueOp", async (signal) =>
-        unwrapGitResult(await ipcCallResult("git", "continueOp", { workspaceId }, { signal })),
-      );
-    },
-
-    async markResolved(workspaceId, paths) {
-      if (paths.length === 0) return undefined;
-      return runOperation(workspaceId, "markResolved", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "markResolved", { workspaceId, paths }, { signal }),
-        ),
-      );
-    },
-
-    async resetSoft(workspaceId, targetSha) {
-      const result = await runOperation(workspaceId, "resetSoft", async (signal) => {
-        unwrapGitResult(
-          await ipcCallResult("git", "resetSoft", { workspaceId, targetSha }, { signal }),
-        );
-        return true;
-      });
-      return result === true;
-    },
-
-    async createBranch(workspaceId, name, checkoutOrOptions) {
-      const options =
-        typeof checkoutOrOptions === "boolean"
-          ? { checkout: checkoutOrOptions }
-          : (checkoutOrOptions ?? {});
-      await runOperation(workspaceId, "createBranch", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult(
-            "git",
-            "createBranch",
-            { workspaceId, name, checkout: options.checkout, fromRef: options.fromRef },
-            { signal },
-          ),
-        ),
-      );
-    },
-
-    async deleteBranch(workspaceId, name, force) {
-      await runOperationStrict(workspaceId, "deleteBranch", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "deleteBranch", { workspaceId, name, force }, { signal }),
-        ),
-      );
-    },
-
-    async deleteRemoteBranch(workspaceId, remote, name) {
-      await runOperationStrict(workspaceId, "deleteRemoteBranch", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult(
-            "git",
-            "deleteRemoteBranch",
-            { workspaceId, remote, name },
-            { signal },
-          ),
-        ),
-      );
-    },
-
-    async renameBranch(workspaceId, from, to) {
-      await runOperationStrict(workspaceId, "renameBranch", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "renameBranch", { workspaceId, from, to }, { signal }),
-        ),
-      );
-    },
-
-    async setUpstream(workspaceId, branch, upstream) {
-      await runOperationStrict(workspaceId, "setUpstream", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult("git", "setUpstream", { workspaceId, branch, upstream }, { signal }),
-        ),
-      );
-    },
-
-    async fastForwardBranch(workspaceId, branch, remote, remoteRef) {
-      return runOperation(workspaceId, "fastForwardBranch", async (signal) =>
-        unwrapGitResult(
-          await ipcCallResult(
-            "git",
-            "fastForwardBranch",
-            { workspaceId, branch, remote, remoteRef },
-            { signal },
-          ),
-        ),
-      );
-    },
-
-    async addRemote(workspaceId, name, url) {
-      const result = await runOperation(workspaceId, "addRemote", async (signal) => {
-        unwrapGitResult(
-          await ipcCallResult("git", "addRemote", { workspaceId, name, url }, { signal }),
-        );
-        return true;
-      });
-      return result === true;
-    },
-
-    async removeRemote(workspaceId, name) {
-      const result = await runOperation(workspaceId, "removeRemote", async (signal) => {
-        unwrapGitResult(
-          await ipcCallResult("git", "removeRemote", { workspaceId, name }, { signal }),
-        );
-        return true;
-      });
-      return result === true;
-    },
-
-    async createTag(workspaceId, name, options = {}) {
-      const result = await runOperation(workspaceId, "createTag", async (signal) => {
-        unwrapGitResult(
-          await ipcCallResult(
-            "git",
-            "createTag",
-            { workspaceId, name, ref: options.ref, message: options.message },
-            { signal },
-          ),
-        );
-        return true;
-      });
-      return result === true;
-    },
-
-    async deleteTag(workspaceId, name) {
-      const result = await runOperation(workspaceId, "deleteTag", async (signal) => {
-        unwrapGitResult(await ipcCallResult("git", "deleteTag", { workspaceId, name }, { signal }));
-        return true;
-      });
-      return result === true;
-    },
-
-    async deleteRemoteTag(workspaceId, remote, name) {
-      const result = await runOperation(workspaceId, "deleteRemoteTag", async (signal) => {
-        unwrapGitResult(
-          await ipcCallResult("git", "deleteRemoteTag", { workspaceId, remote, name }, { signal }),
-        );
-        return true;
-      });
-      return result === true;
-    },
-
-    async setAutofetchInterval(workspaceId, autofetchIntervalMin) {
-      upsertSession(workspaceId, (session) => ({
-        ...session,
-        autofetchIntervalMin,
-        autofetchManualPaused: false,
-        autofetchPausedBannerVisible: false,
-        autofetchLastError: null,
-        autofetchConsecutiveFailures: 0,
-      }));
-      const result = await ipcCallResult("autofetch", "setSchedule", {
-        workspaceId,
-        intervalMin: autofetchIntervalMin,
-      });
-      if (!result.ok) {
-        log.error(`autofetch setSchedule failed: ${result.message}`);
-      }
-    },
-
-    async pauseAutofetch(workspaceId) {
-      upsertSession(workspaceId, (session) => ({
-        ...session,
-        autofetchManualPaused: true,
-      }));
-      const result = await ipcCallResult("autofetch", "pause", { workspaceId });
-      if (!result.ok) {
-        log.error(`autofetch pause failed: ${result.message}`);
-      }
-    },
-
-    async resumeAutofetch(workspaceId) {
-      upsertSession(workspaceId, (session) => ({
-        ...session,
-        autofetchManualPaused: false,
-        autofetchPausedBannerVisible: false,
-        autofetchLastError: null,
-        autofetchConsecutiveFailures: 0,
-      }));
-      const result = await ipcCallResult("autofetch", "resume", { workspaceId });
-      if (!result.ok) {
-        log.error(`autofetch resume failed: ${result.message}`);
-      }
-    },
-
-    clearPendingNonFFRetry(workspaceId) {
-      updateExistingSession(workspaceId, (cur) => ({
-        ...cur,
-        pendingNonFFRetry: null,
-        lastError: isPendingNonFFError(cur.lastError) ? null : cur.lastError,
-      }));
-    },
+    ...createRefOperations(ctx),
   };
 }
