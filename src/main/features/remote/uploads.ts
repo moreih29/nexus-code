@@ -141,6 +141,11 @@ export class Uploads {
     );
   }
 
+  dropDevice(device?: string): void {
+    this.uploads = this.uploads.filter((u) => device !== undefined && u.device !== device);
+    this.armSweep();
+  }
+
   private mine(device: string, uploadId: string): Upload {
     this.sweep();
     const upload = this.uploads.find((u) => u.id === uploadId);

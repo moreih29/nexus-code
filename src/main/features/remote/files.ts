@@ -541,13 +541,30 @@ export async function listFiles(
         : 1
       : a.name.localeCompare(b.name),
   );
-  const truncated = entries.length > MAX_LIST_ENTRIES;
-  return {
-    path: absolute,
-    entries: truncated ? entries.slice(0, MAX_LIST_ENTRIES) : entries,
-    ...(truncated ? { truncated: true } : {}),
+  const listing = (count: number) => {
+    const truncated = count < entries.length;
+    return {
+      path: absolute,
+      entries: truncated ? entries.slice(0, count) : entries,
+      ...(truncated ? { truncated: true } : {}),
+    };
   };
+  const fits = (count: number) =>
+    fitsInFrame({ result: listing(count), pad: "x".repeat(LIST_ENVELOPE_BYTES) });
+  let low = 0;
+  let high = Math.min(entries.length, MAX_LIST_ENTRIES);
+  if (!fits(high)) {
+    high -= 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (fits(mid)) low = mid;
+      else high = mid - 1;
+    }
+  } else low = high;
+  return listing(low);
 }
+
+const LIST_ENVELOPE_BYTES = 1024;
 
 export function textOf(bytes: Uint8Array): string {
   return new TextDecoder("utf-8").decode(bytes, { stream: true });

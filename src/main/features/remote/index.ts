@@ -32,6 +32,7 @@ import { RemoteAccount, SavedAccountSchema } from "./account";
 import { roomKeyOf } from "./account-key";
 import { AccountKeys, KeyError, SavedKeySchema } from "./account-keys";
 import { AgentGate } from "./agent-gate";
+import { Attachments } from "./attachments";
 import { BugReportDrafts, StoredBugReportDraftSchema } from "./bug-report-drafts";
 import { BugReports } from "./bug-reports";
 import { ChatWatches } from "./chat-watches";
@@ -62,6 +63,7 @@ import { SessionWatches } from "./session-watches";
 import { TaskGit } from "./task-git";
 import { TerminalWatches } from "./terminal-watches";
 import { askTicket } from "./ticket";
+import { Uploads } from "./uploads";
 import { VoiceSessions } from "./voice";
 import { listedComputers, VoiceNames } from "./voice-names";
 
@@ -415,6 +417,8 @@ export async function registerRemoteChannel(options: {
     const { device } = want.signedIn;
     roomFor = id;
     const fileWrites = new FileWrites();
+    const attachments = new Attachments();
+    const uploads = new Uploads(attachments);
     room = new RemoteRoom({
       self: { id: device.id, name: device.name, platform: device.platform },
       room: { kid: want.key.kid, key: roomKeyOf(want.key.key) },
@@ -465,6 +469,8 @@ export async function registerRemoteChannel(options: {
           : {}),
         ...(options.notes ? { notes: options.notes } : {}),
         agents: agentGate,
+        attachments,
+        uploads,
         fileWrites,
         fileGrants,
         ...(options.legacyOutsideFiles ? { legacyOutsideFiles: options.legacyOutsideFiles } : {}),
@@ -476,7 +482,13 @@ export async function registerRemoteChannel(options: {
       onDisconnect: (peer) => {
         fileGrants.dropDevice(peer);
         dropPeerHolds(
-          { chats: watches, sessions: sessionWatches, terminals: terminalWatches, fileWrites },
+          {
+            chats: watches,
+            sessions: sessionWatches,
+            terminals: terminalWatches,
+            fileWrites,
+            uploads,
+          },
           peer,
         );
       },

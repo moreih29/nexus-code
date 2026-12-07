@@ -182,3 +182,20 @@ test("the peer File and Git IPCs map only to read RPCs", () => {
     ].sort(),
   );
 });
+
+test("peerFilesList passes the caller's signal, so a listing given up is called off there", async () => {
+  const request = mock(async () => ({ path: "/src/app", entries: [] }));
+  const calls = peerReadCalls(
+    () => ({ request: request as never }),
+    async (run) => ipcOk(await run()),
+  );
+  const signal = new AbortController().signal;
+  await calls.peerFilesList({ deviceId: "d2", workspaceId: "w1", path: "" }, { signal } as never);
+  expect(request).toHaveBeenCalledWith(
+    "d2",
+    "files.list",
+    { workspaceId: "w1", path: "" },
+    undefined,
+    signal,
+  );
+});

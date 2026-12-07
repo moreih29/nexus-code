@@ -84,9 +84,7 @@ function services(pending: PendingConsent[] = []): CliServices {
     ui: withSessionsSnapshot(async (op: string, args: { workspaceId: string; tabId?: string }) => {
       if (op === "sessions.results") return { unread: {} };
       if (op === "tabs.list") {
-        const list = tabs[args.workspaceId];
-        if (!list) throw new Error("not open");
-        return { tabs: list };
+        return { tabs: tabs[args.workspaceId] ?? [] };
       }
       if (args.tabId === "t1") {
         return {
@@ -1062,6 +1060,29 @@ describe("serving a chat and a terminal to read", () => {
     } as unknown as CliServices;
     return { s, asked };
   }
+
+  test("a window that cannot list its tabs leaves the chat unavailable, not gone", async () => {
+    const base = services();
+    const s = {
+      ...base,
+      ui: async (op: string) => {
+        if (op === "tabs.list") throw new Error("NexusCode has no window open");
+        return {};
+      },
+    } as unknown as CliServices;
+    const serve = serveWith(() => s);
+    for (const [method, params] of [
+      ["chat.read", { workspaceId: "w1", tabId: "t1" }],
+      ["chat.send", { workspaceId: "w1", tabId: "t1", text: "hi" }],
+      ["terminal.read", { workspaceId: "w1", tabId: "t2" }],
+    ] as const) {
+      await expect(serve({ from: "d", method, params })).rejects.toMatchObject({
+        code: RpcErrorCode.Unavailable,
+        message: "NexusCode has no window open",
+        ...(method === "chat.send" ? { data: { outcome: "rejected" } } : {}),
+      });
+    }
+  });
 
   test("reads a chat's page from the app, as asked", async () => {
     const { s, asked } = recording(() => ({ start: 0, total: 0, items: [] }));

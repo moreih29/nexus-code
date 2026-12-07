@@ -1191,6 +1191,7 @@ describe("what the relay keeps and sends again", () => {
             sessions,
             terminals: watchesOf("terminal"),
             fileWrites: { drop: async () => {} },
+            uploads: { dropDevice: () => {} },
           },
           peer,
         ),
