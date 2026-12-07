@@ -49,7 +49,6 @@
   "src/renderer/components/agent-list/status-view.tsx": 545,
   "src/renderer/components/agent-view/agent-pane.tsx": 685,
   "src/renderer/components/agent-view/agent-sidebar.tsx": 883,
-  "src/renderer/components/agent-view/remote-pane.tsx": 1405,
   "src/renderer/components/chat/claude-tab.tsx": 685,
   "src/renderer/components/chat/codex-tab.tsx": 689,
   "src/renderer/components/chat/composer.tsx": 1568,
