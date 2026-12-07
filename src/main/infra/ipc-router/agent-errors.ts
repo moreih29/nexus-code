@@ -1,6 +1,6 @@
 import { type IpcErrResult, ipcErr } from "../../../shared/ipc/result";
 import { type SshErrorCode, SshErrorCodeSchema } from "../../../shared/ssh/errors";
-import { messageForSshErrorCode } from "../agent/pipe";
+import { messageForSshErrorCode } from "../agent/pipe-support";
 
 export function sshErrorCode(error: unknown): SshErrorCode | undefined {
   if (typeof error !== "object" || error === null || !("code" in error)) return;

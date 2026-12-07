@@ -14,7 +14,7 @@ const { WorkspaceStorage } = await import(
 const { openTestState } = await import("../../../../helpers/test-state");
 const { WorkspaceManager } = await import("../../../../../src/main/features/workspace/manager");
 const { createAgentReconnectError } = await import(
-  "../../../../../src/main/infra/agent/channel/reconnecting-process-channel"
+  "../../../../../src/main/infra/agent/channel/reconnecting-support"
 );
 
 type LifecycleCb = (event: { type: string; [k: string]: unknown }) => void;

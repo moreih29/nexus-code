@@ -6,7 +6,7 @@ import type { DirEntry } from "../../../shared/fs/types";
 import { DirEntrySchema } from "../../../shared/fs/types";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { type IpcResult, ipcErr, ipcOk } from "../../../shared/ipc/result";
-import { messageForSshErrorCode } from "../../infra/agent/pipe";
+import { messageForSshErrorCode } from "../../infra/agent/pipe-support";
 import type { SshAuthPromptHandler } from "../../infra/agent/ssh/auth-pty";
 import { createSshChannel } from "../../infra/agent/ssh/channel";
 import type { SshControlMaster } from "../../infra/agent/ssh/master";

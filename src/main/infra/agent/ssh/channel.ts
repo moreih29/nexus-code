@@ -7,12 +7,9 @@ import type {
   ChannelLifecycleEvent,
 } from "../channel";
 import { ChannelEventRegistry } from "../channel/event-registry";
-import {
-  type AgentReconnectOptions,
-  type ChannelCloseContext,
-  createReconnectingProcessChannel,
-} from "../channel/reconnecting-process-channel";
-import { createDisposedError, createSshError } from "../pipe";
+import { createReconnectingProcessChannel } from "../channel/reconnecting-process-channel";
+import type { AgentReconnectOptions, ChannelCloseContext } from "../channel/reconnecting-support";
+import { createDisposedError, createSshError } from "../pipe-support";
 import { classifyAuthLine } from "./auth";
 import {
   type AuthenticateSshControlMasterDependencies,

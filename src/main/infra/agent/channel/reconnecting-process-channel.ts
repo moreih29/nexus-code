@@ -1,8 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { safeText } from "../../../../shared/log/limit";
-import { createLogger } from "../../../../shared/log/main";
-import type { StderrClassifier } from "../pipe";
-import { AgentLineTooLongError, createNdjsonPipe, type NdjsonPipe, type SshError } from "../pipe";
+import { createNdjsonPipe } from "../pipe";
+import { AgentLineTooLongError, type NdjsonPipe, type SshError } from "../pipe-support";
 import { ChannelEventRegistry } from "./event-registry";
 import type {
   AgentCallOptions,
@@ -12,71 +11,22 @@ import type {
   ChannelLifecycleEvent,
 } from "./index";
 
-let channelLogger: ReturnType<typeof createLogger> | null = null;
-function getChannelLogger(): ReturnType<typeof createLogger> {
-  if (channelLogger === null) {
-    channelLogger = createLogger("agent-channel");
-  }
-  return channelLogger;
-}
-
-const CLOSE_LOG_STDERR_TAIL_CHARS = 300;
-
-const AGENT_READY_TIMEOUT_MS = 30_000;
-const DISPOSE_KILL_GRACE_MS = 100;
-const DEFAULT_MAX_PENDING_RECONNECT_CALLS = 32;
-const DEFAULT_RECONNECT_DELAY_MS = 100;
-const DEFAULT_MAX_RECONNECT_DELAY_MS = 1_000;
-const DEFAULT_RECONNECT_CALL_TIMEOUT_MS = 30_000;
-const MAX_CONSECUTIVE_FATAL_RECONNECT_FAILURES = 3;
-
-const AGENT_PREEMPTED_EVENT = "agent.preempted";
-
-export interface AgentReconnectOptions {
-  readonly maxPendingCalls?: number;
-  readonly callTimeoutMs?: number;
-  readonly initialDelayMs?: number;
-  readonly maxDelayMs?: number;
-}
-
-export interface ChannelCloseContext {
-  readonly code?: number | null;
-  readonly signal?: NodeJS.Signals | null;
-  readonly stderrTail?: string;
-}
-
-export interface ReconnectingProcessChannelOptions {
-  readonly spawn: () => ChildProcessWithoutNullStreams;
-  readonly disposeChild?: (child: ChildProcessWithoutNullStreams) => void;
-  readonly classifyStderr: StderrClassifier;
-  readonly closeError: (wasReady: boolean, context?: ChannelCloseContext) => Error;
-  readonly logLabel?: string;
-  readonly requestTimeoutMs?: number;
-  readonly expectedProtocolMajor?: string;
-  readonly reconnect?: AgentReconnectOptions;
-  readonly isFatalReconnectError?: (error: SshError) => boolean;
-}
-
-interface ActiveProcess {
-  readonly child: ChildProcessWithoutNullStreams;
-  readonly pipe: NdjsonPipe;
-  closed: boolean;
-  ready: boolean;
-  preempted: boolean;
-  reconnectAfterClose?: SshError;
-  forceKillTimer: NodeJS.Timeout | null;
-}
-
-interface QueuedCall {
-  readonly method: string;
-  readonly params: unknown;
-  readonly options?: AgentCallOptions;
-  readonly resolve: (value: unknown) => void;
-  readonly reject: (reason?: unknown) => void;
-  readonly timer: NodeJS.Timeout;
-}
-
-type ChannelState = "connecting" | "ready" | "reconnecting" | "terminal" | "disposed";
+import {
+  type ActiveProcess,
+  AGENT_PREEMPTED_EVENT,
+  AGENT_READY_TIMEOUT_MS,
+  type ChannelCloseContext,
+  type ChannelState,
+  CLOSE_LOG_STDERR_TAIL_CHARS,
+  createAgentReconnectError,
+  createDisposedErrorForChannel,
+  DISPOSE_KILL_GRACE_MS,
+  getChannelLogger,
+  MAX_CONSECUTIVE_FATAL_RECONNECT_FAILURES,
+  normalizeReconnectOptions,
+  type QueuedCall,
+  type ReconnectingProcessChannelOptions,
+} from "./reconnecting-support";
 
 export function createReconnectingProcessChannel(
   options: ReconnectingProcessChannelOptions,
@@ -469,58 +419,5 @@ export function createReconnectingProcessChannel(
 
   function emitLifecycle(event: ChannelLifecycleEvent): void {
     for (const callback of Array.from(lifecycleListeners)) callback(event);
-  }
-}
-
-function normalizeReconnectOptions(
-  options: AgentReconnectOptions | undefined,
-  requestTimeoutMs: number | undefined,
-): Required<AgentReconnectOptions> {
-  return {
-    maxPendingCalls: options?.maxPendingCalls ?? DEFAULT_MAX_PENDING_RECONNECT_CALLS,
-    callTimeoutMs: options?.callTimeoutMs ?? requestTimeoutMs ?? DEFAULT_RECONNECT_CALL_TIMEOUT_MS,
-    initialDelayMs: options?.initialDelayMs ?? DEFAULT_RECONNECT_DELAY_MS,
-    maxDelayMs: options?.maxDelayMs ?? DEFAULT_MAX_RECONNECT_DELAY_MS,
-  };
-}
-
-export type AgentReconnectErrorCode =
-  | "agent.reconnect-in-progress"
-  | "agent.reconnect-queue-overflow"
-  | "agent.reconnect-timeout"
-  | "agent.reconnect-unavailable";
-
-export interface AgentReconnectError extends Error {
-  readonly code: AgentReconnectErrorCode;
-  readonly retryable: true;
-}
-
-export function createAgentReconnectError(
-  code: AgentReconnectErrorCode,
-  cause?: unknown,
-): AgentReconnectError {
-  const error = new Error(messageForReconnectCode(code), { cause }) as AgentReconnectError;
-  error.name = "AgentReconnectError";
-  (error as Error & { code: AgentReconnectErrorCode }).code = code;
-  (error as Error & { retryable: true }).retryable = true;
-  return error;
-}
-
-function createDisposedErrorForChannel(): Error {
-  const error = new Error("SSH channel disposed");
-  error.name = "AbortError";
-  return error;
-}
-
-function messageForReconnectCode(code: AgentReconnectErrorCode): string {
-  switch (code) {
-    case "agent.reconnect-in-progress":
-      return "Agent reconnect in progress";
-    case "agent.reconnect-queue-overflow":
-      return "Agent reconnect queue is full";
-    case "agent.reconnect-timeout":
-      return "Agent reconnect timed out";
-    case "agent.reconnect-unavailable":
-      return "Agent reconnect unavailable";
   }
 }

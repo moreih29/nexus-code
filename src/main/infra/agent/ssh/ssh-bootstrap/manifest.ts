@@ -7,7 +7,7 @@ import {
   type NodeRuntimeManifestEntry,
   SshHostOsSchema,
 } from "../../../../../shared/agent/manifest";
-import { createSshError } from "../../pipe";
+import { createSshError } from "../../pipe-support";
 import { quoteShellArg, runSsh, singleQuoteShellArg } from "./transport";
 import {
   type EnsureRemoteAgentOptions,
