@@ -22,7 +22,6 @@
   "src/main/features/custom-protocols/nexus-workspace.ts": 587,
   "src/main/features/git/bridge/agent-executor/index.ts": 1118,
   "src/main/features/git/domain/repository.ts": 1143,
-  "src/main/features/lsp/agent-host.ts": 1735,
   "src/main/features/notes/index.ts": 748,
   "src/main/features/notes/store.ts": 1366,
   "src/main/features/pty/agent-host.ts": 744,
