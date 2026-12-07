@@ -130,6 +130,18 @@ describe("listing folders", () => {
     },
     30_000,
   );
+
+  test.skipIf(process.platform !== "win32")(
+    "Windows itself: a path with & and %, and a folder with nothing hidden",
+    async () => {
+      const root = join(await tree(), "a & b %PATH%");
+      for (const dir of ["", "shown", "x&y %OS%"]) await mkdir(join(root, dir));
+      execFileSync("attrib", ["+h", join(root, "x&y %OS%")], { windowsHide: true });
+      expect([...((await SYSTEM_FOLDERS.hiddenIn?.(root)) ?? [])]).toEqual(["x&y %OS%"]);
+      expect([...((await SYSTEM_FOLDERS.hiddenIn?.(join(root, "shown"))) ?? [])]).toEqual([]);
+    },
+    30_000,
+  );
 });
 
 describe("a folder another device may add", () => {
