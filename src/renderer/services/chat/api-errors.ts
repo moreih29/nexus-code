@@ -1,4 +1,4 @@
-import { num, type Rec, rec, str } from "./model";
+import { num, type Rec, rec, str } from "./model-draft";
 
 export type RetryReason = "rate_limit" | "overloaded" | "server" | "connection" | "auth" | "other";
 

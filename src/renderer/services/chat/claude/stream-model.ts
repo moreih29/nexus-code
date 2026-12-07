@@ -4,31 +4,33 @@ import { type ClaudeGoal, goalFeedbackReason } from "../goal";
 import {
   type AccountInfo,
   type AssistantBlock,
-  applySys,
   type ChatItem,
   type ChatLine,
   type ChatModel,
   type CommandInfo,
-  clearInterrupt,
-  Draft,
   emptyModel,
-  finishSubmittedTurn,
   type ImageBlock,
   isWaiting,
   type MessageSource,
   type ModelInfo,
   type NoticeItem,
   noteTurnActivity,
-  num,
-  type Rec,
-  rec,
-  stopRunningTools,
-  str,
   type TaskInfo,
   type ToolCall,
   type ToolResult,
   type UserItem,
 } from "../model";
+import {
+  applySys,
+  clearInterrupt,
+  Draft,
+  finishSubmittedTurn,
+  num,
+  type Rec,
+  rec,
+  stopRunningTools,
+  str,
+} from "../model-draft";
 import { appliedEffort, settingsChoice, settingsModel } from "./settings-defaults";
 import { usageLimitsOf } from "./usage-limits";
 
