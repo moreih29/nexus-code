@@ -76,12 +76,12 @@ import { RemoteSessionBranch } from "./remote-session-branch";
 import {
   agentRunsOf,
   listedByDefault,
-  OpenRemoteSessionRow,
-  RemoteSessions,
   type RemoteStatusSource,
   type StatusRow,
   statusGroups,
-} from "./remote-sessions";
+} from "./remote-session-lists";
+import { OpenRemoteSessionRow } from "./remote-session-row";
+import { RemoteSessions } from "./remote-sessions";
 import {
   endSessionDrag,
   hoverWorkspaceReorder,

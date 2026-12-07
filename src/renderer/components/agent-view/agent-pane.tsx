@@ -63,7 +63,7 @@ import {
 import { EndedBar } from "./ended-bar";
 import { RemoteFilePane } from "./remote-file-pane";
 import { RemoteSessionPane } from "./remote-pane";
-import { DeviceChip, RemoteTabLabel } from "./remote-sessions";
+import { DeviceChip, RemoteTabLabel } from "./remote-session-row";
 
 function update(change: (layout: AgentLayout) => AgentLayout): void {
   useAgentViewStore.getState().update(change);
