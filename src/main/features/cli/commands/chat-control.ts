@@ -25,7 +25,8 @@ import {
 import { mayExecute } from "../sandbox";
 import { openerOf, senderOf } from "../sender";
 import { chatAgentFlag, resolveChat, SEND_TIMEOUT_MS } from "./chat";
-import { chatProfiles, chatProfilesAdd, chatUsage } from "./chat-profiles";
+import { chatProfiles } from "./chat-profiles";
+import { chatProfilesAdd } from "./chat-profiles-add";
 import { chatProfilesEdit, chatProfilesRemove } from "./chat-profiles-edit";
 import {
   chatProfilesDefault,
@@ -33,6 +34,7 @@ import {
   chatProfilesRulesRemove,
   chatProfilesRulesSet,
 } from "./chat-profiles-rules";
+import { chatUsage } from "./chat-profiles-usage";
 import { peerCliChat } from "./chat-remote";
 import { AGENT_NAMES } from "./chat-text";
 import { WORKSPACE_FLAG } from "./flags";
