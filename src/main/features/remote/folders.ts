@@ -263,15 +263,44 @@ export function hiddenOf(listing: string): ReadonlySet<string> {
   );
 }
 
-async function windowsDrives(): Promise<string[]> {
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-  const found = await Promise.all(
-    letters.map((letter) =>
-      access(`${letter}:\\`).then(
-        () => `${letter}:\\`,
-        () => null,
-      ),
-    ),
-  );
-  return found.filter((root): root is string => root !== null);
+export const DRIVE_PROBE_MS = 1_500;
+
+export function drivesProbedBy(
+  probe: (root: string) => Promise<unknown>,
+  timeoutMs: number = DRIVE_PROBE_MS,
+): () => Promise<string[]> {
+  const stuck = new Set<string>();
+  return async () => {
+    const roots = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => `${letter}:\\`);
+    const found = await Promise.all(roots.map((root) => probeRoot(root)));
+    return found.filter((root): root is string => root !== null);
+  };
+
+  async function probeRoot(root: string): Promise<string | null> {
+    if (stuck.has(root)) return null;
+    const answer = probe(root).then(
+      () => root,
+      () => null,
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((done) => {
+      timer = setTimeout(() => {
+        stuck.add(root);
+        void answer.finally(() => stuck.delete(root));
+        done(null);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([answer, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+let probedDrives: (() => Promise<string[]>) | undefined;
+
+function windowsDrives(): Promise<string[]> {
+  probedDrives ??= drivesProbedBy((root) => access(root));
+  return probedDrives();
 }
