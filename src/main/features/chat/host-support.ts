@@ -4,7 +4,7 @@ import { createLogger } from "../../../shared/log/main";
 import { tryGetMainT } from "../../i18n";
 import type { AgentChannel } from "../../infra/agent/channel";
 import { claudeConnectionEnv, codexConnectionEnv } from "../agent-profiles/connection-launch";
-import type { PrintRunSource } from "../claude/session-activity";
+import type { PrintRunSource } from "../claude/session-activity-support";
 import type { ChatAgentContext } from "../cli/commands/agent-context";
 import type { WindowsAgentFiles } from "../pty/windows-shell-shim";
 import type { HookInfo } from "../workspace/manager";

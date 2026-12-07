@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import {
-  type SaidMessage,
-  SessionActivityLog,
-} from "../../../../src/main/features/claude/session-activity";
+import { SessionActivityLog } from "../../../../src/main/features/claude/session-activity";
+import type { SaidMessage } from "../../../../src/main/features/claude/session-activity-support";
 import type { AgentRun } from "../../../../src/shared/claude/activity";
 import { AGENT_MESSAGES_KEPT } from "../../../../src/shared/claude/activity";
 
