@@ -4,6 +4,7 @@ import type { BehaviorValue } from "../agent-profiles/behavior";
 import { isAutoMountPath, isNetworkOrDevicePath } from "../fs/outside-url";
 import type { LspPathLanguage } from "../lsp/settings";
 import type { ChatAgent } from "../sessions/task-agent";
+import { visibleFormatChars } from "../util/visible-format-chars";
 import { SETTINGS_ASKING_TO_TURN_ON, settingAskingToTurnOn } from "./settings";
 
 export const CONSENT_AGENT_NAMES: Record<ChatAgent, string> = { claude: "Claude", codex: "Codex" };
@@ -264,7 +265,18 @@ function profileRuleBody(t: TFunction<"settings">, rule: ProfileRuleCopy): strin
   ].join("\n");
 }
 
-export function consentDetailsOf(t: TFunction<"settings">, change: ConsentChange) {
+export function consentDetailsOf(
+  t: TFunction<"settings">,
+  change: ConsentChange,
+): { detail: string; body?: string } {
+  const { detail, body } = consentDetailsAsSent(t, change);
+  return {
+    detail: visibleFormatChars(detail),
+    ...(body !== undefined ? { body: visibleFormatChars(body) } : {}),
+  };
+}
+
+function consentDetailsAsSent(t: TFunction<"settings">, change: ConsentChange) {
   if (change.kind === "settingTurnOn") {
     const asking = settingAskingToTurnOn(change.detail ?? "");
     if (asking) {

@@ -155,6 +155,12 @@ describe("settling a consent prompt from another device", () => {
 describe("who a consent prompt says asks", () => {
   const t = i18next.getFixedT("en", "settings");
 
+  test("names show the format characters they carry", () => {
+    expect(
+      describeConsent(t, { ...prompt(), fromTab: "zsh\u202E", toWorkspace: "api\u2066" }, "send"),
+    ).toBe('The terminal "zsh<U+202E>" in app asks to send in api<U+2066>.');
+  });
+
   test("a terminal is told as one", () => {
     expect(describeConsent(t, prompt(), "send")).toBe(
       'The terminal "zsh" in app asks to send in api.',
