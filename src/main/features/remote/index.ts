@@ -40,6 +40,7 @@ import { FileGrants } from "./file-grants";
 import { FileWrites } from "./file-writes";
 import { untrackedReader } from "./files";
 import type { RemoteRepository } from "./git";
+import { flattenOnWhite } from "./image-flatten";
 import { installIdAt } from "./install-id";
 import type { RemoteNotes } from "./notes";
 import { Pairing } from "./pairing";
@@ -164,7 +165,11 @@ function shrinkImage(
       scale === 1
         ? image
         : image.resize({ width: Math.max(1, Math.round(width * scale)), quality: "good" });
-    const data = drawn.toJPEG(85).toString("base64");
+    const pixels = drawn.toBitmap();
+    const opaque = flattenOnWhite(pixels)
+      ? nativeImage.createFromBitmap(pixels, drawn.getSize())
+      : drawn;
+    const data = opaque.toJPEG(85).toString("base64");
     if (data.length <= maxChars) return { mediaType: "image/jpeg", data };
     scale *= Math.sqrt(maxChars / data.length) * 0.9;
   }

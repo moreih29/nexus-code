@@ -66,4 +66,35 @@ describe("an attached image", () => {
     expect(kept.hold("e", "w", "t", file("d.pdf"), half)).toBeString();
     expect(kept.find("d", "w", "t", [second])).toHaveLength(1);
   });
+
+  test("are let go once their ten minutes pass, with no further call to sweep them", () => {
+    let clock = 0;
+    const timers: { run: () => void; at: number; live: boolean }[] = [];
+    const kept = new Attachments(
+      () => clock,
+      (run, ms) => {
+        const timer = { run, at: clock + ms, live: true };
+        timers.push(timer);
+        return () => {
+          timer.live = false;
+        };
+      },
+    );
+    kept.take("d", "w", "t", image);
+    clock = 1000;
+    kept.take("d", "w", "t", image);
+    const due = () => {
+      for (const timer of timers.filter((t) => t.live && t.at <= clock)) {
+        timer.live = false;
+        timer.run();
+      }
+    };
+    clock = ATTACHMENT_TTL_MS;
+    due();
+    expect(kept.size).toBe(1);
+    clock = ATTACHMENT_TTL_MS + 1000;
+    due();
+    expect(kept.size).toBe(0);
+    expect(timers.filter((t) => t.live)).toHaveLength(0);
+  });
 });

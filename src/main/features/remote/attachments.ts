@@ -52,10 +52,22 @@ function invalid(message: string): RpcFailure {
   return new RpcFailure(RpcErrorCode.InvalidParams, message);
 }
 
+type Schedule = (run: () => void, ms: number) => () => void;
+
+const scheduleSweep: Schedule = (run, ms) => {
+  const timer = setTimeout(run, ms);
+  timer.unref();
+  return () => clearTimeout(timer);
+};
+
 export class Attachments {
   private kept: Kept[] = [];
+  private cancelSweep: (() => void) | null = null;
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly schedule: Schedule = scheduleSweep,
+  ) {}
 
   take(device: string, workspaceId: string, tabId: string, image: Attached): string {
     if (!BASE64.test(image.data)) throw invalid("the image is not base64");
@@ -83,6 +95,7 @@ export class Attachments {
     }
     const id = randomUUID();
     this.kept.push({ ...held, id, device, workspaceId, tabId, at: this.now(), bytes });
+    this.armSweep();
     return id;
   }
 
@@ -107,10 +120,30 @@ export class Attachments {
   drop(ids: readonly string[]): void {
     const gone = new Set(ids);
     this.kept = this.kept.filter((k) => !gone.has(k.id));
+    this.armSweep();
+  }
+
+  get size(): number {
+    return this.kept.length;
   }
 
   private sweep(): void {
     const now = this.now();
     this.kept = this.kept.filter((k) => now - k.at < ATTACHMENT_TTL_MS);
+    this.armSweep();
+  }
+
+  private armSweep(): void {
+    this.cancelSweep?.();
+    this.cancelSweep = null;
+    if (this.kept.length === 0) return;
+    const oldest = Math.min(...this.kept.map((k) => k.at));
+    this.cancelSweep = this.schedule(
+      () => {
+        this.cancelSweep = null;
+        this.sweep();
+      },
+      Math.max(1, oldest + ATTACHMENT_TTL_MS - this.now()),
+    );
   }
 }
