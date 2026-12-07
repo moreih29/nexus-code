@@ -1,71 +1,29 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import {
-  MAX_MARK_SEEN,
-  type RemoteSession,
-  type RpcParams,
-  type RpcResult,
-} from "../../../../packages/remote-protocol/src/rpc";
+import type { RemoteSession } from "../../../../packages/remote-protocol/src/rpc";
 import type { RoomPeer } from "../../../shared/remote/room";
 import type { RemoteSeenResult } from "../../../shared/types/agent-view";
 import { createListenerBus } from "../../../shared/util/listener-bus";
 import { ipcCallResult } from "../../ipc/client";
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import { useAppFocusStore } from "../../state/stores/app-focus";
+import { observePeerSessions, peerRejoins, peerServes, useRemoteRoom } from "../remote/room";
+import { remoteSessionKey } from "./layout";
+
 import {
-  observePeerSessions,
-  peerRejoins,
-  peerServes,
-  refreshPeerSessions,
-  useRemoteRoom,
-} from "../remote/room";
-import { parseRemoteSessionKey, remoteSessionKey } from "./layout";
-
-type EventPage = RpcResult<"events.read">;
-type ResultState = { at: number; outcome?: "completed" | "error"; message?: string };
-type PendingResult = { at: number; seen?: true };
-type SeenChanges = Map<string, RemoteSeenResult | null>;
-type SeenResults = {
-  get(key: string): RemoteSeenResult | undefined;
-  entries(): Iterable<readonly [string, RemoteSeenResult]>;
-  update(changes: SeenChanges): void;
-};
-
-function withoutListing({
-  listedAt: _listedAt,
-  ...seen
-}: RemoteSeenResult): RemoteSeenResult | null {
-  return seen.at > 0 ? seen : null;
-}
-
-function memorySeen(): SeenResults {
-  const entries = new Map<string, RemoteSeenResult>();
-  return {
-    get: (key) => entries.get(key),
-    entries: () => entries,
-    update: (changes) => {
-      for (const [key, value] of changes) {
-        if (value === null) entries.delete(key);
-        else entries.set(key, value);
-      }
-    },
-  };
-}
-
-function savedSeen(accountKey: string): SeenResults {
-  return {
-    get(key) {
-      const { remoteSeen } = useAgentViewStore.getState();
-      return remoteSeen?.accountKey === accountKey ? remoteSeen.entries.get(key) : undefined;
-    },
-    entries() {
-      const { remoteSeen } = useAgentViewStore.getState();
-      return remoteSeen?.accountKey === accountKey ? remoteSeen.entries : [];
-    },
-    update(changes) {
-      if (changes.size > 0) useAgentViewStore.getState().updateRemoteSeen(accountKey, changes);
-    },
-  };
-}
+  type EventPage,
+  hostResultTime,
+  memorySeen,
+  type PendingResult,
+  RECEIPTS,
+  ReadReceipts,
+  type ResultRow,
+  type ResultState,
+  receiptsFor,
+  type SeenChanges,
+  type SeenResults,
+  savedSeen,
+  withoutListing,
+} from "./remote-receipts";
 
 export function forgetRemoteResult(target: Parameters<typeof remoteSessionKey>[0]): void {
   const { peerOrderAccount } = useAgentViewStore.getState();
@@ -76,219 +34,6 @@ export function forgetRemoteResult(target: Parameters<typeof remoteSessionKey>[0
 const PAGE_SIZE = 200;
 const MAX_PAGES = 5;
 const READ_INTERVAL_MS = 4000;
-
-const RECEIPTS = "sessions.markSeen";
-const RECEIPT_RETRY_DELAYS = [1_000, 2_000, 4_000];
-type Receipt = RpcParams<typeof RECEIPTS>["seen"][number];
-type QueuedReceipt = { receipt: Receipt; retries: number };
-type ResultRow = { deviceId: string; session: RemoteSession; hostReceipts?: boolean };
-
-function hostResultTime(row: RemoteSession): number | undefined {
-  const { since } = row;
-  if (
-    row.state === "new-result" &&
-    !row.failed &&
-    !row.limitWait &&
-    !row.waiting &&
-    since !== undefined &&
-    Number.isFinite(since)
-  )
-    return since;
-}
-
-function receiptTime(saved: RemoteSeenResult | undefined): number | undefined {
-  if (saved && !saved.undated && saved.at > 0) return saved.at;
-}
-
-interface ReceiptWatch {
-  rejoin: number;
-  users: number;
-  stop(): void;
-}
-
-class ReadReceipts {
-  private readonly watches = new Map<string, ReceiptWatch>();
-  private readonly waiting = new Map<string, Map<string, QueuedReceipt>>();
-  private readonly sending = new Set<string>();
-  private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private readonly acknowledged = new Map<string, Map<string, number>>();
-
-  constructor(private readonly saved: SeenResults) {}
-
-  hides(deviceId: string, key: string, since: number): boolean {
-    return (
-      since <= (receiptTime(this.saved.get(key)) ?? -Infinity) ||
-      since <= (this.acknowledged.get(deviceId)?.get(key) ?? -Infinity)
-    );
-  }
-
-  mark(rows: readonly ResultRow[]): void {
-    const changes: SeenChanges = new Map();
-    const devices = new Set<string>();
-    for (const { deviceId, session } of rows) {
-      const upTo = hostResultTime(session);
-      const key = remoteSessionKey({ deviceId, ...session });
-      if (
-        upTo === undefined ||
-        upTo <= (changes.get(key)?.at ?? -Infinity) ||
-        this.hides(deviceId, key, upTo)
-      )
-        continue;
-      const { workspaceId, tabId } = session;
-      changes.set(key, { at: upTo });
-      this.enqueue(deviceId, key, { workspaceId, tabId, upTo });
-      devices.add(deviceId);
-    }
-    this.saved.update(changes);
-    for (const deviceId of devices) void this.send(deviceId);
-  }
-
-  private enqueue(deviceId: string, key: string, receipt: Receipt): void {
-    let pending = this.waiting.get(deviceId);
-    if (!pending) {
-      pending = new Map();
-      this.waiting.set(deviceId, pending);
-    }
-    if ((pending.get(key)?.receipt.upTo ?? -Infinity) < receipt.upTo)
-      pending.set(key, { receipt, retries: 0 });
-  }
-
-  private retry(
-    deviceId: string,
-    pending: Map<string, QueuedReceipt>,
-    batch: readonly [string, QueuedReceipt][],
-  ): void {
-    let nextDelay = Infinity;
-    for (const [key, item] of batch) {
-      const delay = RECEIPT_RETRY_DELAYS[item.retries];
-      if (delay === undefined || pending.has(key)) continue;
-      pending.set(key, { receipt: item.receipt, retries: item.retries + 1 });
-      nextDelay = Math.min(nextDelay, delay);
-    }
-    if (!Number.isFinite(nextDelay)) return;
-    const timer = setTimeout(() => {
-      this.retryTimers.delete(deviceId);
-      void this.send(deviceId);
-    }, nextDelay);
-    this.retryTimers.set(deviceId, timer);
-  }
-
-  private stopWatch(deviceId: string, watch: ReceiptWatch): void {
-    this.watches.delete(deviceId);
-    watch.stop();
-    const timer = this.retryTimers.get(deviceId);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      this.retryTimers.delete(deviceId);
-      this.waiting.delete(deviceId);
-    }
-  }
-
-  private async send(deviceId: string): Promise<void> {
-    const pending = this.waiting.get(deviceId);
-    if (!pending?.size || this.sending.has(deviceId) || this.retryTimers.has(deviceId)) return;
-    const watch = this.watches.get(deviceId);
-    const batch = [...pending].slice(0, MAX_MARK_SEEN);
-    for (const [key] of batch) pending.delete(key);
-    this.sending.add(deviceId);
-    let delivered = false;
-    try {
-      const result = await ipcCallResult("remote", "peerSessionsMarkSeen", {
-        deviceId,
-        seen: batch.map(([, { receipt }]) => receipt),
-      });
-      if (!result.ok) return;
-      delivered = true;
-      const acknowledged = this.acknowledged.get(deviceId) ?? new Map<string, number>();
-      this.acknowledged.set(deviceId, acknowledged);
-      const changes: SeenChanges = new Map();
-      for (const [
-        key,
-        {
-          receipt: { upTo },
-        },
-      ] of batch) {
-        acknowledged.set(key, upTo);
-        if (receiptTime(this.saved.get(key)) === upTo) changes.set(key, null);
-        if (pending.get(key)?.receipt.upTo === upTo) pending.delete(key);
-      }
-      this.saved.update(changes);
-      refreshPeerSessions(deviceId);
-    } catch {
-    } finally {
-      this.sending.delete(deviceId);
-      if (!delivered && watch && this.watches.get(deviceId) === watch)
-        this.retry(deviceId, pending, batch);
-      if (pending.size > 0) void this.send(deviceId);
-      else this.waiting.delete(deviceId);
-    }
-  }
-
-  private reconcile(
-    deviceId: string,
-    sessions: readonly RemoteSession[],
-    incomplete: ReadonlySet<string>,
-    previouslyIncomplete?: ReadonlySet<string>,
-  ): void {
-    const listing = new Map(sessions.map((row) => [remoteSessionKey({ deviceId, ...row }), row]));
-    const changes: SeenChanges = new Map();
-    for (const [key, saved] of this.saved.entries()) {
-      const target = parseRemoteSessionKey(key);
-      if (
-        target?.deviceId !== deviceId ||
-        incomplete.has(target.workspaceId) ||
-        (previouslyIncomplete && !previouslyIncomplete.has(target.workspaceId))
-      )
-        continue;
-      const row = listing.get(key);
-      const upTo = row && hostResultTime(row);
-      if (row && upTo !== undefined && upTo <= (receiptTime(saved) ?? -Infinity)) {
-        const { workspaceId, tabId } = row;
-        changes.set(key, { at: upTo });
-        this.enqueue(deviceId, key, { workspaceId, tabId, upTo });
-      } else {
-        changes.set(key, null);
-      }
-    }
-    this.saved.update(changes);
-    void this.send(deviceId);
-  }
-
-  watch(deviceId: string, rejoin: number): () => void {
-    const current = this.watches.get(deviceId);
-    let watch = current;
-    if (!watch || watch.rejoin !== rejoin) {
-      if (current) this.stopWatch(deviceId, current);
-      let remaining: ReadonlySet<string> | undefined;
-      watch = { rejoin, users: 0, stop: () => {} };
-      this.watches.set(deviceId, watch);
-      watch.stop = observePeerSessions(deviceId, rejoin, (listing) => {
-        if (listing.status !== "ready") return;
-        this.acknowledged.delete(deviceId);
-        if (remaining?.size === 0) return;
-        const incomplete = new Set(listing.list.incompleteWorkspaces);
-        this.reconcile(deviceId, listing.list.sessions, incomplete, remaining);
-        remaining = remaining
-          ? new Set([...remaining].filter((id) => incomplete.has(id)))
-          : incomplete;
-      });
-    }
-    watch.users++;
-    return () => {
-      watch.users--;
-      if (watch.users > 0 || this.watches.get(deviceId) !== watch) return;
-      this.stopWatch(deviceId, watch);
-    };
-  }
-}
-
-let accountReceipts: { key: string; receipts: ReadReceipts } | undefined;
-
-function receiptsFor(accountKey: string): ReadReceipts {
-  if (accountReceipts?.key !== accountKey)
-    accountReceipts = { key: accountKey, receipts: new ReadReceipts(savedSeen(accountKey)) };
-  return accountReceipts.receipts;
-}
 
 export class RemoteResults {
   private readonly changes = createListenerBus();

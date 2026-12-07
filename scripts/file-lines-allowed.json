@@ -69,7 +69,6 @@
   "src/renderer/components/workbench/sidebar.tsx": 594,
   "src/renderer/components/workspace/add-workspace/main-list-view.tsx": 553,
   "src/renderer/components/workspace/tabs/tab-item.tsx": 579,
-  "src/renderer/services/agent-view/remote-results.ts": 698,
   "src/renderer/services/chat/claude/controller.ts": 2491,
   "src/renderer/services/chat/claude/run-command.ts": 611,
   "src/renderer/services/chat/claude/stream-model.ts": 1187,
