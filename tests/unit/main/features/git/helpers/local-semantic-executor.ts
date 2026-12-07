@@ -25,25 +25,27 @@ import {
   buildDiffArgs,
   readFetchHeadMtime,
 } from "../../../../../../src/main/features/git/domain/repository-helpers";
+import type {
+  GitBlobChunk,
+  GitBlobComplete,
+  GitConflictType,
+  GitOperationState,
+  GitStatus,
+  GitStatusEntry,
+  PullResult,
+  PushResult,
+} from "../../../../../../src/shared/git/types";
 import {
   type CommitDetail,
   type CommitFileChange,
   type DiffChunk,
   type DiffComplete,
-  type GitBlobChunk,
-  type GitBlobComplete,
-  type GitConflictType,
-  type GitOperationState,
-  type GitStatus,
-  type GitStatusEntry,
   LOG_CHUNK_ENTRY_COUNT,
   type LogChunk,
   type LogComplete,
   type LogEntry,
   type LogEntryRef,
-  type PullResult,
-  type PushResult,
-} from "../../../../../../src/shared/git/types";
+} from "../../../../../../src/shared/git/types-operations";
 
 const LOG_FIELD_SEPARATOR = "\x1f";
 const LOG_RECORD_SEPARATOR = "\x1e";

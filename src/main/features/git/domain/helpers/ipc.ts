@@ -2,16 +2,15 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
+import { type AskpassPrompt, AskpassPromptSchema } from "../../../../../shared/git/types";
 import {
-  type AskpassPrompt,
-  AskpassPromptSchema,
   AskpassRespondArgsSchema,
   type GitEditorPrompt,
   GitEditorPromptSchema,
   GitEditorSaveArgsSchema,
   GitHelperPromptIdArgsSchema,
-} from "../../../../../shared/git/types";
-import { register, validateArgs } from "../../../../infra/ipc-router/index";
+} from "../../../../../shared/git/types-operations";
+import { register, validateArgs } from "../../../../infra/ipc-router";
 import { type GitHelperConnection, setDefaultGitHelperConnection } from "./launcher";
 
 type BroadcastFn = (channelName: string, event: string, args: unknown) => void;

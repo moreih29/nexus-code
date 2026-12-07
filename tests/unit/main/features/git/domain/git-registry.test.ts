@@ -3,10 +3,10 @@ import type { AgentBackedProvider } from "../../../../../../src/main/features/fs
 import { GitRegistry } from "../../../../../../src/main/features/git/domain/registry";
 import {
   AGENT_REQUEST_FAILED_CODE,
-  GIT_DETECT_METHOD,
   GIT_RUN_METHOD,
   GIT_STATUS_METHOD,
 } from "../../../../../../src/shared/git/protocol";
+import { GIT_DETECT_METHOD } from "../../../../../../src/shared/git/protocol-stash";
 import {
   DEFAULT_GIT_OPERATION_STATE,
   DEFAULT_REPO_CAPABILITIES,

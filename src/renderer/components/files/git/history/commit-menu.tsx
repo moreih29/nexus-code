@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import type { CommitDetail, LogEntry } from "../../../../../shared/git/types";
+import type { CommitDetail, LogEntry } from "../../../../../shared/git/types-operations";
 import { copyText } from "../../../../utils/clipboard";
 import { showConfirmDialog } from "../../../ui/confirm-dialog";
 import {

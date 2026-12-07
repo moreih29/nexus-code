@@ -5,12 +5,11 @@ import { cn } from "@/utils/cn";
 import { dateTimeFormat } from "@/utils/intl-format";
 import { isLongEnoughToSummarize } from "../../../shared/notes/summary";
 import {
-  clockOf,
   recordingMs,
   shouldPromptSpeakerCount,
-  speakerName,
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
+import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
 import { regroupRecording } from "../../services/notes/regroup";
 import { canSecondPass, runSecondPass } from "../../services/notes/second-pass";

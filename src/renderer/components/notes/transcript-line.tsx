@@ -2,11 +2,8 @@ import { Plus } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import {
-  clockOf,
-  type SpeakerMoveScope,
-  type TranscriptLine,
-} from "../../../shared/notes/transcript";
+import type { TranscriptLine } from "../../../shared/notes/transcript";
+import { clockOf, type SpeakerMoveScope } from "../../../shared/notes/transcript-edits";
 import { FIND_COLORS } from "../../services/editor/preview/find/dom-finder";
 import {
   DropdownMenuAtPoint,

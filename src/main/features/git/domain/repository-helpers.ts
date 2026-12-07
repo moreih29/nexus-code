@@ -6,12 +6,11 @@ export { createAbortError, isAbortError, throwIfAborted } from "../../../../shar
 import type {
   BranchInfo,
   BranchList,
-  DiffSpec,
-  GitActionHint,
   GitStatus,
   GitStatusEntry,
   GitSyncError,
 } from "../../../../shared/git/types";
+import type { DiffSpec, GitActionHint } from "../../../../shared/git/types-operations";
 import { GitError } from "./error";
 import type { CommitCommandOptions, DiscardOptions, DiscardPathsets } from "./repository";
 

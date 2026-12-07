@@ -1,9 +1,6 @@
 import type { RpcResult } from "../../../../../packages/remote-protocol/src";
-import {
-  clockOf,
-  transcriptLinesForCli,
-  transcriptMarkdown,
-} from "../../../../shared/notes/transcript";
+import { clockOf, transcriptLinesForCli } from "../../../../shared/notes/transcript-edits";
+import { transcriptMarkdown } from "../../../../shared/notes/transcript-markdown";
 import {
   type NoteContent,
   type NoteSummary,

@@ -7,7 +7,8 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
-import type { CommitDetail, DiffSpec, GitStatus, LogEntry } from "../../../shared/git/types";
+import type { GitStatus } from "../../../shared/git/types";
+import type { CommitDetail, DiffSpec, LogEntry } from "../../../shared/git/types-operations";
 import type { GitRepository } from "../git/domain/repository";
 import { fitsInFrame, RpcFailure } from "./room";
 

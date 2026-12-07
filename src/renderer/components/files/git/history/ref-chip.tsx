@@ -2,7 +2,7 @@ import i18next from "i18next";
 import { GitBranch, Tag } from "lucide-react";
 import type React from "react";
 import { useMemo, useState } from "react";
-import type { LogEntryRef } from "../../../../../shared/git/types";
+import type { LogEntryRef } from "../../../../../shared/git/types-operations";
 import { cn } from "../../../../utils/cn";
 import { Popover } from "../../../ui/popover";
 

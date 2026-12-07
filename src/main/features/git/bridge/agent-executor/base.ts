@@ -3,21 +3,23 @@ import {
   AgentGitAskpassRequestPayloadSchema,
   AgentGitAskpassRespondParamsSchema,
   AgentGitCancelParamsSchema,
-  AgentGitDetectParamsSchema,
-  AgentGitDetectResultSchema,
-  AgentGitInfoResultSchema,
   type AgentGitRunResult,
   AgentGitRunResultSchema,
   AgentGitStreamChunkPayloadSchema,
   GIT_ASKPASS_REQUEST_EVENT,
   GIT_ASKPASS_RESPOND_METHOD,
   GIT_CANCEL_METHOD,
-  GIT_DETECT_METHOD,
-  GIT_INFO_METHOD,
   GIT_RUN_METHOD,
   GIT_STREAM_CHUNK_EVENT,
   GIT_STREAM_METHOD,
 } from "../../../../../shared/git/protocol";
+import {
+  AgentGitDetectParamsSchema,
+  AgentGitDetectResultSchema,
+  AgentGitInfoResultSchema,
+  GIT_DETECT_METHOD,
+  GIT_INFO_METHOD,
+} from "../../../../../shared/git/protocol-stash";
 import type { RepoInfo } from "../../../../../shared/git/types";
 import { AsyncQueue } from "../../../../../shared/util/async-queue";
 import { parseAgentResult } from "../../../fs/bridge/agent-provider";

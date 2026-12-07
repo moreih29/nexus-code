@@ -1,6 +1,7 @@
 import type { DocNode } from "../../../shared/notes/markdown";
 import { summaryOrigin } from "../../../shared/notes/summary";
-import { clockOf, recordingMs, type TranscriptRecording } from "../../../shared/notes/transcript";
+import { recordingMs, type TranscriptRecording } from "../../../shared/notes/transcript";
+import { clockOf } from "../../../shared/notes/transcript-edits";
 import { type SummaryLanguage, type SummaryOutput, summarySpeakers } from "./summary-text";
 
 function textBlock(type: "heading" | "paragraph", text: string): DocNode {

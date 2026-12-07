@@ -1,12 +1,8 @@
 import i18next from "i18next";
 import { useCallback, useRef } from "react";
 import { useShallow } from "zustand/shallow";
-import type {
-  BranchInfo,
-  GitExpandedGroupKey,
-  GitMergeMode,
-  Tag,
-} from "../../../../../shared/git/types";
+import type { BranchInfo, GitMergeMode } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey, Tag } from "../../../../../shared/git/types-operations";
 import type { GitPushOptions } from "../../../../state/stores/git";
 import { useGitStore } from "../../../../state/stores/git";
 import { getCommitDraft } from "../../../../state/stores/git/commit-drafts";

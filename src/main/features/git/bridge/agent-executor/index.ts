@@ -36,7 +36,7 @@ import {
   GIT_WORKFLOW_CONTINUE_METHOD,
   GIT_WORKFLOW_MERGE_METHOD,
   GIT_WORKFLOW_REBASE_METHOD,
-} from "../../../../../shared/git/protocol";
+} from "../../../../../shared/git/protocol-stash";
 import type {
   GitCherryPickResult,
   GitContinueOpResult,

@@ -1,6 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { LogEntry } from "../../../../../../shared/git/types";
+import type { LogEntry } from "../../../../../../shared/git/types-operations";
 import {
   buildCommitIndex,
   DEFAULT_LANE_WIDTH_PX,

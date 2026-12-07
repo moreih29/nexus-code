@@ -1,7 +1,7 @@
 import { MoreHorizontal } from "lucide-react";
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import type { LogEntry } from "../../../../../shared/git/types";
+import type { LogEntry } from "../../../../../shared/git/types-operations";
 import { commitTime, relativeTime } from "../../../../utils/time-format";
 import type { DropdownMenuPoint } from "../../../ui/dropdown-menu";
 import { IconButton } from "../../../ui/icon-button";

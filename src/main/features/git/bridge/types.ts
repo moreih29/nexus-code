@@ -1,29 +1,31 @@
 import type {
-  CommitDetail,
-  DiffChunk,
-  DiffComplete,
-  DiffSpec,
   GitBlobChunk,
   GitBlobComplete,
-  GitChangeStats,
   GitCherryPickResult,
   GitContinueOpResult,
   GitFastForwardResult,
-  GitLogScope,
   GitMarkResolvedResult,
   GitMergeMode,
   GitMergeResult,
   GitRebaseResult,
   GitStatus,
-  LogChunk,
-  LogComplete,
   PullResult,
   PushResult,
-  RemoteTag,
   RepoInfo,
+} from "../../../../shared/git/types";
+import type {
+  CommitDetail,
+  DiffChunk,
+  DiffComplete,
+  DiffSpec,
+  GitChangeStats,
+  GitLogScope,
+  LogChunk,
+  LogComplete,
+  RemoteTag,
   StashEntry,
   Tag,
-} from "../../../../shared/git/types";
+} from "../../../../shared/git/types-operations";
 
 export interface GitProcessOptions {
   readonly bin: string;

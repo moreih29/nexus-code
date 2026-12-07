@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { type TranscriptRecording, withRejectedVoiceName } from "../../../shared/notes/transcript";
+import type { TranscriptRecording } from "../../../shared/notes/transcript";
+import { withRejectedVoiceName } from "../../../shared/notes/transcript-edits";
 import {
   speakerPrints,
   VOICE_NAME_LINE_MS,

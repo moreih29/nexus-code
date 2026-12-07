@@ -5,7 +5,7 @@ import {
   type GitPanelState,
   GitPanelStateSchema,
   type GitPanelStateUpdate,
-} from "../../../shared/git/types";
+} from "../../../shared/git/types-operations";
 import { createLogger } from "../../../shared/log/main";
 import {
   DEFAULT_VIEW_OPTIONS_BY_PANEL,

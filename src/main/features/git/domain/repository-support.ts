@@ -1,9 +1,5 @@
-import type {
-  GitExpandedGroupKey,
-  GitIgnoreAppendResult,
-  GitLogScope,
-  GitStatus,
-} from "../../../../shared/git/types";
+import type { GitIgnoreAppendResult, GitStatus } from "../../../../shared/git/types";
+import type { GitExpandedGroupKey, GitLogScope } from "../../../../shared/git/types-operations";
 import { GitError } from "./error";
 
 export interface GitLogArgs {

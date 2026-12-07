@@ -1,3 +1,4 @@
+import type { GitOpenFileAtHeadResult } from "../../../../shared/git/types";
 import type {
   CommitDetail,
   CommitSearchResult,
@@ -5,10 +6,9 @@ import type {
   DiffComplete,
   DiffSpec,
   GitChangeStats,
-  GitOpenFileAtHeadResult,
   LogChunk,
   LogComplete,
-} from "../../../../shared/git/types";
+} from "../../../../shared/git/types-operations";
 import { GitError } from "./error";
 import { GitRepositoryRefs } from "./repository-refs";
 import { type GitLogArgs, missingExecutorMethodError } from "./repository-support";

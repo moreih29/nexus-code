@@ -3,7 +3,7 @@ import { Bot, ChevronDown, MessageCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { clockOf } from "../../../shared/notes/transcript";
+import { clockOf } from "../../../shared/notes/transcript-edits";
 import {
   type ChatAgent,
   chatAgentOf,

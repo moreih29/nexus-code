@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import type { GitExpandedGroupKey } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import { revealInOSLabel } from "../../../../utils/reveal-label";
 import {
   DropdownMenuAtPoint,

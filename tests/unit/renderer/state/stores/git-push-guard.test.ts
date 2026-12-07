@@ -33,12 +33,11 @@ mock.module("../../../../../src/renderer/state/workspace-cleanup", () => ({
 }));
 
 import { type GitSession, useGitStore } from "../../../../../src/renderer/state/stores/git";
+import { DEFAULT_REPO_CAPABILITIES, type GitStatus } from "../../../../../src/shared/git/types";
 import {
   DEFAULT_GIT_PANEL_STATE,
-  DEFAULT_REPO_CAPABILITIES,
   type GitActionHint,
-  type GitStatus,
-} from "../../../../../src/shared/git/types";
+} from "../../../../../src/shared/git/types-operations";
 
 const WORKSPACE_ID = "00000000-0000-0000-0000-000000000015";
 

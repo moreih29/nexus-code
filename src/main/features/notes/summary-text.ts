@@ -2,12 +2,12 @@ import { z } from "zod";
 import { markdownText } from "../../../shared/notes/markdown-text";
 import { type SummaryError, summaryDiagnostic } from "../../../shared/notes/summary";
 import {
-  clockOf,
   peopleIn,
   recordingMs,
   speakersOf,
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
+import { clockOf } from "../../../shared/notes/transcript-edits";
 
 export const MAX_INPUT_CHARS = 400_000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;

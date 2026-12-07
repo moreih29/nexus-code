@@ -9,7 +9,8 @@ import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
-import type { BrowserHostWindow, BrowserTabRegistry } from "./registry";
+import type { BrowserTabRegistry } from "./registry";
+import type { BrowserHostWindow } from "./registry-support";
 
 export function isLoadableFaviconUrl(url: string): boolean {
   return /^(https?:|data:image\/)/i.test(url);

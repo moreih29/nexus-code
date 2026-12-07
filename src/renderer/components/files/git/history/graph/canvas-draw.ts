@@ -1,5 +1,5 @@
 import type { VirtualItem } from "@tanstack/react-virtual";
-import type { LogEntry } from "../../../../../../shared/git/types";
+import type { LogEntry } from "../../../../../../shared/git/types-operations";
 import { type LaneState, MAINLINE_COLOR } from "./lane-assign";
 
 export const DEFAULT_ROW_HEIGHT_PX = 24;

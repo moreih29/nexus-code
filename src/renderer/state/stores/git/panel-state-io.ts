@@ -1,4 +1,4 @@
-import type { GitPanelStateUpdate } from "../../../../shared/git/types";
+import type { GitPanelStateUpdate } from "../../../../shared/git/types-operations";
 import { createLogger } from "../../../../shared/log/renderer";
 import { canUseIpcBridge, ipcCallResult } from "../../../ipc/client";
 

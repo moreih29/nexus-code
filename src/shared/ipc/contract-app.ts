@@ -13,7 +13,10 @@ import {
   FsStatSchema,
   WriteFileResultSchema,
 } from "../fs/types";
-import { GitAutofetchIntervalMinSchema, GitAutofetchStateChangedSchema } from "../git/types";
+import {
+  GitAutofetchIntervalMinSchema,
+  GitAutofetchStateChangedSchema,
+} from "../git/types-operations";
 import { ReportedErrorSchema } from "../remote/bug-report";
 import { SearchCompleteSchema, SearchProgressSchema, TextSearchQuerySchema } from "../search/types";
 import { SystemStatsSchema } from "../system/stats";

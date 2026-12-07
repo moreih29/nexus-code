@@ -11,7 +11,8 @@ import {
   useGitHelperPrompts,
 } from "../../../../../../src/renderer/components/files/git/hooks/use-helper-prompts";
 import type { ipcCallResult, ipcListen } from "../../../../../../src/renderer/ipc/client";
-import type { AskpassPrompt, GitEditorPrompt } from "../../../../../../src/shared/git/types";
+import type { AskpassPrompt } from "../../../../../../src/shared/git/types";
+import type { GitEditorPrompt } from "../../../../../../src/shared/git/types-operations";
 
 const WORKSPACE_ID = "123e4567-e89b-12d3-a456-426614174000";
 const OTHER_WORKSPACE_ID = "223e4567-e89b-12d3-a456-426614174000";

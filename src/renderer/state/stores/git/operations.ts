@@ -38,7 +38,7 @@ export interface OperationsSlice {
   discard: (
     workspaceId: string,
     relPaths: string[],
-    source?: import("../../../../shared/git/types").GitExpandedGroupKey,
+    source?: import("../../../../shared/git/types-operations").GitExpandedGroupKey,
   ) => Promise<void>;
   commit: (workspaceId: string, options?: CommitOptions) => Promise<CommitResult | undefined>;
   commitAmend: (
@@ -101,7 +101,7 @@ export interface OperationsSlice {
   deleteRemoteTag: (workspaceId: string, remote: string, name: string) => Promise<boolean>;
   setAutofetchInterval: (
     workspaceId: string,
-    intervalMin: import("../../../../shared/git/types").GitAutofetchIntervalMin,
+    intervalMin: import("../../../../shared/git/types-operations").GitAutofetchIntervalMin,
   ) => Promise<void>;
   pauseAutofetch: (workspaceId: string) => Promise<void>;
   resumeAutofetch: (workspaceId: string) => Promise<void>;

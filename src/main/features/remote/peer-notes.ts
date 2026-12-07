@@ -3,7 +3,7 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
-import { cliTranscriptMarkdown } from "../../../shared/notes/transcript";
+import { cliTranscriptMarkdown } from "../../../shared/notes/transcript-markdown";
 import { speaks } from "../../../shared/remote/room";
 import type { RemoteRoom } from "./room";
 

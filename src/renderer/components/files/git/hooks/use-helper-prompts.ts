@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { AskpassPrompt, GitEditorPrompt } from "../../../../../shared/git/types";
+import type { AskpassPrompt } from "../../../../../shared/git/types";
+import type { GitEditorPrompt } from "../../../../../shared/git/types-operations";
 import { createLogger } from "../../../../../shared/log/renderer";
 import { ipcCallResult, ipcListen } from "../../../../ipc/client";
 

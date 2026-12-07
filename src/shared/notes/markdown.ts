@@ -1,4 +1,4 @@
-import { clockOf } from "./transcript";
+import { clockOf } from "./transcript-edits";
 
 export interface DocNode {
   type: string;

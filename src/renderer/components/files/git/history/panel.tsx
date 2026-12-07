@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { LogEntry } from "../../../../../shared/git/types";
+import type { LogEntry } from "../../../../../shared/git/types-operations";
 import { openOrRevealCommitTab } from "../../../../state/operations";
 import { useGitStore } from "../../../../state/stores/git";
 import { GitInlineBanner } from "../panel/inline-banner";

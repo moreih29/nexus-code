@@ -16,14 +16,16 @@ import {
   readWholePeerNote,
 } from "../../../../../src/main/features/remote/peer-notes";
 import { fitsAsResult } from "../../../../../src/main/features/remote/serving/common";
+import type {
+  TranscriptFile,
+  TranscriptRecording,
+} from "../../../../../src/shared/notes/transcript";
+import { speakerName } from "../../../../../src/shared/notes/transcript-edits";
 import {
   readTranscriptRecording,
-  speakerName,
-  type TranscriptFile,
-  type TranscriptRecording,
   transcriptFromMarkdown,
   transcriptMarkdown,
-} from "../../../../../src/shared/notes/transcript";
+} from "../../../../../src/shared/notes/transcript-markdown";
 
 function recording(
   id: string,

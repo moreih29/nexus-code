@@ -11,12 +11,9 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
-import {
-  recordingMs,
-  type TranscriptRecording,
-  transcriptLinesForCli,
-  transcriptMarkdown,
-} from "../../../shared/notes/transcript";
+import { recordingMs, type TranscriptRecording } from "../../../shared/notes/transcript";
+import { transcriptLinesForCli } from "../../../shared/notes/transcript-edits";
+import { transcriptMarkdown } from "../../../shared/notes/transcript-markdown";
 import { type CliServices, pick } from "../cli/context";
 import { noteMarkdown } from "../notes/store";
 import { RpcFailure } from "./room";

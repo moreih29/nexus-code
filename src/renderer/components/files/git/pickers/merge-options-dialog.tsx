@@ -1,7 +1,8 @@
 import i18next from "i18next";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GitMergeMode, LogEntry } from "../../../../../shared/git/types";
+import type { GitMergeMode } from "../../../../../shared/git/types";
+import type { LogEntry } from "../../../../../shared/git/types-operations";
 import { Button } from "../../../ui/button";
 import { Dialog } from "../../../ui/dialog";
 import { DialogHeader } from "../../../ui/dialog-header";

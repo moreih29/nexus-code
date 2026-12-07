@@ -1,10 +1,1 @@
-{
-  "src/main/features/browser/registry.ts": 644,
-  "src/main/features/custom-protocols/nexus-workspace.ts": 587,
-  "src/main/features/notes/index.ts": 749,
-  "src/main/features/pty/agent-host.ts": 744,
-  "src/shared/design-tokens/theme-sources.ts": 651,
-  "src/shared/git/protocol.ts": 613,
-  "src/shared/git/types.ts": 667,
-  "src/shared/notes/transcript.ts": 673
-}
+{}

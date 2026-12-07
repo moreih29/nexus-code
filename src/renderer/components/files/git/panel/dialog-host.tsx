@@ -1,5 +1,6 @@
 import i18next from "i18next";
-import type { GitExpandedGroupKey, GitMergeMode, Tag } from "../../../../../shared/git/types";
+import type { GitMergeMode } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey, Tag } from "../../../../../shared/git/types-operations";
 import type { GitPushOptions } from "../../../../state/stores/git";
 import type { FormDialogField } from "../../../ui/form-dialog";
 import { FormDialog } from "../../../ui/form-dialog";

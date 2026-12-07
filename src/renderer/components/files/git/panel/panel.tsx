@@ -2,12 +2,14 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import {
-  DEFAULT_GIT_PANEL_STATE,
   DEFAULT_REPO_CAPABILITIES,
-  type GitExpandedGroupKey,
   type GitStatusEntry,
   type RepoCapabilities,
 } from "../../../../../shared/git/types";
+import {
+  DEFAULT_GIT_PANEL_STATE,
+  type GitExpandedGroupKey,
+} from "../../../../../shared/git/types-operations";
 import { useStableHandlers } from "../../../../hooks/use-stable-handlers";
 import { useGitSession, useGitStore } from "../../../../state/stores/git";
 import { selectGitActionButton } from "../../../../state/stores/git/action-button";

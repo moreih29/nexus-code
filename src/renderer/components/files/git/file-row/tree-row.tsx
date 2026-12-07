@@ -1,7 +1,8 @@
 import { ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import type { GitExpandedGroupKey, GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import { Button } from "../../../ui/button";
 import { tooltipProps } from "../../../ui/tooltip";
 import { FileIcon } from "../../file-tree/file-icon";

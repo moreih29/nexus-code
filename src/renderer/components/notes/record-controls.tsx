@@ -2,11 +2,8 @@ import { Loader2, Mic, Pause, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import {
-  clockOf,
-  PARTICIPANT_OPTIONS,
-  type ParticipantCount,
-} from "../../../shared/notes/transcript";
+import { PARTICIPANT_OPTIONS, type ParticipantCount } from "../../../shared/notes/transcript";
+import { clockOf } from "../../../shared/notes/transcript-edits";
 import {
   pauseRecording,
   recorderElapsedMs,

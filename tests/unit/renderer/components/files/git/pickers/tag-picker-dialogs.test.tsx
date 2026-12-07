@@ -3,7 +3,7 @@ import {
   confirmTagDeleteRequest,
   type DeleteTagRequest,
 } from "../../../../../../../src/renderer/components/files/git/pickers/tag-picker";
-import type { RemoteTag, Tag } from "../../../../../../../src/shared/git/types";
+import type { RemoteTag, Tag } from "../../../../../../../src/shared/git/types-operations";
 
 const workspaceId = "ws-tags";
 

@@ -15,7 +15,7 @@ import {
   agentAliasPath,
   buildHelperEnv,
 } from "../../../../../../../src/main/features/git/domain/helpers/launcher";
-import type { GitEditorPrompt } from "../../../../../../../src/shared/git/types";
+import type { GitEditorPrompt } from "../../../../../../../src/shared/git/types-operations";
 
 const EDITOR_HELPER = path.join(
   process.cwd(),

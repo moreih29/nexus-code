@@ -5,7 +5,7 @@ import {
   type ReadTranscriptRecording,
   readTranscriptRecording,
   transcriptFromMarkdown,
-} from "../../../shared/notes/transcript";
+} from "../../../shared/notes/transcript-markdown";
 import { ipcCallResult } from "../../ipc/client";
 import type { NoteRowFacts } from "../notes/notes-panel";
 import type { TranscriptReading } from "../notes/transcript-panel";

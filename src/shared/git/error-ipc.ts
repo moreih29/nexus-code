@@ -1,5 +1,5 @@
 import type { IpcErrResult } from "../ipc/result";
-import type { GitActionHint } from "./types";
+import type { GitActionHint } from "./types-operations";
 
 export const GIT_IPC_ERROR_KIND = "git-error" as const;
 

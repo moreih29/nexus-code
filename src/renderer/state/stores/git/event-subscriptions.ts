@@ -1,4 +1,5 @@
-import type { GitAutofetchStateChanged, RepoInfo } from "../../../../shared/git/types";
+import type { RepoInfo } from "../../../../shared/git/types";
+import type { GitAutofetchStateChanged } from "../../../../shared/git/types-operations";
 import { canUseIpcBridge, ipcListen } from "../../../ipc/client";
 import { scheduleStatusHintRefresh } from "./draft-persistence";
 import { shouldInvalidateIgnoredCache, useIgnoredStore } from "./ignored";

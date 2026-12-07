@@ -1,4 +1,4 @@
-import type { RemoteTag, Tag } from "../../../../shared/git/types";
+import type { RemoteTag, Tag } from "../../../../shared/git/types-operations";
 import { ipcContract } from "../../../../shared/ipc/contract";
 import type { CallContext } from "../../../infra/ipc-router/router-state";
 import type { GitRegistry } from "../domain/registry";

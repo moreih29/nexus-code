@@ -7,8 +7,8 @@ import {
   TAKE_FILE_RE,
   type TranscriptEdit,
   type TranscriptFile,
-  transcriptMarkdown,
 } from "../../../shared/notes/transcript";
+import { transcriptMarkdown } from "../../../shared/notes/transcript-markdown";
 import {
   imageBlock,
   NOTE_DIRS,
