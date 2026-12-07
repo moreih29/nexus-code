@@ -99,6 +99,35 @@ const allowedImports: readonly [file: string, module: string, ...names: string[]
   ["session-placement.ts", `${remote}/room`, "peerSessionsReadSequence", "refreshPeerSessions"],
   ["files-panel.tsx", `${remote}/room`, "PeerSessions"],
   ["sidebar.tsx", `${remote}/room`, "PeerSessions"],
+  ["peer-session-views.tsx", `${agentView}/remote-new-menu`, "RemoteNewMenu"],
+  [
+    "peer-session-views.tsx",
+    `${agentView}/remote-session-actions`,
+    "closePeerSession",
+    "newPeerChat",
+    "newPeerTerminal",
+    "PeerSessionRef",
+    "PeerWorkspaceRef",
+    "renamePeerSession",
+  ],
+  ["peer-session-views.tsx", `${agentView}/remote-session-branch`, "RemoteSessionBranch"],
+  [
+    "peer-session-views.tsx",
+    `${agentView}/remote-session-lists`,
+    "agentRunsOf",
+    "FAILURE_SCHEMA",
+    "listedByDefault",
+    "statusGroups",
+  ],
+  [
+    "peer-session-views.tsx",
+    `${agentView}/remote-session-row`,
+    "OpenRemoteSessionRow",
+    "SessionMenu",
+  ],
+  ["peer-session-views.tsx", `${remote}/display-name`, "remoteDisplayName"],
+  ["peer-session-views.tsx", `${remote}/peer-git-status`, "PeerGitFile"],
+  ["peer-session-views.tsx", `${remote}/room`, "PeerSessions", "peerServes", "peerSpeaks"],
 ];
 
 function within(path: string | undefined, directory: string): boolean {
