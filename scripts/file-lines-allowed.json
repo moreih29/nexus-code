@@ -40,6 +40,5 @@
   "src/shared/design-tokens/theme-sources.ts": 651,
   "src/shared/git/protocol.ts": 613,
   "src/shared/git/types.ts": 667,
-  "src/shared/ipc/contract.ts": 2643,
   "src/shared/notes/transcript.ts": 673
 }
