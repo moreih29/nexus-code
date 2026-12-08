@@ -8,6 +8,7 @@ import {
   inputTerminal,
   openTerminal,
   renameTerminal,
+  resizeTerminal,
   terminalShells,
 } from "../../../../../src/main/features/remote/terminal-control";
 
@@ -42,6 +43,7 @@ function services(over: Partial<Record<string, unknown>> = {}) {
       }
       if (op === "terminal.open") return { tabId: "t9" };
       if (op === "tab.rename") return { title: args.title };
+      if (op === "terminal.resize") return { applied: true };
       return {};
     },
     ...over,
@@ -216,6 +218,21 @@ describe("a terminal's shells, opening, renaming and closing", () => {
     await expect(closeTerminal(s, { workspaceId: "w1", tabId: "t1" })).rejects.toMatchObject({
       code: 1001,
     });
+  });
+});
+
+describe("sizing a terminal to another device's pane", () => {
+  test("asks the app for that size, only for a terminal", async () => {
+    const { s, calls } = services();
+    expect(await resizeTerminal(s, { ...ref, cols: 160, rows: 50 })).toEqual({ applied: true });
+    expect(calls.find((c) => c.op === "terminal.resize")?.args).toEqual({
+      ...ref,
+      cols: 160,
+      rows: 50,
+    });
+    await expect(
+      resizeTerminal(s, { workspaceId: "w1", tabId: "t1", cols: 160, rows: 50 }),
+    ).rejects.toMatchObject({ code: 1001 });
   });
 });
 

@@ -147,6 +147,10 @@ const handlers: { [K in CliUiOp]: CliUiHandler<K> } = {
       ansi ?? false,
     );
   },
+  "terminal.resize": async ({ workspaceId, tabId, cols, rows }) => {
+    const controller = await startedTerminal(workspaceId, tabId);
+    return { applied: controller.fitTo({ cols, rows }) };
+  },
   "terminal.unwatch": async ({ watchId }) => {
     stopTerminalWatch(watchId);
     return {};

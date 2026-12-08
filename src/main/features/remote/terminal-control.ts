@@ -47,6 +47,14 @@ export async function inputTerminal(
   return { at };
 }
 
+export async function resizeTerminal(
+  services: CliServices,
+  { workspaceId, tabId, cols, rows }: RpcParams<"terminal.resize">,
+): Promise<RpcResult<"terminal.resize">> {
+  await tabOf(services, workspaceId, tabId, ["terminal"]);
+  return services.ui("terminal.resize", { workspaceId, tabId, cols, rows }).catch(unavailable);
+}
+
 export async function terminalShells(
   services: CliServices,
   { workspaceId }: RpcParams<"terminal.shells">,

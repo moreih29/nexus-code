@@ -209,6 +209,22 @@ describe("the methods", () => {
     expect(isRpcMethod("fs.write")).toBe(false);
   });
 
+  test("a terminal's size from a reader's pane stays within bounds", () => {
+    const { params, capability } = RPC_METHODS["terminal.resize"];
+    const ref = { workspaceId: "w", tabId: "t" };
+    expect(capability).toBe("terminal.control");
+    expect(params.safeParse({ ...ref, cols: 160, rows: 50 }).success).toBe(true);
+    for (const size of [
+      { cols: 1, rows: 50 },
+      { cols: 1001, rows: 50 },
+      { cols: 160, rows: 0 },
+      { cols: 160, rows: 501 },
+      { cols: 80.5, rows: 24 },
+    ]) {
+      expect(params.safeParse({ ...ref, ...size }).success).toBe(false);
+    }
+  });
+
   test("a chat's page keeps items of kinds this version does not know", () => {
     const page = ChatPageSchema.parse({
       status,

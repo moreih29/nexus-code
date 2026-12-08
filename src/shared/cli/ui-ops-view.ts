@@ -38,6 +38,10 @@ export interface CliUiViewOps {
     args: { watchId: string };
     result: Record<string, never>;
   };
+  "terminal.resize": {
+    args: { workspaceId: string; tabId: string; cols: number; rows: number };
+    result: { applied: boolean };
+  };
   "editor.open": {
     args: {
       workspaceId: string;

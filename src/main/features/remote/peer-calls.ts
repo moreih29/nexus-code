@@ -352,6 +352,10 @@ export function peerCalls({
       const { deviceId, ...params } = validateArgs(c.peerTerminalInput.args, args);
       return askPeer(() => inRoom().request(deviceId, "terminal.input", params));
     },
+    peerTerminalResize: (args: unknown) => {
+      const { deviceId, ...params } = validateArgs(c.peerTerminalResize.args, args);
+      return askPeer(() => inRoom().request(deviceId, "terminal.resize", params));
+    },
     peerTerminalOpen: (args: unknown) => {
       const { deviceId, ...params } = validateArgs(c.peerTerminalOpen.args, args);
       return askPeer(() => inRoom().request(deviceId, "terminal.open", params));

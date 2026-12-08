@@ -126,6 +126,15 @@ export const fileMethods = {
     params: z.object({ ...TabRef, ...ReadBy, title: z.string().max(200) }),
     result: z.object({ title: z.string() }),
   },
+  "terminal.resize": {
+    capability: "terminal.control",
+    params: z.object({
+      ...TabRef,
+      cols: PositiveIntegerSchema.check(z.gte(2), z.lte(1000)),
+      rows: PositiveIntegerSchema.check(z.lte(500)),
+    }),
+    result: z.object({ applied: z.boolean() }),
+  },
   "terminal.close": {
     capability: "terminal.control",
     params: z.object({

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { createLogger } from "../../../shared/log/renderer";
 import type { RoomState } from "../../../shared/remote/room";
@@ -218,4 +218,38 @@ export function usePeerTerminal(
 
   if (!online && read.status === "loading") return { status: "unavailable" };
   return read;
+}
+
+export const TERMINAL_RESIZE_MS = 150;
+
+export interface TerminalSize {
+  cols: number;
+  rows: number;
+}
+
+export function usePeerTerminalSize(
+  target: TerminalRef,
+  active: boolean,
+): (size: TerminalSize) => void {
+  const { deviceId, workspaceId, tabId } = target;
+  const [size, setSize] = useState<TerminalSize | null>(null);
+  const cols = size?.cols;
+  const rows = size?.rows;
+  useEffect(() => {
+    if (!active || cols === undefined || rows === undefined) return;
+    const timer = setTimeout(() => {
+      void ipcCallResult("remote", "peerTerminalResize", {
+        deviceId,
+        workspaceId,
+        tabId,
+        cols,
+        rows,
+      }).then((result) => {
+        if (!result.ok) log.debug(`Remote terminal resize failed: ${result.message}`);
+      });
+    }, TERMINAL_RESIZE_MS);
+    return () => clearTimeout(timer);
+  }, [active, cols, rows, deviceId, workspaceId, tabId]);
+  return (next) =>
+    setSize((now) => (now?.cols === next.cols && now.rows === next.rows ? now : next));
 }
