@@ -252,7 +252,7 @@ export function RemoteTerminalScreen({
             aria-hidden
             className="pointer-events-none invisible absolute top-0 left-0 size-0 overflow-hidden"
           >
-            <span ref={sample} className="whitespace-pre">
+            <span ref={sample} className="inline-block whitespace-pre">
               {SAMPLE}
             </span>
           </span>
