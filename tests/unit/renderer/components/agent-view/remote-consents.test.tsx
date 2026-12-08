@@ -100,7 +100,7 @@ describe("another computer's consent in the sidebar and chat", () => {
         .onClick;
       expect(allow).toBeDefined();
       allow?.({} as MouseEvent<HTMLButtonElement>);
-      await Promise.resolve();
+      await new Promise((settle) => setTimeout(settle, 0));
       expect(call).toHaveBeenCalledWith("remote", "peerConsentAnswer", {
         deviceId: "d2",
         id: prompt.id,
@@ -607,5 +607,32 @@ describe("what another computer's prompt would run", () => {
     const fits = await cardWith("bun run build", { scroll: 120, client: 200 });
     expect(fits.expanded).toBe("false");
     expect(fits.className).toContain("whitespace-nowrap");
+  });
+});
+
+describe("names on a consent from another computer", () => {
+  test("show the format characters they carry instead of letting them turn the text", () => {
+    const RLO = "‮";
+    const html = renderToStaticMarkup(
+      <RemoteConsentCard
+        consent={consent({
+          from: {
+            workspaceId: "w-app",
+            workspaceName: `app${RLO}`,
+            tabId: "t-zsh",
+            name: `zsh${RLO}`,
+            device: { id: "d9", name: `Work${RLO}PC` },
+          },
+        })}
+        device={`Home${RLO}`}
+        workspaceName={`api${RLO}`}
+        showDevice
+        onAnswer={() => Promise.resolve({ ok: true } as never)}
+        onSettled={() => {}}
+      />,
+    );
+    expect(html).not.toContain(RLO);
+    expect(html).toContain("zsh&lt;U+202E&gt;");
+    expect(html).toContain("api&lt;U+202E&gt;");
   });
 });

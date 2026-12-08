@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:test";
-import { setImmediate as flush } from "node:timers/promises";
 import type { PushSend, ServerInfo } from "../../../../../packages/remote-protocol/src";
 import type { CliServices, PendingConsent } from "../../../../../src/main/features/cli/context";
 import { MAX_REMOTE_BODY_CHARS } from "../../../../../src/main/features/remote/consents";
@@ -31,6 +30,10 @@ afterEach(() => {
   push = undefined;
   jest.useRealTimers();
 });
+
+async function flush(): Promise<void> {
+  for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+}
 
 async function tick(ms = 0): Promise<void> {
   await flush();
@@ -316,6 +319,28 @@ describe("consent notifications", () => {
     fail?.(new ServerError(400, "bad_request", "POST /push/send?v=1"));
     await tick(3_600_000);
     expect(app.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("a push stopped by switching push off goes again with its id once it is back on", async () => {
+    const app = setup();
+    await tick();
+    app.setAway(true);
+    app.send.mockImplementationOnce(
+      (_body, signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    app.consent(null);
+    await tick();
+    expect(app.send).toHaveBeenCalledTimes(1);
+    app.setPolicy("off");
+    await tick();
+    expect(app.send.mock.calls[0]?.[1].aborted).toBe(true);
+    app.setPolicy("always");
+    await tick();
+    expect(app.send).toHaveBeenCalledTimes(2);
+    expect(app.send.mock.calls[1]?.[0].id).toBe(app.send.mock.calls[0]?.[0].id);
   });
 
   test("an untimed prompt answered or withdrawn before its push goes is never sent", async () => {

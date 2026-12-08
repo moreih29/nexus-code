@@ -16,7 +16,7 @@ import {
   type VoiceNameStatus,
   withRememberedVoice,
 } from "../../../shared/notes/voice-names";
-import { broadcast, register, validateArgs } from "../../infra/ipc-router";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
 import type { StateService } from "../../infra/storage/state-service";
 import { SEALED_FILES } from "../keychain/files";
 import type { Keychain } from "../keychain/gate";

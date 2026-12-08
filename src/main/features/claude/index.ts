@@ -1,11 +1,13 @@
 import type { ClaudeTurnResult } from "../../../shared/claude/turn-result";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 import type { PtyHostHandle } from "../pty/types";
 import { getActiveAppWindow, getFocusedAppWindow } from "../window/app-windows";
 import { ActiveContextStore } from "./active-context";
 import { ChatAnswers } from "./chat-answers";
-import type { WorkspaceNameLookup } from "./hook-handler";
-import { answerHook, PRINT_STOP_ANSWER, registerHookHandler } from "./hook-handler";
+import { answerHook } from "./hook-answers";
+import { registerHookHandler } from "./hook-handler";
+import type { WorkspaceNameLookup } from "./hook-support";
+import { PRINT_STOP_ANSWER } from "./hook-support";
 import { ClaudeInterruptWatcher } from "./interrupt";
 import { registerClaudeChannel } from "./ipc";
 import { PermissionAsks } from "./permission-asks";

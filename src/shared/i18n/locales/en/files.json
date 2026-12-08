@@ -550,6 +550,7 @@
       "title_other": "Discard {{count}} changes?",
       "description_one": "Discard changes in {{description}}? This cannot be undone.",
       "description_other": "Discard all changes in {{description}}? This cannot be undone.",
+      "thisRepository": "this repository",
       "dialogConfirm": "Discard",
       "cancel": "Cancel"
     },

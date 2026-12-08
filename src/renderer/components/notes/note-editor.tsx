@@ -1,6 +1,5 @@
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import i18next from "i18next";
-import { Bot, FolderOpen, MoreHorizontal, ScrollText, Trash2 } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -11,11 +10,11 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { hasBlocksAt, insertionIndex, isEmptyDoc } from "../../../shared/notes/insert";
+import { isEmptyDoc } from "../../../shared/notes/insert";
 import type { DocNode } from "../../../shared/notes/markdown";
 import { summaryOrigin } from "../../../shared/notes/summary";
 import { asksSpeakerCount } from "../../../shared/notes/transcript";
-import { hasImage, imageBlock, type NoteContent } from "../../../shared/notes/types";
+import type { NoteContent } from "../../../shared/notes/types";
 import { imageExt, NoteAssetUrls, notesApi } from "../../services/notes/api";
 import { noteLocation } from "../../services/notes/conversation";
 import {
@@ -37,29 +36,24 @@ import {
 } from "../../services/notes/transcripts";
 import { useNoteSummaries } from "../../services/notes/use-summaries";
 import { useVoicePrintAvailable } from "../../services/notes/voice-print";
+import { workspaceFilePath } from "../../services/notes/workspace-links";
 import { closeNoteTabs, closeTab, openEditorTab } from "../../state/operations";
 import { useTabsStore } from "../../state/stores/tabs";
 import { useWorkspace, useWorkspacesStore } from "../../state/stores/workspaces";
-import { type FileDragPayload, MIME_FILE } from "../../types/workbench-dnd";
+import { MIME_FILE } from "../../types/workbench-dnd";
 import { Button } from "../ui/button";
 import { showConfirmDialog } from "../ui/confirm-dialog";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
 import { showToast } from "../ui/toast";
 import { DND_FILE_SURFACE_ATTR } from "../workspace/dnd/markers";
 import { NoteAnswerCards } from "./answer-cards";
-import { ConversationChips, NoteCardInsertMenu, NoteConversationLinks } from "./conversation-chips";
+import { ConversationChips, NoteConversationLinks } from "./conversation-chips";
 import { applyAnswerCard } from "./editor/answer-card";
 import { noteExtensions } from "./editor/extensions";
 import type { NoteHost } from "./editor/host";
 import { applyLineReport } from "./editor/line-report";
-import { RecordControls } from "./record-controls";
+import { NoteHeader } from "./note-editor-header";
+import { useNoteAssets, useNoteDocumentEvents } from "./note-editor-hooks";
 import { NoteSelectionMenu } from "./selection-menu";
-import { SendToAgent } from "./send-to-agent";
 import { NoteSummaryBanners } from "./summary-banner";
 import { sameSummaryTaskTimes, summaryTaskTimes } from "./summary-task-times";
 import { NoteTaskControls } from "./task-controls";
@@ -222,49 +216,12 @@ function LoadedNote({
   useEffect(() => () => urls.dispose(), [urls]);
 
   const editorRef = useRef<Editor | null>(null);
-  const insertAssets = useCallback(
-    async (
-      at: number | null,
-      files: { paths: string[]; images: File[]; imagePaths?: string[] },
-    ) => {
-      const editor = editorRef.current;
-      if (!editor) return;
-      try {
-        const nodes: DocNode[] = [];
-        for (const image of files.images) {
-          const asset = await notesApi.addImage(
-            workspaceId,
-            note.id,
-            image,
-            image.name || undefined,
-          );
-          nodes.push(imageBlock(asset));
-        }
-        if (files.imagePaths?.length) {
-          for (const asset of await notesApi.addFiles(workspaceId, note.id, files.imagePaths)) {
-            nodes.push(imageBlock(asset));
-          }
-        }
-        if (files.paths.length) {
-          for (const asset of await notesApi.addFiles(workspaceId, note.id, files.paths)) {
-            nodes.push({
-              type: "noteFile",
-              attrs: { src: asset.src, name: asset.name, size: asset.size },
-            });
-          }
-        }
-        if (!nodes.length) return;
-        const chain = editor.chain().focus();
-        (at === null ? chain.insertContent(nodes) : chain.insertContentAt(at, nodes)).run();
-      } catch (e) {
-        showToast({
-          kind: "error",
-          message: t("editor.addFailed", { message: e instanceof Error ? e.message : String(e) }),
-        });
-      }
-    },
-    [workspaceId, note.id, t],
-  );
+  const { insertAssets, dropFiles } = useNoteAssets({
+    workspaceId,
+    noteId: note.id,
+    editorRef,
+    rootPath: workspace?.rootPath ?? "",
+  });
 
   const host = useMemo<NoteHost>(
     () => ({
@@ -276,56 +233,12 @@ function LoadedNote({
       openWorkspaceFile: (path) => {
         const root = workspace?.rootPath;
         if (!root) return;
-        const filePath = path.startsWith("/") ? path : `${root.replace(/\/$/, "")}/${path}`;
-        openEditorTab(workspaceId, { workspaceId, filePath });
+        openEditorTab(workspaceId, { workspaceId, filePath: workspaceFilePath(root, path) });
       },
       language: () => i18next.language || "en",
     }),
     [urls, workspaceId, note.id, workspace?.rootPath],
   );
-
-  const rootRef = useRef("");
-  rootRef.current = (workspace?.rootPath ?? "").replace(/\/$/, "");
-  const dropFiles = useRef((_at: number | null, _dt: DataTransfer): boolean => false);
-  dropFiles.current = (at, dt) => {
-    const editor = editorRef.current;
-    if (!editor) return false;
-    const place = at === null ? editor.state.doc.content.size : blockEnd(editor, at);
-    const raw = dt.getData(MIME_FILE);
-    if (raw) {
-      let payload: FileDragPayload;
-      try {
-        payload = JSON.parse(raw) as FileDragPayload;
-      } catch {
-        return false;
-      }
-      const root = rootRef.current;
-      const links = payload.filePaths.map((p) => {
-        const rel = root && p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p;
-        return {
-          type: "paragraph",
-          content: [
-            {
-              type: "text",
-              text: rel,
-              marks: [{ type: "link", attrs: { href: `workspace:${rel}` } }],
-            },
-          ],
-        };
-      });
-      editor.chain().focus().insertContentAt(place, links).run();
-      return true;
-    }
-    const files = Array.from(dt.files ?? []);
-    if (!files.length) return false;
-    const images = files.filter((f) => imageExt(f.type));
-    const paths = files
-      .filter((f) => !imageExt(f.type))
-      .map((f) => window.files.getPathForFile(f))
-      .filter(Boolean);
-    void insertAssets(place, { paths, images });
-    return true;
-  };
 
   const editor = useEditor(
     {
@@ -399,64 +312,7 @@ function LoadedNote({
     });
   }, [documentBase, editor, receiveDocumentEvent]);
 
-  useEffect(() => {
-    return notesApi.onPhotoAdded((event) => {
-      const e = editorRef.current;
-      if (event.noteId !== note.id || !e || e.isDestroyed) return;
-      if (!hasImage(e.getJSON() as DocNode, event.src)) {
-        e.chain()
-          .insertContentAt(e.state.doc.content.size, imageBlock(event), {
-            updateSelection: false,
-          })
-          .run();
-      }
-      showToast({ kind: "info", message: t("editor.photoAdded") });
-    });
-  }, [note.id, t]);
-
-  useEffect(() => {
-    return notesApi.onBlocksAdded((event) => {
-      if (event.updatedAt !== undefined) return;
-      const e = editorRef.current;
-      if (event.noteId !== note.id || !e || e.isDestroyed) return;
-      const blocks = event.blocks as unknown as DocNode[];
-      const doc = e.getJSON() as DocNode;
-      const origin = blocks[0]?.attrs?.nexusOrigin;
-      if (origin && doc.content?.some((block) => block.attrs?.nexusOrigin === origin)) return;
-      const chain = e.chain();
-      if (origin) chain.setMeta("preventAutolink", true);
-      if (isEmptyDoc(doc) && event.under === undefined) {
-        chain
-          .insertContentAt({ from: 0, to: e.state.doc.content.size }, blocks, {
-            updateSelection: false,
-          })
-          .run();
-        return;
-      }
-      const index = insertionIndex(doc, event.under) ?? e.state.doc.childCount;
-      if (hasBlocksAt(doc, index, blocks)) return;
-      let pos = 0;
-      for (let i = 0; i < index; i++) pos += e.state.doc.child(i).nodeSize;
-      chain.insertContentAt(pos, blocks, { updateSelection: false }).run();
-    });
-  }, [note.id]);
-
-  useEffect(() => {
-    return notesApi.onBlocksRemoved((event) => {
-      const e = editorRef.current;
-      if (event.noteId !== note.id || !e || e.isDestroyed) return;
-      const ranges: Array<{ from: number; to: number }> = [];
-      e.state.doc.forEach((block, from) => {
-        if (block.attrs.nexusOrigin === event.origin) {
-          ranges.push({ from, to: from + block.nodeSize });
-        }
-      });
-      if (!ranges.length) return;
-      const tr = e.state.tr;
-      for (const { from, to } of ranges.reverse()) tr.delete(from, to);
-      e.view.dispatch(tr);
-    });
-  }, [note.id]);
+  useNoteDocumentEvents(editorRef, note.id);
 
   const typeTitle = (value: string) => {
     title.current = value;
@@ -476,7 +332,22 @@ function LoadedNote({
     if (!ok) return;
     discard();
     dropRecording(workspaceId, note.id);
-    await notesApi.remove(workspaceId, note.id);
+    try {
+      await notesApi.remove(workspaceId, note.id);
+    } catch (e) {
+      const shown = editorRef.current;
+      schedule({
+        title: title.current,
+        ...(shown && !shown.isDestroyed
+          ? { doc: shown.getJSON() as DocNode, baseUpdatedAt: documentBase.updatedAt }
+          : {}),
+      });
+      showToast({
+        kind: "error",
+        message: t("editor.deleteFailed", { message: e instanceof Error ? e.message : String(e) }),
+      });
+      return;
+    }
     dropTranscript(workspaceId, note.id);
     closeNoteTabs(workspaceId, note.id);
   };
@@ -535,102 +406,25 @@ function LoadedNote({
       className="@container/note flex h-full min-h-0 flex-col bg-[var(--surface-island-bg,transparent)]"
       data-testid="note-editor"
     >
-      <div className="flex shrink-0 flex-wrap items-start gap-2 border-b border-border px-6 pt-3 pb-2.5">
-        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-          <input
-            ref={titleInput}
-            defaultValue={note.title}
-            onChange={(e) => typeTitle(e.target.value)}
-            onBlur={nameTab}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === "Enter" || e.key === "ArrowDown") {
-                e.preventDefault();
-                editor?.commands.focus("start");
-              }
-            }}
-            placeholder={t("editor.titlePlaceholder")}
-            className="w-full bg-transparent text-[17px] font-semibold text-foreground outline-none placeholder:text-muted-foreground"
-            data-testid="note-title"
-          />
-          <span className="flex min-w-0 items-center text-app-micro text-muted-foreground">
-            <span className="truncate">
-              {workspace?.name ?? ""} · {t("editor.kept")} ·&nbsp;
-            </span>
-            <span className="shrink-0" aria-live="polite">
-              {saveState === "saving"
-                ? t("editor.saving")
-                : saveState === "error"
-                  ? t("editor.saveError")
-                  : t("editor.saved")}
-            </span>
-          </span>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {!showTranscript && (recordings > 0 || recordingHere) && (
-            <button
-              type="button"
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-(--radius-control) border border-border px-2.5 text-app-ui-sm text-foreground hover:bg-[var(--state-hover-bg)]"
-              onClick={() => setTranscriptOpen(true)}
-              data-testid="note-show-transcript"
-            >
-              <ScrollText className="size-3.5" aria-hidden="true" />
-              {t("transcript.show")}
-            </button>
-          )}
-          <RecordControls
-            workspaceId={workspaceId}
-            noteId={note.id}
-            onStart={() => setTranscriptOpen(true)}
-          />
-          <SendToAgent
-            open={agentOpen}
-            onOpenChange={setAgentOpen}
-            workspaceId={workspaceId}
-            cwd={workspace?.rootPath ?? ""}
-            noteId={note.id}
-            title={titleNow}
-            beforeSend={flush}
-            trigger={
-              <button
-                type="button"
-                className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-(--radius-control) border border-border px-2.5 text-app-ui-sm text-foreground hover:bg-[var(--state-hover-bg)]"
-                data-testid="note-to-agent"
-              >
-                <Bot className="size-3.5" aria-hidden="true" />
-                {t("editor.toAgent")}
-              </button>
-            }
-          />
-          <DropdownMenuRoot>
-            <DropdownMenuTrigger>
-              <button
-                type="button"
-                aria-label={t("editor.more")}
-                title={t("editor.more")}
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-(--radius-control) text-muted-foreground hover:bg-[var(--state-hover-bg)] hover:text-foreground"
-              >
-                <MoreHorizontal className="size-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <NoteCardInsertMenu />
-              <DropdownMenuItem onSelect={() => void notesApi.revealNote(workspaceId, note.id)}>
-                <span className="flex items-center gap-2">
-                  <FolderOpen className="size-3.5" aria-hidden="true" />
-                  {t("editor.reveal")}
-                </span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void remove()}>
-                <span className="flex items-center gap-2">
-                  <Trash2 className="size-3.5" aria-hidden="true" />
-                  {t("editor.delete")}
-                </span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuRoot>
-        </div>
-      </div>
+      <NoteHeader
+        workspaceId={workspaceId}
+        noteId={note.id}
+        noteTitle={note.title}
+        workspaceName={workspace?.name ?? ""}
+        rootPath={workspace?.rootPath ?? ""}
+        editor={editor}
+        titleInput={titleInput}
+        saveState={saveState}
+        canShowTranscript={!showTranscript && (recordings > 0 || recordingHere)}
+        agentOpen={agentOpen}
+        setAgentOpen={setAgentOpen}
+        setTranscriptOpen={setTranscriptOpen}
+        typeTitle={typeTitle}
+        nameTab={nameTab}
+        titleNow={titleNow}
+        flush={flush}
+        remove={remove}
+      />
       <ConversationChips />
       <NoteSummaryBanners
         workspaceId={workspaceId}
@@ -693,9 +487,4 @@ function LoadedNote({
       </div>
     </div>
   );
-}
-
-function blockEnd(editor: Editor, at: number): number {
-  const $pos = editor.state.doc.resolve(Math.min(at, editor.state.doc.content.size));
-  return $pos.depth === 0 ? $pos.pos : $pos.after(1);
 }

@@ -1,7 +1,5 @@
 import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import type { BrowserWindow } from "electron";
-import type { AgentRun, PermissionAnswer, PermissionAsk } from "../../../shared/claude/activity";
 import {
   CliCancelSchema,
   type CliInvocation,
@@ -17,43 +15,26 @@ import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { limitLog, safeText } from "../../../shared/log/limit";
 import { createLogger } from "../../../shared/log/main";
 import { redactLogSecrets } from "../../../shared/log/redact-secrets";
-import type { ListeningPort } from "../../../shared/pty/ports";
-import type { WorkspaceLocation, WorkspaceMeta } from "../../../shared/types/workspace";
-import type { WorkspaceColor } from "../../../shared/types/workspace-color";
 import { shortId } from "../../../shared/util/short-id";
 import { tryGetMainT } from "../../i18n";
-import type { AgentChannel } from "../../infra/agent/channel";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import { getBrowserRegistry, onBrowserTabCreated } from "../browser";
-import type { ActiveContextStore } from "../claude/active-context";
-import type { ClaudeStatusBroker } from "../claude/status";
-import { type ActivitySource, ActivityTracker } from "./activity";
+import { ActivityTracker } from "./activity";
 import { CdpBrowserDriver } from "./browser/driver";
 import { formatPick, type PickedElement } from "./browser/pick";
 import { savePickPicture } from "./browser/pick-pictures";
 import { ClaudeExitWatch } from "./claude-exit";
 import { CLI_COMMANDS } from "./commands";
-import {
-  type ChatAgentContext,
-  chatAgentContext,
-  linkedNoteGuidance,
-} from "./commands/agent-context";
+import { chatAgentContext, linkedNoteGuidance } from "./commands/agent-context";
 import {
   type ChangeRequest,
   CrossWorkspaceConsent,
-  type CrossWorkspacePolicy,
   consentArgsForChange,
   grantWorkspaceId,
 } from "./consent";
 import { ConsentPrompts } from "./consent-prompts";
-import {
-  type CliCaller,
-  CliError,
-  type CliForwards,
-  type CliNotes,
-  type CliRemote,
-  type CliServices,
-} from "./context";
+import { type CliCaller, CliError, type CliServices } from "./context";
+import type { CliFeature, SetupCliFeatureOptions } from "./feature-options";
 import { listedAt } from "./listed";
 import { notifyTab } from "./notifier";
 import { commandName, commandWaits, runCli } from "./registry";
@@ -73,85 +54,6 @@ const DISABLED: CliResult = {
   stderr: "nexus: the nexus command is turned off in NexusCode's settings (Agents)\n",
   exitCode: 1,
 };
-
-export interface SetupCliFeatureOptions {
-  agentHost: ActivitySource & {
-    call(method: string, args: unknown): Promise<unknown>;
-    hasWorkspaceSessions?(workspaceId: string): boolean;
-  };
-  workspaceManager: {
-    list(): WorkspaceMeta[];
-    create(opts: {
-      location: WorkspaceLocation;
-      name?: string;
-      color?: WorkspaceColor;
-    }): WorkspaceMeta;
-    update(
-      id: string,
-      partial: { pinned?: boolean; name?: string; color?: WorkspaceColor },
-    ): WorkspaceMeta;
-    reorder(
-      id: string,
-      opts: { beforeId?: string; afterId?: string; targetGroup: "pinned" | "unpinned" },
-    ): WorkspaceMeta;
-    getName(id: string): string | null;
-    tryGetAgentChannel(id: string): Promise<AgentChannel | null>;
-    connect(id: string): Promise<void>;
-  };
-  claudeBroker: ClaudeStatusBroker;
-  claudeActivity?: {
-    get(workspaceId: string, tabId: string): { agents: readonly AgentRun[] } | null;
-    printRunSource?(
-      workspaceId: string,
-      tabId: string,
-      runId: string,
-    ): { home?: string } | undefined;
-  };
-  claudeAsks?: {
-    list(workspaceId: string, tabId: string): readonly PermissionAsk[];
-    answer(
-      workspaceId: string,
-      tabId: string,
-      askId: string,
-      answer: PermissionAnswer,
-    ): Promise<boolean>;
-  };
-  remote?: () => CliRemote | null;
-  onConsentsChanged?: () => void;
-  stopPrintRun?: (workspaceId: string, tabId: string, agentId: string) => Promise<boolean>;
-  activeContext: ActiveContextStore;
-  appVersion: string;
-  profileConnections: CliServices["profileConnections"];
-  notificationsEnabled: () => boolean;
-  setPreallowedWorkspaces: (ids: string[]) => void;
-  settings: () => {
-    enabled: boolean;
-    crossWorkspace: CrossWorkspacePolicy;
-    preallowedWorkspaces: readonly string[];
-    agentContext: boolean;
-  };
-  getWindow: () => Pick<BrowserWindow, "webContents"> | null;
-  isAppFocused: () => boolean;
-  focusWindow: () => void;
-  broadcast: (channel: string, event: string, args: unknown) => void;
-  ports: { refresh(workspaceId: string): Promise<readonly ListeningPort[]> };
-  forwards: CliForwards;
-  claudeInstructions?: CliServices["claudeInstructions"];
-  terminalClaudeInstructions?: CliServices["terminalClaudeInstructions"];
-  notes: CliNotes;
-}
-
-export interface CliFeature {
-  readonly services: CliServices;
-  agentContextForChat(
-    workspaceId: string,
-    tabId: string,
-    session?: string,
-  ): Promise<ChatAgentContext | undefined>;
-  noteInput(workspaceId: string, tabId: string): void;
-  noteResize(workspaceId: string, tabId: string): void;
-  dispose(): void;
-}
 
 export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
   const { agentHost, workspaceManager } = options;

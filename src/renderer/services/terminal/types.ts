@@ -74,6 +74,7 @@ export interface TerminalController {
   focus: (wanted?: () => boolean) => void;
   readText: (lines: number, ansi?: boolean) => string;
   readScreen: (lines: number) => AnsiScreen;
+  fitTo: (dimensions: TerminalDimensions) => boolean;
   input: (text: string, mode: "paste" | "keys") => boolean;
   getInputCheckpoint: () => TerminalInputCheckpoint;
   onInput: (listener: () => void) => () => void;

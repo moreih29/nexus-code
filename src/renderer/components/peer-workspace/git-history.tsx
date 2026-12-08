@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import type { LogEntry } from "../../../shared/git/types";
+import type { LogEntry } from "../../../shared/git/types-operations";
 import {
   EMPTY_PEER_VIEW,
   type PeerWorkspaceTarget,

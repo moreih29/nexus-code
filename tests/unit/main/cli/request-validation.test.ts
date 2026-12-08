@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  type SetupCliFeatureOptions,
-  setupCliFeature,
-} from "../../../../src/main/features/cli/index";
+import type { SetupCliFeatureOptions } from "../../../../src/main/features/cli/feature-options";
+import { setupCliFeature } from "../../../../src/main/features/cli/index";
 import { CliRequestSchema, type CliResult } from "../../../../src/shared/cli/protocol";
 
 const request = {

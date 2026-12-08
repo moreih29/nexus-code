@@ -11,9 +11,10 @@ import {
   type ViewToolCall,
 } from "../../../../../packages/remote-protocol/src";
 import type { AgentRun } from "../../../../shared/claude/activity";
+import { cutText } from "../../../../shared/util/cut-text";
 import type { CliServices } from "../../cli/context";
 import { MAX_MESSAGE_BYTES, RpcFailure } from "../room";
-import { chatFailure } from "./chat";
+import { chatFailure } from "./chat-send";
 import {
   chatRunOf,
   fitsAsResult,
@@ -261,7 +262,7 @@ function fitPanel(panel: RpcResult<"chat.panel">): RpcResult<"chat.panel"> {
 }
 
 function cut(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  return text.length > max ? `${cutText(text, max - 1)}…` : text;
 }
 
 function runFactsOf(run: AgentRun): ChatRun {

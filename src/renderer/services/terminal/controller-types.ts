@@ -1,0 +1,62 @@
+import type { FitAddon } from "@xterm/addon-fit";
+import type { ITheme } from "@xterm/xterm";
+import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
+
+export type Disposable = { dispose: () => void };
+
+type OscHandlerCallback = (data: string) => boolean | Promise<boolean>;
+export type CsiParamsLike = ReadonlyArray<number | number[]>;
+
+interface ParserLike {
+  registerOscHandler: (ident: number, callback: OscHandlerCallback) => Disposable;
+  registerCsiHandler: (
+    id: { prefix?: string; intermediates?: string; final: string },
+    callback: (params: CsiParamsLike) => boolean,
+  ) => Disposable;
+  registerEscHandler: (
+    id: { intermediates?: string; final: string },
+    callback: () => boolean,
+  ) => Disposable;
+}
+
+export interface BufferLike extends AnsiBufferLike {
+  readonly type: "normal" | "alternate";
+  readonly length?: number;
+  getLine?(y: number): AnsiLineLike | undefined;
+  readonly cursorX?: number;
+  readonly cursorY?: number;
+  readonly baseY?: number;
+}
+
+export interface TerminalLike {
+  readonly element?: HTMLElement;
+  readonly textarea?: HTMLTextAreaElement;
+  readonly rows: number;
+  readonly parser: ParserLike;
+  readonly buffer: { active: BufferLike };
+  readonly modes: { readonly bracketedPasteMode: boolean; readonly sendFocusMode: boolean };
+  options: {
+    theme: ITheme | undefined;
+    fontSize: number;
+    cursorStyle: string;
+    fontFamily: string;
+  };
+  dispose: () => void;
+  loadAddon: (addon: Disposable) => void;
+  onData: (callback: (data: string) => void) => Disposable;
+  onSelectionChange: (callback: () => void) => Disposable;
+  onTitleChange: (callback: (title: string) => void) => Disposable;
+  getSelection: () => string;
+  clearSelection: () => void;
+  open: (parent: HTMLElement) => void;
+  refresh: (start: number, end: number) => void;
+  write: (data: string, callback?: () => void) => void;
+  paste: (data: string) => void;
+  attachCustomKeyEventHandler: (handler: (event: KeyboardEvent) => boolean) => void;
+  focus: () => void;
+  resize: (cols: number, rows: number) => void;
+}
+
+export type FitAddonLike = Pick<FitAddon, "dispose" | "fit" | "proposeDimensions">;
+export type CreateLigaturesAddon = () => Disposable;
+export type ResizeObserverLike = Pick<ResizeObserver, "disconnect" | "observe">;

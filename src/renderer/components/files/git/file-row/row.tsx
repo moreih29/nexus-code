@@ -1,7 +1,8 @@
 import { Check, Minus, Plus, Trash2 } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import type { GitExpandedGroupKey, GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import { Button } from "../../../ui/button";
 import { ROW_HEIGHT_PX } from "../../file-tree/metrics";
 import { formatGitEntryPath, getGitStatusCode } from "../utils/status-utils";

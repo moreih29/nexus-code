@@ -5,6 +5,7 @@ import path from "node:path";
 import type { WorkspaceManager } from "../../../../src/main/features/workspace/manager";
 import { previewScopeUrl } from "../../../../src/shared/preview/scope-url";
 import type { WorkspaceMeta } from "../../../../src/shared/types/workspace";
+import { fileLinksAllowed } from "../../../helpers/file-links";
 
 mock.module("electron", () => ({
   net: { fetch: mock(() => Promise.resolve(new Response(null, { status: 500 }))) },
@@ -37,8 +38,8 @@ fs.writeFileSync(path.join(report, "index.html"), "<p>r</p>");
 fs.writeFileSync(path.join(report, "style.css"), "p{}");
 fs.writeFileSync(path.join(report, "img", "a.png"), "png");
 fs.writeFileSync(secret, "secret");
-fs.symlinkSync(secret, path.join(report, "link.txt"));
-fs.symlinkSync(path.dirname(secret), path.join(report, "up"));
+if (fileLinksAllowed) fs.symlinkSync(secret, path.join(report, "link.txt"));
+fs.symlinkSync(path.dirname(secret), path.join(report, "up"), "junction");
 afterAll(() => {
   clearOutsideGrants();
   fs.rmSync(tmp, { recursive: true, force: true });

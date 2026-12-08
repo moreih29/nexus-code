@@ -1,7 +1,8 @@
 import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { AgentRun } from "../../../shared/claude/activity";
-import { ipcCallResult } from "../../ipc/client";
+import { cutText } from "../../../shared/util/cut-text";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { FileLinkRunContext } from "../../services/chat/chat-files";
 import type { ImageLook } from "../../services/chat/image-look";
 import type { ImageLoader } from "../../services/chat/model";
@@ -59,16 +60,20 @@ export function RemotePrintRunPane({
   };
   const codex = run.program === "codex";
   const stopRun = async () => {
-    const result = await ipcCallResult("remote", "peerChatStopRun", { ...ref, runId: run.id });
+    const result = await ipcSettled(
+      ipcCallResult("remote", "peerChatStopRun", { ...ref, runId: run.id }),
+    );
     return result.ok && result.value.stopped;
   };
   const openInTab = (sessionId: string) =>
-    void ipcCallResult("remote", "peerChatResume", {
-      deviceId,
-      workspaceId,
-      agent: codex ? "codex" : "claude",
-      sessionId,
-    }).then((result) => {
+    void ipcSettled(
+      ipcCallResult("remote", "peerChatResume", {
+        deviceId,
+        workspaceId,
+        agent: codex ? "codex" : "claude",
+        sessionId,
+      }),
+    ).then((result) => {
       if (!result.ok) {
         showToast({
           kind: "error",
@@ -81,7 +86,10 @@ export function RemotePrintRunPane({
         ...rest,
         kind: codex ? "codex" : "claude",
         tabId: result.value.tabId,
-        title: run.description ?? run.prompt?.slice(0, 80) ?? (codex ? "codex exec" : "claude -p"),
+        title:
+          run.description ??
+          (run.prompt === undefined ? undefined : cutText(run.prompt, 80)) ??
+          (codex ? "codex exec" : "claude -p"),
         state: "idle",
       });
     });

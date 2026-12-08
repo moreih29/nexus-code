@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { GitExpandedGroupKey } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import { showConfirmDialog } from "../../../ui/confirm-dialog";
 
 export interface DiscardConfirmRequest {

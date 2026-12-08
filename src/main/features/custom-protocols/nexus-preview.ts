@@ -6,7 +6,8 @@ import { ipcContract } from "../../../shared/ipc/contract";
 import { createLogger } from "../../../shared/log/main";
 import { PREVIEW_SCHEME, previewDocumentUrl } from "../../../shared/preview/document-url";
 import { previewScopeSource, previewScopeUrl } from "../../../shared/preview/scope-url";
-import { type CallContext, register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import { isWindowsNetworkPath } from "../fs/outside-grants";
 import { isBroadDir, type PreviewScopes, realpathNative } from "./preview-scopes";
 

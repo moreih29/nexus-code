@@ -27,7 +27,7 @@ import { dropPeerHolds } from "../../../../../src/main/features/remote/peer-hold
 import {
   type RelayConnectionDeps,
   SOCKET_OPEN_TIMEOUT_MS,
-} from "../../../../../src/main/features/remote/relay-connection";
+} from "../../../../../src/main/features/remote/relay-support";
 import {
   MAX_MESSAGE_BYTES,
   PEER_GONE_GRACE_MS,
@@ -1191,6 +1191,7 @@ describe("what the relay keeps and sends again", () => {
             sessions,
             terminals: watchesOf("terminal"),
             fileWrites: { drop: async () => {} },
+            uploads: { dropDevice: () => {} },
           },
           peer,
         ),

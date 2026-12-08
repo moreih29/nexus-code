@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GitExpandedGroupKey, GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitStatusEntry } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import type { ViewMode } from "../../../../../shared/types/panel";
 import {
   buildPathTree,

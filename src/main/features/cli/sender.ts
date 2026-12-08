@@ -1,5 +1,6 @@
 import type { RelaySender, TerminalOpener } from "../../../shared/chat/relay";
 import { agentFromProgram } from "../../../shared/sessions/agent-state";
+import { cutText } from "../../../shared/util/cut-text";
 import { terminalState } from "./agent-state";
 import type { CliContext } from "./context";
 
@@ -12,7 +13,7 @@ export async function senderOf(ctx: CliContext): Promise<RelaySender | undefined
   const tab = tabs.find((t) => t.id === tabId);
   const unknown: RelaySender = { kind: "terminal", workspaceId, tabId };
   if (!tab || verified === false) return unknown;
-  const name = tab.title.slice(0, 200);
+  const name = cutText(tab.title, 200);
   if (tab.type === "claude" || tab.type === "codex") {
     return { kind: "tab", agent: tab.type, name, workspaceId, tabId };
   }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
-import { contentsOf } from "../../../../src/main/features/cli/commands/note";
+import { contentsOf } from "../../../../src/main/features/cli/commands/note-read";
 import { runCli } from "../../../../src/main/features/cli/registry";
 import type { NoteContent } from "../../../../src/shared/notes/types";
 import { API, APP, contextFor, type FakeApp, fakeApp } from "./fake-services";

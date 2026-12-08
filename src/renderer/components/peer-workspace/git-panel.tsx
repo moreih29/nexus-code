@@ -1,13 +1,13 @@
 import { GitBranch } from "lucide-react";
 import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { GitStatusEntry } from "../../../shared/git/types";
 import {
   DEFAULT_GIT_EXPANDED_TREE_NODES,
   type GitExpandedGroupKey,
   type GitExpandedTreeNodes,
   type GitPanelSegment,
-  type GitStatusEntry,
-} from "../../../shared/git/types";
+} from "../../../shared/git/types-operations";
 import { DEFAULT_VIEW_OPTIONS_BY_PANEL, type ViewMode } from "../../../shared/types/panel";
 import { peerGitPaths } from "../../services/remote/peer-git-paths";
 import type { PeerGitFile, PeerGitSide } from "../../services/remote/peer-git-status";

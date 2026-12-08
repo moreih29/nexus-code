@@ -1,13 +1,14 @@
+import type { GitFetchAllResult } from "../../../../shared/git/types";
 import type {
   GitAutofetchError,
   GitAutofetchIntervalMin,
   GitAutofetchStateChanged,
-  GitFetchAllResult,
-} from "../../../../shared/git/types";
-import { normalizeGitAutofetchIntervalMin } from "../../../../shared/git/types";
+} from "../../../../shared/git/types-operations";
+import { normalizeGitAutofetchIntervalMin } from "../../../../shared/git/types-operations";
 import type { WorkspaceStorage } from "../../../infra/storage/workspace-storage";
 import { isLocalWorkspace } from "../../workspace/guards";
-import type { BroadcastFn, WorkspaceManager } from "../../workspace/manager";
+import type { WorkspaceManager } from "../../workspace/manager";
+import type { BroadcastFn } from "../../workspace/manager-support";
 import { GitError } from "./error";
 import type { GitRegistry } from "./registry";
 

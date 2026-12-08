@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentPtyWorkspaceManager } from "../../../../../src/main/features/pty/agent-host";
 import { startAgentPtyHost } from "../../../../../src/main/features/pty/agent-host";
+import type { AgentPtyWorkspaceManager } from "../../../../../src/main/features/pty/agent-host-support";
 import type {
   AgentChannel,
   ChannelEventCallback,

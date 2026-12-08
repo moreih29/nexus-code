@@ -10,12 +10,13 @@ import {
   type RemoteGit,
   type RemoteRepository,
 } from "../../../../../src/main/features/remote/git";
+import { fitsInFrame } from "../../../../../src/main/features/remote/room";
+import type { GitStatus } from "../../../../../src/shared/git/types";
 import type {
   CommitDetail,
   DiffSpec,
-  GitStatus,
   LogEntry,
-} from "../../../../../src/shared/git/types";
+} from "../../../../../src/shared/git/types-operations";
 
 function status(over: Partial<GitStatus> = {}): GitStatus {
   return {
@@ -203,6 +204,30 @@ describe("a changed file's diff", () => {
       path: "notes.txt",
       hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 2, lines: ["+a", "+b"] }],
     });
+  });
+
+  test("a diff too large for a frame keeps the most hunks that fit, found quickly", async () => {
+    const hunk = (i: number) =>
+      [
+        `@@ -${i * 10 + 1},4 +${i * 10 + 1},4 @@`,
+        " a line of context that is long enough",
+        " a second line of context in the hunk",
+        "-the old line of code that was replaced",
+        "+the new line of code that replaced it",
+      ].join("\n");
+    const text = `${Array.from({ length: 10_000 }, (_, i) => hunk(i)).join("\n")}\n`;
+    const { git } = repo({ "wt-vs-index": text });
+    const started = performance.now();
+    const diff = await gitDiff(git, { workspaceId: "w1", path: "a.ts" });
+    const elapsed = performance.now() - started;
+    const fits = (hunks: unknown[]) =>
+      fitsInFrame({ result: { ...diff, hunks }, pad: "x".repeat(1024) });
+    const all = hunksOf(text).hunks;
+    expect(diff.truncated).toBe(true);
+    expect(diff.hunks.length).toBeGreaterThan(0);
+    expect(fits(diff.hunks)).toBe(true);
+    expect(fits(all.slice(0, diff.hunks.length + 1))).toBe(false);
+    expect(elapsed).toBeLessThan(1500);
   });
 
   test("only of a change git sees", async () => {

@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import type { FileLineStats } from "../../../shared/git/types";
+import type { FileLineStats } from "../../../shared/git/types-operations";
 import { showChanges, showFileChange } from "../../services/agent-sessions/actions";
 import type { WorktreeEntry } from "../../services/agent-sessions/model";
 import { useChangeStats, type WorktreeChanges } from "../../services/agent-sessions/use-family";

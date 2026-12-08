@@ -22,7 +22,7 @@ import { cn } from "../../utils/cn";
 import { workspacePathParts } from "../../utils/path";
 import { RemoteNewMenu } from "../agent-view/remote-new-menu";
 import { type PeerSessionRef, renamePeerSession } from "../agent-view/remote-session-actions";
-import { RemoteStateGlyph } from "../agent-view/remote-sessions";
+import { RemoteStateGlyph } from "../agent-view/remote-session-row";
 import { FileLookBody, FileLookControls, useFileLookView } from "../chat/file-look";
 import { FileIcon } from "../files/file-tree/file-icon";
 import { Button } from "../ui/button";

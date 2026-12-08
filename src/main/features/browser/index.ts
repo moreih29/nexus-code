@@ -3,7 +3,8 @@ import type { GlobalStorage } from "../../infra/storage/global-storage";
 import type { WorkspaceStorage } from "../../infra/storage/workspace-storage";
 import { type BrowserChannelDeps, registerBrowserChannel } from "./ipc";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
-import { type BrowserAddressResolver, BrowserTabRegistry } from "./registry";
+import { BrowserTabRegistry } from "./registry";
+import type { BrowserAddressResolver } from "./registry-support";
 import type { PermissionHandlerDeps } from "./security";
 
 let registry: BrowserTabRegistry | null = null;

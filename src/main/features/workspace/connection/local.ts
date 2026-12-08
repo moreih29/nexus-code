@@ -5,7 +5,10 @@ import type { AgentChannel } from "../../../infra/agent/channel";
 import type { SshChannelLifecycleEvent } from "../../../infra/agent/ssh/channel";
 import { AgentFsProvider } from "../../fs/bridge/agent-provider";
 import type { WorkspaceContext } from "../context";
-import type { WorkspaceLocalAgentCommandResolver, WorkspaceLocalChannelFactory } from "../manager";
+import type {
+  WorkspaceLocalAgentCommandResolver,
+  WorkspaceLocalChannelFactory,
+} from "../manager-support";
 import type { HookInfo, WorkspaceHooks } from "./hooks";
 import {
   createInitialFsProvider,

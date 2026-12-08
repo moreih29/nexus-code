@@ -3,7 +3,7 @@ import { Bot, ChevronDown, MessageCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { clockOf } from "../../../shared/notes/transcript";
+import { clockOf } from "../../../shared/notes/transcript-edits";
 import {
   type ChatAgent,
   chatAgentOf,
@@ -34,7 +34,8 @@ import {
 } from "../ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { showToast } from "../ui/toast";
-import { ConversationChip, type NotePlace, useNoteConversations } from "./conversation-chips";
+import { ConversationChip, type NotePlace } from "./conversation-chip";
+import { useNoteConversations } from "./conversation-chips";
 import {
   checklistWidgets,
   onWidgetsCreated,

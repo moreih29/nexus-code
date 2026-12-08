@@ -7,6 +7,7 @@ import {
   type TranscriptFile,
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
+import { cutText } from "../../../shared/util/cut-text";
 import { showToast } from "../../components/ui/toast";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { notesApi } from "./api";
@@ -164,7 +165,7 @@ export function nameSpeaker(
 ): void {
   updateRecording(workspaceId, noteId, recordingId, (r) => {
     const speakers = { ...r.speakers };
-    const trimmed = name.trim().slice(0, 80);
+    const trimmed = cutText(name.trim(), 80);
     if (trimmed) speakers[key] = trimmed;
     else delete speakers[key];
     const next = { ...r, speakers };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatPage, ChatRun } from "../../../../packages/remote-protocol/src";
 import type { AgentRun } from "../../../shared/claude/activity";
 import { ipcCallResult } from "../../ipc/client";
@@ -143,7 +143,6 @@ export function usePeerRun(ref: PeerChatRef, row: AgentRun, enabled: boolean): A
   useEffect(() => {
     setRead(null);
   }, [deviceId, workspaceId, tabId, runId]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read again once its row says it ended, for how it ended
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -157,7 +156,11 @@ export function usePeerRun(ref: PeerChatRef, row: AgentRun, enabled: boolean): A
       });
       if (!live) return;
       if (result.ok) setRead(result.value.run);
-      if (result.ok && running(result.value.run)) timer = setTimeout(ask, RUN_LIVE_MS);
+      const after = runAskAfter(
+        result.ok ? null : result.kind,
+        result.ok ? running(result.value.run) : !ended,
+      );
+      if (after !== null) timer = setTimeout(ask, after);
     };
     void ask();
     return () => {
@@ -166,6 +169,10 @@ export function usePeerRun(ref: PeerChatRef, row: AgentRun, enabled: boolean): A
     };
   }, [deviceId, workspaceId, tabId, runId, enabled, ended]);
   return useMemo(() => (read ? agentRunOf(read) : row), [read, row]);
+}
+
+export function runAskAfter(failure: string | null, goesOn: boolean): number | null {
+  return goesOn && (failure === null || failure === "unavailable") ? RUN_LIVE_MS : null;
 }
 
 export function runReadAfter(failure: string | null, ended: boolean): number | null {
@@ -189,6 +196,8 @@ export function usePeerRunConversation(
   const ended = row.end !== undefined;
   const [page, setPage] = useState<ChatPage | null>(null);
   const [loading, setLoading] = useState(false);
+  const shownRun = useRef("");
+  shownRun.current = JSON.stringify([deviceId, workspaceId, tabId, runId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another run's read is not this one's
   useEffect(() => {
     setPage(null);
@@ -222,6 +231,7 @@ export function usePeerRunConversation(
   const start = page?.start ?? 0;
   const load = useCallback(() => {
     if (start <= 0) return;
+    const asked = JSON.stringify([deviceId, workspaceId, tabId, runId]);
     setLoading(true);
     void ipcCallResult("remote", "peerChatRunRead", {
       deviceId,
@@ -230,6 +240,7 @@ export function usePeerRunConversation(
       runId,
       before: start,
     }).then((result) => {
+      if (shownRun.current !== asked) return;
       setLoading(false);
       if (result.ok) setPage((now) => (now ? withEarlier(now, result.value) : now));
     });

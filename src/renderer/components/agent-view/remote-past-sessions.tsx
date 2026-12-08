@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AgentProfile, defaultProfileId } from "../../../shared/agent-profiles/profiles";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import type { ListedSession } from "../../services/chat/sessions";
 import { openRemoteSession, type RemoteTarget } from "../../state/stores/remote-view";
 import { SessionPicker } from "../chat/session-list";
@@ -41,12 +41,14 @@ export function usePastSessions(
   const agent: ChatAgent = kind === "codex" ? "codex" : "claude";
   useEffect(() => {
     let live = true;
-    void ipcCallResult("remote", "peerHistory", {
-      deviceId,
-      workspaceId,
-      agent,
-      limit: LIMIT,
-    }).then((result) => {
+    void ipcSettled(
+      ipcCallResult("remote", "peerHistory", {
+        deviceId,
+        workspaceId,
+        agent,
+        limit: LIMIT,
+      }),
+    ).then((result) => {
       if (!live) return;
       setListed(
         result.ok
@@ -85,13 +87,15 @@ export function useResumePast(
   const { t } = useTranslation();
   const open = useContext(RemoteSessionHostContext)?.openSession ?? openRemoteSession;
   return (sessionId, title, profileId, fail) => {
-    void ipcCallResult("remote", "peerChatResume", {
-      deviceId: target.deviceId,
-      workspaceId: target.workspaceId,
-      agent: target.kind === "codex" ? "codex" : "claude",
-      sessionId,
-      tabId: target.tabId,
-    }).then((result) => {
+    void ipcSettled(
+      ipcCallResult("remote", "peerChatResume", {
+        deviceId: target.deviceId,
+        workspaceId: target.workspaceId,
+        agent: target.kind === "codex" ? "codex" : "claude",
+        sessionId,
+        tabId: target.tabId,
+      }),
+    ).then((result) => {
       if (!result.ok) {
         if (fail) fail(result.message);
         else {

@@ -1,11 +1,10 @@
 import type { CliUiOp } from "../../../shared/cli/ui";
 import {
-  newSpeakerKey,
   numberSpeakers,
   speakersOf,
   type TranscriptRecording,
-  transcriptLinesForCli,
 } from "../../../shared/notes/transcript";
+import { newSpeakerKey, transcriptLinesForCli } from "../../../shared/notes/transcript-edits";
 import { voicePerson } from "../../../shared/notes/voices";
 import { moveLine, moveRecordingLines, useRecorderStore } from "../notes/recorder";
 import { regroupRecording } from "../notes/regroup";

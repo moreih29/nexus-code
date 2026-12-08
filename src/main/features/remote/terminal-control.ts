@@ -7,7 +7,7 @@ import type { TerminalOpener } from "../../../shared/chat/relay";
 import type { CliServices } from "../cli/context";
 import { keySequence } from "../cli/keys";
 import type { FsProvider } from "../fs/bridge/provider";
-import { folderIn } from "./files";
+import { folderIn } from "./files-real";
 import { RpcFailure } from "./room";
 import { tabOf, unavailable, workspaceOf } from "./serving/common";
 
@@ -45,6 +45,14 @@ export async function inputTerminal(
     await type(given, mode, enter ?? false);
   }
   return { at };
+}
+
+export async function resizeTerminal(
+  services: CliServices,
+  { workspaceId, tabId, cols, rows }: RpcParams<"terminal.resize">,
+): Promise<RpcResult<"terminal.resize">> {
+  await tabOf(services, workspaceId, tabId, ["terminal"]);
+  return services.ui("terminal.resize", { workspaceId, tabId, cols, rows }).catch(unavailable);
 }
 
 export async function terminalShells(

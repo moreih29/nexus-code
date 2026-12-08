@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { GitPanelSegment } from "../../../../../shared/git/types";
+import type { GitPanelSegment } from "../../../../../shared/git/types-operations";
 
 interface HistorySegmentToggleProps {
   segment: GitPanelSegment;

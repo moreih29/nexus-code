@@ -99,6 +99,18 @@ describe("an uploaded file", () => {
     );
   });
 
+  test("goes with its device when it leaves the room; another's stays", () => {
+    const { uploads, due } = kit();
+    const gone = uploads.begin("d", "w", "t", { name: "a.bin", size: 8 });
+    const kept = uploads.begin("e", "w", "t", { name: "b.bin", size: 4 });
+    uploads.dropDevice("d");
+    expect(() => uploads.chunk("d", gone, 0, b64(Buffer.alloc(4)))).toThrow("no upload");
+    uploads.chunk("e", kept, 0, b64(Buffer.alloc(4)));
+    uploads.dropDevice();
+    expect(() => uploads.end("e", kept)).toThrow("no upload");
+    expect(due()).toEqual([]);
+  });
+
   test("ends only once all its bytes came", () => {
     const { uploads } = kit();
     const id = uploads.begin("d", "w", "t", { name: "a.bin", size: 8 });

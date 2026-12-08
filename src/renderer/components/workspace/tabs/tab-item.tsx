@@ -1,14 +1,4 @@
-import {
-  File,
-  FileDiff,
-  GitCommit,
-  Globe,
-  Lock,
-  type LucideIcon,
-  NotebookPen,
-  SquareTerminal,
-  X,
-} from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { Tabs as RadixTabs } from "radix-ui";
 import {
   memo,
@@ -38,147 +28,21 @@ import { useDiffWorkingFile } from "@/services/editor/tabs";
 import { requestTabFocus } from "@/services/tab-focus";
 import { cn } from "@/utils/cn";
 import { isImeComposing } from "@/utils/ime";
-import { basename } from "@/utils/path";
-import type { ClaudeStatus } from "../../../../shared/claude/status";
 import { COMMANDS } from "../../../../shared/keybindings/commands";
 import { useChatTabStatus } from "../../../services/agent-sessions/use-codex-status";
 import { useEstimatedTabGlyph } from "../../../services/agent-sessions/use-estimated";
 import { useSessionParent } from "../../../services/agent-sessions/use-session-parent";
-import { useBrowserRuntimeStore } from "../../../state/stores/browser-runtime";
+import { remoteDisplayName } from "../../../services/remote/display-name";
 import { selectStatusForTab, useClaudeStatusStore } from "../../../state/stores/claude-status";
 import { useTabGitDecoration } from "../../../state/stores/git/use-tab-decoration";
 import { useTabEditingStore } from "../../../state/stores/tab-editing";
 import { type Tab, useTabsStore } from "../../../state/stores/tabs";
-import { useTerminalProgress } from "../../../state/stores/terminal-progress";
 import { MIME_TAB, type TabDragPayload } from "../../../types/workbench-dnd";
-import { codexStatusLabel, estimatedLabel, StateGlyph } from "../../agent-list/session-status";
-import { programStateLabel } from "../../agent-list/state-look";
 import { TabProfileMark } from "../../agent-profiles/tab-profile";
-import { ClaudeIcon, CodexIcon } from "../../chat/agent-icons";
 import { GoalTabBadge } from "../../chat/goal-bar";
-import { FileIcon } from "../../files/file-tree/file-icon";
 import { kindToColorVar } from "../../files/file-tree/git-decoration";
-import { ProgressRing, progressLabel } from "../content/terminal-progress";
 import { followRenameDraft, type RenameDraft } from "./rename-draft";
-
-function BrowserFaviconIcon({ faviconUrl }: { faviconUrl: string | null }) {
-  const [errored, setErrored] = useState(false);
-
-  if (!faviconUrl || errored) {
-    return (
-      <Globe
-        aria-hidden
-        width={12}
-        height={12}
-        strokeWidth={1.5}
-        className="shrink-0 text-muted-foreground"
-      />
-    );
-  }
-  return (
-    <img
-      aria-hidden
-      src={faviconUrl}
-      width={12}
-      height={12}
-      onError={() => setErrored(true)}
-      className="shrink-0 size-3 object-contain"
-    />
-  );
-}
-
-function tabTypeIcon(tab: Tab): LucideIcon | null {
-  if (tab.type === "terminal") return SquareTerminal;
-  if (tab.type === "editor.diff") return FileDiff;
-  if (tab.type === "git.commit") return GitCommit;
-  if (tab.type === "untitled") return File;
-  if (tab.type === "claude") return ClaudeIcon;
-  if (tab.type === "codex") return CodexIcon;
-  if (tab.type === "note") return NotebookPen;
-  return null;
-}
-
-function TerminalTabIcon({ tabId }: { tabId: string }) {
-  const { t } = useTranslation();
-  const progress = useTerminalProgress(tabId);
-  if (!progress) {
-    return (
-      <span data-tab-icon className="inline-flex" aria-hidden>
-        <SquareTerminal
-          width={12}
-          height={12}
-          strokeWidth={1.5}
-          className="shrink-0 text-muted-foreground"
-        />
-      </span>
-    );
-  }
-  return (
-    <span data-tab-icon className="inline-flex">
-      <ProgressRing progress={progress} label={progressLabel(t, progress)} />
-    </span>
-  );
-}
-
-export function TabIcon({ tab }: { tab: Tab }) {
-  const faviconUrl = useBrowserRuntimeStore((s) =>
-    tab.type === "browser" ? (s.runtimes.get(tab.id)?.faviconUrl ?? null) : null,
-  );
-  if (tab.type === "browser") {
-    return (
-      <span data-tab-icon className="inline-flex" aria-hidden>
-        <BrowserFaviconIcon key={faviconUrl ?? ""} faviconUrl={faviconUrl} />
-      </span>
-    );
-  }
-  if (tab.type === "editor") {
-    return (
-      <span data-tab-icon className="inline-flex" aria-hidden>
-        <FileIcon
-          kind="file"
-          name={basename(tab.props.filePath)}
-          size="sm"
-          tone="muted"
-          className="shrink-0"
-        />
-      </span>
-    );
-  }
-  if (tab.type === "terminal") return <TerminalTabIcon tabId={tab.id} />;
-  const TypeIcon = tabTypeIcon(tab);
-  if (!TypeIcon) return null;
-  return (
-    <span data-tab-icon className="inline-flex" aria-hidden>
-      <TypeIcon
-        width={12}
-        height={12}
-        strokeWidth={1.5}
-        className="shrink-0 text-muted-foreground"
-      />
-    </span>
-  );
-}
-
-function PinIcon() {
-  return (
-    // biome-ignore lint/a11y/noSvgWithoutTitle: decorative pin icon, hidden via aria-hidden
-    <svg
-      aria-hidden
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0"
-    >
-      <line x1="12" y1="17" x2="12" y2="22" />
-      <path d="M5 17H19V16L17 10V5H18V3H6V5H7V10L5 16V17Z" />
-    </svg>
-  );
-}
+import { ClaudeGlyph, PinIcon, TabIcon } from "./tab-icons";
 
 export function useTabDirty(tab: Tab): boolean {
   const diffWorkingFile = useDiffWorkingFile(tab.type === "editor.diff" ? tab.props : null);
@@ -193,28 +57,6 @@ export function useTabDirty(tab: Tab): boolean {
   );
   const getSnapshot = useCallback(() => (cacheUri ? isDirty(cacheUri) : false), [cacheUri]);
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
-}
-
-function ClaudeGlyph({
-  status,
-  estimated = false,
-  codex = false,
-}: {
-  status: ClaudeStatus;
-  estimated?: boolean;
-  codex?: boolean;
-}) {
-  if (status === "idle") return null;
-  const label = estimated
-    ? estimatedLabel(status)
-    : codex
-      ? codexStatusLabel(status)
-      : programStateLabel("claude", status);
-  return (
-    <span role="img" aria-label={label} title={estimated ? label : undefined}>
-      <StateGlyph state={status} />
-    </span>
-  );
 }
 
 export interface TabItemProps {
@@ -344,7 +186,7 @@ const LocalTabItem = memo(function LocalTabItem({
       : undefined);
   const parent =
     parentName && opener?.device
-      ? `${opener.device.name || opener.device.id} · ${parentName}`
+      ? `${remoteDisplayName(opener.device.name) || opener.device.id} · ${parentName}`
       : parentName;
   const title = parent
     ? `${displayTitle} · ${t("agentView.list.parent_hint", { name: parent })}`
@@ -501,7 +343,9 @@ const LocalTabItem = memo(function LocalTabItem({
             onKeyUp={(e) => {
               if (e.key === " ") e.preventDefault();
             }}
-            onBlur={() => commitEdit(editValue)}
+            onBlur={() => {
+              if (useTabEditingStore.getState().editingTabId === tab.id) commitEdit(editValue);
+            }}
             onClick={(e) => e.stopPropagation()}
             className="bg-transparent outline-none border-0 px-0 m-0 w-32 text-app-ui-sm text-foreground"
             aria-label={t("tabBar.rename_tab")}

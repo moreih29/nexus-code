@@ -13,7 +13,7 @@ import {
   sealPair,
 } from "../../../../../src/main/features/remote/device-key";
 import { Pairing, type PairingSocket } from "../../../../../src/main/features/remote/pairing";
-import type { RelayConnectionDeps } from "../../../../../src/main/features/remote/relay-connection";
+import type { RelayConnectionDeps } from "../../../../../src/main/features/remote/relay-support";
 import type { PairingState } from "../../../../../src/shared/remote/pairing";
 
 const AK = new Uint8Array(32).fill(7);
@@ -81,10 +81,15 @@ function setup(options: { holds: boolean }) {
   };
 }
 
-async function fromScanner(uri: string, message: PairMessage, seq = 1): Promise<Delivered> {
+async function fromScanner(
+  uri: string,
+  message: PairMessage,
+  seq = 1,
+  from = "dev-p",
+): Promise<Delivered> {
   const code = parsePairUri(uri);
   if (!code) throw new Error("no code");
-  const routing: PairRouting = { from: "dev-p", to: code.deviceId, seq };
+  const routing: PairRouting = { from, to: code.deviceId, seq };
   const sealed = await sealPair(
     pairKeyOf(code.secret, code.userId, code.deviceId),
     routing,
@@ -125,6 +130,30 @@ describe("pairing, holding the key", () => {
       key: Buffer.from(AK).toString("base64url"),
     });
     expect(states.map((s) => s.status)).toEqual(["showing", "asked", "done"]);
+  });
+
+  test("one answer goes, however often it is given: the key once, nothing after", async () => {
+    const { pairing, sent } = setup({ holds: true });
+    const shown = await pairing.start();
+    if (shown.status !== "showing") throw new Error();
+    pairing.onRoomFrame(await fromScanner(shown.uri, { t: "pair-request", v: 1 }));
+    await Bun.sleep(5);
+    await Promise.all([pairing.answer(true), pairing.answer(true), pairing.answer(false)]);
+    expect(pairing.current()).toEqual({ status: "done", deviceName: "iPhone" });
+    expect(sent).toHaveLength(1);
+    expect(await opened(shown.uri, sent[0]?.frame as Delivered)).toMatchObject({ t: "pair-key" });
+  });
+
+  test("two devices that scan at once: the first is asked about, the second is not taken", async () => {
+    const { pairing } = setup({ holds: true });
+    const shown = await pairing.start();
+    if (shown.status !== "showing") throw new Error();
+    const first = await fromScanner(shown.uri, { t: "pair-request", v: 1 });
+    const second = await fromScanner(shown.uri, { t: "pair-request", v: 1 }, 1, "dev-q");
+    pairing.onRoomFrame(first);
+    pairing.onRoomFrame(second);
+    await Bun.sleep(5);
+    expect(pairing.current()).toMatchObject({ status: "asked", deviceId: "dev-p" });
   });
 
   test("turned down, the device is told so and gets nothing", async () => {

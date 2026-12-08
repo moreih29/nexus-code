@@ -1,5 +1,6 @@
 import { toSlashPath } from "../../../../shared/fs/drive-path";
-import type { GitActionHint, RepoInfo } from "../../../../shared/git/types";
+import type { RepoInfo } from "../../../../shared/git/types";
+import type { GitActionHint } from "../../../../shared/git/types-operations";
 import { classifyGitError } from "../../../utils/error-classification";
 import { isRecord } from "../../../utils/is-record";
 import type {

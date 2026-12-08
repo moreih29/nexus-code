@@ -1,6 +1,7 @@
 import { ipcContract } from "../../../shared/ipc/contract";
 import type { IpcResult } from "../../../shared/ipc/result";
-import { type CallContext, validateArgs } from "../../infra/ipc-router";
+import { validateArgs } from "../../infra/ipc-router/index";
+import type { CallContext } from "../../infra/ipc-router/router-state";
 import { type PeerNoteRoom, readWholePeerNote } from "./peer-notes";
 import { SEARCH_TIME_MS } from "./search";
 
@@ -27,9 +28,11 @@ export function peerReadCalls(
   askPeer: <T>(question: () => Promise<T>) => Promise<IpcResult<T>>,
 ) {
   return {
-    peerFilesList: (args: unknown) => {
+    peerFilesList: (args: unknown, ctx?: CallContext) => {
       const { deviceId, ...params } = validateArgs(c.peerFilesList.args, args);
-      return askPeer(() => inRoom().request(deviceId, PEER_READ_METHODS.peerFilesList, params));
+      return askPeer(() =>
+        inRoom().request(deviceId, PEER_READ_METHODS.peerFilesList, params, undefined, ctx?.signal),
+      );
     },
     peerFilesFind: (args: unknown, ctx?: CallContext) => {
       const { deviceId, ...params } = validateArgs(c.peerFilesFind.args, args);

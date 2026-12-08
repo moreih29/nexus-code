@@ -1,5 +1,5 @@
 import { ipcContract } from "../../../../shared/ipc/contract";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
 import type { WorkspaceManager } from "../../workspace/manager";
 import { runFsCall } from "./fs-result";
 

@@ -286,6 +286,40 @@ export type ViewUsageMeter = z.infer<typeof ViewUsageMeterSchema>;
 
 export const MAX_HELD_TEXT = 500;
 
+export const MAX_PANEL_RESULTS = 200;
+
+const ResultKey = z.string().min(1).max(200);
+const ResultPath = z.string().min(1).max(4096);
+
+export const ViewResultSourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("tool"), toolUseId: ResultKey }),
+  z.object({ kind: z.literal("answer"), itemKey: ResultKey }),
+]);
+
+export const ViewResultSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("file"),
+    target: ResultPath,
+    href: ResultPath.optional(),
+    created: z.boolean(),
+    source: ViewResultSourceSchema,
+  }),
+  z.object({
+    kind: z.literal("url"),
+    url: z.string().min(1).max(4096),
+    source: ViewResultSourceSchema,
+  }),
+  z.object({
+    kind: z.literal("page"),
+    toolUseId: ResultKey,
+    file: ResultPath,
+    url: z.string().max(4096).optional(),
+    title: z.string().max(500).optional(),
+    description: z.string().max(2000).optional(),
+  }),
+]);
+export type ViewResult = z.infer<typeof ViewResultSchema>;
+
 export const ChatPanelSchema = z.object({
   todos: z.array(ViewTodoSchema),
   tasks: z.array(ViewTaskSchema),
@@ -388,5 +422,7 @@ export const ChatPanelSchema = z.object({
       }),
     )
     .optional(),
+  results: z.array(ViewResultSchema).max(MAX_PANEL_RESULTS).optional().catch(undefined),
+  resultsTruncated: z.boolean().optional().catch(undefined),
 });
 export type ChatPanel = z.infer<typeof ChatPanelSchema>;

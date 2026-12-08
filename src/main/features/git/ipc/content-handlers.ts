@@ -4,8 +4,8 @@ import {
   GIT_GET_FILE_CONTENT_METHOD,
 } from "../../../../shared/git/protocol";
 import { ipcContract } from "../../../../shared/ipc/contract";
-import type { CallContext } from "../../../infra/ipc-router";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
+import type { CallContext } from "../../../infra/ipc-router/router-state";
 import { isAgentBackedProvider } from "../../fs/bridge/provider";
 import type { WorkspaceManager } from "../../workspace/manager";
 import { GitError } from "../domain/error";

@@ -2,7 +2,7 @@ import { ChevronRight, Minus, MoreHorizontal, Plus, Trash2 } from "lucide-react"
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import type { GitExpandedGroupKey } from "../../../../../shared/git/types";
+import type { GitExpandedGroupKey } from "../../../../../shared/git/types-operations";
 import { Button } from "../../../ui/button";
 import {
   buildGitGroupContextMenuItems,

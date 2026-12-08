@@ -21,7 +21,7 @@ import {
 } from "../../../../src/main/features/custom-protocols/nexus-preview";
 import * as scopePaths from "../../../../src/main/features/custom-protocols/preview-scopes";
 import { PreviewScopes } from "../../../../src/main/features/custom-protocols/preview-scopes";
-import type { CallContext } from "../../../../src/main/infra/ipc-router";
+import type { CallContext } from "../../../../src/main/infra/ipc-router/router-state";
 
 function directives(policy: string): Record<string, string[]> {
   return Object.fromEntries(
@@ -266,7 +266,7 @@ describe("the preview channel", () => {
     const documents = new PreviewDocuments(tokens());
     const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nexus-home-")));
     fs.mkdirSync(path.join(home, "r"));
-    fs.symlinkSync(home, path.join(home, "r", "home"));
+    fs.symlinkSync(home, path.join(home, "r", "home"), "junction");
     try {
       const scopes = new PreviewScopes(home);
       const handlers = previewHandlers(documents, () => {}, scopes, home);
@@ -287,7 +287,7 @@ describe("the preview channel", () => {
     const home = path.join(top, "home");
     const named = path.join(top, "named");
     fs.mkdirSync(path.join(home, "r"), { recursive: true });
-    fs.symlinkSync(home, named);
+    fs.symlinkSync(home, named, "junction");
     try {
       const scopes = new PreviewScopes(named);
       const handlers = previewHandlers(documents, () => {}, scopes, named);

@@ -7,7 +7,8 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
-import type { CommitDetail, DiffSpec, GitStatus, LogEntry } from "../../../shared/git/types";
+import type { GitStatus } from "../../../shared/git/types";
+import type { CommitDetail, DiffSpec, LogEntry } from "../../../shared/git/types-operations";
 import type { GitRepository } from "../git/domain/repository";
 import { fitsInFrame, RpcFailure } from "./room";
 
@@ -188,9 +189,14 @@ function diffResult(
 ): RpcResult<"git.diff"> {
   const result = { ...head, ...(binary ? { binary: true } : {}), hunks };
   if (!truncated && fits(result)) return result;
-  let kept = hunks;
-  while (kept.length > 0 && !fits({ ...result, hunks: kept })) kept = kept.slice(0, -1);
-  return { ...result, hunks: kept, truncated: true };
+  let low = 0;
+  let high = fits(result) ? hunks.length : hunks.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits({ ...result, hunks: hunks.slice(0, mid) })) low = mid;
+    else high = mid - 1;
+  }
+  return { ...result, hunks: hunks.slice(0, low), truncated: true };
 }
 
 async function specDiff(repository: RemoteRepository, spec: DiffSpec) {

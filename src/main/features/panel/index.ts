@@ -1,4 +1,4 @@
-import { register } from "../../infra/ipc-router";
+import { register } from "../../infra/ipc-router/index";
 import type { WorkspaceStorage } from "../../infra/storage/workspace-storage";
 import { getViewOptionsHandler, setViewOptionsHandler } from "./state-handlers";
 

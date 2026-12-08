@@ -1,12 +1,12 @@
 import {
   DEFAULT_GIT_OPERATION_STATE,
   DEFAULT_REPO_CAPABILITIES,
-  type GitChangeStats,
   type GitStatus,
 } from "../../../../shared/git/types";
+import type { GitChangeStats } from "../../../../shared/git/types-operations";
 import { ipcContract } from "../../../../shared/ipc/contract";
-import type { CallContext } from "../../../infra/ipc-router";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
+import type { CallContext } from "../../../infra/ipc-router/router-state";
 import type { GitRegistry } from "../domain/registry";
 
 const c = ipcContract.git.call;

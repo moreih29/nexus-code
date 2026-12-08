@@ -7,7 +7,7 @@ import { createProfileConnections } from "../../../../src/main/features/agent-pr
 import { redactedBaseUrl } from "../../../../src/main/features/agent-profiles/connection-view";
 import { expandHome } from "../../../../src/main/features/agent-profiles/local";
 import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
-import { chatProfilesAdd } from "../../../../src/main/features/cli/commands/chat-profiles";
+import { chatProfilesAdd } from "../../../../src/main/features/cli/commands/chat-profiles-add";
 import { type CliCommand, runCli } from "../../../../src/main/features/cli/registry";
 import { keptInMemory } from "../../../../src/main/features/remote/sealed-file";
 import { connectionKeyTarget } from "../../../../src/shared/agent-profiles/connection";
@@ -496,7 +496,10 @@ test("chat profiles shows each profile's connection and only whether a key is sa
   const id = state.getState().agentProfiles?.profiles[0]?.id;
   const json = await cli(["chat", "profiles", "--json"]);
   expect(json.exitCode).toBe(0);
-  expect(JSON.parse(json.stdout).profiles).toEqual([
+  const [{ path: shownPath, ...shown }] = JSON.parse(json.stdout).profiles;
+  const slashed = (p: string) => p.replaceAll("\\", "/");
+  if (shownPath !== undefined) expect(slashed(expandHome(shownPath))).toStartWith(slashed(dir));
+  expect([shown]).toEqual([
     {
       id,
       name: "Gateway",

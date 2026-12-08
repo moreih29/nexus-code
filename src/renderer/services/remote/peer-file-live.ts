@@ -3,7 +3,7 @@ import { type PeerWorkspace, peerOf } from "../../../shared/fs/peer-url";
 import type { ToolCall } from "../chat/model";
 import { changedFilesOf } from "../chat/panel";
 import { lastImageVersion, rememberImageVersion } from "../editor/preview/image-version-cache";
-import { refreshPeerPictures } from "./peer-chat-media";
+import { refreshPeerPictures } from "./peer-media-caches";
 import {
   type PeerText,
   probePeerVersion,
@@ -31,6 +31,7 @@ interface Entry {
   version: string | undefined;
   flight: Promise<void> | null;
   again: boolean;
+  failed: boolean;
   abort: AbortController;
 }
 
@@ -62,7 +63,9 @@ function publish(entry: Entry, text: PeerText, version: string | undefined): voi
 async function loadVersion(entry: Entry, again: boolean): Promise<void> {
   const { signal } = entry.abort;
   const now = await probePeerVersion(entry.peer, entry.path, signal).catch(() => null);
-  if (signal.aborted || (now === null && (entry.mode !== "image" || entry.snapshot))) return;
+  if (signal.aborted) return;
+  entry.failed = now === null;
+  if (now === null && (entry.mode !== "image" || entry.snapshot)) return;
   if (entry.mode === "image") {
     if (now && entry.snapshot?.version === now) return;
     const imageKey = now ?? `legacy-${++nextLegacyImage}`;
@@ -102,7 +105,9 @@ async function load(entry: Entry, probe: boolean): Promise<void> {
     entry.mode === "workspace-text" &&
     entry.snapshot?.text?.kind === "text" &&
     isTransientPeerRead(read.text);
-  if (!signal.aborted && !retain) publish(entry, read.text, read.version);
+  if (signal.aborted) return;
+  entry.failed = read.text.kind === "failed";
+  if (!retain) publish(entry, read.text, read.version);
 }
 
 function refresh(entry: Entry, probe: boolean): void {
@@ -125,7 +130,9 @@ function windowVisible(): boolean {
 
 function poll(): void {
   if (!windowVisible()) return;
-  for (const entry of entries.values()) if (entry.version !== undefined) refresh(entry, true);
+  for (const entry of entries.values()) {
+    if (entry.version !== undefined || entry.failed) refresh(entry, true);
+  }
 }
 
 function onWindowBack(): void {
@@ -181,6 +188,7 @@ export function watchPeerFile(
       version: undefined,
       flight: null,
       again: false,
+      failed: false,
       abort: new AbortController(),
     };
     entries.set(key, entry);

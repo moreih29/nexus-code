@@ -1,12 +1,10 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { opaqueTag } from "../../../../shared/log/limit";
 import type { AgentChannel } from "../channel";
-import {
-  type AgentReconnectOptions,
-  createReconnectingProcessChannel,
-} from "../channel/reconnecting-process-channel";
+import { createReconnectingProcessChannel } from "../channel/reconnecting-process-channel";
+import type { AgentReconnectOptions } from "../channel/reconnecting-support";
 import { collectProcess } from "../collect-process";
-import { createSshError } from "../pipe";
+import { createSshError } from "../pipe-support";
 import { formatCloseDiagnostic } from "../ssh/channel";
 import {
   type EnsureRemoteAgentResult,

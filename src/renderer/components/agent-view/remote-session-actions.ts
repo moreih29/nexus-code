@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import type { IpcResult } from "../../../shared/ipc/result";
-import { ipcCallResult } from "../../ipc/client";
+import { cutText } from "../../../shared/util/cut-text";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { remoteSessionKey, removeKey } from "../../services/agent-view/layout";
 import { forgetRemoteResult } from "../../services/agent-view/remote-results";
 import { forgetPeerSubmissions } from "../../services/remote/peer-submissions";
@@ -59,12 +60,14 @@ export async function newPeerChat(
   profile?: { id: string; name: string },
   open: OpenRemoteSession = openRemoteSession,
 ): Promise<boolean> {
-  const result = await ipcCallResult("remote", "peerChatNew", {
-    deviceId: where.deviceId,
-    workspaceId: where.workspaceId,
-    agent,
-    ...(profile ? { profile: profile.id } : {}),
-  });
+  const result = await ipcSettled(
+    ipcCallResult("remote", "peerChatNew", {
+      deviceId: where.deviceId,
+      workspaceId: where.workspaceId,
+      agent,
+      ...(profile ? { profile: profile.id } : {}),
+    }),
+  );
   if (!result.ok) {
     failed(result.message);
     return false;
@@ -87,11 +90,13 @@ export async function newPeerTerminal(
   shell?: { id: string; name: string },
   open: OpenRemoteSession = openRemoteSession,
 ): Promise<boolean> {
-  const result = await ipcCallResult("remote", "peerTerminalOpen", {
-    deviceId: where.deviceId,
-    workspaceId: where.workspaceId,
-    ...(shell ? { shell: shell.id } : {}),
-  });
+  const result = await ipcSettled(
+    ipcCallResult("remote", "peerTerminalOpen", {
+      deviceId: where.deviceId,
+      workspaceId: where.workspaceId,
+      ...(shell ? { shell: shell.id } : {}),
+    }),
+  );
   if (!result.ok) {
     failed(result.message);
     return false;
@@ -112,12 +117,12 @@ export async function renamePeerSession(session: PeerSessionRef, title: string):
     deviceId: session.deviceId,
     workspaceId: session.workspaceId,
     tabId: session.tabId,
-    title: title.trim().slice(0, 200),
+    title: cutText(title.trim(), 200),
   };
   const result =
     session.kind === "terminal"
-      ? await ipcCallResult("remote", "peerTerminalRename", ref)
-      : await ipcCallResult("remote", "peerChatRename", ref);
+      ? await ipcSettled(ipcCallResult("remote", "peerTerminalRename", ref))
+      : await ipcSettled(ipcCallResult("remote", "peerChatRename", ref));
   if (!result.ok) {
     failed(result.message);
     return false;
@@ -150,8 +155,8 @@ export async function closePeerSession(session: PeerSessionRef): Promise<boolean
     tabId: session.tabId,
   };
   let result: IpcResult<unknown> = terminal
-    ? await ipcCallResult("remote", "peerTerminalClose", ref)
-    : await ipcCallResult("remote", "peerChatClose", ref);
+    ? await ipcSettled(ipcCallResult("remote", "peerTerminalClose", ref))
+    : await ipcSettled(ipcCallResult("remote", "peerChatClose", ref));
   const program = !result.ok && terminal ? runningProgramOf(result.message) : null;
   if (program !== null) {
     const anyway = await showConfirmDialog({
@@ -161,7 +166,9 @@ export async function closePeerSession(session: PeerSessionRef): Promise<boolean
       variant: "destructive",
     });
     if (!anyway) return false;
-    result = await ipcCallResult("remote", "peerTerminalClose", { ...ref, force: true });
+    result = await ipcSettled(
+      ipcCallResult("remote", "peerTerminalClose", { ...ref, force: true }),
+    );
   }
   if (!result.ok && result.kind !== "not-found") {
     failed(result.message);

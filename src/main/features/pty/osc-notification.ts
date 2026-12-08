@@ -1,6 +1,6 @@
 import { createLogger } from "../../../shared/log/main";
 import { tryGetMainT } from "../../i18n";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 import {
   keepShownNotification,
   showDesktopNotification,

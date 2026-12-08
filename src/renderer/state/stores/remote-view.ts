@@ -77,7 +77,7 @@ export function refreshRemoteTarget(
     ...((session?.profile ?? target.profile)
       ? { profile: session?.profile ?? target.profile }
       : {}),
-    workspaceName: workspace?.name ?? target.workspaceName,
+    workspaceName: remoteDisplayName(workspace?.name ?? target.workspaceName),
     path: workspace?.path || target.path,
   };
   if (
@@ -135,6 +135,7 @@ export const useRemoteViewStore = create<RemoteViewState>((set, get) => ({
         ...target,
         deviceName: remoteDisplayName(target.deviceName),
         title: remoteDisplayName(target.title),
+        workspaceName: remoteDisplayName(target.workspaceName),
       }),
     });
     const view = useAgentViewStore.getState();

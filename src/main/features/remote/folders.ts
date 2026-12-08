@@ -3,7 +3,6 @@ import type { Dirent } from "node:fs";
 import { access, readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, posix, resolve, win32 } from "node:path";
-import { promisify } from "node:util";
 import {
   MAX_FOLDERS,
   RpcErrorCode,
@@ -13,8 +12,6 @@ import {
 import { isAutoMountPath, isNetworkOrDevicePath } from "../../../shared/fs/outside-url";
 import { networkLinkOf } from "../fs/link-walk";
 import { RpcFailure } from "./room";
-
-const run = promisify(execFile);
 
 export interface FolderSystem {
   readonly platform: NodeJS.Platform;
@@ -233,25 +230,33 @@ function folderFailure(error: unknown, dir: string): RpcFailure {
   return new RpcFailure(RpcErrorCode.Unavailable, (error as Error).message ?? String(error));
 }
 
-const HIDDEN_NAMES =
-  "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " +
-  "Get-ChildItem -LiteralPath $env:NEXUS_HIDDEN_IN -Force -Attributes Hidden -Name -ErrorAction SilentlyContinue";
+const HIDDEN_NAMES = 'dir /a:h /b "%NEXUS_HIDDEN_IN%"';
+const NONE_FOUND = 1;
 
-async function windowsHidden(dir: string): Promise<ReadonlySet<string>> {
+function windowsHidden(dir: string): Promise<ReadonlySet<string>> {
   const root = process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows";
-  const powershell = win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const { stdout } = await run(
-    powershell,
-    ["-NoProfile", "-NonInteractive", "-Command", HIDDEN_NAMES],
-    {
-      env: { ...process.env, NEXUS_HIDDEN_IN: dir },
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 10_000,
-      maxBuffer: 8 * 1024 * 1024,
-    },
-  );
-  return hiddenOf(stdout);
+  const cmd = win32.join(root, "System32", "cmd.exe");
+  return new Promise((done, fail) => {
+    execFile(
+      cmd,
+      ["/d", "/u", "/c", HIDDEN_NAMES],
+      {
+        env: { ...process.env, NEXUS_HIDDEN_IN: dir },
+        encoding: "buffer",
+        windowsHide: true,
+        windowsVerbatimArguments: true,
+        timeout: 10_000,
+        maxBuffer: 8 * 1024 * 1024,
+      },
+      (error, stdout) => {
+        if (error && error.code !== NONE_FOUND) {
+          fail(error);
+          return;
+        }
+        done(hiddenOf(stdout.toString("utf16le")));
+      },
+    );
+  });
 }
 
 export function hiddenOf(listing: string): ReadonlySet<string> {
@@ -263,15 +268,44 @@ export function hiddenOf(listing: string): ReadonlySet<string> {
   );
 }
 
-async function windowsDrives(): Promise<string[]> {
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-  const found = await Promise.all(
-    letters.map((letter) =>
-      access(`${letter}:\\`).then(
-        () => `${letter}:\\`,
-        () => null,
-      ),
-    ),
-  );
-  return found.filter((root): root is string => root !== null);
+export const DRIVE_PROBE_MS = 1_500;
+
+export function drivesProbedBy(
+  probe: (root: string) => Promise<unknown>,
+  timeoutMs: number = DRIVE_PROBE_MS,
+): () => Promise<string[]> {
+  const stuck = new Set<string>();
+  return async () => {
+    const roots = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => `${letter}:\\`);
+    const found = await Promise.all(roots.map((root) => probeRoot(root)));
+    return found.filter((root): root is string => root !== null);
+  };
+
+  async function probeRoot(root: string): Promise<string | null> {
+    if (stuck.has(root)) return null;
+    const answer = probe(root).then(
+      () => root,
+      () => null,
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((done) => {
+      timer = setTimeout(() => {
+        stuck.add(root);
+        void answer.finally(() => stuck.delete(root));
+        done(null);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([answer, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+let probedDrives: (() => Promise<string[]>) | undefined;
+
+function windowsDrives(): Promise<string[]> {
+  probedDrives ??= drivesProbedBy((root) => access(root));
+  return probedDrives();
 }

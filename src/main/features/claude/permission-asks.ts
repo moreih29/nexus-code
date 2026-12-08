@@ -5,7 +5,7 @@ import type {
 } from "../../../shared/claude/activity";
 import type { HookResponse } from "../../../shared/claude/status";
 import { MAIN_AGENT } from "./permission-dialogs";
-import { describeTool } from "./session-activity";
+import { describeTool } from "./session-activity-support";
 
 export type HookAnswerResult = "answered" | "gone" | "unavailable";
 

@@ -1,8 +1,9 @@
 import type { TFunction } from "i18next";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ipcCallResult } from "../../ipc/client";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { remoteSessionKey } from "../../services/agent-view/layout";
+import { remoteDisplayName } from "../../services/remote/display-name";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { type RemoteTarget, useRemoteViewStore } from "../../state/stores/remote-view";
 import { ProfileChipView } from "../agent-profiles/profile-chip-view";
@@ -10,7 +11,7 @@ import { showToast } from "../ui/toast";
 import { RemoteSessionHostContext } from "./remote-session-host";
 
 export function peerProfileName(name: string, t: TFunction): string {
-  return name === "default" ? t("settings:profiles.default_name") : name;
+  return name === "default" ? t("settings:profiles.default_name") : remoteDisplayName(name);
 }
 
 interface PeerProfile {
@@ -37,27 +38,34 @@ export function RemoteProfileChip({
   const host = useContext(RemoteSessionHostContext);
   const [open, setOpen] = useState(false);
   const [others, setOthers] = useState<PeerProfile[] | null>(null);
+  const loads = useRef(0);
   const name = target.profile;
   if (!name) return null;
 
   const load = () => {
+    const asked = ++loads.current;
     setOthers(null);
-    void ipcCallResult("remote", "peerProfiles", {
-      deviceId: target.deviceId,
-      agent: target.kind,
-    }).then((result) => {
+    void ipcSettled(
+      ipcCallResult("remote", "peerProfiles", {
+        deviceId: target.deviceId,
+        agent: target.kind,
+      }),
+    ).then((result) => {
+      if (asked !== loads.current) return;
       setOthers(result.ok ? result.value.profiles.filter((p) => p.name !== name) : []);
     });
   };
   const pick = (id: string, fresh: boolean) => {
-    void ipcCallResult("remote", "peerChatProfile", {
-      deviceId: target.deviceId,
-      workspaceId: target.workspaceId,
-      tabId: target.tabId,
-      profile: id,
-      ...(fresh ? { fresh: true } : {}),
-      ...(busy && moveNow ? { stop: true } : {}),
-    }).then((result) => {
+    void ipcSettled(
+      ipcCallResult("remote", "peerChatProfile", {
+        deviceId: target.deviceId,
+        workspaceId: target.workspaceId,
+        tabId: target.tabId,
+        profile: id,
+        ...(fresh ? { fresh: true } : {}),
+        ...(busy && moveNow ? { stop: true } : {}),
+      }),
+    ).then((result) => {
       if (!result.ok) {
         showToast({ kind: "error", message: result.message });
         return;

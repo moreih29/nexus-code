@@ -240,6 +240,10 @@ function makeTerminalControllerDeps(
   const writes: string[] = [];
   const unparsedWriteCallbacks: Array<() => void> = [];
   const spawnCalls: TerminalDimensions[] = [];
+  const ptyResizes: TerminalDimensions[] = [];
+  const termResizes: TerminalDimensions[] = [];
+  const frames: ((time: number) => void)[] = [];
+  let onResize: ResizeObserverCallback | null = null;
   const ptyWrites: string[] = [];
   const pastes: string[] = [];
   let focusCalls = 0;
@@ -329,6 +333,9 @@ function makeTerminalControllerDeps(
       focus: () => {
         focusCalls += 1;
       },
+      resize: (cols, rows) => {
+        termResizes.push({ cols, rows });
+      },
     }),
     createFitAddon: () => ({
       dispose: () => {},
@@ -346,17 +353,31 @@ function makeTerminalControllerDeps(
         write: (data) => {
           ptyWrites.push(data);
         },
-        resize: () => {},
+        resize: (dimensions) => {
+          ptyResizes.push({ ...dimensions });
+        },
         dispose: () => {},
       };
     },
-    createResizeObserver: () => ({ observe: () => {}, disconnect: () => {} }),
-    requestAnimationFrame: () => 1,
+    createResizeObserver: (callback) => {
+      onResize = callback;
+      return { observe: () => {}, disconnect: () => {} };
+    },
+    requestAnimationFrame: (callback) => {
+      frames.push(callback);
+      return frames.length;
+    },
     cancelAnimationFrame: () => {},
   };
   return {
     deps,
     spawnCalls,
+    ptyResizes,
+    termResizes,
+    resize: () => {
+      onResize?.([], {} as ResizeObserver);
+      for (const frame of frames.splice(0)) frame(0);
+    },
     writes,
     ptyWrites,
     pastes,
@@ -1241,6 +1262,43 @@ describe("services/terminal controller focus", () => {
     await afterFocusReportDelay();
     expect(harness.ptyWrites).toEqual(["\x1b[O"]);
 
+    controller.dispose();
+  });
+
+  it("takes another device's size while its own pane is off screen, also once it hides again", async () => {
+    const harness = makeTerminalControllerDeps();
+    const container = { clientWidth: 0, clientHeight: 0 };
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: "tab-remote-size",
+        cwd: "/workspace",
+        container: container as HTMLElement,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    expect(harness.spawnCalls).toEqual([{ cols: 80, rows: 24 }]);
+
+    expect(controller.fitTo({ cols: 160, rows: 50 })).toBe(true);
+    expect(harness.termResizes).toEqual([{ cols: 160, rows: 50 }]);
+    expect(harness.ptyResizes).toEqual([{ cols: 160, rows: 50 }]);
+    expect(controller.fitTo({ cols: 160, rows: 50 })).toBe(true);
+    expect(harness.ptyResizes).toHaveLength(1);
+
+    Object.assign(container, { clientWidth: 800, clientHeight: 480 });
+    expect(controller.fitTo({ cols: 120, rows: 30 })).toBe(false);
+    expect(harness.termResizes).toEqual([{ cols: 160, rows: 50 }]);
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([
+      { cols: 160, rows: 50 },
+      { cols: 100, rows: 40 },
+    ]);
+
+    Object.assign(container, { clientWidth: 0, clientHeight: 0 });
+    harness.resize();
+    expect(harness.termResizes.at(-1)).toEqual({ cols: 120, rows: 30 });
+    expect(harness.ptyResizes.at(-1)).toEqual({ cols: 120, rows: 30 });
     controller.dispose();
   });
 
@@ -2681,6 +2739,71 @@ describe("services/terminal controller — OSC title sync", () => {
     const updated = useTabsStore.getState().byWorkspace[WS][tab.id];
     expect(updated.processTitle).toBeUndefined();
     expect(updated.title).toBe("Terminal");
+
+    controller.dispose();
+    mockForegroundProcessName = "lazygit";
+  });
+
+  it("keeps the title cleared when the alternate screen closes before the process name arrives", async () => {
+    mockForegroundProcessName = "less";
+    const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
+    const harness = makeTerminalControllerDeps();
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: tab.id,
+        cwd: "/workspace",
+        container: {} as HTMLElement,
+        autoSpawn: false,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    const altEnter = harness.getAltEnterHandler();
+    const altExit = harness.getAltExitHandler();
+    if (!altEnter || !altExit) throw new Error("handlers missing");
+
+    altEnter([1049]);
+    altExit([1049]);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const updated = useTabsStore.getState().byWorkspace[WS][tab.id];
+    expect(updated.processTitle).toBeUndefined();
+    expect(updated.title).toBe("Terminal");
+
+    controller.dispose();
+    mockForegroundProcessName = "lazygit";
+  });
+
+  it("keeps a title the program set while the process name was on its way", async () => {
+    mockForegroundProcessName = "node";
+    const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
+    const harness = makeTerminalControllerDeps();
+    harness.setBufferType("alternate");
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: tab.id,
+        cwd: "/workspace",
+        container: {} as HTMLElement,
+        autoSpawn: false,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    const altEnter = harness.getAltEnterHandler();
+    const titleHandler = harness.getTitleHandler();
+    if (!altEnter || !titleHandler) throw new Error("handlers missing");
+
+    altEnter([1049]);
+    titleHandler("claude");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(useTabsStore.getState().byWorkspace[WS][tab.id].title).toBe("claude");
 
     controller.dispose();
     mockForegroundProcessName = "lazygit";

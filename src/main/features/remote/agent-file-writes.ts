@@ -4,7 +4,7 @@ import type { AgentCallOptions } from "../../infra/agent/channel";
 import { parseAgentResult } from "../fs/bridge/agent-provider";
 import type { AgentBackedProvider } from "../fs/bridge/provider";
 import { filePathRules, fileVerifyTimeoutMs, validFileName } from "./file-io";
-import { workspaceWritePath } from "./file-writes";
+import { workspaceWritePath } from "./file-writes-support";
 import { RpcFailure } from "./room";
 
 const pathResult = z.object({ path: z.string() });

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentPtyWorkspaceManager } from "../../../../../src/main/features/pty/agent-host";
 import { startAgentPtyHost } from "../../../../../src/main/features/pty/agent-host";
+import type { AgentPtyWorkspaceManager } from "../../../../../src/main/features/pty/agent-host-support";
 import type {
   AgentChannel,
   ChannelEventCallback,
   ChannelLifecycleCallback,
   ChannelLifecycleEvent,
 } from "../../../../../src/main/infra/agent/channel";
-import { createAgentReconnectError } from "../../../../../src/main/infra/agent/channel/reconnecting-process-channel";
+import { createAgentReconnectError } from "../../../../../src/main/infra/agent/channel/reconnecting-support";
 
 const WS = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TAB_A = "11111111-1111-4111-8111-111111111111";

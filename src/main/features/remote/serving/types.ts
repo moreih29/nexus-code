@@ -6,7 +6,7 @@ import type { ChatWatches } from "../chat-watches";
 import type { ConsentControls } from "../consents";
 import type { FileGrants } from "../file-grants";
 import type { FileWrites } from "../file-writes";
-import type { RemoteFiles } from "../files";
+import type { RemoteFiles } from "../files-paths";
 import type { FolderSystem } from "../folders";
 import type { RemoteGit } from "../git";
 import type { PhotoQuota, RemoteNotes } from "../notes";

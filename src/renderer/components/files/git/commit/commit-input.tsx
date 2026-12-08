@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { GitCommitOptions } from "../../../../../shared/git/types";
+import type { GitCommitOptions } from "../../../../../shared/git/types-operations";
 import type { GitActionButtonState } from "../../../../state/stores/git/action-button";
 import { useCommitDraft } from "../../../../state/stores/git/commit-drafts";
 import { GitCommitButton, type GitCommitMenuEnablement } from "./commit-button";

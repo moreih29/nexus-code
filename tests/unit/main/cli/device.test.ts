@@ -3,10 +3,8 @@ import type { RemoteSession } from "../../../../packages/remote-protocol/src";
 import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
 import { chatAgentContext } from "../../../../src/main/features/cli/commands/agent-context";
 import type { CliDevice } from "../../../../src/main/features/cli/context";
-import {
-  type SetupCliFeatureOptions,
-  setupCliFeature,
-} from "../../../../src/main/features/cli/index";
+import type { SetupCliFeatureOptions } from "../../../../src/main/features/cli/feature-options";
+import { setupCliFeature } from "../../../../src/main/features/cli/index";
 import { runCli } from "../../../../src/main/features/cli/registry";
 import { agentSenderOf, askDevice, resolveDevice } from "../../../../src/main/features/cli/remote";
 import { APP, CLAUDE_TAB, contextFor, type FakeApp, fakeApp, SHELL_TAB } from "./fake-services";

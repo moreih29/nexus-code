@@ -1,5 +1,5 @@
 import type { ClaudeStatus, StatusEntry } from "../../../shared/claude/status";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 
 interface StateEntry {
   status: ClaudeStatus;

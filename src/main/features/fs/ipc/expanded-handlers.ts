@@ -1,5 +1,5 @@
 import { ipcContract } from "../../../../shared/ipc/contract";
-import { validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
 import type { WorkspaceStorage } from "../../../infra/storage/workspace-storage";
 import type { WorkspaceManager } from "../../workspace/manager";
 import { assertWorkspaceExists } from "../../workspace/path-safety";

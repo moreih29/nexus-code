@@ -9,9 +9,11 @@ import {
 import {
   agentRunOf,
   peerRunRows,
+  RUN_LIVE_MS,
   RUN_READ_LIVE_MS,
   RUN_READ_SLOW_MS,
   readPeerRunTool,
+  runAskAfter,
   runImageLook,
   runReadAfter,
 } from "../../../../../src/renderer/services/remote/peer-runs";
@@ -78,6 +80,16 @@ describe("another computer's chat's runs", () => {
       failedCount: 0,
       sessionId: "s1",
     });
+  });
+
+  test("a run's own read is asked again while it goes on, a failed one too unless refused", () => {
+    expect(runAskAfter(null, true)).toBe(RUN_LIVE_MS);
+    expect(runAskAfter("unavailable", true)).toBe(RUN_LIVE_MS);
+    expect(runAskAfter(null, false)).toBeNull();
+    expect(runAskAfter("unavailable", false)).toBeNull();
+    for (const failure of ["not-found", "unsupported", "invalid"]) {
+      expect(runAskAfter(failure, true)).toBeNull();
+    }
   });
 
   test("a run is asked for again while it goes on, unless the other computer refused", () => {

@@ -5,7 +5,8 @@ import { ipcCallResult } from "../../ipc/client";
 import { historyForDisplay, historyModel } from "./claude/history";
 import { codexServerVersion, readCodexThread } from "./codex/history";
 import { codexThreadModel, idKey } from "./codex/model";
-import { type ChatLine, type ChatModel, rec, str } from "./model";
+import type { ChatLine, ChatModel } from "./model";
+import { rec, str } from "./model-draft";
 import { chatKey } from "./store";
 import { addLineReceiver } from "./transport/receivers";
 

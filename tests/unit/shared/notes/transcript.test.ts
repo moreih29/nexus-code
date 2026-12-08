@@ -2,26 +2,30 @@ import { describe, expect, test } from "bun:test";
 import {
   asksSpeakerCount,
   carryNames,
-  clockOf,
-  joinedLines,
-  movedLines,
-  newSpeakerKey,
   numberSpeakers,
   peopleIn,
   recordingMs,
-  type SpeakerMoveScope,
   shouldPromptSpeakerCount,
   speakerKey,
-  speakerName,
   speakersOf,
   TAKE_FILE_RE,
   TranscriptFileSchema,
   type TranscriptRecording,
   takeFile,
-  transcriptFromMarkdown,
-  transcriptMarkdown,
   withSecondPass,
 } from "../../../../src/shared/notes/transcript";
+import {
+  clockOf,
+  joinedLines,
+  movedLines,
+  newSpeakerKey,
+  type SpeakerMoveScope,
+  speakerName,
+} from "../../../../src/shared/notes/transcript-edits";
+import {
+  transcriptFromMarkdown,
+  transcriptMarkdown,
+} from "../../../../src/shared/notes/transcript-markdown";
 
 const line = (speaker: string, startMs: number, endMs: number, text: string) => ({
   speaker,

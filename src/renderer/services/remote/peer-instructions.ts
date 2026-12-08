@@ -20,6 +20,9 @@ export function usePeerInstructions(ref: PeerChatRef): PeerInstructions {
   const { deviceId, workspaceId, tabId } = ref;
   const [state, setState] = useState<PeerInstructionsState>({ status: "loading" });
   const asked = useRef(0);
+  const chat = JSON.stringify([deviceId, workspaceId, tabId]);
+  const shownChat = useRef(chat);
+  shownChat.current = chat;
 
   const refresh = useCallback(() => {
     const n = ++asked.current;
@@ -52,6 +55,7 @@ export function usePeerInstructions(ref: PeerChatRef): PeerInstructions {
           text,
         }),
       );
+      if (shownChat.current !== chat) return;
       asked.current++;
       const session = text.trim() ? text : "";
       setState((now) =>
@@ -60,7 +64,7 @@ export function usePeerInstructions(ref: PeerChatRef): PeerInstructions {
           : now,
       );
     },
-    [deviceId, workspaceId, tabId],
+    [deviceId, workspaceId, tabId, chat],
   );
 
   return { state, refresh, save };

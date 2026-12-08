@@ -39,6 +39,7 @@ const MAX_OUTPUT_PATH = 4096;
 export interface ChatSource {
   agent: ChatAgent;
   title: string;
+  cwd?: string;
   chat: ChatTabState;
   relayed?: readonly RelayedMessage[];
   peerSubmissions?: Readonly<Record<string, PeerSubmission>>;

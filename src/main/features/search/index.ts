@@ -7,7 +7,7 @@ import type {
 } from "../../../shared/ipc/contract";
 import type { FileMatch } from "../../../shared/search/types";
 import { AsyncQueue } from "../../../shared/util/async-queue";
-import type { StreamContext } from "../../infra/ipc-router";
+import type { StreamContext } from "../../infra/ipc-router/router-state";
 import { isAgentBackedProvider } from "../fs/bridge/provider";
 import { findWorkspace } from "../workspace/guards";
 import type { WorkspaceManager } from "../workspace/manager";

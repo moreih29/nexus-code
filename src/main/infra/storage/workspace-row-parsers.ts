@@ -4,7 +4,7 @@ import {
   type GitExpandedTreeNodes,
   type GitPanelState,
   GitPanelStateSchema,
-} from "../../../shared/git/types";
+} from "../../../shared/git/types-operations";
 import { createLogger } from "../../../shared/log/main";
 
 const log = createLogger("workspace-storage");

@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import {
   FormDialogContent,
@@ -74,7 +74,7 @@ export function NewTaskDialogRoot(): React.JSX.Element {
   const [agent, setAgent] = useState<TaskAgent>(defaultAgent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fields = useMemo(() => newTaskFields(agent), [agent]);
+  const fields = newTaskFields(agent);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each opening starts from the setting; a change of it while open keeps the choice made
   useEffect(() => {

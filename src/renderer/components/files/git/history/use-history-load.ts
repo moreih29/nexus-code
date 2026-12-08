@@ -1,7 +1,11 @@
 import i18next from "i18next";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CommitDetail, CommitSearchResult, LogEntry } from "../../../../../shared/git/types";
+import type {
+  CommitDetail,
+  CommitSearchResult,
+  LogEntry,
+} from "../../../../../shared/git/types-operations";
 import { ipcCallResult, ipcStream, unwrapGitResult } from "../../../../ipc/client";
 import type { LaneState } from "./graph/lane-assign";
 import { initialLaneState, reduceLanes } from "./graph/lane-assign";

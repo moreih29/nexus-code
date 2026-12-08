@@ -12,20 +12,20 @@ import { AgentFileWrites } from "../agent-file-writes";
 import { type AgentGate, lifetimeOf } from "../agent-gate";
 import type { ConsentControls } from "../consents";
 import { grantExpired, grantInvalid } from "../file-grants";
-import { type FileWrites, fileWriteDestination, makeRemoteDirectory } from "../file-writes";
+import type { FileWrites } from "../file-writes";
+import { fileWriteDestination, makeRemoteDirectory } from "../file-writes-support";
+import { listFiles, readFile } from "../files";
 import {
   absoluteFilePath,
   absoluteReadPath,
   hostFilePath,
   isAbsoluteFor,
-  listFiles,
   namesNetworkPath,
   networkRootOf,
   outsideFileSource,
   type RemoteFiles,
-  readFile,
   refuseOutsideRead,
-} from "../files";
+} from "../files-paths";
 import { RpcFailure } from "../room";
 import { findFiles, searchFiles } from "../search";
 import { unavailable, workspaceOf } from "./common";

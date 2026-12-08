@@ -1,4 +1,4 @@
-import type { LogEntry } from "../../../../../../shared/git/types";
+import type { LogEntry } from "../../../../../../shared/git/types-operations";
 
 export const MAX_LANES = 24;
 const SPILL_LANE = MAX_LANES - 1;

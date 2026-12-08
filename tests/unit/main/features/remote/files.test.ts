@@ -4,15 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { MAX_LIST_ENTRIES } from "../../../../../packages/remote-protocol/src";
 import type { FsProvider } from "../../../../../src/main/features/fs/bridge/provider";
+import { listFiles, readFile } from "../../../../../src/main/features/remote/files";
 import {
   DEFAULT_READ_BYTES,
-  folderIn,
-  listFiles,
   placeOf,
   type RemoteFiles,
-  readFile,
-  untrackedReader,
-} from "../../../../../src/main/features/remote/files";
+} from "../../../../../src/main/features/remote/files-paths";
+import { folderIn, untrackedReader } from "../../../../../src/main/features/remote/files-real";
+import { fitsInFrame } from "../../../../../src/main/features/remote/room";
 
 interface Node {
   type: "file" | "dir" | "symlink";
@@ -204,6 +203,23 @@ describe("listing a folder", () => {
     expect((await listFiles(files(tree), root, { workspaceId: ws, path: "src" })).path).toBe(
       "/src/app/src",
     );
+  });
+
+  test("as many entries as go in one frame, the rest told cut", async () => {
+    const many: Record<string, Node> = {};
+    for (let i = 0; i < 2000; i++)
+      many[`${String(i).padStart(4, "0")}${"é".repeat(200)}`] = text("x");
+    const got = await listFiles(files(many), root, { workspaceId: ws, path: "" });
+    expect(got.truncated).toBe(true);
+    expect(got.entries.length).toBeGreaterThan(1000);
+    expect(got.entries.length).toBeLessThan(2000);
+    expect(fitsInFrame({ result: got, pad: "x".repeat(1024) })).toBe(true);
+    expect(
+      fitsInFrame({
+        result: { ...got, entries: [...got.entries, got.entries[got.entries.length - 1]] },
+        pad: "x".repeat(1024),
+      }),
+    ).toBe(false);
   });
 
   test("refuses a path through a link, a file, and one that is not there", async () => {

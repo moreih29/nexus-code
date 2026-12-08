@@ -165,3 +165,20 @@ describe("remote sessions as tabs", () => {
     expect(staysInPanels("ws-gone:t1")).toBe(false);
   });
 });
+
+describe("another computer's workspace name", () => {
+  it("is kept without format characters when the session is listed or opened", async () => {
+    const { listedRemoteTarget } = await import(
+      "../../../../../src/renderer/state/stores/remote-view"
+    );
+    const listed = listedRemoteTarget(
+      { id: "d2", name: "Work PC" },
+      { id: "w1", name: "api‮txt.exe", path: "/src/api" } as never,
+      { workspaceId: "w1", tabId: "t1", kind: "claude", title: "Fix", state: "idle" } as never,
+    );
+    expect(listed.workspaceName).toBe("apitxt.exe");
+    useRemoteViewStore.getState().open({ ...target, workspaceName: "api⁦x" });
+    expect(useRemoteViewStore.getState().targets.get(KEY)?.workspaceName).toBe("apix");
+    __resetAgentViewForTests();
+  });
+});

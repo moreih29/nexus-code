@@ -1,5 +1,6 @@
 import { ipcContract } from "../../../../shared/ipc/contract";
-import { type CallContext, validateArgs } from "../../../infra/ipc-router";
+import { validateArgs } from "../../../infra/ipc-router/index";
+import type { CallContext } from "../../../infra/ipc-router/router-state";
 import type { AgentFsWatcher } from "../bridge/agent-watch";
 import { runFsCall } from "./fs-result";
 

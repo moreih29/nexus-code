@@ -10,7 +10,7 @@ import { AgentFsProvider } from "../../fs/bridge/agent-provider";
 import { createFsProvider } from "../../fs/bridge/create-provider";
 import type { FsProvider } from "../../fs/bridge/provider";
 import type { WorkspaceContext } from "../context";
-import type { BroadcastFn, RemoveShimDirFn, WriteShimFilesFn } from "../manager";
+import type { BroadcastFn, RemoveShimDirFn, WriteShimFilesFn } from "../manager-support";
 
 const log = createLogger("workspace");
 

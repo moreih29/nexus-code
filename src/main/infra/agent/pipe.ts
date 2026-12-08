@@ -1,180 +1,36 @@
-import type { Readable, Writable } from "node:stream";
-import { z } from "zod";
-import { NumberSchema } from "../../../../packages/remote-protocol/src/validation";
 import { AGENT_PROTOCOL_VERSION } from "../../../shared/agent/envelope";
 import { PendingRequestMap } from "../../../shared/ipc/pending-request-map";
-import { truncate } from "../../../shared/log/limit";
-import { createLogger } from "../../../shared/log/main";
 import { redactLogSecrets } from "../../../shared/log/redact-secrets";
-import type { LogLevel } from "../../../shared/log/types";
-import type { SshErrorCode } from "../../../shared/ssh/errors";
 import { heartbeatHistogramLine } from "./heartbeat-histogram";
-
-const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
-const MAX_AGENT_LINE_BYTES = 64 * 1024 * 1024;
-
-export class AgentLineTooLongError extends Error {
-  constructor() {
-    super(`Agent output line exceeded ${MAX_AGENT_LINE_BYTES} bytes`);
-  }
-}
-const ABANDONED_REQUEST_IDS_MAX = 1024;
-
-const AGENT_LOG_SRC_MARKER = "agent-log";
-
-let agentFacadeLogger: ReturnType<typeof createLogger> | null = null;
-function getAgentLogger(): ReturnType<typeof createLogger> {
-  if (agentFacadeLogger === null) {
-    agentFacadeLogger = createLogger("agent");
-  }
-  return agentFacadeLogger;
-}
-
-interface AgentLogRecord {
-  src: typeof AGENT_LOG_SRC_MARKER;
-  level?: string;
-  msg?: string;
-  correlationId?: string;
-}
-
-function isAgentLogRecord(value: unknown): value is AgentLogRecord {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    (value as Record<string, unknown>).src === AGENT_LOG_SRC_MARKER
-  );
-}
-
-const AGENT_LOG_FIELDS = new Set(["time", "level", "msg", "src", "correlationId"]);
-const AGENT_LOG_STRING_MAX = 512;
-const AGENT_LOG_ATTR_MAX = 1024;
-const AGENT_LOG_DEPTH_MAX = 4;
-const AGENT_LOG_SECRET_KEY =
-  /token|passw(?:or)?d|passphrase|secret|apikey|authorization|cookie|credential|privatekey|signature/;
-
-function isSecretLogKey(key: string): boolean {
-  const name = key.toLowerCase().replace(/[^a-z\d]/g, "");
-  return name === "auth" || name === "key" || AGENT_LOG_SECRET_KEY.test(name);
-}
-
-function redactAgentLogValue(value: unknown, depth: number): unknown {
-  if (typeof value === "string") return truncate(value, AGENT_LOG_STRING_MAX);
-  if (typeof value !== "object" || value === null) return value;
-  if (depth >= AGENT_LOG_DEPTH_MAX) return "[…]";
-  if (Array.isArray(value)) return value.map((item) => redactAgentLogValue(item, depth + 1));
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, redactAgentLogAttr(key, item, depth + 1)]),
-  );
-}
-
-function redactAgentLogAttr(key: string, value: unknown, depth: number): unknown {
-  const hidden = typeof value === "string" || (typeof value === "object" && value !== null);
-  if (hidden && isSecretLogKey(key)) return "[redacted]";
-  return redactAgentLogValue(value, depth);
-}
-
-function agentLogMessage(record: AgentLogRecord): string {
-  const msg = record.msg ?? "(no message)";
-  const attrs = Object.entries(record)
-    .filter(([key]) => !AGENT_LOG_FIELDS.has(key))
-    .map(([key, value]) => {
-      const shown = JSON.stringify(redactAgentLogAttr(key, value, 0)) ?? "null";
-      return `${key}=${truncate(shown, AGENT_LOG_ATTR_MAX)}`;
-    });
-  return attrs.length === 0 ? msg : `${msg} ${redactLogSecrets(attrs.join(" "))}`;
-}
-
-function slogLevelToFacade(level: string | undefined): LogLevel {
-  switch (level?.toUpperCase()) {
-    case "DEBUG":
-      return "debug";
-    case "WARN":
-    case "WARNING":
-      return "warn";
-    case "ERROR":
-      return "error";
-    default:
-      return "info";
-  }
-}
-
-const STDOUT_BACKPRESSURE_HWM = 1 * 1024 * 1024;
-
-const STDOUT_BACKPRESSURE_LWM = 64 * 1024;
-
-const AGENT_HEARTBEAT_EVENT = "agent.heartbeat";
-
-const KEEPALIVE_PING_SLOTS = 6;
-
-const ReadyFrameSchema = z.looseObject({
-  type: z.literal("ready"),
-  protocolVersion: z.string().optional(),
-  methods: z.array(z.string()).optional(),
-  heartbeatIntervalMs: NumberSchema.optional(),
-  idleWatchdogMs: NumberSchema.optional(),
-  agentEpoch: NumberSchema.optional(),
-  capabilities: z.array(z.string()).optional(),
-});
-const ResponseResultFrameSchema = z.looseObject({ id: z.string(), result: z.unknown().optional() });
-const ResponseErrorFrameSchema = z.looseObject({ id: z.string(), error: z.unknown().optional() });
-const EventFrameSchema = z.looseObject({ event: z.string(), payload: z.unknown().optional() });
-
-type ParsedFrame =
-  | {
-      kind: "ready";
-      protocolVersion?: string;
-      methods?: string[];
-      heartbeatIntervalMs?: number;
-      idleWatchdogMs?: number;
-      agentEpoch?: number;
-      capabilities?: string[];
-    }
-  | { kind: "response"; id: string; result: unknown }
-  | { kind: "error-response"; id: string; error: unknown }
-  | { kind: "event"; event: string; payload: unknown };
-
-export interface NdjsonCallOptions {
-  readonly correlationId?: string;
-  readonly timeoutMs?: number;
-}
-
-export interface SshError extends Error {
-  readonly code: SshErrorCode;
-}
-
-export type NdjsonEventCallback = (payload: unknown) => void;
-export type StderrClassifier = (line: string) => SshErrorCode | null;
-
-export interface NdjsonPipeDependencies {
-  readonly stdout: Readable;
-  readonly stderr: Readable;
-  readonly stdin: Writable;
-  readonly classifyStderr: StderrClassifier;
-  readonly onTerminalError: (error: SshError, wasReady: boolean) => void;
-  readonly requestTimeoutMs?: number;
-  readonly readyTimeoutMs?: number;
-  readonly expectedProtocolMajor?: string;
-  readonly onDegraded?: () => void;
-  readonly onDegradedRecovered?: () => void;
-}
-
-export interface NdjsonPipe {
-  readonly ready: Promise<void>;
-  readonly methods?: readonly string[];
-  readonly heartbeatIntervalMs?: number;
-  readonly agentEpoch?: number;
-  call<TResult = unknown>(
-    method: string,
-    params?: unknown,
-    options?: NdjsonCallOptions,
-  ): Promise<TResult>;
-  fire(method: string, params?: unknown): void;
-  on(event: string, callback: NdjsonEventCallback): () => void;
-  dispose(): void;
-  fail(error: Error): void;
-  notifyClose(): { wasReady: boolean; stderrTail: string };
-}
+import {
+  createLineSplitter,
+  errorFromServerFrame,
+  getMalformedStdoutLogger,
+  logMalformedStdoutLine,
+  parseFrame,
+  protocolMajorMatches,
+} from "./pipe-frames";
+import {
+  ABANDONED_REQUEST_IDS_MAX,
+  AGENT_HEARTBEAT_EVENT,
+  AgentLineTooLongError,
+  agentLogMessage,
+  createDisposedError,
+  createSshError,
+  DEFAULT_REQUEST_TIMEOUT_MS,
+  getAgentLogger,
+  isAgentLogRecord,
+  KEEPALIVE_PING_SLOTS,
+  type NdjsonCallOptions,
+  type NdjsonEventCallback,
+  type NdjsonPipe,
+  type NdjsonPipeDependencies,
+  type ParsedFrame,
+  type SshError,
+  STDOUT_BACKPRESSURE_HWM,
+  STDOUT_BACKPRESSURE_LWM,
+  slogLevelToFacade,
+} from "./pipe-support";
 
 export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
   const requestTimeoutMs = deps.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -240,7 +96,7 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
   });
   ready.catch(() => {});
 
-  function clearHeartbeatWatchdog(): void {
+  function stopHeartbeatTimers(): void {
     if (heartbeatWatchdogTimer !== null) {
       clearInterval(heartbeatWatchdogTimer);
       heartbeatWatchdogTimer = null;
@@ -249,6 +105,10 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
       clearInterval(histogramLogTimer);
       histogramLogTimer = null;
     }
+  }
+
+  function clearHeartbeatWatchdog(): void {
+    stopHeartbeatTimers();
     lastHeartbeatAt = 0;
     heartbeatWarned = false;
     isDegraded = false;
@@ -304,6 +164,7 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
       if (frame.agentEpoch !== undefined) {
         capabilityAgentEpoch = frame.agentEpoch;
       }
+      stopHeartbeatTimers();
       if (frame.heartbeatIntervalMs !== undefined && frame.heartbeatIntervalMs > 0) {
         const intervalMs = frame.heartbeatIntervalMs;
         const degradedThresholdMs = intervalMs * 1;
@@ -594,317 +455,4 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
     readyTimer.unref?.();
   }
   return pipe;
-}
-
-export function createSshError(code: SshErrorCode, cause?: unknown): SshError {
-  const error = new Error(messageForSshErrorCode(code), { cause }) as SshError;
-  error.name = "SshError";
-  (error as Error & { code: SshErrorCode }).code = code;
-  try {
-    const causeMsg =
-      cause instanceof Error ? cause.message : cause === undefined ? "" : String(cause);
-    const causeSnippet = redactLogSecrets(causeMsg).slice(0, 600);
-    const stack = redactLogSecrets(error.stack ?? "")
-      .split("\n")
-      .slice(1, 6)
-      .join(" | ");
-    getMalformedStdoutLogger().warn(
-      `SshError throw: code=${code} cause=${causeSnippet} stack=${stack}`,
-    );
-  } catch {}
-  return error;
-}
-
-export function createDisposedError(): Error {
-  const error = new Error("SSH channel disposed");
-  error.name = "AbortError";
-  return error;
-}
-
-export function messageForSshErrorCode(code: SshErrorCode): string {
-  switch (code) {
-    case "ssh.connect-failed":
-      return "SSH connection failed";
-    case "ssh.auth-failed":
-      return "SSH authentication failed";
-    case "ssh.auth-cancelled":
-      return "SSH authentication cancelled";
-    case "ssh.session-expired":
-      return "SSH browse session expired";
-    case "ssh.path-not-found":
-      return "Remote path not found";
-    case "server.spawn-failed":
-      return "Agent failed to start";
-    case "server.protocol-error":
-      return "Agent protocol error";
-    case "server.protocol-version-mismatch":
-      return "Agent protocol version mismatch";
-    case "ssh.unknown":
-      return "SSH transport failed";
-    case "transport.unknown":
-      return "Agent transport failed";
-    case "transport.timeout":
-      return "Agent request timed out";
-  }
-}
-
-const MALFORMED_LINE_PREVIEW_CHARS = 256;
-
-let malformedStdoutDiagnosticLogger: ReturnType<typeof createLogger> | null = null;
-function getMalformedStdoutLogger(): ReturnType<typeof createLogger> {
-  if (malformedStdoutDiagnosticLogger === null) {
-    malformedStdoutDiagnosticLogger = createLogger("agent-pipe");
-  }
-  return malformedStdoutDiagnosticLogger;
-}
-
-function logMalformedStdoutLine(line: string, ready: boolean, error: unknown): void {
-  const preview = malformedLinePreview(line);
-  const reason = error instanceof SyntaxError ? error.name : redactLogSecrets(String(error));
-  getMalformedStdoutLogger().warn(
-    `stdout NDJSON parse failed (ready=${ready}, len=${line.length}, reason=${reason}): ${preview}`,
-  );
-}
-
-function malformedLinePreview(line: string): string {
-  const redacted = redactLogSecrets(line);
-  const truncated = redacted.length > MALFORMED_LINE_PREVIEW_CHARS ? "…" : "";
-  return escapeControlChars(redacted.slice(0, MALFORMED_LINE_PREVIEW_CHARS)) + truncated;
-}
-
-function escapeControlChars(value: string): string {
-  let out = "";
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code === 0x09 || code === 0x0a || code === 0x0d) {
-      out += `\\x${code.toString(16).padStart(2, "0")}`;
-      continue;
-    }
-    if (code < 0x20 || code === 0x7f) {
-      out += `\\x${code.toString(16).padStart(2, "0")}`;
-      continue;
-    }
-    out += value[i];
-  }
-  return out;
-}
-
-function parseFrame(line: string): ParsedFrame {
-  const parsed: unknown = JSON.parse(line);
-
-  if (isRecord(parsed) && parsed.type === "ready") {
-    const ready = ReadyFrameSchema.safeParse(parsed);
-    if (ready.success) {
-      return {
-        kind: "ready",
-        protocolVersion: ready.data.protocolVersion,
-        methods: ready.data.methods,
-        heartbeatIntervalMs: ready.data.heartbeatIntervalMs,
-        idleWatchdogMs: ready.data.idleWatchdogMs,
-        agentEpoch: ready.data.agentEpoch,
-        capabilities: ready.data.capabilities,
-      };
-    }
-  }
-
-  if (!isRecord(parsed)) {
-    getMalformedStdoutLogger().warn(
-      `parseFrame: parsed value is not a record. line=${malformedLinePreview(line)}`,
-    );
-    throw createSshError("server.protocol-error");
-  }
-
-  const hasResult = hasOwnKey(parsed, "result");
-  const hasError = hasOwnKey(parsed, "error");
-  const hasEvent = hasOwnKey(parsed, "event");
-  if (hasResult && hasError) {
-    getMalformedStdoutLogger().warn(
-      `parseFrame: frame has both result and error. line=${malformedLinePreview(line)}`,
-    );
-    throw createSshError("server.protocol-error");
-  }
-
-  if (!hasResult && !hasError && !hasEvent && typeof parsed.id === "string") {
-    return { kind: "response", id: parsed.id, result: null };
-  }
-
-  const response = hasResult ? ResponseResultFrameSchema.safeParse(parsed) : null;
-  if (response?.success) {
-    return {
-      kind: "response",
-      id: response.data.id,
-      result: response.data.result,
-    };
-  }
-
-  const errorResponse = hasError ? ResponseErrorFrameSchema.safeParse(parsed) : null;
-  if (errorResponse?.success) {
-    return {
-      kind: "error-response",
-      id: errorResponse.data.id,
-      error: errorResponse.data.error,
-    };
-  }
-
-  const event = hasEvent ? EventFrameSchema.safeParse(parsed) : null;
-  if (event?.success) {
-    return {
-      kind: "event",
-      event: event.data.event,
-      payload: event.data.payload,
-    };
-  }
-
-  getMalformedStdoutLogger().warn(
-    `parseFrame: frame matched no known schema. hasResult=${hasResult} hasError=${hasError} hasEvent=${hasEvent} line=${malformedLinePreview(line)}`,
-  );
-  throw createSshError("server.protocol-error");
-}
-
-function errorFromServerFrame(value: unknown): Error {
-  if (!isRecord(value)) {
-    return new Error("Agent request failed");
-  }
-
-  const message = typeof value.message === "string" ? value.message : "Agent request failed";
-  const error = new Error(message);
-  if (typeof value.code === "string") {
-    (error as Error & { code: string }).code = value.code;
-  }
-  if (value.data !== undefined) {
-    (error as Error & { data: unknown }).data = value.data;
-  }
-  return error;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function hasOwnKey(value: Record<string, unknown>, key: string): boolean {
-  return Object.hasOwn(value, key);
-}
-
-function protocolMajorMatches(actual: string | undefined, expectedMajor: string): boolean {
-  if (actual === undefined) return true;
-  return actual.split(".", 1)[0] === expectedMajor;
-}
-
-interface LineSplitterBackpressure {
-  hwm: number;
-  lwm: number;
-  pause(): void;
-  resume(): void;
-}
-
-function createLineSplitter(
-  onLine: (line: string) => void,
-  onLineTooLong: () => void,
-  backpressure?: LineSplitterBackpressure,
-): {
-  push(chunk: Buffer): void;
-  flush(): void;
-} {
-  let pending: Buffer | undefined;
-  let pendingBytes = 0;
-  let oversized = false;
-  let tally = 0;
-  let paused = false;
-
-  function dispatchLine(line: string): void {
-    if (!backpressure) {
-      onLine(line);
-      return;
-    }
-    tally += line.length;
-    let listenerError: unknown;
-    try {
-      onLine(line);
-    } catch (err) {
-      listenerError = err;
-    }
-    if (!paused && tally > backpressure.hwm) {
-      paused = true;
-      tally = 0;
-      backpressure.pause();
-    } else if (paused && tally <= backpressure.lwm) {
-      paused = false;
-      tally = 0;
-      backpressure.resume();
-    }
-    if (listenerError !== undefined) {
-      throw listenerError;
-    }
-  }
-
-  function postBurstResumeCheck(): void {
-    if (backpressure && paused && tally <= backpressure.lwm) {
-      paused = false;
-      tally = 0;
-      backpressure.resume();
-    }
-  }
-
-  function fits(bytes: number): boolean {
-    if (pendingBytes + bytes <= MAX_AGENT_LINE_BYTES) return true;
-    pending = undefined;
-    pendingBytes = 0;
-    oversized = true;
-    onLineTooLong();
-    return false;
-  }
-
-  function append(tail: Buffer): Buffer {
-    const end = pendingBytes + tail.length;
-    if (!pending || pending.length < end) {
-      const capacity = Math.min(MAX_AGENT_LINE_BYTES, Math.max(end, (pending?.length ?? 64) * 2));
-      const grown = Buffer.allocUnsafe(capacity);
-      pending?.copy(grown, 0, 0, pendingBytes);
-      pending = grown;
-    }
-    tail.copy(pending, pendingBytes);
-    pendingBytes = end;
-    return pending.subarray(0, end);
-  }
-
-  return {
-    push(chunk) {
-      if (oversized) return;
-      let start = 0;
-      let newlineIndex = chunk.indexOf(0x0a);
-      while (newlineIndex !== -1) {
-        const tail = chunk.subarray(start, newlineIndex);
-        if (!fits(tail.length)) return;
-        const bytes = pending ? append(tail) : tail;
-        pending = undefined;
-        pendingBytes = 0;
-        start = newlineIndex + 1;
-        try {
-          dispatchLine(bytes.toString("utf8").replace(/\r$/, ""));
-        } catch (err) {
-          if (start < chunk.length && fits(chunk.length - start)) {
-            append(chunk.subarray(start));
-          }
-          throw err;
-        }
-        newlineIndex = chunk.indexOf(0x0a, start);
-      }
-      if (start < chunk.length) {
-        if (!fits(chunk.length - start)) return;
-        append(chunk.subarray(start));
-      }
-      postBurstResumeCheck();
-    },
-    flush() {
-      if (!pending) {
-        postBurstResumeCheck();
-        return;
-      }
-      const line = pending.toString("utf8", 0, pendingBytes).replace(/\r$/, "");
-      pending = undefined;
-      pendingBytes = 0;
-      dispatchLine(line);
-      postBurstResumeCheck();
-    },
-  };
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import type { StreamContext } from "../../../src/main/infra/ipc-router";
+import type { StreamContext } from "../../../src/main/infra/ipc-router/router-state";
 import {
   EMPTY_SEARCH_OPTIONS,
   type SearchOptions,

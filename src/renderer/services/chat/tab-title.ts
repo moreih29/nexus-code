@@ -1,4 +1,5 @@
 import { shownNoteText, splitNoteMentions } from "../../../shared/notes/line-report";
+import { cutText } from "../../../shared/util/cut-text";
 
 export const TITLE_CHARS = 60;
 
@@ -16,7 +17,7 @@ export function titleOf(text: string): string {
 
 export function clipTitle(title: string): string {
   const line = title.replace(/\s+/g, " ").trim();
-  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 1)}…` : line;
+  return line.length > TITLE_CHARS ? `${cutText(line, TITLE_CHARS - 1)}…` : line;
 }
 
 const SEPARATORS = /[\\/]+/g;

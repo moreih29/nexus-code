@@ -18,7 +18,7 @@ import {
   withProfile,
 } from "../../../shared/agent-profiles/profiles";
 import { EMPTY_INSTRUCTIONS, withInstruction } from "../../../shared/chat/instructions";
-import { broadcast } from "../../infra/ipc-router";
+import { broadcast } from "../../infra/ipc-router/index";
 import type { StateService } from "../../infra/storage/state-service";
 import type { ConnectionKeys } from "./connection-keys";
 import { sameLaunchConnection } from "./connection-launch";

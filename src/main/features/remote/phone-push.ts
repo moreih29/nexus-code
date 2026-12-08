@@ -54,10 +54,7 @@ function createEvent(readyAt: number, expiresAt: number): PushEvent {
 }
 
 function cancelSend(event: PushEvent): void {
-  if (event.sending) {
-    event.done = true;
-    event.sending.abort();
-  }
+  event.sending?.abort();
 }
 
 export interface PhonePushActivity {

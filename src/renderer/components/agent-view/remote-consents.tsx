@@ -6,6 +6,7 @@ import {
   type ReactElement,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -21,7 +22,8 @@ import type { CliChangeKind } from "../../../shared/cli/ui";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { createListenerBus } from "../../../shared/util/listener-bus";
 import { shortId } from "../../../shared/util/short-id";
-import { ipcCallResult } from "../../ipc/client";
+import { visibleFormatChars } from "../../../shared/util/visible-format-chars";
+import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { cn } from "../../utils/cn";
 import { DeviceTag } from "../agent-list/session-row";
@@ -241,10 +243,37 @@ export function consentSentenceOf(
   );
 }
 
+const shownName = <T extends string | undefined>(name: T): T =>
+  (name === undefined ? name : visibleFormatChars(name)) as T;
+
+export function consentAsShown(consent: RemoteConsent): RemoteConsent {
+  const { from, scope } = consent;
+  return {
+    ...consent,
+    from: {
+      ...from,
+      ...(from.workspaceName !== undefined ? { workspaceName: shownName(from.workspaceName) } : {}),
+      ...(from.name !== undefined ? { name: shownName(from.name) } : {}),
+      ...(from.device ? { device: { ...from.device, name: shownName(from.device.name) } } : {}),
+    },
+    ...(scope
+      ? {
+          scope: {
+            ...scope,
+            workspaceName: shownName(scope.workspaceName),
+            ...(scope.worktreeName !== undefined
+              ? { worktreeName: shownName(scope.worktreeName) }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 export function RemoteConsentCard({
-  consent,
-  device,
-  workspaceName,
+  consent: sent,
+  device: sentDevice,
+  workspaceName: sentWorkspaceName,
   sessions,
   showDevice = false,
   onAnswer,
@@ -260,6 +289,9 @@ export function RemoteConsentCard({
 }) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation();
+  const consent = useMemo(() => consentAsShown(sent), [sent]);
+  const device = shownName(sentDevice);
+  const workspaceName = shownName(sentWorkspaceName);
   const [busy, setBusy] = useState<ConsentAnswer | null>(null);
   const [gone, setGone] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -279,7 +311,7 @@ export function RemoteConsentCard({
     page.answering();
     setBusy(choice);
     setFailure(null);
-    const result = await onAnswer(choice);
+    const result = await ipcSettled(onAnswer(choice));
     if (result.ok) {
       onSettled();
       return;

@@ -1,36 +1,27 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
-import { validateGitRemoteUrl } from "../../../../../shared/git/remote-validation";
 import {
-  DEFAULT_GIT_PANEL_STATE,
   DEFAULT_REPO_CAPABILITIES,
-  type GitExpandedGroupKey,
   type GitStatusEntry,
   type RepoCapabilities,
 } from "../../../../../shared/git/types";
-import { bannerEventId, useBannerDismissal } from "../../../../hooks/use-banner-dismissal";
+import {
+  DEFAULT_GIT_PANEL_STATE,
+  type GitExpandedGroupKey,
+} from "../../../../../shared/git/types-operations";
 import { useStableHandlers } from "../../../../hooks/use-stable-handlers";
-import { gitErrorPlacement } from "../../../../services/error-surface/git-error-placement";
 import { useGitSession, useGitStore } from "../../../../state/stores/git";
 import { selectGitActionButton } from "../../../../state/stores/git/action-button";
 import { getCommitDraft, useCommitDraftStore } from "../../../../state/stores/git/commit-drafts";
-import {
-  usePanelViewOptionsStore,
-  useViewOptions,
-} from "../../../../state/stores/panel-view-options";
+import { useViewOptions } from "../../../../state/stores/panel-view-options";
 import { useWorkspace } from "../../../../state/stores/workspaces";
 import { EmptyState } from "../../../ui/empty-state";
-import type { FormDialogField } from "../../../ui/form-dialog";
-import { Skeleton, SkeletonLine } from "../../../ui/skeleton";
 import { useLoaderDelay } from "../../search/use-loader-delay";
-import { createCommitPickerSource } from "../commit/picker-source";
 import type { GitGroupActions } from "../file-row/group";
 import { useGitHelperOccupancy } from "../hooks/use-helper-prompts";
 import { useGitOpHotkey } from "../hooks/use-op-hotkey";
-import { createBranchTargetPickerSource } from "../pickers/branch-target-picker-source";
 import { useGitPanelPickers } from "../pickers/use-panel-pickers";
-import { buildPushGuardBannerView } from "../utils/push-guard-banner";
 import { buildGitGroups, collectGitEntryPaths } from "../utils/status-utils";
 import { buildGitBannerModel } from "./banner-model";
 import { GitBannerStack } from "./banner-stack";
@@ -38,8 +29,9 @@ import { GitDialogHost } from "./dialog-host";
 import { createEntryActions } from "./entry-actions";
 import { GitMissingState } from "./git-missing-state";
 import { GitHeader } from "./header";
-import { buildErrorAction } from "./panel-actions";
 import { GitPanelBody } from "./panel-body";
+import { useGitDialogCallbacks, useGitPanelNotices, useGitPanelOps } from "./panel-hooks";
+import { GitPanelSkeleton } from "./panel-skeleton";
 import { useGitDialogs } from "./use-dialogs";
 import { useGitPanelActions } from "./use-panel-actions";
 
@@ -64,58 +56,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
 
   const { loadInitial } = useGitStore(useShallow((s) => ({ loadInitial: s.loadInitial })));
 
-  const directOps = useGitStore(
-    useShallow((s) => ({
-      refresh: s.refresh,
-      init: s.init,
-      stage: s.stage,
-      unstage: s.unstage,
-      discard: s.discard,
-      commit: s.commit,
-      commitEmpty: s.commitEmpty,
-      undoLastCommit: s.undoLastCommit,
-      fetchAll: s.fetchAll,
-      pull: s.pull,
-      push: s.push,
-      pushTags: s.pushTags,
-      stash: s.stash,
-      stashPop: s.stashPop,
-      stashGroup: s.stashGroup,
-      rebase: s.rebase,
-      cherryPick: s.cherryPick,
-      continueOp: s.continueOp,
-      abortOp: s.abortOp,
-      markResolved: s.markResolved,
-      listBranches: s.listBranches,
-      listRecentCommits: s.listRecentCommits,
-      addRemote: s.addRemote,
-      removeRemote: s.removeRemote,
-      createBranch: s.createBranch,
-    })),
-  );
-
-  const panelUiOps = useGitStore(
-    useShallow((s) => ({
-      setCommitDraft: s.setCommitDraft,
-      flushCommitDraft: s.flushCommitDraft,
-      setCommitOption: s.setCommitOption,
-      setAutofetchInterval: s.setAutofetchInterval,
-      resumeAutofetch: s.resumeAutofetch,
-      setPanelSegment: s.setPanelSegment,
-      setHistoryRef: s.setHistoryRef,
-      setExpandedGroup: s.setExpandedGroup,
-      toggleExpandedTreeNode: s.toggleExpandedTreeNode,
-      expandAllTrees: s.expandAllTrees,
-      collapseAllTrees: s.collapseAllTrees,
-    })),
-  );
-
-  const viewOptActions = usePanelViewOptionsStore(
-    useShallow((s) => ({
-      setViewMode: s.setViewMode,
-      loadViewOptions: s.loadViewOptions,
-    })),
-  );
+  const { directOps, panelUiOps, viewOptActions } = useGitPanelOps();
 
   useEffect(() => {
     void loadInitial(workspaceId);
@@ -201,10 +142,6 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
   const {
     setMergeTargetPickerOpen,
     setRebaseTargetPickerOpen,
-    commitPickerRef,
-    setCommitPickerRef,
-    setCommitPickerOpen,
-    setCommitBranchPickerOpen,
     setBranchCreateFromPickerOpen,
     setStashPickerMode,
     setStashPickerOpen,
@@ -231,11 +168,9 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
 
   const {
     openBranchCreateDialog,
-    closeBranchCreateDialog,
     openBranchPicker,
     openTagPicker,
     requestPush,
-    confirmMergeOption,
     handleCommitStaged,
     handleCommitAll,
     handleAmend,
@@ -243,10 +178,8 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
     requestDiscard,
     requestRemoveRemote,
     requestStashGroup,
-    revealTagInHistory,
     runPushGuardAction,
     runPrimaryAction,
-    onCreateBranch,
   } = actions;
 
   const entryActions = useMemo(
@@ -270,134 +203,34 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
     addPathsToGitignore,
   } = entryActions;
 
-  const mergeTargetSource = useMemo(
-    () =>
-      createBranchTargetPickerSource("merge", {
-        workspaceId,
-        currentBranch: currentBranchName,
-        listBranches: directOps.listBranches,
-        acceptTarget: (targetRef) => {
-          dialogs.setMergeOptionsRequest({ targetRef });
-        },
-      }),
-    [currentBranchName, directOps.listBranches, dialogs.setMergeOptionsRequest, workspaceId],
-  );
-  const rebaseTargetSource = useMemo(
-    () =>
-      createBranchTargetPickerSource("rebase", {
-        workspaceId,
-        currentBranch: currentBranchName,
-        listBranches: directOps.listBranches,
-        acceptTarget: (targetRef) => {
-          void directOps.rebase(workspaceId, targetRef);
-        },
-      }),
-    [currentBranchName, directOps.listBranches, directOps.rebase, workspaceId],
-  );
-  const commitPickerSource = useMemo(
-    () =>
-      createCommitPickerSource({
-        workspaceId,
-        currentBranch: currentBranchName,
-        ref: commitPickerRef,
-        listRecentCommits: directOps.listRecentCommits,
-        acceptCommit: (sha) => {
-          void directOps.cherryPick(workspaceId, sha);
-        },
-        requestBranch: () => {
-          setCommitBranchPickerOpen(true);
-        },
-      }),
-    [
-      directOps.cherryPick,
-      commitPickerRef,
-      currentBranchName,
-      directOps.listRecentCommits,
-      workspaceId,
-      setCommitBranchPickerOpen,
-    ],
-  );
-  const commitBranchSource = useMemo(
-    () =>
-      createBranchTargetPickerSource("merge", {
-        workspaceId,
-        currentBranch: currentBranchName,
-        title: t("git.commitPicker.pickFromBranch"),
-        placeholder: t("git.commitPicker.pickFromBranchPlaceholder"),
-        listBranches: directOps.listBranches,
-        acceptTarget: (targetRef) => {
-          setCommitPickerRef(targetRef);
-          setCommitPickerOpen(true);
-        },
-      }),
-    [
-      currentBranchName,
-      directOps.listBranches,
-      workspaceId,
-      setCommitPickerRef,
-      setCommitPickerOpen,
-      t,
-    ],
-  );
-  const addRemoteFields = useMemo<FormDialogField[]>(
-    () => [
-      { name: "name", label: t("git.moreMenu.remote.label"), placeholder: "origin" },
-      {
-        name: "url",
-        label: "URL",
-        placeholder: "https://github.com/org/repo.git",
-        validate: validateGitRemoteUrl,
-      },
-    ],
-    [t],
-  );
-
-  const errorAction = buildErrorAction(session?.lastError, {
+  const dialogCallbacks = useGitDialogCallbacks({
     workspaceId,
-    cwd: repoPath ?? workspaceRootPath,
-    onRetry: () => {
-      void directOps.refresh(workspaceId);
-    },
-  });
-  const panelError =
-    session?.lastError &&
-    gitErrorPlacement(session.lastError) !== "toast" &&
-    !(session.repoInfo.kind === "git-missing" && session.lastError.kind === "git-missing")
-      ? session.lastError
-      : null;
-  const pushGuardBanner = buildPushGuardBannerView({
-    error: session?.lastError,
-    pendingNonFFRetry: session?.pendingNonFFRetry,
-    inFlightKind: session?.inFlightOp?.kind ?? null,
+    currentBranchName,
+    ops: directOps,
+    pickers,
+    setMergeOptionsRequest: dialogs.setMergeOptionsRequest,
+    actions,
+    inFlightKind: session?.inFlightOp?.kind,
   });
 
-  const gitNoticeScope = ["git", workspaceId, repoPath];
-  const pushNotice = useBannerDismissal(
-    [...gitNoticeScope, "push-guard"],
-    pushGuardBanner
-      ? [bannerEventId(session?.lastError), session?.pendingNonFFRetry?.attemptedAt]
-      : undefined,
-  );
-  const errorNotice = useBannerDismissal(
-    [...gitNoticeScope, "error"],
-    panelError ? [bannerEventId(panelError)] : undefined,
-  );
-  const autofetchNotice = useBannerDismissal(
-    [...gitNoticeScope, "autofetch-paused"],
-    session?.autofetchPausedBannerVisible ? [session.autofetchLastError?.message] : undefined,
-    true,
-  );
-  const contextNotice = useBannerDismissal(
-    [...gitNoticeScope, "context"],
-    contextBanner ? [bannerEventId(contextBanner)] : undefined,
-  );
-  const operationNotice = useBannerDismissal(
-    [...gitNoticeScope, "operation"],
-    activeOperation
-      ? [JSON.stringify(activeOperation), bannerEventId(session?.lastError)]
-      : undefined,
-    true,
-  );
+  const {
+    errorAction,
+    panelError,
+    pushGuardBanner,
+    pushNotice,
+    errorNotice,
+    autofetchNotice,
+    contextNotice,
+    operationNotice,
+  } = useGitPanelNotices({
+    workspaceId,
+    session,
+    repoPath,
+    workspaceRootPath,
+    contextBanner,
+    activeOperation,
+    refresh: directOps.refresh,
+  });
 
   const handlePanelKeyDown = useGitOpHotkey({
     disabled: isBusy || hasActiveOperation || !commitActionEnabled,
@@ -515,7 +348,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
         }}
         onAddRemote={() => setAddRemoteOpen(true)}
         onRemoveRemote={requestRemoveRemote}
-        onDiscardAll={() => requestDiscard(allChangedPaths, "this repository")}
+        onDiscardAll={() => requestDiscard(allChangedPaths, t("git.discard.thisRepository"))}
         autofetchIntervalMin={
           session?.autofetchIntervalMin ?? DEFAULT_GIT_PANEL_STATE.autofetchIntervalMin
         }
@@ -549,24 +382,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
       />
 
       {isLoading ? (
-        <div className="min-h-0 flex-1">
-          {showSkeleton ? (
-            <Skeleton label={t("git.panel.skeleton.loading")}>
-              <SkeletonLine className="h-[82px] rounded-(--radius-raised) border border-border" />
-              <div className="flex flex-col gap-1">
-                <SkeletonLine className="h-7" />
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <SkeletonLine
-                    // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton row count.
-                    key={index}
-                    className="h-6"
-                    style={{ opacity: 1 - index * 0.12 }}
-                  />
-                ))}
-              </div>
-            </Skeleton>
-          ) : null}
-        </div>
+        <GitPanelSkeleton shown={showSkeleton} />
       ) : session?.repoInfo.kind === "git-missing" ? (
         <GitMissingState remote={remoteWorkspace} />
       ) : session?.repoInfo.kind === "non-repo" ? (
@@ -637,52 +453,7 @@ export function GitPanel({ workspaceId, workspaceRootPath, onOpenDiff }: GitPane
         />
       )}
 
-      <GitDialogHost
-        dialogs={dialogs}
-        pickers={pickers}
-        callbacks={{
-          workspaceId,
-          onDiscard: (relPaths, source) => {
-            void directOps.discard(workspaceId, relPaths, source);
-          },
-          onRemoveRemote: (remote) => {
-            void directOps.removeRemote(workspaceId, remote);
-          },
-          onForcePush: (options) => {
-            void directOps.push(workspaceId, options);
-          },
-          onOpenBranchCreateDialog: openBranchCreateDialog,
-          onCloseBranchCreateDialog: closeBranchCreateDialog,
-          onCreateBranch,
-          onConfirmMergeOption: (mode) => {
-            void confirmMergeOption(mode);
-          },
-          onConfirmPublish: () => {
-            void directOps.push(workspaceId, { publish: true });
-          },
-          onConfirmEmptyCommit: (value) => {
-            void directOps.commitEmpty(workspaceId, value);
-          },
-          onConfirmStashGroup: (paths, message) => {
-            void directOps.stashGroup(workspaceId, paths, message);
-          },
-          onConfirmAddRemote: (name, url) => {
-            void directOps.addRemote(workspaceId, name, url);
-          },
-          onRevealTagInHistory: revealTagInHistory,
-          mergeTargetSource,
-          rebaseTargetSource,
-          commitPickerSource,
-          commitBranchSource,
-          addRemoteFields,
-          branchCreateBusy: session?.inFlightOp?.kind === "createBranch",
-          mergeBusy: session?.inFlightOp?.kind === "merge",
-          publishBusy: session?.inFlightOp?.kind === "push",
-          emptyCommitBusy: session?.inFlightOp?.kind === "commit",
-          stashGroupBusy: session?.inFlightOp?.kind === "stashGroup",
-          addRemoteBusy: session?.inFlightOp?.kind === "addRemote",
-        }}
-      />
+      <GitDialogHost dialogs={dialogs} pickers={pickers} callbacks={dialogCallbacks} />
     </section>
   );
 }

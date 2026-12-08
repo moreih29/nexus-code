@@ -13,7 +13,7 @@ import {
 } from "../../../shared/updates/status";
 import type { TimerScheduler } from "../../../shared/util/timer-scheduler";
 import { defaultTimerScheduler } from "../../../shared/util/timer-scheduler";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 import type { StateService } from "../../infra/storage/state-service";
 import { createAutoCheck } from "./auto-check";
 import { createUpdateInstaller, type UpdateBackend } from "./installer";

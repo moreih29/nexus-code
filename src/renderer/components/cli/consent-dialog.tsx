@@ -14,6 +14,7 @@ import {
 import type { CliChange, CliConsentAnswer } from "../../../shared/cli/ui";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { createListenerBus } from "../../../shared/util/listener-bus";
+import { visibleFormatChars } from "../../../shared/util/visible-format-chars";
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
 
 export interface CliConsentPrompt {
@@ -110,6 +111,15 @@ export function describeConsent(
   namesTarget = false,
   sandbox = false,
 ): string {
+  const shown = (name: string | undefined) =>
+    name === undefined ? name : visibleFormatChars(name);
+  prompt = {
+    ...prompt,
+    fromWorkspace: shown(prompt.fromWorkspace) as string,
+    fromTab: shown(prompt.fromTab) as string,
+    toWorkspace: shown(prompt.toWorkspace) as string,
+    ...(prompt.fromDevice !== undefined ? { fromDevice: shown(prompt.fromDevice) } : {}),
+  };
   if (sandbox) {
     return t(
       prompt.sameWorkspace

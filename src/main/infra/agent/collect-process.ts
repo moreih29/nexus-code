@@ -1,5 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { createSshError } from "./pipe";
+import { createSshError } from "./pipe-support";
 
 const MAX_COLLECTED_BYTES = 4 * 1024 * 1024;
 

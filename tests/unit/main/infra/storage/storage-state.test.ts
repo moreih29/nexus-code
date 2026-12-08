@@ -7,7 +7,7 @@ import { Worker } from "node:worker_threads";
 import { renameWhenUnlocked } from "../../../../../src/main/infra/storage/state-file";
 import { type AppState, AppStateSchema } from "../../../../../src/main/infra/storage/state-service";
 import { StateWriter } from "../../../../../src/main/infra/storage/state-writer";
-import { GitPanelStateUpdateSchema } from "../../../../../src/shared/git/types";
+import { GitPanelStateUpdateSchema } from "../../../../../src/shared/git/types-operations";
 import { ipcContract } from "../../../../../src/shared/ipc/contract";
 import { VoiceNamePreferencesSchema } from "../../../../../src/shared/notes/voice-names";
 import { closeTestStates, openTestState } from "../../../../helpers/test-state";

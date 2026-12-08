@@ -10,7 +10,7 @@ import {
   isPopupNavigationAllowed,
   isSubframeNavigationAllowed,
 } from "../../../shared/security/navigation-allowlist";
-import { excludeFromBroadcast } from "../../infra/ipc-router";
+import { excludeFromBroadcast } from "../../infra/ipc-router/index";
 import { UserActivation, watchActivation } from "../window/activation";
 import { canNavigateLocalFrame } from "./local-files";
 import { resolvePermission } from "./permission-policy";

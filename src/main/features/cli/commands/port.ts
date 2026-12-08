@@ -7,7 +7,7 @@ import { type CliContext, CliError, mayChange, resolveWorkspace } from "../conte
 import { table } from "../format";
 import { type CliCommand, output } from "../registry";
 import { WORKSPACE_FLAG } from "./flags";
-import { workspaceTabs } from "./terminal";
+import { workspaceTabs } from "./terminal-support";
 
 export async function workspacePorts(
   ctx: CliContext,

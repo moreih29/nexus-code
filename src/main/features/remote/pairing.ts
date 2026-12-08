@@ -8,7 +8,7 @@ import {
 } from "../../../../packages/remote-protocol/src";
 import type { PairingState } from "../../../shared/remote/pairing";
 import { newPairSecret, openPair, type PairRouting, pairKeyOf, sealPair } from "./device-key";
-import type { RelayConnectionDeps, RelayStopReason } from "./relay-connection";
+import type { RelayConnectionDeps, RelayStopReason } from "./relay-support";
 
 const ASK_MS = 60_000;
 
@@ -53,6 +53,7 @@ interface Showing {
   readonly giving: boolean;
   readonly expiresAt: number;
   asked?: string;
+  answered?: boolean;
   readonly socket: PairingSocket | null;
   seq: number;
   timer: ReturnType<typeof setTimeout>;
@@ -115,7 +116,9 @@ export class Pairing {
     const to = showing?.asked;
     const key = this.deps.key();
     const room = this.deps.room();
-    if (!showing || !to) return this.state;
+    if (!showing || !to || showing.answered) return this.state;
+    showing.answered = true;
+    clearTimeout(showing.timer);
     if (!allow) {
       if (room) await this.send(showing, to, { t: "pair-refused", v: 1 });
       this.drop();
@@ -149,7 +152,7 @@ export class Pairing {
     if (!showing || showing.asked || this.state.status !== "showing") return;
     const key = pairKeyOf(showing.secret, showing.userId, showing.deviceId);
     const message = await openPair(key, frame);
-    if (!message || this.showing !== showing) return;
+    if (!message || this.showing !== showing || showing.asked) return;
     if (showing.giving ? message.t === "pair-key" : message.t === "pair-request") {
       await this.send(showing, frame.from, { t: "pair-refused", v: 1 });
       return;

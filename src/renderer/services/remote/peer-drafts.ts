@@ -1,6 +1,6 @@
 import { type Dispatch, type SetStateAction, useEffect, useMemo } from "react";
 import { create } from "zustand";
-import type { ComposerAttachment, ComposerContents } from "../../components/chat/composer";
+import type { ComposerAttachment, ComposerContents } from "../../components/chat/composer-draft";
 import { canRestoreFailedDraft } from "../chat/composer-submit";
 import type { ImageBlock } from "../chat/model";
 import type { ComposerDraft } from "../chat/store";

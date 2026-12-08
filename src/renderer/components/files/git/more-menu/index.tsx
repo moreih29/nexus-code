@@ -1,6 +1,7 @@
 import { MoreHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { GitAutofetchIntervalMin, RepoCapabilities } from "../../../../../shared/git/types";
+import type { RepoCapabilities } from "../../../../../shared/git/types";
+import type { GitAutofetchIntervalMin } from "../../../../../shared/git/types-operations";
 import { Button } from "../../../ui/button";
 import {
   DropdownMenuContent,

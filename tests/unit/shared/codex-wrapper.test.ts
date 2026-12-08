@@ -326,12 +326,12 @@ describeOnWindows("cmd Codex launcher", () => {
         ...(args === "stall" ? ["set FAKE_STALLED=1"] : []),
         ...(args === "broken" ? ["set FAKE_STALLED=", "set FAKE_BROKEN=1"] : []),
         ...(args === "hi" ? ["set FAKE_BROKEN=", "set FAKE_OLD=1"] : []),
-        `"%ComSpec%" /d /v:off /c ${command}`,
+        `"%ComSpec%" /d /v:off /c .\\${command}`,
         "echo EXIT:%errorlevel%",
       ];
     });
     write(path.join(tmp, "run.cmd"), ["@echo off", ...batch, ""].join("\r\n"));
-    const result = spawnSync(comspec, ["/d", "/v:off", "/c", "run.cmd"], {
+    const result = spawnSync(comspec, ["/d", "/v:off", "/c", ".\\run.cmd"], {
       cwd: tmp,
       env: {
         ...process.env,

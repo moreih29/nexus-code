@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import type { Client, ClientChannel, SFTPWrapper } from "ssh2";
-import type { SshError } from "../../pipe";
+import type { SshError } from "../../pipe-support";
 
 export const SSH_FAILURE_EXIT = 255;
 

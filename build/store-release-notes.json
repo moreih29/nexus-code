@@ -1,5 +1,5 @@
 {
-  "version": "0.48.7",
-  "ko-kr": "• 다른 컴퓨터의 대화에서 이미지와 파일 링크를 바로 열고, 이미지는 확대할 때만 원본을 받아 옴\n• 다른 컴퓨터의 대화를 열 때 썸네일을 작게 받아 받는 양을 크게 줄임\n• 다른 컴퓨터의 대화에 보낸 이미지가 깜빡이던 문제 수정\n• 이미지 넘겨 보기에서 순서가 어긋나거나 처음으로 돌아가던 문제 수정\n• 다른 기기에서 Codex 대화에 /hooks 명령 사용 가능",
-  "en-us": "• Image and file links in another computer's chat open at once, and an image's original is read only when you zoom in\n• Another computer's chat loads its thumbnails small, moving far less data\n• Fixes an image you sent to another computer's chat flickering\n• Fixes stepping through images losing their order or jumping back to the first\n• Another device can run /hooks in a Codex chat"
+  "version": "0.48.8",
+  "ko-kr": "• 다른 컴퓨터의 터미널이 80×24로 잘려 보이던 문제 수정: 보는 쪽 패널 크기에 맞춤\n• 다른 컴퓨터의 대화 결과 목록에 긴 대화의 오래된 파일과 링크까지 표시\n• 응답 없는 Windows 드라이브와 느린 PowerShell 때문에 폴더 목록이 늦거나 숨김 폴더가 보이던 문제 수정\n• 대화 속 링크를 화면에 그려지는 링크와 똑같이 인식\n• 기본 프로필의 Codex 대화가 끝없이 다시 그려지던 문제 수정",
+  "en-us": "• Fixes another computer's terminal being cut off at 80×24: it now fits the pane that shows it\n• Another computer's chat results now list a long chat's older files and links\n• Fixes slow folder lists and visible hidden folders from an unanswering Windows drive or a slow PowerShell\n• Links in a chat are read exactly as they are drawn\n• Fixes a Codex chat on the default profile redrawing forever"
 }

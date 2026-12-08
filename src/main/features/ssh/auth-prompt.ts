@@ -6,7 +6,7 @@ import {
   type SshAuthResponse,
 } from "../../../shared/ssh/auth-prompt";
 import { AuthCancelledError } from "../../infra/agent/ssh/auth";
-import { register, validateArgs } from "../../infra/ipc-router";
+import { register, validateArgs } from "../../infra/ipc-router/index";
 
 export { AuthCancelledError } from "../../infra/agent/ssh/auth";
 

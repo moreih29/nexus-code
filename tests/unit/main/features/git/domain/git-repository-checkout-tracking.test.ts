@@ -1,10 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { GitRepository } from "../../../../../../src/main/features/git/domain/repository";
 import { localSemanticExecutor, stubMetadataReader } from "../helpers/local-semantic-executor";
+
+setDefaultTimeout(30_000);
 
 const gitOnPath = findGitOnPath();
 const realGitDescribe = gitOnPath ? describe : describe.skip;

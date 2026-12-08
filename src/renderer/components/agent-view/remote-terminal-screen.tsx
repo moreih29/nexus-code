@@ -1,5 +1,13 @@
 import { ChevronDown } from "lucide-react";
-import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { TERMINAL_PALETTES } from "../../../shared/editor/terminal-palette";
@@ -25,6 +33,28 @@ import { cn } from "../../utils/cn";
 import { isImeComposing } from "../../utils/ime";
 
 const AT_END_PX = 24;
+const LINE_HEIGHT = 1.2;
+const SAMPLE = "0".repeat(100);
+
+export interface ScreenSize {
+  cols: number;
+  rows: number;
+}
+
+export function screenSizeOf(pre: HTMLElement, sample: HTMLElement): ScreenSize | null {
+  const style = getComputedStyle(pre);
+  const width =
+    pre.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+  const height =
+    pre.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom);
+  const cell = sample.getBoundingClientRect().width / SAMPLE.length;
+  const line = Number.parseFloat(style.fontSize) * LINE_HEIGHT;
+  if (!(cell > 0) || !(line > 0) || width <= 0 || height <= 0) return null;
+  return {
+    cols: Math.min(1000, Math.max(2, Math.floor(width / cell))),
+    rows: Math.min(500, Math.max(1, Math.floor(height / line))),
+  };
+}
 
 interface Colors {
   sixteen: readonly string[];
@@ -107,10 +137,12 @@ export function RemoteTerminalScreen({
   text,
   caret,
   typing,
+  onSize,
 }: {
   text: string;
   caret?: TerminalCaret;
   typing?: { type(input: TypedInput): void };
+  onSize?: (size: ScreenSize) => void;
 }) {
   const { t } = useTranslation();
   const themeId = useThemeStore((s) => s.resolved);
@@ -135,6 +167,24 @@ export function RemoteTerminalScreen({
     return shown;
   }, [text, caretLine]);
   const ref = useRef<HTMLPreElement>(null);
+  const sample = useRef<HTMLSpanElement>(null);
+  const sized = useRef(onSize);
+  sized.current = onSize;
+  const measured = onSize !== undefined;
+  useEffect(() => {
+    const pre = ref.current;
+    const probe = sample.current;
+    if (!measured || !pre || !probe) return;
+    const report = () => {
+      const size = screenSizeOf(pre, probe);
+      if (size) sized.current?.(size);
+    };
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(pre);
+    observer.observe(probe);
+    return () => observer.disconnect();
+  }, [measured]);
   const input = useRef<HTMLTextAreaElement>(null);
   const [typingHere, setTypingHere] = useState(false);
   const stuck = useRef(true);
@@ -189,7 +239,7 @@ export function RemoteTerminalScreen({
           {
             fontFamily: resolvedTerminalFontFamily(),
             fontSize: resolvedTerminalFontSize(),
-            lineHeight: 1.2,
+            lineHeight: LINE_HEIGHT,
             color: colors.foreground,
             fontVariantLigatures: resolvedTerminalFontLigatures() ? "normal" : "none",
             "--remote-terminal-selection": palette.selectionBackground,
@@ -197,6 +247,16 @@ export function RemoteTerminalScreen({
         }
         data-testid="remote-terminal"
       >
+        {measured && (
+          <span
+            aria-hidden
+            className="pointer-events-none invisible absolute top-0 left-0 size-0 overflow-hidden"
+          >
+            <span ref={sample} className="inline-block whitespace-pre">
+              {SAMPLE}
+            </span>
+          </span>
+        )}
         {lines.map((line, i) => (
           <Line
             // biome-ignore lint/suspicious/noArrayIndexKey: a terminal's lines are their rows

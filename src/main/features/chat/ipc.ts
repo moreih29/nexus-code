@@ -1,8 +1,8 @@
 import { ATTACH_FOLDER_LINK } from "../../../shared/chat/attach-errors";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { type IpcResult, ipcErr, ipcOk } from "../../../shared/ipc/result";
-import { broadcast, register, validateArgs } from "../../infra/ipc-router";
 import { agentCallError } from "../../infra/ipc-router/agent-errors";
+import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
 import { AgentProfileSelectionError, ChatHost, type ChatHostOptions } from "./host";
 import { OAuthCallbacksClosedError } from "./oauth-callback";
 

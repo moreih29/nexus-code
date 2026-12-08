@@ -18,7 +18,10 @@ import type { RoomState } from "../../../../../src/shared/remote/room";
 const { beforeOfHunks } = await import(
   "../../../../../src/renderer/services/remote/file-comparison"
 );
-const { peerChatAccess, peerChatFiles, peerImageLoader, watchPeerChatAccess } = await import(
+const { peerChatAccess, watchPeerChatAccess } = await import(
+  "../../../../../src/renderer/services/remote/peer-chat-access"
+);
+const { peerChatFiles, peerImageLoader } = await import(
   "../../../../../src/renderer/services/remote/peer-chat-media"
 );
 const { shownPath } = await import("../../../../../src/renderer/utils/path");

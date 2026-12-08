@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GitActionHintSchema } from "../git/types";
+import { GitActionHintSchema } from "../git/types-operations";
 
 export const APP_ERROR_CATEGORIES = ["invalid-input", "cancelled", "failed", "bug"] as const;
 

@@ -6,10 +6,8 @@ import type { SessionsUpdate } from "../../../../../packages/remote-protocol/src
 import type { CliServices } from "../../../../../src/main/features/cli/context";
 import { RendererBridge } from "../../../../../src/main/features/cli/renderer-bridge";
 import { SessionsRevisions } from "../../../../../src/main/features/cli/sessions-revisions";
-import {
-  SESSIONS_REREAD_MS,
-  snapshotSessions,
-} from "../../../../../src/main/features/remote/serving/sessions";
+import { snapshotSessions } from "../../../../../src/main/features/remote/serving/sessions";
+import { SESSIONS_REREAD_MS } from "../../../../../src/main/features/remote/serving/sessions-read";
 import {
   SESSIONS_POLL_MS,
   SessionWatches,

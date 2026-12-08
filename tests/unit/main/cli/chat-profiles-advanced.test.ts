@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { lstat, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileLinksAllowed } from "../../../helpers/file-links";
 import { bodyOf, logged, profileDirs, profileFixture, SECRET } from "./profile-test-fixture";
 
 const dirOf = profileDirs();
@@ -231,220 +232,226 @@ test("edit refuses the sandbox behavior on Windows as Settings hides it", async 
   expect(listed.stderr).toContain("attribution, sandbox");
 });
 
-test("unsharing the behavior file keeps its values in a profile-only copy, as Settings does", async () => {
-  const { app, cli, profile } = fixture();
-  const settings = `${JSON.stringify({ permissions: { defaultMode: "plan" } }, null, 2)}\n`;
-  await writeFile(join(dirOf(), "default-claude", "settings.json"), settings);
-  await writeFile(join(dirOf(), "default-claude", "CLAUDE.md"), "# shared\n");
-  await mkdir(join(dirOf(), "work"), { recursive: true });
-  for (const name of ["settings.json", "CLAUDE.md"]) {
-    await symlink(join(dirOf(), "default-claude", name), join(dirOf(), "work", name));
-  }
-  app.answers.push("deny");
-  const denied = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Work",
-    "--unshare",
-    "settings.json",
-    "--unshare",
-    "CLAUDE.md",
-  ]);
-  expect(denied.exitCode).toBe(1);
-  expect((await lstat(join(dirOf(), "work", "settings.json"))).isSymbolicLink()).toBe(true);
-  expect(app.asked[0]?.change.profileEdit?.lines).toEqual([
-    {
-      field: "shared",
-      value: "CLAUDE.md, settings.json, skills, agents, commands → skills, agents, commands",
-    },
-    { field: "sharedCopy", file: "settings.json" },
-    { field: "sharedUnlinked", files: "CLAUDE.md" },
-  ]);
-  expect(bodyOf(app.asked[0]?.change)).toBe(
-    [
-      "에이전트 Claude",
-      "기본 폴더와 공유 CLAUDE.md, settings.json, skills, agents, commands → skills, agents, commands",
-      "settings.json 프로필 전용 사본으로 바꿈 · 지금 값 유지",
-      "CLAUDE.md 링크 지움 · 이 프로필에서 빠짐",
-    ].join("\n"),
-  );
-  expect(bodyOf(app.asked[0]?.change, "en")).toContain(
-    "settings.json becomes a profile-only copy · current values kept",
-  );
+test.skipIf(!fileLinksAllowed)(
+  "unsharing the behavior file keeps its values in a profile-only copy, as Settings does",
+  async () => {
+    const { app, cli, profile } = fixture();
+    const settings = `${JSON.stringify({ permissions: { defaultMode: "plan" } }, null, 2)}\n`;
+    await writeFile(join(dirOf(), "default-claude", "settings.json"), settings);
+    await writeFile(join(dirOf(), "default-claude", "CLAUDE.md"), "# shared\n");
+    await mkdir(join(dirOf(), "work"), { recursive: true });
+    for (const name of ["settings.json", "CLAUDE.md"]) {
+      await symlink(join(dirOf(), "default-claude", name), join(dirOf(), "work", name));
+    }
+    app.answers.push("deny");
+    const denied = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Work",
+      "--unshare",
+      "settings.json",
+      "--unshare",
+      "CLAUDE.md",
+    ]);
+    expect(denied.exitCode).toBe(1);
+    expect((await lstat(join(dirOf(), "work", "settings.json"))).isSymbolicLink()).toBe(true);
+    expect(app.asked[0]?.change.profileEdit?.lines).toEqual([
+      {
+        field: "shared",
+        value: "CLAUDE.md, settings.json, skills, agents, commands → skills, agents, commands",
+      },
+      { field: "sharedCopy", file: "settings.json" },
+      { field: "sharedUnlinked", files: "CLAUDE.md" },
+    ]);
+    expect(bodyOf(app.asked[0]?.change)).toBe(
+      [
+        "에이전트 Claude",
+        "기본 폴더와 공유 CLAUDE.md, settings.json, skills, agents, commands → skills, agents, commands",
+        "settings.json 프로필 전용 사본으로 바꿈 · 지금 값 유지",
+        "CLAUDE.md 링크 지움 · 이 프로필에서 빠짐",
+      ].join("\n"),
+    );
+    expect(bodyOf(app.asked[0]?.change, "en")).toContain(
+      "settings.json becomes a profile-only copy · current values kept",
+    );
 
-  app.answers.push("once");
-  const done = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Work",
-    "--unshare",
-    "settings.json",
-    "--unshare",
-    "CLAUDE.md",
-    "--json",
-  ]);
-  expect(done.stderr).toBe("");
-  expect(done.exitCode).toBe(0);
-  expect(JSON.parse(done.stdout).changed).toEqual(["shared"]);
-  const own = join(dirOf(), "work", "settings.json");
-  expect((await lstat(own)).isSymbolicLink()).toBe(false);
-  expect(await readFile(own, "utf8")).toBe(settings);
-  expect(await readFile(join(dirOf(), "default-claude", "settings.json"), "utf8")).toBe(settings);
-  expect(await lstat(join(dirOf(), "work", "CLAUDE.md")).catch(() => null)).toBeNull();
-  expect(profile("claude-work0001").shared).toEqual(["skills", "agents", "commands"]);
+    app.answers.push("once");
+    const done = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Work",
+      "--unshare",
+      "settings.json",
+      "--unshare",
+      "CLAUDE.md",
+      "--json",
+    ]);
+    expect(done.stderr).toBe("");
+    expect(done.exitCode).toBe(0);
+    expect(JSON.parse(done.stdout).changed).toEqual(["shared"]);
+    const own = join(dirOf(), "work", "settings.json");
+    expect((await lstat(own)).isSymbolicLink()).toBe(false);
+    expect(await readFile(own, "utf8")).toBe(settings);
+    expect(await readFile(join(dirOf(), "default-claude", "settings.json"), "utf8")).toBe(settings);
+    expect(await lstat(join(dirOf(), "work", "CLAUDE.md")).catch(() => null)).toBeNull();
+    expect(profile("claude-work0001").shared).toEqual(["skills", "agents", "commands"]);
 
-  app.answers.push("once");
-  const shareAgain = await cli(["chat", "profiles", "edit", "Work", "--unshare", "skills"]);
-  expect(shareAgain.exitCode).toBe(0);
-  expect(app.asked[2]?.change.profileEdit?.lines).toEqual([
-    { field: "shared", value: "skills, agents, commands → agents, commands" },
-  ]);
-});
+    app.answers.push("once");
+    const shareAgain = await cli(["chat", "profiles", "edit", "Work", "--unshare", "skills"]);
+    expect(shareAgain.exitCode).toBe(0);
+    expect(app.asked[2]?.change.profileEdit?.lines).toEqual([
+      { field: "shared", value: "skills, agents, commands → agents, commands" },
+    ]);
+  },
+);
 
-test("edit changes timeouts, shared files and behavior, marking wider permissions", async () => {
-  const { app, cli, profile } = fixture();
-  await writeFile(join(dirOf(), "default-claude", "CLAUDE.md"), "# shared\n");
-  await writeFile(join(dirOf(), "default-claude", "settings.json"), "{}\n");
-  await mkdir(join(dirOf(), "work"), { recursive: true });
-  await symlink(
-    join(dirOf(), "default-claude", "settings.json"),
-    join(dirOf(), "work", "settings.json"),
-  );
-  await writeFile(
-    join(dirOf(), "default-claude", "settings.json"),
-    `${JSON.stringify({ permissions: { defaultMode: "plan" }, sandbox: { enabled: true } }, null, 2)}\n`,
-  );
-  app.answers.push("once");
-  const behavior = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Work",
-    "--behavior",
-    "permissionMode=acceptEdits",
-    "--behavior",
-    "sandbox=off",
-    "--behavior",
-    "thinking=on",
-    "--unshare",
-    "skills",
-    "--json",
-  ]);
-  expect(behavior.stderr).toBe("");
-  expect(behavior.exitCode).toBe(0);
-  const lines = app.asked[0]?.change.profileEdit?.lines;
-  expect(lines).toEqual([
-    {
-      field: "shared",
-      value:
-        "CLAUDE.md, settings.json, skills, agents, commands → CLAUDE.md, settings.json, agents, commands",
-    },
-    { field: "behavior", id: "permissionMode", from: "plan", to: "acceptEdits", wider: true },
-    { field: "behavior", id: "sandbox", from: true, to: null, wider: true },
-    { field: "behaviorShared", file: "settings.json" },
-  ]);
-  expect(bodyOf(app.asked[0]?.change)).toContain("권한 모드 plan → acceptEdits · 권한 넓어짐");
-  expect(bodyOf(app.asked[0]?.change)).toContain("Bash 샌드박스 켜짐 → 기본값 · 권한 넓어짐");
-  const written = JSON.parse(
-    await readFile(join(dirOf(), "default-claude", "settings.json"), "utf8"),
-  );
-  expect(written).toEqual({ permissions: { defaultMode: "acceptEdits" } });
-  expect(profile("claude-work0001").shared).toEqual([
-    "CLAUDE.md",
-    "settings.json",
-    "agents",
-    "commands",
-  ]);
-  const json = JSON.parse(behavior.stdout);
-  expect(json.behavior).toMatchObject({
-    file: "settings.json",
-    sharedWithDefault: true,
-    values: { permissionMode: "acceptEdits" },
-  });
-  expect(json.changed).toEqual(["shared", "behavior"]);
+test.skipIf(!fileLinksAllowed)(
+  "edit changes timeouts, shared files and behavior, marking wider permissions",
+  async () => {
+    const { app, cli, profile } = fixture();
+    await writeFile(join(dirOf(), "default-claude", "CLAUDE.md"), "# shared\n");
+    await writeFile(join(dirOf(), "default-claude", "settings.json"), "{}\n");
+    await mkdir(join(dirOf(), "work"), { recursive: true });
+    await symlink(
+      join(dirOf(), "default-claude", "settings.json"),
+      join(dirOf(), "work", "settings.json"),
+    );
+    await writeFile(
+      join(dirOf(), "default-claude", "settings.json"),
+      `${JSON.stringify({ permissions: { defaultMode: "plan" }, sandbox: { enabled: true } }, null, 2)}\n`,
+    );
+    app.answers.push("once");
+    const behavior = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Work",
+      "--behavior",
+      "permissionMode=acceptEdits",
+      "--behavior",
+      "sandbox=off",
+      "--behavior",
+      "thinking=on",
+      "--unshare",
+      "skills",
+      "--json",
+    ]);
+    expect(behavior.stderr).toBe("");
+    expect(behavior.exitCode).toBe(0);
+    const lines = app.asked[0]?.change.profileEdit?.lines;
+    expect(lines).toEqual([
+      {
+        field: "shared",
+        value:
+          "CLAUDE.md, settings.json, skills, agents, commands → CLAUDE.md, settings.json, agents, commands",
+      },
+      { field: "behavior", id: "permissionMode", from: "plan", to: "acceptEdits", wider: true },
+      { field: "behavior", id: "sandbox", from: true, to: null, wider: true },
+      { field: "behaviorShared", file: "settings.json" },
+    ]);
+    expect(bodyOf(app.asked[0]?.change)).toContain("권한 모드 plan → acceptEdits · 권한 넓어짐");
+    expect(bodyOf(app.asked[0]?.change)).toContain("Bash 샌드박스 켜짐 → 기본값 · 권한 넓어짐");
+    const written = JSON.parse(
+      await readFile(join(dirOf(), "default-claude", "settings.json"), "utf8"),
+    );
+    expect(written).toEqual({ permissions: { defaultMode: "acceptEdits" } });
+    expect(profile("claude-work0001").shared).toEqual([
+      "CLAUDE.md",
+      "settings.json",
+      "agents",
+      "commands",
+    ]);
+    const json = JSON.parse(behavior.stdout);
+    expect(json.behavior).toMatchObject({
+      file: "settings.json",
+      sharedWithDefault: true,
+      values: { permissionMode: "acceptEdits" },
+    });
+    expect(json.changed).toEqual(["shared", "behavior"]);
 
-  app.answers.push("once");
-  const narrower = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Work",
-    "--behavior",
-    "permissionMode=plan",
-  ]);
-  expect(narrower.exitCode).toBe(0);
-  expect(app.asked[1]?.change.profileEdit?.lines?.[0]).toEqual({
-    field: "behavior",
-    id: "permissionMode",
-    from: "acceptEdits",
-    to: "plan",
-  });
+    app.answers.push("once");
+    const narrower = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Work",
+      "--behavior",
+      "permissionMode=plan",
+    ]);
+    expect(narrower.exitCode).toBe(0);
+    expect(app.asked[1]?.change.profileEdit?.lines?.[0]).toEqual({
+      field: "behavior",
+      id: "permissionMode",
+      from: "acceptEdits",
+      to: "plan",
+    });
 
-  app.answers.push("once");
-  const timeout = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Gateway",
-    "--agent",
-    "claude",
-    "--timeout",
-    "600000",
-    "--max-output-tokens",
-    "32000",
-    "--experimental-headers",
-    "off",
-  ]);
-  expect(timeout.exitCode).toBe(0);
-  const gateway = profile("claude-gate0001");
-  expect(gateway.connection?.method === "custom" && gateway.connection.advanced).toEqual({
-    timeoutMs: 600000,
-    maxOutputTokens: 32000,
-    disableExperimentalBetas: true,
-  });
-  expect(bodyOf(app.asked[2]?.change)).toBe(
-    [
-      "에이전트 Claude",
-      "응답 제한 시간 (ms) auto → 600000",
-      "최대 출력 토큰 auto → 32000",
-      "실험 기능 헤더 켜짐 → 꺼짐",
-    ].join("\n"),
-  );
-  app.answers.push("once");
-  const cleared = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Gateway",
-    "--agent",
-    "claude",
-    "--timeout",
-    "auto",
-  ]);
-  expect(cleared.exitCode).toBe(0);
-  const after = profile("claude-gate0001");
-  expect(
-    after.connection?.method === "custom" && after.connection.advanced?.timeoutMs,
-  ).toBeUndefined();
-  app.answers.push("once");
-  const headersOn = await cli([
-    "chat",
-    "profiles",
-    "edit",
-    "Gateway",
-    "--agent",
-    "claude",
-    "--experimental-headers",
-    "on",
-    "--json",
-  ]);
-  expect(headersOn.exitCode).toBe(0);
-  expect(JSON.parse(headersOn.stdout).changed).toEqual(["advanced"]);
-  expect(bodyOf(app.asked[4]?.change)).toBe("에이전트 Claude\n실험 기능 헤더 꺼짐 → 켜짐");
-  expect(bodyOf(app.asked[4]?.change, "en")).toBe("Agent Claude\nExperimental headers off → on");
-});
+    app.answers.push("once");
+    const timeout = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Gateway",
+      "--agent",
+      "claude",
+      "--timeout",
+      "600000",
+      "--max-output-tokens",
+      "32000",
+      "--experimental-headers",
+      "off",
+    ]);
+    expect(timeout.exitCode).toBe(0);
+    const gateway = profile("claude-gate0001");
+    expect(gateway.connection?.method === "custom" && gateway.connection.advanced).toEqual({
+      timeoutMs: 600000,
+      maxOutputTokens: 32000,
+      disableExperimentalBetas: true,
+    });
+    expect(bodyOf(app.asked[2]?.change)).toBe(
+      [
+        "에이전트 Claude",
+        "응답 제한 시간 (ms) auto → 600000",
+        "최대 출력 토큰 auto → 32000",
+        "실험 기능 헤더 켜짐 → 꺼짐",
+      ].join("\n"),
+    );
+    app.answers.push("once");
+    const cleared = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Gateway",
+      "--agent",
+      "claude",
+      "--timeout",
+      "auto",
+    ]);
+    expect(cleared.exitCode).toBe(0);
+    const after = profile("claude-gate0001");
+    expect(
+      after.connection?.method === "custom" && after.connection.advanced?.timeoutMs,
+    ).toBeUndefined();
+    app.answers.push("once");
+    const headersOn = await cli([
+      "chat",
+      "profiles",
+      "edit",
+      "Gateway",
+      "--agent",
+      "claude",
+      "--experimental-headers",
+      "on",
+      "--json",
+    ]);
+    expect(headersOn.exitCode).toBe(0);
+    expect(JSON.parse(headersOn.stdout).changed).toEqual(["advanced"]);
+    expect(bodyOf(app.asked[4]?.change)).toBe("에이전트 Claude\n실험 기능 헤더 꺼짐 → 켜짐");
+    expect(bodyOf(app.asked[4]?.change, "en")).toBe("Agent Claude\nExperimental headers off → on");
+  },
+);
 
 test("a behavior file changed while the approval waits saves nothing", async () => {
   const { app, cli, profile } = fixture();
@@ -567,4 +574,32 @@ test("edit help names the file-only values, behavior and timeouts", async () => 
   }
   expect(edit.stdout).toContain("Values are never printed");
   expect(edit.stdout).toContain("Codex gets query values on its process command line");
+});
+
+test("edit treats header names without regard to case", async () => {
+  const { app, cli, profile } = fixture();
+  const headers = () => {
+    const gateway = profile("claude-gate0001");
+    return gateway.connection?.method === "custom"
+      ? gateway.connection.advanced?.headers
+      : undefined;
+  };
+  const edit = (...args: string[]) =>
+    cli(["chat", "profiles", "edit", "Gateway", "--agent", "claude", ...args], "");
+  await writeFile(join(dirOf(), "first.txt"), "X-Org: one\n");
+  app.answers.push("once");
+  expect((await edit("--header-file", "first.txt")).exitCode).toBe(0);
+
+  await writeFile(join(dirOf(), "twice.txt"), "X-Trace: a\nx-trace: b\n");
+  const twice = await edit("--header-file", "twice.txt");
+  expect(twice.stderr).toContain("sets x-trace twice");
+
+  await writeFile(join(dirOf(), "second.txt"), "x-org: two\n");
+  app.answers.push("once");
+  expect((await edit("--header-file", "second.txt")).exitCode).toBe(0);
+  expect(headers()).toEqual({ "x-org": "two" });
+
+  app.answers.push("once");
+  expect((await edit("--unset-header", "X-ORG")).exitCode).toBe(0);
+  expect(headers()).toBeUndefined();
 });

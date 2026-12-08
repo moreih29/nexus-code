@@ -1,11 +1,10 @@
 import { summaryOrigin } from "../../../shared/notes/summary";
 import {
-  joinedLines,
-  speakerName,
   speakersOf,
   type TranscriptLine,
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
+import { joinedLines, speakerName } from "../../../shared/notes/transcript-edits";
 import { findMatches } from "../../services/editor/preview/find/find-matches";
 
 const byKey = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });

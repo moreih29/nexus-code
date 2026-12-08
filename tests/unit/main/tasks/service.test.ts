@@ -10,7 +10,7 @@ import {
   removeTask,
   type TaskServiceDeps,
 } from "../../../../src/main/features/tasks/service";
-import type { WorkspaceCreateOptions } from "../../../../src/main/features/workspace/manager";
+import type { WorkspaceCreateOptions } from "../../../../src/main/features/workspace/manager-support";
 import type { WorkspaceMeta } from "../../../../src/shared/types/workspace";
 import { newLocalGitRepository } from "../features/git/helpers/local-semantic-executor";
 

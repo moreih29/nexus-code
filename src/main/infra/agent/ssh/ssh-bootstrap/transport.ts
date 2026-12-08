@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { collectProcess } from "../../collect-process";
-import { createSshError } from "../../pipe";
+import { createSshError } from "../../pipe-support";
 import { defaultSpawnSsh, sshDestination } from "../master";
 import {
   type EnsureRemoteAgentOptions,
