@@ -8,7 +8,6 @@ import {
   type WrittenLink,
   writtenLinksIn,
 } from "../../../src/shared/chat/link-text";
-import { withoutCode } from "../../../src/shared/chat/link-text-blocks";
 import {
   cleanLinkHref,
   inlineTargetAt,
@@ -18,6 +17,7 @@ import {
   linkHrefOf,
   logLinkTextStops,
 } from "../../../src/shared/chat/link-text-scan";
+import { withoutCode } from "../../../src/shared/chat/link-text-spans";
 
 describe("a link as another device sends it and as a chat wrote it", () => {
   test("are both cleaned the same way before they are compared", () => {
@@ -229,7 +229,31 @@ const GROWTH_LIMIT = 8;
 const SCALING_BYTES = 65_536;
 const FLOOR_MS = 25;
 const LARGE_BOUND_MS = 3000;
-const TOKENS = ["<!--", "-->", "](", "[", "![", "`", "` ", "```", "~~~", "[r]:", "<", "&#", "\\"];
+const TOKENS = [
+  "<!--",
+  "-->",
+  "](",
+  "[",
+  "![",
+  "`",
+  "` ",
+  "```",
+  "~~~",
+  "[r]:",
+  "<",
+  "&#",
+  "\\",
+  "<?",
+  "<!A",
+  "<![CDATA[",
+  "<a x='",
+  "<div>",
+  "<pre>",
+  "---",
+  "- ",
+  "    ",
+  "> ",
+];
 const SHAPES: [string, (token: string, size: number) => string][] = [
   [
     "after a long quote prefix",
