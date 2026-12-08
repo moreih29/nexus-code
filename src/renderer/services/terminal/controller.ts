@@ -83,6 +83,7 @@ class XtermTerminalController implements TerminalController {
   private resizeObserver: ResizeObserverLike | null = null;
   private pendingRaf: number | null = null;
   private lastDims: TerminalDimensions | null = null;
+  private viewerDims: TerminalDimensions | null = null;
   private ptyClient: PtyClient | null = null;
   private replayWritesPending = 0;
   private readonly signals = new TerminalSignals();
@@ -459,7 +460,6 @@ class XtermTerminalController implements TerminalController {
     if (this.options.container.clientWidth === 0 || this.options.container.clientHeight === 0) {
       return null;
     }
-
     const dimensions = this.fitAddon.proposeDimensions();
     if (!dimensions) return null;
     this.fitAddon.fit();
@@ -467,12 +467,9 @@ class XtermTerminalController implements TerminalController {
   }
 
   fitTo(dimensions: TerminalDimensions): boolean {
+    this.viewerDims = dimensions;
     if (!this.term || this.fitToContainer()) return false;
-    if (this.lastDims?.cols === dimensions.cols && this.lastDims.rows === dimensions.rows)
-      return true;
-    this.term.resize(dimensions.cols, dimensions.rows);
-    this.lastDims = dimensions;
-    this.ptyClient?.resize(dimensions);
+    this.applyDims(dimensions);
     return true;
   }
 
@@ -483,9 +480,13 @@ class XtermTerminalController implements TerminalController {
   }
 
   private runFit(): void {
-    const dimensions = this.fitToContainer();
-    if (!dimensions) return;
+    const dimensions = this.fitToContainer() ?? this.viewerDims;
+    if (dimensions) this.applyDims(dimensions);
+  }
+
+  private applyDims(dimensions: TerminalDimensions): void {
     if (this.lastDims?.cols === dimensions.cols && this.lastDims.rows === dimensions.rows) return;
+    this.term?.resize(dimensions.cols, dimensions.rows);
     this.lastDims = dimensions;
     this.ptyClient?.resize(dimensions);
   }
