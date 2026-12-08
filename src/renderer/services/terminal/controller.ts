@@ -12,12 +12,13 @@ import {
 import { useTerminalProgressStore } from "../../state/stores/terminal-progress";
 import { type AnsiScreen, bufferAnsi, bufferScreen } from "./buffer-ansi";
 import {
-  AGENT_SPAWN_FAILURE_LEAD,
   bufferText,
   currentThemeId,
   defaultTerminalControllerDeps,
   errorReason,
+  loadLigatures,
   reportMissingShell,
+  spawnFailedLine,
   type TerminalControllerDeps,
 } from "./controller-support";
 import type {
@@ -244,7 +245,7 @@ class XtermTerminalController implements TerminalController {
     term.options.fontFamily = resolvedTerminalFontFamily();
     this.disposeLigatures();
     if (resolvedTerminalFontLigatures()) {
-      void this.loadLigaturesAddon().then((create) => this.applyLigatures(term, create));
+      void loadLigatures(this.deps).then((create) => this.applyLigatures(term, create));
     }
     this.runFit();
   }
@@ -253,11 +254,11 @@ class XtermTerminalController implements TerminalController {
     const fontsReady = this.deps.waitForTerminalFonts(resolvedTerminalFontSize());
     let createLigatures: CreateLigaturesAddon | undefined;
     if (resolvedTerminalFontLigatures()) {
-      [, createLigatures] = await Promise.all([fontsReady, this.loadLigaturesAddon()]);
+      [, createLigatures] = await Promise.all([fontsReady, loadLigatures(this.deps)]);
     } else {
       await fontsReady;
       if (!this.disposed && resolvedTerminalFontLigatures()) {
-        createLigatures = await this.loadLigaturesAddon();
+        createLigatures = await loadLigatures(this.deps);
       }
     }
     if (this.disposed) return;
@@ -412,10 +413,7 @@ class XtermTerminalController implements TerminalController {
         })
         .catch((error: unknown) => {
           this.signals.markReady();
-          if (!this.disposed) {
-            const reason = errorReason(error).replace(AGENT_SPAWN_FAILURE_LEAD, "");
-            term.write(`\r\n[${i18next.t("common:terminal.spawn_failed", { reason })}]\r\n`);
-          }
+          if (!this.disposed) term.write(spawnFailedLine(error));
         });
     } else {
       this.signals.markReady();
@@ -438,14 +436,6 @@ class XtermTerminalController implements TerminalController {
     this.progressTimer =
       next === null ? null : setTimeout(() => this.setProgress(null), STALE_PROGRESS_MS);
     useTerminalProgressStore.getState().setProgress(this.options.tabId, next);
-  }
-
-  private async loadLigaturesAddon(): Promise<CreateLigaturesAddon | undefined> {
-    try {
-      return await this.deps.loadLigaturesAddon();
-    } catch (error) {
-      log.warn(`ligatures addon failed to load: ${errorReason(error)}`);
-    }
   }
 
   private applyLigatures(term: TerminalLike, create: CreateLigaturesAddon | undefined): void {
@@ -474,6 +464,16 @@ class XtermTerminalController implements TerminalController {
     if (!dimensions) return null;
     this.fitAddon.fit();
     return { cols: dimensions.cols, rows: dimensions.rows };
+  }
+
+  fitTo(dimensions: TerminalDimensions): boolean {
+    if (!this.term || this.fitToContainer()) return false;
+    if (this.lastDims?.cols === dimensions.cols && this.lastDims.rows === dimensions.rows)
+      return true;
+    this.term.resize(dimensions.cols, dimensions.rows);
+    this.lastDims = dimensions;
+    this.ptyClient?.resize(dimensions);
+    return true;
   }
 
   private currentDimensions(): TerminalDimensions {

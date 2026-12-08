@@ -79,6 +79,7 @@ export const actionHandlers: {
     | "terminal.read"
     | "terminal.watch"
     | "terminal.unwatch"
+    | "terminal.resize"
     | "events.read"
     | "sessions.results"
     | "sessions.snapshot"

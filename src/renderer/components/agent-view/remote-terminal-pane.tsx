@@ -5,7 +5,11 @@ import { useBannerDismissal } from "../../hooks/use-banner-dismissal";
 import { ipcCallResult } from "../../ipc/client";
 import { forgetRemoteResult, useRemotePaneSeen } from "../../services/agent-view/remote-results";
 import { surfaceError } from "../../services/error-surface/surface-error";
-import { usePeerTerminal, watchPeerTerminalTyping } from "../../services/remote/peer-terminal";
+import {
+  usePeerTerminal,
+  usePeerTerminalSize,
+  watchPeerTerminalTyping,
+} from "../../services/remote/peer-terminal";
 import {
   type PeerReach,
   refreshPeerSessions,
@@ -52,6 +56,10 @@ export function RemoteTerminal({
   useRemotePaneSeen(deviceId, session, visible && reach === "online");
   const ask = listed?.status === "ready" ? (session ? askOf(session) : undefined) : target.ask;
   const [typing, setTyping] = useState<TerminalTyping | null>(null);
+  const onSize = usePeerTerminalSize(
+    { deviceId, workspaceId, tabId },
+    visible && reach === "online" && types && read.status === "ready",
+  );
   useLayoutEffect(() => {
     setTyping(null);
     return watchPeerTerminalTyping({ deviceId, workspaceId, tabId }, setTyping, (error) => {
@@ -80,6 +88,7 @@ export function RemoteTerminal({
         text={read.value.text}
         {...(read.value.caret ? { caret: read.value.caret } : {})}
         {...(typing && visible && types && reach === "online" ? { typing } : {})}
+        onSize={onSize}
       />
       {visible && reach === "online" && controls && ask && ask.requestId !== answered && (
         <RemoteTerminalAsk

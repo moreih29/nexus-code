@@ -67,6 +67,7 @@ import {
   inputTerminal,
   openTerminal,
   renameTerminal,
+  resizeTerminal,
   terminalShells,
 } from "./terminal-control";
 import { waitOnChat, waitOnTerminalFor } from "./waits";
@@ -307,6 +308,8 @@ export async function routeMore(route: Route) {
       );
     case "terminal.rename":
       return renameTerminal(s, request.params as RpcParams<"terminal.rename">);
+    case "terminal.resize":
+      return resizeTerminal(s, request.params as RpcParams<"terminal.resize">);
     case "terminal.close":
       return closeTerminal(s, request.params as RpcParams<"terminal.close">);
     case "terminal.answer":

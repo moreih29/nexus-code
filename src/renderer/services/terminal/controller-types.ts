@@ -54,6 +54,7 @@ export interface TerminalLike {
   paste: (data: string) => void;
   attachCustomKeyEventHandler: (handler: (event: KeyboardEvent) => boolean) => void;
   focus: () => void;
+  resize: (cols: number, rows: number) => void;
 }
 
 export type FitAddonLike = Pick<FitAddon, "dispose" | "fit" | "proposeDimensions">;

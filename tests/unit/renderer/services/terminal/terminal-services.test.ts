@@ -240,6 +240,8 @@ function makeTerminalControllerDeps(
   const writes: string[] = [];
   const unparsedWriteCallbacks: Array<() => void> = [];
   const spawnCalls: TerminalDimensions[] = [];
+  const ptyResizes: TerminalDimensions[] = [];
+  const termResizes: TerminalDimensions[] = [];
   const ptyWrites: string[] = [];
   const pastes: string[] = [];
   let focusCalls = 0;
@@ -329,6 +331,9 @@ function makeTerminalControllerDeps(
       focus: () => {
         focusCalls += 1;
       },
+      resize: (cols, rows) => {
+        termResizes.push({ cols, rows });
+      },
     }),
     createFitAddon: () => ({
       dispose: () => {},
@@ -346,7 +351,9 @@ function makeTerminalControllerDeps(
         write: (data) => {
           ptyWrites.push(data);
         },
-        resize: () => {},
+        resize: (dimensions) => {
+          ptyResizes.push({ ...dimensions });
+        },
         dispose: () => {},
       };
     },
@@ -357,6 +364,8 @@ function makeTerminalControllerDeps(
   return {
     deps,
     spawnCalls,
+    ptyResizes,
+    termResizes,
     writes,
     ptyWrites,
     pastes,
@@ -1241,6 +1250,33 @@ describe("services/terminal controller focus", () => {
     await afterFocusReportDelay();
     expect(harness.ptyWrites).toEqual(["\x1b[O"]);
 
+    controller.dispose();
+  });
+
+  it("takes another device's size only while its own pane is off screen", async () => {
+    const harness = makeTerminalControllerDeps();
+    const container = { clientWidth: 0, clientHeight: 0 };
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: "tab-remote-size",
+        cwd: "/workspace",
+        container: container as HTMLElement,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    expect(harness.spawnCalls).toEqual([{ cols: 80, rows: 24 }]);
+
+    expect(controller.fitTo({ cols: 160, rows: 50 })).toBe(true);
+    expect(harness.termResizes).toEqual([{ cols: 160, rows: 50 }]);
+    expect(harness.ptyResizes).toEqual([{ cols: 160, rows: 50 }]);
+    expect(controller.fitTo({ cols: 160, rows: 50 })).toBe(true);
+    expect(harness.ptyResizes).toHaveLength(1);
+
+    Object.assign(container, { clientWidth: 800, clientHeight: 480 });
+    expect(controller.fitTo({ cols: 120, rows: 30 })).toBe(false);
+    expect(harness.termResizes).toEqual([{ cols: 160, rows: 50 }]);
     controller.dispose();
   });
 

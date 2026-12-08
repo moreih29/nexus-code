@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import i18next from "i18next";
 import { DEFAULT_THEME, THEMES } from "../../../shared/design-tokens";
 import type { ThemeId } from "../../../shared/design-tokens/themes";
+import { createLogger } from "../../../shared/log/renderer";
 import type {
   BufferLike,
   CreateLigaturesAddon,
@@ -12,6 +13,8 @@ import type {
 } from "./controller-types";
 import { createPtyClient } from "./pty-client";
 import type { PtyClient, PtyClientOptions } from "./types";
+
+const log = createLogger("terminal");
 
 const reportedMissingShells = new Set<string>();
 
@@ -71,6 +74,21 @@ export function currentThemeId(): ThemeId {
 }
 
 export const AGENT_SPAWN_FAILURE_LEAD = /^failed to spawn PTY: /;
+
+export async function loadLigatures(
+  deps: TerminalControllerDeps,
+): Promise<CreateLigaturesAddon | undefined> {
+  try {
+    return await deps.loadLigaturesAddon();
+  } catch (error) {
+    log.warn(`ligatures addon failed to load: ${errorReason(error)}`);
+  }
+}
+
+export function spawnFailedLine(error: unknown): string {
+  const reason = errorReason(error).replace(AGENT_SPAWN_FAILURE_LEAD, "");
+  return `\r\n[${i18next.t("common:terminal.spawn_failed", { reason })}]\r\n`;
+}
 
 export function errorReason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

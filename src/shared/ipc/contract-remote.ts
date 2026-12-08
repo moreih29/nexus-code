@@ -247,6 +247,12 @@ export const remoteContracts = {
           .merge(RPC_METHODS["terminal.input"].params),
         RPC_METHODS["terminal.input"].result,
       ),
+      peerTerminalResize: call(
+        z
+          .object({ deviceId: z.string().min(1).max(64) })
+          .merge(RPC_METHODS["terminal.resize"].params),
+        RPC_METHODS["terminal.resize"].result,
+      ),
       peerTerminalOpen: call(
         z
           .object({ deviceId: z.string().min(1).max(64) })
