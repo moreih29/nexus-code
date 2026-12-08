@@ -242,7 +242,6 @@ function scanTitle(text: string, at: number, limit: number): number | null {
     }
     const c = text[i];
     if (c === close) return i + 1;
-    if (open === "(" && c === "(") return null;
     const end = lineEndAt(text, i);
     if (end > 0) {
       if (blank) return null;
@@ -301,4 +300,15 @@ export function definitionEndAt(text: string, at: number, limit: number): Defini
   if (titled === null) return null;
   const after = skipSpaces(text, titled, limit);
   return endsLine(text, after, limit) ? { target, end: after } : null;
+}
+
+export function labelEndAt(text: string, at: number, end: number): number {
+  let units = 0;
+  for (let i = at + 1; i < end; i++) {
+    const c = text[i];
+    if (c === "]") return units > 0 ? i : -1;
+    if (c === "[" || ++units > MAX_LABEL) return -1;
+    if (c === "\\" && i + 1 < end) i++;
+  }
+  return -1;
 }

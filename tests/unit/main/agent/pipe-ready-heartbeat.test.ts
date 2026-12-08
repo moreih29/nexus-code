@@ -173,3 +173,32 @@ describe("createNdjsonPipe — heartbeat watchdog", () => {
     }
   });
 });
+
+describe("createNdjsonPipe — a repeated ready frame", () => {
+  it("leaves no heartbeat timer running after dispose", async () => {
+    const realSet = globalThis.setInterval;
+    const realClear = globalThis.clearInterval;
+    const live = new Set<unknown>();
+    globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+      const timer = realSet(...args);
+      live.add(timer);
+      return timer;
+    }) as typeof setInterval;
+    globalThis.clearInterval = ((timer: Parameters<typeof clearInterval>[0]) => {
+      live.delete(timer);
+      realClear(timer);
+    }) as typeof clearInterval;
+    try {
+      const { stdout, pipe } = buildPipe();
+      stdout.emitData(readyFrame({ heartbeatIntervalMs: 50 }));
+      await pipe.ready;
+      stdout.emitData(readyFrame({ heartbeatIntervalMs: 50 }));
+      pipe.dispose();
+      expect(live.size).toBe(0);
+    } finally {
+      for (const timer of live) realClear(timer as ReturnType<typeof setInterval>);
+      globalThis.setInterval = realSet;
+      globalThis.clearInterval = realClear;
+    }
+  });
+});

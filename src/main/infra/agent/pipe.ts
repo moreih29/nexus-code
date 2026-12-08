@@ -96,7 +96,7 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
   });
   ready.catch(() => {});
 
-  function clearHeartbeatWatchdog(): void {
+  function stopHeartbeatTimers(): void {
     if (heartbeatWatchdogTimer !== null) {
       clearInterval(heartbeatWatchdogTimer);
       heartbeatWatchdogTimer = null;
@@ -105,6 +105,10 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
       clearInterval(histogramLogTimer);
       histogramLogTimer = null;
     }
+  }
+
+  function clearHeartbeatWatchdog(): void {
+    stopHeartbeatTimers();
     lastHeartbeatAt = 0;
     heartbeatWarned = false;
     isDegraded = false;
@@ -160,6 +164,7 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
       if (frame.agentEpoch !== undefined) {
         capabilityAgentEpoch = frame.agentEpoch;
       }
+      stopHeartbeatTimers();
       if (frame.heartbeatIntervalMs !== undefined && frame.heartbeatIntervalMs > 0) {
         const intervalMs = frame.heartbeatIntervalMs;
         const degradedThresholdMs = intervalMs * 1;

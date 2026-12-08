@@ -1,4 +1,12 @@
-import { Budget } from "./link-text-scan";
+import {
+  type HtmlStart,
+  htmlBlockAt,
+  htmlEndsIn,
+  ruleTailFrom,
+  setextUnderlineAt,
+  thematicBreakAt,
+} from "./link-text-html";
+import { type Budget, definitionEndAt, labelEndAt } from "./link-text-scan";
 
 export function blank(from: number, to: number, into: string[]): void {
   for (let i = from; i < to; i++) if (into[i] !== "\n" && into[i] !== "\r") into[i] = " ";
@@ -45,19 +53,6 @@ function indentAt(text: string, at: number, end: number, col: number): Indent {
   return { at: i, col: column };
 }
 
-function quotesAt(text: string, line: Line, most: number): { quotes: number; at: number } {
-  let at = line.start;
-  let quotes = 0;
-  while (quotes < most) {
-    const lead = indentAt(text, at, line.end, 0);
-    if (lead.col > 3 || text[lead.at] !== ">") break;
-    at = lead.at + 1;
-    if (text[at] === " " || text[at] === "\t") at++;
-    quotes++;
-  }
-  return { quotes, at };
-}
-
 function listMarkerEnd(text: string, at: number, end: number, interrupts: boolean): number {
   let i = at;
   const c = text[at];
@@ -68,7 +63,8 @@ function listMarkerEnd(text: string, at: number, end: number, interrupts: boolea
     if (interrupts && text.slice(at, i) !== "1") return -1;
     i++;
   }
-  if (i === end) return interrupts ? -1 : i;
+  if (interrupts && isBlank(text, i, end)) return -1;
+  if (i === end) return i;
   return text[i] === " " || text[i] === "\t" ? i : -1;
 }
 
@@ -94,174 +90,16 @@ function headingAt(text: string, at: number, end: number): boolean {
   return i > at && i - at <= 6 && (i === end || text[i] === " " || text[i] === "\t");
 }
 
-function startsBlock(text: string, at: number, end: number): boolean {
+function startsBlock(text: string, at: number, end: number, lazy: boolean): boolean {
+  const html = htmlBlockAt(text, at, end);
   return (
     text[at] === ">" ||
-    text.startsWith("<!--", at) ||
-    listMarkerEnd(text, at, end, true) !== -1 ||
+    (html !== null && (lazy || html.interrupts)) ||
+    thematicBreakAt(text, at, end) ||
+    listMarkerEnd(text, at, end, !lazy) !== -1 ||
     fenceAt(text, at, end) !== null ||
     headingAt(text, at, end)
   );
-}
-
-function bareItem(text: string, at: number, end: number): boolean {
-  let i = at;
-  for (;;) {
-    const marker = listMarkerEnd(text, i, end, false);
-    if (marker === -1) return false;
-    i = indentAt(text, marker, end, 0).at;
-    if (i === end) return true;
-  }
-}
-
-export function blockBreaks(text: string, lines: readonly Line[], budget: Budget): number[] {
-  const breaks: number[] = [];
-  let quoted = 0;
-  let paragraph = false;
-  let code = false;
-  let heading = false;
-  let gap = false;
-  for (const [n, line] of lines.entries()) {
-    if (budget.stops("breaks", line.start)) break;
-    const { quotes, at } = quotesAt(text, line, Number.POSITIVE_INFINITY);
-    const lead = indentAt(text, at, line.end, 0);
-    const empty = lead.at === line.end;
-    if (quotes < quoted && paragraph && !empty && !startsBlock(text, lead.at, line.end)) continue;
-    const indented: boolean = !empty && lead.col >= 4 && (code || !paragraph);
-    const opens =
-      empty ||
-      gap ||
-      heading ||
-      quotes !== quoted ||
-      indented !== code ||
-      (!indented && startsBlock(text, lead.at, line.end));
-    if (n > 0 && opens) breaks.push(line.start);
-    quoted = quotes;
-    const bare: boolean = !empty && !indented && bareItem(text, lead.at, line.end);
-    code = indented;
-    gap = empty || bare;
-    heading = !empty && !indented && headingAt(text, lead.at, line.end);
-    paragraph = !empty && !indented && !heading && !bare;
-  }
-  return breaks;
-}
-
-interface OpenBlock {
-  readonly from: number;
-  readonly quotes: number;
-  readonly base: number;
-}
-
-interface OpenFence extends FenceRun, OpenBlock {}
-
-interface Container {
-  readonly at: number;
-  readonly col: number;
-  readonly base: number;
-}
-
-function blankFences(text: string, lines: readonly Line[], out: string[], budget: Budget): void {
-  let fence: OpenFence | null = null;
-  let comment: OpenBlock | null = null;
-  let items: number[] = [];
-  let quoted = 0;
-  let paragraph = false;
-  let last = 0;
-  for (const line of lines) {
-    const open: OpenBlock | null = fence ?? comment;
-    if (budget.stops("fences", line.start)) {
-      if (open) blank(open.from, line.start, out);
-      return;
-    }
-    if (open) {
-      const { quotes, at } = quotesAt(text, line, open.quotes);
-      const lead = indentAt(text, at, line.end, 0);
-      const empty = lead.at === line.end;
-      if (quotes === open.quotes && (empty || lead.col >= open.base)) {
-        if (fence) {
-          const close = !empty && lead.col - fence.base <= 3 && fenceAt(text, lead.at, line.end);
-          if (
-            close &&
-            close.char === fence.char &&
-            close.size >= fence.size &&
-            isBlank(text, close.rest, line.end)
-          ) {
-            blank(fence.from, line.end, out);
-            fence = null;
-          }
-        } else if (text.slice(at, line.end).includes("-->")) {
-          blank(open.from, line.end, out);
-          comment = null;
-        }
-        last = line.end;
-        continue;
-      }
-      blank(open.from, last, out);
-      fence = null;
-      comment = null;
-    }
-    last = line.end;
-    const { quotes, at } = quotesAt(text, line, Number.POSITIVE_INFINITY);
-    const lead = indentAt(text, at, line.end, 0);
-    const empty = lead.at === line.end;
-    const lazy = paragraph && !empty && !startsBlock(text, lead.at, line.end);
-    if (lazy && quotes < quoted) continue;
-    if (quotes !== quoted) {
-      items = [];
-      quoted = quotes;
-      paragraph = false;
-    }
-    if (empty) {
-      paragraph = false;
-      continue;
-    }
-    if (lazy && paragraph && lead.col < (items[items.length - 1] ?? 0)) continue;
-    while (items.length > 0 && lead.col < (items[items.length - 1] as number)) items.pop();
-    const inner = containerOf(text, line, lead, items, paragraph);
-    if (inner.at !== lead.at) paragraph = false;
-    const near = inner.col - inner.base <= 3;
-    if (near && text.startsWith("<!--", inner.at)) {
-      if (text.slice(inner.at + 2, line.end).includes("-->")) blank(inner.at, line.end, out);
-      else comment = { from: inner.at, quotes, base: inner.base };
-      paragraph = false;
-      continue;
-    }
-    const opened = near ? fenceAt(text, inner.at, line.end) : null;
-    if (opened) {
-      fence = { ...opened, from: line.start, quotes, base: inner.base };
-      paragraph = false;
-    } else if (near) {
-      paragraph = !headingAt(text, inner.at, line.end);
-    }
-  }
-  const open = fence ?? comment;
-  if (open) blank(open.from, text.length, out);
-}
-
-function containerOf(
-  text: string,
-  line: Line,
-  lead: Indent,
-  items: number[],
-  paragraph: boolean,
-): Container {
-  let base = items[items.length - 1] ?? 0;
-  let { at, col } = lead;
-  let interrupts = paragraph;
-  while (col - base <= 3) {
-    const marker = listMarkerEnd(text, at, line.end, interrupts);
-    if (marker === -1) break;
-    const markerCol = col + (marker - at);
-    const after = indentAt(text, marker, line.end, markerCol);
-    const content = after.at === line.end || after.col - markerCol > 4 ? markerCol + 1 : after.col;
-    items.push(content);
-    base = content;
-    at = after.at;
-    col = after.col;
-    interrupts = false;
-    if (content === markerCol + 1 && after.col !== content) break;
-  }
-  return { at, col, base };
 }
 
 export function backslashed(text: string, at: number): boolean {
@@ -270,113 +108,276 @@ export function backslashed(text: string, at: number): boolean {
   return count % 2 === 1;
 }
 
-export interface Run {
-  readonly at: number;
-  readonly size: number;
-  readonly paragraph: number;
+interface Container {
+  readonly quote: boolean;
+  readonly content: number;
+  fresh: boolean;
 }
 
-function blankInline(text: string, lines: readonly Line[], out: string[], budget: Budget): void {
-  const runs: Run[] = [];
-  const bySize = new Map<number, number[]>();
-  const breaks = blockBreaks(text, lines, budget);
-  let paragraph = 0;
-  for (const line of lines) {
-    if (budget.stops("spans", line.start)) return;
-    while (paragraph < breaks.length && (breaks[paragraph] as number) <= line.start) paragraph++;
-    for (let i = line.start; i < line.end; i++) {
-      if (text[i] !== "`") continue;
-      const at = i;
-      while (i + 1 < line.end && text[i + 1] === "`") i++;
-      const size = i - at + 1;
-      const same = bySize.get(size) ?? [];
-      same.push(runs.length);
-      bySize.set(size, same);
-      runs.push({ at, size, paragraph });
-    }
+interface Leaf {
+  readonly kind: "paragraph" | "fence" | "html" | "code";
+  readonly from: number;
+  readonly fence?: FenceRun;
+  readonly html?: HtmlStart;
+  readonly base: number;
+}
+
+export interface Blocks {
+  readonly blocks: string;
+  readonly breaks: number[];
+  readonly content: Int32Array;
+}
+
+interface Cursor {
+  at: number;
+  col: number;
+  base: number;
+}
+
+function takeQuote(text: string, lead: Indent, cursor: Cursor): void {
+  cursor.at = lead.at + 1;
+  cursor.col = lead.col + 1;
+  cursor.base = cursor.col;
+  if (text[cursor.at] === " " || (text[cursor.at] === "\t" && cursor.col % 4 === 3)) {
+    cursor.at++;
+    cursor.col++;
+    cursor.base = cursor.col;
+  } else if (text[cursor.at] === "\t") {
+    cursor.base = cursor.col + 1;
   }
-  const nextOfSize = new Map<number, number>();
-  const closerOf = (k: number, size: number): Run | null => {
-    const same = bySize.get(size);
-    if (!same) return null;
-    let p = nextOfSize.get(size) ?? 0;
-    while (p < same.length && (same[p] as number) <= k) p++;
-    nextOfSize.set(size, p);
-    const closer = same[p] === undefined ? undefined : runs[same[p] as number];
-    return closer && closer.paragraph === (runs[k] as Run).paragraph ? closer : null;
-  };
-  const none = text.length + 1;
-  let comment = -1;
-  let close = -1;
-  let k = 0;
-  let brk = 0;
-  let i = 0;
-  for (;;) {
-    if (budget.stops("spans", i)) return;
-    if (comment < i) {
-      comment = text.indexOf("<!--", i);
-      if (comment === -1 || comment >= budget.cut) comment = none;
+}
+
+class BlockScanner {
+  private readonly out: string[];
+  private readonly breaks: number[] = [];
+  private readonly content: Int32Array;
+  private readonly stack: Container[] = [];
+  private readonly quotes: number[] = [];
+  private leaf: Leaf | null = null;
+  private last = 0;
+  private paragraphLine = 0;
+  private interrupting = false;
+  private hasText = false;
+
+  constructor(
+    private readonly text: string,
+    private readonly lines: readonly Line[],
+  ) {
+    this.out = text.split("");
+    this.content = new Int32Array(lines.length).fill(-1);
+  }
+
+  run(budget: Budget): Blocks | null {
+    for (const [n, line] of this.lines.entries()) {
+      if (budget.stops("fences", line.start)) return null;
+      if (!this.line(n, line) && n > 0) this.breaks.push(line.start);
+      this.last = line.end;
     }
-    while (k < runs.length && (runs[k] as Run).at < i) k++;
-    const run = runs[k];
-    if (run === undefined && comment === none) return;
-    if (run !== undefined && run.at < comment) {
-      const escaped = backslashed(text, run.at);
-      const closer = closerOf(k, escaped ? run.size - 1 : run.size);
-      if (closer === null || (escaped && run.size === 1)) {
-        i = run.at + run.size;
+    this.closeLeaf(this.text.length);
+    return { blocks: this.out.join(""), breaks: this.breaks, content: this.content };
+  }
+
+  private closeLeaf(to: number): void {
+    const leaf = this.leaf;
+    if (leaf && (leaf.kind === "fence" || leaf.kind === "html")) blank(leaf.from, to, this.out);
+    this.leaf = null;
+  }
+
+  private firstQuoteFrom(index: number): number {
+    for (const at of this.quotes) if (at >= index) return at;
+    return this.stack.length;
+  }
+
+  private match(line: Line, cursor: Cursor): number {
+    const { text, stack } = this;
+    let matched = 0;
+    let lead = indentAt(text, cursor.at, line.end, cursor.col);
+    while (matched < stack.length) {
+      const container = stack[matched] as Container;
+      if (lead.at === line.end) {
+        const top = stack.length - 1;
+        const fresh = (stack[top] as Container).fresh && top >= matched;
+        const quote = Math.min(this.firstQuoteFrom(matched), fresh ? top : stack.length);
+        if (quote > matched) cursor.base = (stack[quote - 1] as Container).content;
+        return quote;
+      }
+      if (container.quote) {
+        if (lead.col - cursor.base > 3 || text[lead.at] !== ">") return matched;
+        takeQuote(text, lead, cursor);
+        lead = indentAt(text, cursor.at, line.end, cursor.col);
+      } else {
+        if (lead.col < container.content) return matched;
+        cursor.base = container.content;
+      }
+      matched++;
+    }
+    return matched;
+  }
+
+  private onlyDefinitions(before: number): boolean {
+    const { text, lines, content } = this;
+    const end = (lines[before - 1] as Line).end;
+    let k = this.paragraphLine;
+    while (k < before) {
+      const at = content[k] as number;
+      if (at < 0 || text[at] !== "[") return false;
+      const close = labelEndAt(text, at, (lines[k] as Line).end);
+      if (close === -1 || text[close + 1] !== ":" || text.slice(at + 1, close).trim() === "")
+        return false;
+      const found = definitionEndAt(text, close + 2, end);
+      if (!found) return false;
+      while (k < before && (lines[k] as Line).end < found.end) k++;
+      k++;
+    }
+    return true;
+  }
+
+  private truncate(matched: number): void {
+    this.stack.length = matched;
+    while (this.quotes.length > 0 && (this.quotes[this.quotes.length - 1] as number) >= matched)
+      this.quotes.pop();
+  }
+
+  private continues(n: number, line: Line, cursor: Cursor, matched: number): boolean | null {
+    const { text, leaf } = this;
+    const lead = indentAt(text, cursor.at, line.end, cursor.col);
+    const empty = lead.at === line.end;
+    const all = matched === this.stack.length;
+    const rel = lead.col - cursor.base;
+    if (!leaf) return null;
+    if (leaf.kind === "fence" && all) {
+      const fence = leaf.fence as FenceRun;
+      const close = !empty && rel <= 3 ? fenceAt(text, lead.at, line.end) : null;
+      if (
+        close &&
+        close.char === fence.char &&
+        close.size >= fence.size &&
+        isBlank(text, close.rest, line.end)
+      ) {
+        blank(leaf.from, line.end, this.out);
+        this.leaf = null;
+      }
+      return false;
+    }
+    if (leaf.kind === "html" && all) {
+      const html = leaf.html as HtmlStart;
+      if (html.ends.length === 0 && empty) {
+        this.closeLeaf(this.last);
+        return false;
+      }
+      if (html.ends.length > 0 && htmlEndsIn(html, text, cursor.at, line.end)) {
+        blank(leaf.from, line.end, this.out);
+        this.leaf = null;
+      }
+      return false;
+    }
+    if (leaf.kind === "code" && all && (empty || rel >= 4)) {
+      blank(lead.at, line.end, this.out);
+      return false;
+    }
+    if (
+      leaf.kind === "paragraph" &&
+      !empty &&
+      all &&
+      rel <= 3 &&
+      setextUnderlineAt(text, lead.at, line.end)
+    ) {
+      const heading = this.hasText || !this.onlyDefinitions(n);
+      this.hasText = true;
+      if (heading) {
+        this.leaf = null;
+        return false;
+      }
+    }
+    if (leaf.kind === "paragraph" && !empty) {
+      const lone = !all && rel <= 3 ? htmlBlockAt(text, lead.at, line.end) : null;
+      if (lone?.interrupts === false) {
+        this.leaf = { kind: "html", from: lead.at, html: lone, base: leaf.base };
+        return false;
+      }
+      const interrupts = rel <= 3 && startsBlock(text, lead.at, line.end, !all);
+      if (!interrupts) {
+        this.content[n] = lead.at;
+        return true;
+      }
+      this.interrupting = all;
+    }
+    this.closeLeaf(this.last);
+    return null;
+  }
+
+  private line(n: number, line: Line): boolean {
+    const { text, stack } = this;
+    const cursor: Cursor = { at: line.start, col: 0, base: 0 };
+    const matched = this.match(line, cursor);
+    this.interrupting = false;
+    const kept = this.continues(n, line, cursor, matched);
+    if (kept !== null) return kept;
+    this.truncate(matched);
+    const interrupts = this.interrupting;
+    let lead = indentAt(text, cursor.at, line.end, cursor.col);
+    const tail = ruleTailFrom(text, cursor.at, line.end);
+    while (lead.col - cursor.base <= 3 && lead.at < line.end) {
+      if (text[lead.at] === ">") {
+        this.quotes.push(stack.length);
+        stack.push({ quote: true, content: 0, fresh: false });
+        takeQuote(text, lead, cursor);
+        lead = indentAt(text, cursor.at, line.end, cursor.col);
         continue;
       }
-      blank(escaped ? run.at + 1 : run.at, closer.at + closer.size, out);
-      i = closer.at + closer.size;
-      continue;
+      if (lead.at >= tail && thematicBreakAt(text, lead.at, line.end)) break;
+      const marker = listMarkerEnd(text, lead.at, line.end, interrupts);
+      if (marker === -1) break;
+      const markerCol = lead.col + (marker - lead.at);
+      const after = indentAt(text, marker, line.end, markerCol);
+      const spaced = after.at !== line.end && after.col - markerCol > 4;
+      const content = after.at === line.end || spaced ? markerCol + 1 : after.col;
+      stack.push({ quote: false, content, fresh: after.at === line.end });
+      cursor.base = content;
+      if (spaced) {
+        cursor.at = marker;
+        cursor.col = markerCol;
+      } else {
+        cursor.at = after.at;
+        cursor.col = after.col;
+      }
+      lead = indentAt(text, cursor.at, line.end, cursor.col);
+      if (spaced) break;
     }
-    if (backslashed(text, comment)) {
-      i = comment + 1;
-      continue;
+    const top = stack[stack.length - 1];
+    if (top && lead.at < line.end) top.fresh = false;
+    this.open(n, line, lead, cursor.base);
+    return false;
+  }
+
+  private open(n: number, line: Line, lead: Indent, base: number): void {
+    const { text } = this;
+    if (lead.at === line.end) return;
+    if (lead.col - base >= 4) {
+      blank(lead.at, line.end, this.out);
+      this.leaf = { kind: "code", from: lead.at, base };
+      return;
     }
-    if (close !== none && close < comment + 2) {
-      close = text.indexOf("-->", comment + 2);
-      if (close === -1) close = none;
+    const fence = fenceAt(text, lead.at, line.end);
+    if (fence) {
+      this.leaf = { kind: "fence", from: line.start, fence, base };
+      return;
     }
-    while (brk < breaks.length && (breaks[brk] as number) < comment) brk++;
-    if (close !== none && (breaks[brk] ?? none) > close) {
-      blank(comment, close + 3, out);
-      i = close + 3;
-      continue;
+    const html = htmlBlockAt(text, lead.at, line.end);
+    if (html) {
+      if (html.ends.length > 0 && htmlEndsIn(html, text, lead.at, line.end))
+        blank(lead.at, line.end, this.out);
+      else this.leaf = { kind: "html", from: lead.at, html, base };
+      return;
     }
-    i = comment + 4;
+    if (thematicBreakAt(text, lead.at, line.end) || headingAt(text, lead.at, line.end)) return;
+    this.leaf = { kind: "paragraph", from: lead.at, base };
+    this.content[n] = lead.at;
+    this.paragraphLine = n;
+    this.hasText = false;
   }
 }
 
-export function prefixEnd(text: string, line: Line): number {
-  const { at } = quotesAt(text, line, Number.POSITIVE_INFINITY);
-  let lead = indentAt(text, at, line.end, 0);
-  for (;;) {
-    const marker = listMarkerEnd(text, lead.at, line.end, false);
-    if (marker === -1) break;
-    lead = indentAt(text, marker, line.end, 0);
-  }
-  return lead.col <= 3 ? lead.at : -1;
-}
-
-export interface WithoutCode {
-  readonly blocks: string;
-  readonly prose: string;
-}
-
-export function withoutCodeIn(text: string, lines: readonly Line[], budget: Budget): WithoutCode {
-  const out = text.split("");
-  blankFences(text, lines, out, budget);
-  if (budget.stoppedIn !== null) return { blocks: text, prose: text };
-  const blocks = out.join("");
-  blankInline(blocks, lines, out, budget);
-  return { blocks, prose: out.join("") };
-}
-
-export function withoutCode(text: string): string {
-  const budget = new Budget(text.length);
-  const { prose } = withoutCodeIn(text, linesOf(text, budget), budget);
-  budget.report();
-  return prose;
+export function scanBlocks(text: string, lines: readonly Line[], budget: Budget): Blocks | null {
+  return new BlockScanner(text, lines).run(budget);
 }

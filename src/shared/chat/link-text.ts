@@ -1,11 +1,4 @@
-import {
-  backslashed,
-  blockBreaks,
-  type Line,
-  linesOf,
-  prefixEnd,
-  withoutCodeIn,
-} from "./link-text-blocks";
+import { backslashed, blank, type Line, linesOf, scanBlocks } from "./link-text-blocks";
 import {
   AUTOLINK,
   Budget,
@@ -16,9 +9,10 @@ import {
   escapedAt,
   HTML_ATTRIBUTE,
   inlineTargetAt,
-  lineEndAt,
+  labelEndAt,
   MAX_LABEL,
 } from "./link-text-scan";
+import { withoutSpansIn } from "./link-text-spans";
 
 export function referenceLabel(label: string): string {
   return label.trim().replace(/\s+/g, " ").toLowerCase();
@@ -33,27 +27,19 @@ export interface WrittenLink {
 interface Definitions {
   readonly targets: Map<string, string>;
   readonly spans: [number, number][];
-}
-
-function labelEndAt(text: string, at: number, end: number): number {
-  let units = 0;
-  for (let i = at + 1; i < end; i++) {
-    const c = text[i];
-    if (c === "]") return units > 0 ? i : -1;
-    if (c === "[" || ++units > MAX_LABEL) return -1;
-    if (c === "\\" && i + 1 < end) i++;
-  }
-  return -1;
+  readonly after: number[];
 }
 
 function definitionsIn(
   prose: string,
   lines: readonly Line[],
   breaks: readonly number[],
+  content: Int32Array,
   budget: Budget,
 ): Definitions {
   const targets = new Map<string, string>();
   const spans: [number, number][] = [];
+  const after: number[] = [];
   let brk = 0;
   let covered = -1;
   let defined = -2;
@@ -63,7 +49,7 @@ function definitionsIn(
     while (brk < breaks.length && (breaks[brk] as number) < line.start) brk++;
     const opens = n === 0 || breaks[brk] === line.start || defined === n - 1;
     if (!opens) continue;
-    const at = prefixEnd(prose, line);
+    const at = content[n] as number;
     if (at === -1 || prose[at] !== "[") continue;
     const close = labelEndAt(prose, at, line.end);
     if (close === -1 || prose[close + 1] !== ":") continue;
@@ -77,12 +63,35 @@ function definitionsIn(
     covered = n;
     while (covered + 1 < lines.length && (lines[covered] as Line).end < found.end) covered++;
     defined = covered;
+    const following = lines[covered + 1];
+    if (following) after.push(following.start);
   }
-  return { targets, spans };
+  return { targets, spans, after };
+}
+
+function referenceAt(
+  label: string,
+  text: string,
+  close: number,
+  limit: number,
+  definitions: Definitions,
+): { written: string; end: number } | null {
+  const plain = label.length <= MAX_LABEL && !/[[\]]/.test(label.replace(/\\./g, ""));
+  const first = plain ? definitions.targets.get(referenceLabel(label)) : undefined;
+  if (text[close + 1] !== "[")
+    return first === undefined ? null : { written: first, end: close + 1 };
+  const second = labelEndAt(text, close + 1, Math.min(limit, close + 2 + MAX_LABEL));
+  if (second !== -1) {
+    const written = definitions.targets.get(referenceLabel(text.slice(close + 2, second)));
+    if (written !== undefined) return { written, end: second + 1 };
+  }
+  if (first !== undefined && text[close + 2] === "]") return { written: first, end: close + 3 };
+  return null;
 }
 
 function inlineLinksIn(
   prose: string,
+  plain: string,
   breaks: readonly number[],
   definitions: Definitions,
   budget: Budget,
@@ -132,85 +141,21 @@ function inlineLinksIn(
     const image = prose[open] === "!";
     const inactive = !image && openers.length < floor;
     if (floor > openers.length) floor = openers.length;
-    if (inactive || prose[i + 1] !== "(") continue;
+    if (inactive) continue;
     const limit = Math.min(breaks[brk] ?? prose.length, budget.cut);
-    const target = inlineTargetAt(prose, i + 2, limit);
-    if (!target) continue;
+    const inline = prose[i + 1] === "(" ? inlineTargetAt(prose, i + 2, limit) : null;
+    const label = plain.slice(image ? open + 2 : open + 1, i);
+    const found = inline
+      ? { written: inline.written, end: inline.end }
+      : referenceAt(label, prose, i, limit, definitions);
+    if (!found) continue;
     if (image)
       while (links.length > 0 && (links[links.length - 1] as WrittenLink).at > open) links.pop();
     else floor = openers.length;
-    links.push({ written: target.written, image, at: i });
-    i = target.end - 1;
+    links.push({ written: found.written, image, at: i });
+    i = found.end - 1;
   }
   return links;
-}
-
-function labelAfter(prose: string, at: number, end: number): number {
-  for (let j = at; j < end; j++) {
-    const c = prose[j];
-    if (c === "\\" && j + 1 < end && lineEndAt(prose, j + 1) === 0) {
-      j++;
-      continue;
-    }
-    if (c === "]") return j;
-    if (c === "[" || c === "\n" || c === "\r") return -1;
-  }
-  return -1;
-}
-
-function referencesIn(
-  prose: string,
-  definitions: Definitions,
-  links: WrittenLink[],
-  budget: Budget,
-): void {
-  if (definitions.targets.size === 0) return;
-  const end = budget.cut;
-  let open = -1;
-  let within = 0;
-  for (let i = 0; i < end; i++) {
-    if (budget.ends("references")) return;
-    const c = prose[i];
-    if (c === "\\" && i + 1 < end && lineEndAt(prose, i + 1) === 0) {
-      i++;
-      continue;
-    }
-    if (c === "[") {
-      open = i;
-      continue;
-    }
-    if (c !== "]") {
-      if (c === "\n" || c === "\r") open = -1;
-      continue;
-    }
-    const from = open;
-    open = -1;
-    if (from === -1 || i === from + 1) continue;
-    let stop = i + 1;
-    let second: string | undefined;
-    if (prose[i + 1] === "[") {
-      const close = labelAfter(prose, i + 2, end);
-      if (close !== -1) {
-        second = prose.slice(i + 2, close);
-        stop = close + 1;
-      }
-    }
-    const first = prose.slice(from + 1, i);
-    const image = prose[from - 1] === "!";
-    const at = image ? from - 1 : from;
-    i = stop - 1;
-    while (
-      within < definitions.spans.length &&
-      (definitions.spans[within] as [number, number])[1] <= at
-    ) {
-      within++;
-    }
-    if ((definitions.spans[within]?.[0] ?? Number.POSITIVE_INFINITY) <= at) continue;
-    if (second === undefined && prose[stop] === "(") continue;
-    const label = referenceLabel(second ? second : first);
-    const written = definitions.targets.get(label);
-    if (written !== undefined) links.push({ written, image, at });
-  }
 }
 
 interface Extraction {
@@ -229,17 +174,24 @@ function safeEnd(budget: Budget, breaks: readonly number[]): number {
   return safe;
 }
 
+function withoutDefinitions(blocks: string, definitions: Definitions): string {
+  if (definitions.spans.length === 0) return blocks;
+  const out = blocks.split("");
+  for (const [from, to] of definitions.spans) blank(from, to, out);
+  return out.join("");
+}
+
 function extract(text: string, html: boolean, budget: Budget): Extraction {
   const lines = linesOf(text, budget);
-  const { blocks, prose } =
-    html || budget.stoppedIn !== null
-      ? { blocks: text, prose: text }
-      : withoutCodeIn(text, lines, budget);
+  const scanned = budget.stoppedIn === null ? scanBlocks(text, lines, budget) : null;
+  if (scanned === null) return { prose: text, links: [], safe: 0 };
+  const blocks = html ? text : scanned.blocks;
+  const definitions = definitionsIn(blocks, lines, scanned.breaks, scanned.content, budget);
+  const plain = withoutDefinitions(blocks, definitions);
+  const breaks = [...new Set([...scanned.breaks, ...definitions.after])].sort((a, b) => a - b);
+  const prose = html ? plain : withoutSpansIn(plain, lines, breaks, budget);
   if (budget.stoppedIn !== null) return { prose, links: [], safe: 0 };
-  const breaks = blockBreaks(blocks, lines, budget);
-  const definitions = definitionsIn(prose, lines, breaks, budget);
-  const links = inlineLinksIn(prose, breaks, definitions, budget);
-  referencesIn(prose, definitions, links, budget);
+  const links = inlineLinksIn(prose, plain, breaks, definitions, budget);
   const safe = safeEnd(budget, breaks);
   return {
     prose,

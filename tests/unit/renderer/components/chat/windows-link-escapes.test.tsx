@@ -522,6 +522,83 @@ const READ_AS_RENDERED: [string, string, string[]][] = [
     "> ```\n> [a](C:\\in\\.png)\n\n[b](C:\\out\\.png)",
     ["C:\\out\\.png"],
   ],
+  ["a four-space indented block", "    [a](C:\\indented\\.png)", []],
+  ["a tab-indented block", "\t[a](C:\\tab\\.png)", []],
+  ["an indented block in a quote", "> x\n>\n>     [a](C:\\q\\.png)", []],
+  ["an indented block under a list item", "- item\n\n      [a](C:\\li\\.png)", []],
+  ["an indented block opening a list item", "-     [a](C:\\open\\.png)", []],
+  [
+    "an indented line that continues a paragraph",
+    "text\n    [a](C:\\lazy\\.png)",
+    ["C:\\lazy\\.png"],
+  ],
+  ["a list item's text four spaces in", "1. item\n\n    [a](C:\\item\\.png)", ["C:\\item\\.png"]],
+  [
+    "an indented block between paragraphs",
+    "[a](C:\\before\\.png)\n\n    [b](C:\\code\\.png)\n\n[c](C:\\after\\.png)",
+    ["C:\\before\\.png", "C:\\after\\.png"],
+  ],
+  [
+    "an HTML block up to a blank line",
+    "<div>\n[a](C:\\h\\.png)\n\n[b](C:\\after\\.png)",
+    ["C:\\after\\.png"],
+  ],
+  ["a lone tag line inside a paragraph", "text\n<custom>\n[a](C:\\p\\.png)", ["C:\\p\\.png"]],
+  ["a lone closing tag line", "</pre>\n[a](C:\\lone\\.png)", []],
+  [
+    "a pre block up to its closing tag",
+    "<pre>\n[a](C:\\pre\\.png)\n\n[b](C:\\still\\.png)\n</pre>\n[c](C:\\c\\.png)",
+    ["C:\\c\\.png"],
+  ],
+  [
+    "an inline processing instruction",
+    "a <?x [b](C:\\pi\\.png) ?> [c](C:\\c\\.png)",
+    ["C:\\c\\.png"],
+  ],
+  ["an inline declaration", "a <!X [b](C:\\d\\.png)> [c](C:\\c\\.png)", ["C:\\c\\.png"]],
+  [
+    "an inline tag's attribute",
+    'a <span title="[b](C:\\t\\.png)"> [c](C:\\c\\.png)',
+    ["C:\\c\\.png"],
+  ],
+  ["a tag-shaped pointy destination", "[a](<span>)", ["span"]],
+  ["a definition after a thematic break", "---\n[r]: C:\\r\\.png\n\n[x][r]", ["C:\\r\\.png"]],
+  ["an HTML block in a quote in a list item", "- > <div>\n  > [a](C:\\q\\.png)", []],
+  ["a tab after a quote marker", "> \t[a](C:\\tab\\.png)", ["C:\\tab\\.png"]],
+  ["a reference followed by an open bracket", "[r]: C:\\r\\.png\n\n[r][", []],
+  ["a definition whose target is a backtick", "[r]: `\n[a](C:\\d\\.png)`", ["C:\\d\\.png"]],
+  ["a lone star inside a paragraph", "d\n*\n[r]: C:\\r\\.png\n[r]", []],
+  [
+    "an indented line after a definition",
+    "[r]: C:\\r\\.png\n    [\n](C:\\d\\.png)",
+    ["C:\\d\\.png"],
+  ],
+  [
+    "a collapsed reference before brackets",
+    "[r]: C:\\r\\.png\n\n[r][](C:\\m\\.png)",
+    ["C:\\r\\.png"],
+  ],
+  ["a definition after a setext heading", "[r]\n=\n[r]: C:\\s\\.png", ["C:\\s\\.png"]],
+  ["a shortcut reference after a broken target", "[r]: C:\\r\\.png\n\n[r](a b c", ["C:\\r\\.png"]],
+  ["a full reference to an unknown label", "[r]: C:\\r\\.png\n\n[r][nope]", []],
+  ["an empty item after a list item's text", "1. [r]\n*\n[r]: C:\\e\\.png", ["C:\\e\\.png"]],
+  ["a lone tag after a quote's text", "> a\n<custom>\n[r]: C:\\t\\.png\n\n[r]", ["C:\\t\\.png"]],
+  ["a lone tag after a list item's text", "- a\n<x>\n[](C:\\g\\.png)", ["C:\\g\\.png"]],
+  ["a dash under a definition", "[r]: C:\\r\\.png\n-\n<x>\n[r]", ["C:\\r\\.png"]],
+  ["an equals line under a definition", "[r]: C:\\r\\.png\n===\n[r]", ["C:\\r\\.png"]],
+  ["an indented block after an empty item and a blank line", "1.\n\n    [](C:\\d\\.png)", []],
+  ["a lone tag kept open by its quote", ">[r]\n<x>\n>[r]: C:\\a\\.png", []],
+  ["a dash and a space under a definition", "[r]: C:\\r\\.png\n- \n<x>\n[r]", ["C:\\r\\.png"]],
+  [
+    "parentheses inside a parenthesized title",
+    "[r]: C:\\r\\.png\n([](C:\\t\\.png)\n\n[r]",
+    ["C:\\r\\.png"],
+  ],
+  [
+    "an empty item inside an interrupting item",
+    "[r]: C:\\r\\.png\n1. -\n<x>\n[r]",
+    ["C:\\r\\.png"],
+  ],
   ["a fence indented under its list item", "- item\n\n  ```\n  [a](C:\\x\\.png)\n  ```", []],
   ["a label-less ](", "foo](C:\\nolabel\\.png)", []],
   ["a definition inside a paragraph", "text\n[r]: C:\\para\\.png\n\n[r]", []],
@@ -668,12 +745,6 @@ describe("the extractor finds the links the renderer draws", () => {
   ])("%s", (_name, text, links) => {
     expect(renderedLinks(text)).toEqual(links);
     expect(extractedLinks(text)).toEqual(links);
-  });
-
-  test("a four-space indented block still counts, as a list item's text would", () => {
-    const text = "    [a](C:\\indented\\.png)";
-    expect(renderedLinks(text)).toEqual([]);
-    expect(extractedLinks(text)).toEqual(["C:\\indented\\.png"]);
   });
 });
 
