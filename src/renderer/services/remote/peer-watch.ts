@@ -10,6 +10,7 @@ const log = createLogger("peer-watch");
 export const REWATCH_MS = 3000;
 export const ALIVE_MS = 15_000;
 export const PEER_WATCH_HANDOFF_MS = 2_000;
+export const EARLY_UPDATES = 256;
 
 const holding = new Map<string, Promise<void>>();
 
@@ -147,6 +148,17 @@ export function usePeerWatch<W extends PeerWatched, E extends PeerUpdateEvent>(
         if (!live) return;
         watch.current = next;
         setOpened(scope);
+        const held = early
+          .splice(0)
+          .filter((update) => update.watchId === next.id && update.rev > next.rev)
+          .sort((a, b) => a.rev - b.rev);
+        if (held.length === 0) return;
+        queueMicrotask(() => {
+          for (const update of held) {
+            if (!live || watch.current !== next) return;
+            take(update, next);
+          }
+        });
       },
       again: () => {
         if (live) setRound((r) => r + 1);
@@ -156,6 +168,16 @@ export function usePeerWatch<W extends PeerWatched, E extends PeerUpdateEvent>(
         retry = setTimeout(session.again, REWATCH_MS);
       },
     };
+    const early: PeerUpdate<E>[] = [];
+    const take = (update: PeerUpdate<E>, w: W) => {
+      if (update.rev !== w.rev + 1) {
+        log.info(`watching ${target} again: revision ${update.rev} came after ${w.rev}`);
+        session.again();
+        return;
+      }
+      w.rev = update.rev;
+      run.update(update, w);
+    };
     const run = start(session);
     const off = ipcListen(
       "remote",
@@ -163,13 +185,12 @@ export function usePeerWatch<W extends PeerWatched, E extends PeerUpdateEvent>(
       (event: { deviceId: string; update: PeerUpdate<E> }) => {
         const w = watch.current;
         const { update } = event;
-        if (!live || event.deviceId !== deviceId || !w || update.watchId !== w.id) return;
-        if (update.rev !== w.rev + 1) {
-          session.again();
+        if (!live || event.deviceId !== deviceId) return;
+        if (!w) {
+          if (early.length < EARLY_UPDATES) early.push(update);
           return;
         }
-        w.rev = update.rev;
-        run.update(update, w);
+        if (update.watchId === w.id) take(update, w);
       },
     );
     const probe = () => {
@@ -188,7 +209,7 @@ export function usePeerWatch<W extends PeerWatched, E extends PeerUpdateEvent>(
       setOpened(null);
       run.stop();
     };
-  }, [deviceId, shown, online, scope]);
+  }, [deviceId, target, shown, online, scope]);
 
   return { online, ready: online && shown && opened === scope };
 }

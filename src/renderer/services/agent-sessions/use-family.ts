@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { GitStatus } from "../../../shared/git/types";
 import type { GitChangeStats } from "../../../shared/git/types-operations";
 import { createLogger } from "../../../shared/log/renderer";
 import type { TabActivity, TerminalWait } from "../../../shared/sessions/agent-state";
+import { useChangedState } from "../../hooks/use-changed-state";
 import { ipcCallResult } from "../../ipc/client";
 import { useClaudeStatusStore } from "../../state/stores/claude-status";
 import { useSessionSeenStore } from "../../state/stores/session-seen";
@@ -52,16 +53,16 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 export function useTerminalWaits(enabled: boolean): readonly TerminalWait[] {
-  const [waits, setWaits] = useState<readonly TerminalWait[]>([]);
+  const [waits, setWaits] = useChangedState<readonly TerminalWait[]>([], sameJson);
   useEffect(() => {
     if (!enabled) return;
     return startPolling(async (isLatest) => {
       const result = await ipcCallResult("cli", "waits", {});
       if (isLatest() && result.ok) {
-        setWaits((prev) => (sameJson(prev, result.value) ? prev : result.value));
+        setWaits(result.value);
       }
     }, WAITS_POLL_MS);
-  }, [enabled]);
+  }, [enabled, setWaits]);
   return waits;
 }
 
@@ -70,17 +71,16 @@ export function useSessionActivity(
   enabled: boolean,
 ): ActivityByKey {
   const ids = workspaceIds.join(",");
-  const [activity, setActivity] = useState<ActivityByKey>(() => new Map());
+  const [activity, setActivity] = useChangedState<ActivityByKey>(() => new Map(), sameActivityMap);
   useEffect(() => {
     if (!enabled || ids === "") return;
     return startPolling(async (isLatest) => {
       const result = await ipcCallResult("claude", "activity", { workspaceIds: ids.split(",") });
       if (isLatest() && result.ok) {
-        const next = activityMap(result.value);
-        setActivity((prev) => (sameActivityMap(prev, next) ? prev : next));
+        setActivity(activityMap(result.value));
       }
     }, CLAUDE_ACTIVITY_POLL_MS);
-  }, [ids, enabled]);
+  }, [ids, enabled, setActivity]);
   return activity;
 }
 
@@ -103,12 +103,15 @@ function familyNow(
 
 export function useSessionFamily(workspaceId: string, visible: boolean): SessionFamily | null {
   const activity = useRef<ReadonlyMap<string, TabActivity>>(new Map());
-  const [family, setFamily] = useState(() => familyNow(workspaceId, activity.current));
+  const [family, setFamily] = useChangedState(
+    () => familyNow(workspaceId, activity.current),
+    sameFamily,
+  );
   useEffect(() => {
     if (!visible) return;
     const update = (): void => {
       const next = familyNow(workspaceId, activity.current);
-      setFamily((prev) => (sameFamily(prev, next) ? prev : next));
+      setFamily(next);
     };
     const stops = [
       useWorkspacesStore.subscribe(update),
@@ -130,7 +133,7 @@ export function useSessionFamily(workspaceId: string, visible: boolean): Session
     return () => {
       for (const stop of stops) stop();
     };
-  }, [workspaceId, visible]);
+  }, [workspaceId, visible, setFamily]);
   return family;
 }
 
@@ -175,7 +178,10 @@ export function useChangeStats(
   visible: boolean,
 ): GitChangeStats | undefined {
   const online = useWorkspacesStore((s) => selectIsWorkspaceOnline(s, workspaceId));
-  const [read, setRead] = useState<{ key: string; stats: GitChangeStats }>();
+  const [read, setRead] = useChangedState<{ key: string; stats: GitChangeStats } | undefined>(
+    undefined,
+    (was, next) => was?.key === next?.key && sameJson(was?.stats, next?.stats),
+  );
   const key = `${workspaceId}:${base ?? ""}`;
   useEffect(() => {
     if (!visible || !online) return;
@@ -186,13 +192,9 @@ export function useChangeStats(
         ...(base ? { base } : {}),
       }).catch(() => null);
       if (!result?.ok || !isLatest()) return;
-      setRead((prev) =>
-        prev?.key === readKey && sameJson(prev.stats, result.value)
-          ? prev
-          : { key: readKey, stats: result.value },
-      );
+      setRead({ key: readKey, stats: result.value });
     }, CHANGES_POLL_MS);
-  }, [workspaceId, base, online, visible]);
+  }, [workspaceId, base, online, visible, setRead]);
   return online && read?.key === key ? read.stats : undefined;
 }
 
@@ -203,7 +205,10 @@ export function useWorktreeChanges(
   const online = useWorkspacesStore((s) =>
     workspaceIds.filter((id) => selectIsWorkspaceOnline(s, id)).join(","),
   );
-  const [changes, setChanges] = useState<ReadonlyMap<string, WorktreeChanges>>(() => new Map());
+  const [changes, setChanges] = useChangedState<ReadonlyMap<string, WorktreeChanges>>(
+    () => new Map(),
+    (was, next) => sameJson([...was], [...next]),
+  );
   useEffect(() => {
     if (!visible || online === "") return;
     const ids = online.split(",");
@@ -218,6 +223,6 @@ export function useWorktreeChanges(
       );
       if (isLatest()) setChanges((prev) => mergeChanges(prev, results));
     }, CHANGES_POLL_MS);
-  }, [online, visible]);
+  }, [online, visible, setChanges]);
   return changes;
 }

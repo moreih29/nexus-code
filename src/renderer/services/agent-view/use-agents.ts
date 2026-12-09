@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useChangedState } from "../../hooks/use-changed-state";
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import { useAppFocusStore } from "../../state/stores/app-focus";
 import { useClaudeStatusStore } from "../../state/stores/claude-status";
@@ -11,17 +12,15 @@ import { useChatStore } from "../chat/store";
 import { type Agents, buildAgents, sameAgents } from "./agents";
 
 export function useAgents(enabled = true): Agents {
-  const [agents, setAgents] = useState(() =>
-    buildAgents(sessionsInputNow(useTabActivityStore.getState().activity)),
+  const [agents, setAgents] = useChangedState(
+    () => buildAgents(sessionsInputNow(useTabActivityStore.getState().activity)),
+    sameAgents,
   );
   useEffect(() => {
     if (!enabled) return;
     const update = (): void => {
       const input = sessionsInputNow(useTabActivityStore.getState().activity);
-      setAgents((prev) => {
-        const next = buildAgents(input, prev);
-        return sameAgents(prev, next) ? prev : next;
-      });
+      setAgents((prev) => buildAgents(input, prev));
     };
     const stops = [
       useWorkspacesStore.subscribe(update),
@@ -37,6 +36,6 @@ export function useAgents(enabled = true): Agents {
     return () => {
       for (const stop of stops) stop();
     };
-  }, [enabled]);
+  }, [enabled, setAgents]);
   return agents;
 }
