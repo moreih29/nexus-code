@@ -203,6 +203,26 @@ test("a reconnect or a skipped revision starts the watch again", () => {
   view.unmount();
 });
 
+test("updates that come before the watch's answer are kept for it, in order", async () => {
+  const { view, sessions, seen } = watcher();
+  view.render();
+  updates?.({ deviceId, update: { watchId: "w", rev: 2 } });
+  updates?.({ deviceId, update: { watchId: "other", rev: 1 } });
+  updates?.({ deviceId, update: { watchId: "w", rev: 1 } });
+  sessions[0]?.opened({ id: "w", rev: 0 });
+  expect(seen).toEqual([]);
+  await settled();
+  expect(seen).toEqual([
+    { watchId: "w", rev: 1 },
+    { watchId: "w", rev: 2 },
+  ]);
+  updates?.({ deviceId, update: { watchId: "w", rev: 3 } });
+  view.render();
+  expect(seen.length).toBe(3);
+  expect(sessions.length).toBe(1);
+  view.unmount();
+});
+
 test("a watch that gets no answer is tried again, and the open watch is probed", () => {
   const { view, sessions, probed } = watcher();
   view.render();
