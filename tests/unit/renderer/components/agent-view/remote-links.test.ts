@@ -153,9 +153,8 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
     }
   ).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
   let value: C;
-  let state: unknown;
-  let initialized = false;
-  let ref: { current: unknown } | undefined;
+  const slots: unknown[] = [];
+  let slot = 0;
   let deps: React.DependencyList | undefined;
   let cleanup: ReturnType<React.EffectCallback>;
   let commit: (() => void) | undefined;
@@ -177,18 +176,17 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
     },
     useMemo: (create) => create(),
     useRef(initial) {
-      ref ??= { current: initial };
-      return ref;
+      const at = slot++;
+      if (!(at in slots)) slots[at] = { current: initial };
+      return slots[at] as { current: unknown };
     },
     useState(initial) {
-      if (!initialized) {
-        state = typeof initial === "function" ? initial() : initial;
-        initialized = true;
-      }
+      const at = slot++;
+      if (!(at in slots)) slots[at] = typeof initial === "function" ? initial() : initial;
       return [
-        state,
+        slots[at],
         (next) => {
-          state = typeof next === "function" ? next(state) : next;
+          slots[at] = typeof next === "function" ? next(slots[at]) : next;
         },
       ];
     },
@@ -198,6 +196,7 @@ function mountMedia<C, T>(_context: React.Context<C>, hook: () => T) {
   watched.push(unmount);
   return (contextValue: C) => {
     value = contextValue;
+    slot = 0;
     const previous = internals.H;
     internals.H = dispatcher;
     try {

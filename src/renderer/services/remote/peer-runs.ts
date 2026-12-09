@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatPage, ChatRun } from "../../../../packages/remote-protocol/src";
 import type { AgentRun } from "../../../shared/claude/activity";
+import { useChangedState } from "../../hooks/use-changed-state";
 import { ipcCallResult } from "../../ipc/client";
 import { conversationLook, imageLook, shownIndex } from "../chat/image-look";
 import type { ChatModel, ImageBlock } from "../chat/model";
@@ -104,7 +105,10 @@ export function peerRunRows(runs: readonly ChatRun[]): AgentRow[] {
 
 export function usePeerRuns(ref: PeerChatRef, enabled: boolean): readonly ChatRun[] {
   const { deviceId, workspaceId, tabId } = ref;
-  const [runs, setRuns] = useState<readonly ChatRun[]>(NO_RUNS);
+  const [runs, setRuns] = useChangedState<readonly ChatRun[]>(
+    NO_RUNS,
+    (was, now) => JSON.stringify(was) === JSON.stringify(now),
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: another chat's runs are not this one's
   useEffect(() => {
     setRuns(NO_RUNS);
@@ -122,7 +126,7 @@ export function usePeerRuns(ref: PeerChatRef, enabled: boolean): readonly ChatRu
       if (!live) return;
       if (!result.ok && result.kind === "unsupported") return;
       const now = result.ok ? result.value.runs : null;
-      if (now) setRuns((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now));
+      if (now) setRuns(now);
       timer = setTimeout(read, now?.some(running) ? RUNS_LIVE_MS : RUNS_IDLE_MS);
     };
     void read();
@@ -130,7 +134,7 @@ export function usePeerRuns(ref: PeerChatRef, enabled: boolean): readonly ChatRu
       live = false;
       clearTimeout(timer);
     };
-  }, [deviceId, workspaceId, tabId, enabled]);
+  }, [deviceId, workspaceId, tabId, enabled, setRuns]);
   return runs;
 }
 

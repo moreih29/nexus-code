@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ipcCallResult } from "@/ipc/client";
 import {
   isAbsoluteOutsidePath,
@@ -8,6 +8,7 @@ import {
   isNetworkOrDevicePath,
 } from "../../../shared/fs/outside-url";
 import { isUnder } from "../../../shared/fs/relative-path";
+import { useChangedState } from "../../hooks/use-changed-state";
 import { lastImageVersion, localImageVersionKey } from "../editor/preview/image-version-cache";
 import { useChatFiles } from "./chat-files";
 
@@ -147,17 +148,20 @@ export function useFoundFiles(
   const key = paths.join("\n");
   const files = useChatFiles();
   const scope = files ? (files.access?.scope ?? null) : undefined;
-  const [found, setFound] = useState<{ scope: typeof scope; paths: ReadonlySet<string> }>(() => ({
-    scope,
-    paths: new Set(
-      paths.filter((path) => {
-        if (files) return files.knownPicture?.(path) !== undefined || files.knownThere?.(path);
-        if (presence.known(workspaceId, path)) return true;
-        const relPath = pathToLookUp(path, root);
-        return relPath !== null && lastImageVersion(localImageVersionKey(workspaceId, relPath));
-      }),
-    ),
-  }));
+  const [found, setFound] = useChangedState<{ scope: typeof scope; paths: ReadonlySet<string> }>(
+    () => ({
+      scope,
+      paths: new Set(
+        paths.filter((path) => {
+          if (files) return files.knownPicture?.(path) !== undefined || files.knownThere?.(path);
+          if (presence.known(workspaceId, path)) return true;
+          const relPath = pathToLookUp(path, root);
+          return relPath !== null && lastImageVersion(localImageVersionKey(workspaceId, relPath));
+        }),
+      ),
+    }),
+    (was, next) => was.scope === next.scope && sameSet(was.paths, next.paths),
+  );
   if (found.scope !== scope) setFound({ scope, paths: EMPTY_PATHS });
   const shown = useRef(found.paths);
   shown.current = found.scope === scope ? found.paths : EMPTY_PATHS;
@@ -172,12 +176,7 @@ export function useFoundFiles(
       : filesThere(workspaceId, root, wanted);
     void looked.then((next) => {
       if (!live || signal?.aborted) return;
-      setFound((was) =>
-        was.scope !== scope ||
-        (was.paths.size === next.size && [...next].every((path) => was.paths.has(path)))
-          ? was
-          : { scope, paths: next },
-      );
+      setFound({ scope, paths: next });
     });
     return () => {
       live = false;
@@ -192,16 +191,16 @@ export function useGoneFiles(
   paths: readonly string[],
 ): ReadonlySet<string> {
   const key = paths.join("\n");
-  const [gone, setGone] = useState<ReadonlySet<string>>(EMPTY_PATHS);
+  const [gone, setGone] = useChangedState<ReadonlySet<string>>(EMPTY_PATHS, sameSet);
   useEffect(() => {
     let live = true;
     const wanted = key === "" ? [] : key.split("\n");
     void filesGone(presence, workspaceId, root, wanted).then((next) => {
-      if (live) setGone((was) => (sameSet(was, next) ? was : next));
+      if (live) setGone(next);
     });
     return () => {
       live = false;
     };
-  }, [workspaceId, root, key]);
+  }, [workspaceId, root, key, setGone]);
   return gone;
 }
