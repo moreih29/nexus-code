@@ -1,5 +1,5 @@
 {
-  "version": "0.48.8",
-  "ko-kr": "• 다른 컴퓨터의 터미널이 80×24로 잘려 보이던 문제 수정: 보는 쪽 패널 크기에 맞춤\n• 다른 컴퓨터의 대화 결과 목록에 긴 대화의 오래된 파일과 링크까지 표시\n• 응답 없는 Windows 드라이브와 느린 PowerShell 때문에 폴더 목록이 늦거나 숨김 폴더가 보이던 문제 수정\n• 대화 속 링크를 화면에 그려지는 링크와 똑같이 인식\n• 기본 프로필의 Codex 대화가 끝없이 다시 그려지던 문제 수정",
-  "en-us": "• Fixes another computer's terminal being cut off at 80×24: it now fits the pane that shows it\n• Another computer's chat results now list a long chat's older files and links\n• Fixes slow folder lists and visible hidden folders from an unanswering Windows drive or a slow PowerShell\n• Links in a chat are read exactly as they are drawn\n• Fixes a Codex chat on the default profile redrawing forever"
+  "version": "0.48.9",
+  "ko-kr": "• 앱을 오래 켜 두면 메모리가 계속 늘어 화면이 느려지던 문제 수정\n• 다른 컴퓨터의 대화를 볼 때 진행 상황이 끝날 무렵에야 한꺼번에 보이던 문제 수정",
+  "en-us": "• Fixes memory growing the longer the app stays open, which slowed the window\n• Fixes another computer's chat showing its progress only near the end"
 }
