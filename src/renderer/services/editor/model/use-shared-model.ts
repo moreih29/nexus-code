@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EditorInput } from "../types";
 import {
   acquireModel,
@@ -29,6 +29,8 @@ export function useSharedModel(input: EditorInput): SharedModelState {
     model: null,
     readOnly: false,
   });
+  const shown = useRef(state);
+  shown.current = state;
   const [monacoReady, setMonacoReady] = useState(isMonacoReady());
 
   useEffect(() => {
@@ -62,7 +64,9 @@ export function useSharedModel(input: EditorInput): SharedModelState {
         setState(nextState);
         unsubscribe = subscribeModel(sharedInput, () => {
           const snap = getModelSnapshot(sharedInput);
-          if (snap) setState((prev) => (sameSnapshot(prev, snap) ? prev : snap));
+          if (!snap || sameSnapshot(shown.current, snap)) return;
+          shown.current = snap;
+          setState(snap);
         });
       })
       .catch((error) => {

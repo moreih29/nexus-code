@@ -1,7 +1,8 @@
 import i18next from "i18next";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { remoteFileKey } from "../../../shared/fs/remote-file-key";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
+import { useChangedState } from "../../hooks/use-changed-state";
 import { showHeldRemoteFile } from "../../services/agent-view/file-tabs";
 import { remoteSessionKey } from "../../services/agent-view/layout";
 import { attachShaped, servedAttachment } from "../../services/chat/attach-folders";
@@ -274,26 +275,27 @@ const NONE: ReadonlySet<string> = new Set();
 
 function useGoneAttachments(files: ChatFiles, paths: readonly string[]): ReadonlySet<string> {
   const key = paths.join("\n");
-  const [gone, setGone] = useState<ReadonlySet<string>>(NONE);
+  const [gone, setGone] = useChangedState<ReadonlySet<string>>(
+    NONE,
+    (was, next) => was.size === next.size && [...next].every((path) => was.has(path)),
+  );
   useEffect(() => {
     const wanted = key === "" ? [] : key.split("\n");
     if (wanted.length === 0 || !files.gone) {
-      setGone((was) => (was.size === 0 ? was : NONE));
+      setGone(NONE);
       return;
     }
     let live = true;
     void files.gone(wanted).then(
       (next) => {
         if (!live) return;
-        setGone((was) =>
-          was.size === next.size && [...next].every((path) => was.has(path)) ? was : next,
-        );
+        setGone(next);
       },
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [files, key]);
+  }, [files, key, setGone]);
   return gone;
 }

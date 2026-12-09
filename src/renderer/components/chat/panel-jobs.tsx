@@ -1,8 +1,9 @@
 import { FileText, MessageSquare } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
 import { formatBytes } from "../../../shared/util/format-bytes";
+import { useChangedState } from "../../hooks/use-changed-state";
 import { type JobOutput, readJobOutput } from "../../services/chat/job-output";
 import type { ToolCall } from "../../services/chat/model";
 import { exitCodeOf, jobCommand } from "../../services/chat/panel";
@@ -18,7 +19,7 @@ export function useJobOutput(
   path: string | undefined,
   live: boolean,
 ): JobOutput | null | undefined {
-  const [output, setOutput] = useState<JobOutput | null | undefined>(undefined);
+  const [output, setOutput] = useChangedState<JobOutput | null | undefined>(undefined, sameOutput);
   useEffect(() => {
     if (!path) {
       setOutput(null);
@@ -31,7 +32,7 @@ export function useJobOutput(
       const got = await readJobOutput(workspaceId, rootPath, path);
       if (gone) return;
       tries = got ? 0 : tries + 1;
-      if (got || tries >= OUTPUT_TRIES) setOutput((prev) => (sameOutput(prev, got) ? prev : got));
+      if (got || tries >= OUTPUT_TRIES) setOutput(got);
       if (live || (!got && tries < OUTPUT_TRIES)) timer = setTimeout(read, OUTPUT_POLL_MS);
     };
     void read();
@@ -39,11 +40,11 @@ export function useJobOutput(
       gone = true;
       clearTimeout(timer);
     };
-  }, [workspaceId, rootPath, path, live]);
+  }, [workspaceId, rootPath, path, live, setOutput]);
   return output;
 }
 
-function sameOutput(a: JobOutput | null | undefined, b: JobOutput | null): boolean {
+function sameOutput(a: JobOutput | null | undefined, b: JobOutput | null | undefined): boolean {
   if (!a || !b) return a === b;
   return (
     a.sizeBytes === b.sizeBytes &&

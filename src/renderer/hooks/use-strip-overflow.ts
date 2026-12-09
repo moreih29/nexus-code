@@ -1,4 +1,5 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
+import { useChangedState } from "./use-changed-state";
 import type { Span } from "./use-tab-in-sight";
 
 export interface StripOverflow {
@@ -54,7 +55,7 @@ export function useStripOverflow(
   ids: readonly string[],
   findTab: (strip: HTMLElement, id: string) => Element | null,
 ): StripOverflow {
-  const [overflow, setOverflow] = useState(NO_OVERFLOW);
+  const [overflow, setOverflow] = useChangedState(NO_OVERFLOW, sameOverflow);
   const find = useRef(findTab);
   find.current = findTab;
   const key = ids.join("\n");
@@ -73,7 +74,7 @@ export function useStripOverflow(
         { left: strip.scrollLeft, width: strip.clientWidth, total: strip.scrollWidth },
         elements().map(({ id, el }) => ({ id, span: el.getBoundingClientRect() })),
       );
-      setOverflow((prev) => (sameOverflow(prev, next) ? prev : next));
+      setOverflow(next);
     };
     measure();
     strip.addEventListener("scroll", measure, { passive: true });
@@ -84,6 +85,6 @@ export function useStripOverflow(
       strip.removeEventListener("scroll", measure);
       observer.disconnect();
     };
-  }, [stripRef, key]);
+  }, [stripRef, key, setOverflow]);
   return overflow;
 }
