@@ -3,11 +3,20 @@ import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { hasBlocksAt, insertionIndex, isEmptyDoc } from "../../../shared/notes/insert";
 import type { DocNode } from "../../../shared/notes/markdown";
+import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { hasImage, imageBlock } from "../../../shared/notes/types";
 import { imageExt, notesApi } from "../../services/notes/api";
+import { transcriptKey, useTranscriptsStore } from "../../services/notes/transcripts";
 import { workspaceLinkPath } from "../../services/notes/workspace-links";
 import { type FileDragPayload, MIME_FILE } from "../../types/workbench-dnd";
 import { showToast } from "../ui/toast";
+import { syncSpeakerNames } from "./editor/speaker-sync";
+import {
+  insertTranscriptTask,
+  type TranscriptTask,
+  transcriptTaskAt,
+} from "./editor/transcript-task";
+import type { TranscriptQuote } from "./transcript-panel-types";
 
 export function useNoteAssets({
   workspaceId,
@@ -175,4 +184,88 @@ export function useNoteDocumentEvents(editorRef: RefObject<Editor | null>, noteI
 function blockEnd(editor: Editor, at: number): number {
   const $pos = editor.state.doc.resolve(Math.min(at, editor.state.doc.content.size));
   return $pos.depth === 0 ? $pos.pos : $pos.after(1);
+}
+
+export function useSpeakerNameSync(
+  editorRef: RefObject<Editor | null>,
+  workspaceId: string,
+  noteId: string,
+) {
+  const { t } = useTranslation("notes");
+  const label = useRef(t);
+  label.current = t;
+  useEffect(() => {
+    const key = transcriptKey(workspaceId, noteId);
+    let seen = useTranscriptsStore.getState().byNote[key]?.recordings;
+    return useTranscriptsStore.subscribe((state) => {
+      const now = state.byNote[key]?.recordings;
+      const was = seen;
+      seen = now;
+      if (!now || !was || now === was) return;
+      const e = editorRef.current;
+      if (!e || e.isDestroyed || !e.isEditable) return;
+      const before = new Map(was.map((r) => [r.id, r]));
+      const tr = e.state.tr;
+      let changed = false;
+      for (const after of now) {
+        const old = before.get(after.id);
+        if (!old || old.speakers === after.speakers) continue;
+        const unnamed = (voice: string) =>
+          label.current("transcript.speaker", { label: after.speakerNumbers?.[voice] ?? voice });
+        if (syncSpeakerNames(tr.doc, tr, { before: old, after, label: unnamed })) changed = true;
+      }
+      if (!changed) return;
+      tr.setMeta("addToHistory", false);
+      tr.setMeta("preventAutolink", true);
+      e.view.dispatch(tr);
+    });
+  }, [editorRef, workspaceId, noteId]);
+}
+
+export function useTranscriptInserts(editor: Editor | null) {
+  const { t } = useTranslation("notes");
+  const quote = useCallback(
+    (q: TranscriptQuote) => {
+      if (!editor) return;
+      editor
+        .chain()
+        .focus()
+        .insertContent([
+          {
+            type: "blockquote",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", marks: [{ type: "bold" }], text: q.speaker },
+                  { type: "text", text: ` (${q.time}) ${q.text}` },
+                ],
+              },
+            ],
+          },
+          { type: "paragraph" },
+        ])
+        .run();
+    },
+    [editor],
+  );
+  const addTask = useCallback(
+    (task: TranscriptTask) => {
+      if (editor && !editor.isDestroyed) insertTranscriptTask(editor, task);
+    },
+    [editor],
+  );
+  const showTask = useCallback(
+    (recordingId: string, line: TranscriptLine) => {
+      if (!editor || editor.isDestroyed) return;
+      const at = transcriptTaskAt(editor.state.doc, recordingId, line);
+      if (at === undefined) {
+        showToast({ kind: "info", message: t("transcript.taskMissing") });
+        return;
+      }
+      editor.chain().setTextSelection(at).scrollIntoView().focus().run();
+    },
+    [editor, t],
+  );
+  return { quote, addTask, showTask };
 }

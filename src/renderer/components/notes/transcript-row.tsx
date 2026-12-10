@@ -39,6 +39,9 @@ export function Row({
   onMerge,
   onSpeaker,
   onQuote,
+  onTask,
+  onDragTask,
+  onShowTask,
   onShowInWhole,
 }: {
   row: TranscriptRow;
@@ -65,6 +68,9 @@ export function Row({
   onMerge: (recordingId: string, from: string, to: string) => void;
   onSpeaker?: (recordingId: string, line: TranscriptLine, point: DropdownMenuPoint) => void;
   onQuote?: (recordingId: string, line: TranscriptLine) => void;
+  onTask?: (recordingId: string, line: TranscriptLine) => void;
+  onDragTask?: (recordingId: string, line: TranscriptLine, data: DataTransfer) => void;
+  onShowTask?: (recordingId: string, line: TranscriptLine) => void;
   onShowInWhole: (rowKey: string) => void;
 }) {
   const { t } = useTranslation("notes");
@@ -126,6 +132,9 @@ export function Row({
           summaryTask={summaryTask}
           onSpeaker={onSpeaker}
           onQuote={onQuote}
+          onTask={onTask}
+          onDragTask={onDragTask}
+          onShowTask={onShowTask}
           onShowInWhole={onShowInWhole}
         />
       );

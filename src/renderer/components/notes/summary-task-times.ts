@@ -4,23 +4,33 @@ import { lineKey, type ReadRecording } from "./transcript-rows";
 
 export type SummaryTaskTimes = ReadonlyMap<string, ReadonlySet<number>>;
 
+function recordingOf(origin: unknown): string | undefined {
+  if (typeof origin !== "string" || !origin.startsWith("summary:")) return undefined;
+  const id = origin.slice("summary:".length);
+  return RECORDING_ID_RE.test(id) ? id : undefined;
+}
+
 export function summaryTaskTimes(doc: DocNode): SummaryTaskTimes {
   const byRecording = new Map<string, Set<number>>();
-  const collect = (node: DocNode, times: Set<number>) => {
+  const visit = (node: DocNode, inherited: string | undefined) => {
+    const own = node.type === "taskItem" ? recordingOf(node.attrs?.nexusOrigin) : undefined;
+    const id = own ?? inherited;
     const at = node.attrs?.nexusAt;
-    if (node.type === "taskItem" && typeof at === "number" && Number.isInteger(at) && at >= 0)
+    if (
+      id &&
+      node.type === "taskItem" &&
+      typeof at === "number" &&
+      Number.isInteger(at) &&
+      at >= 0
+    ) {
+      const times = byRecording.get(id) ?? new Set<number>();
       times.add(at);
-    for (const child of node.content ?? []) collect(child, times);
+      byRecording.set(id, times);
+    }
+    for (const child of node.content ?? []) visit(child, id);
   };
   for (const block of doc.content ?? []) {
-    const origin = block.attrs?.nexusOrigin;
-    if (block.type !== "taskList" || typeof origin !== "string" || !origin.startsWith("summary:"))
-      continue;
-    const id = origin.slice("summary:".length);
-    if (!RECORDING_ID_RE.test(id)) continue;
-    const times = byRecording.get(id) ?? new Set<number>();
-    collect(block, times);
-    if (times.size) byRecording.set(id, times);
+    visit(block, block.type === "taskList" ? recordingOf(block.attrs?.nexusOrigin) : undefined);
   }
   return byRecording;
 }

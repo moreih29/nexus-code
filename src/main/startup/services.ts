@@ -5,6 +5,7 @@ import {
   lspServerPath,
   lspSettingsFromState,
 } from "../../shared/lsp/settings";
+import type { SummaryLanguage } from "../../shared/notes/summary-speakers";
 import { ListeningPortsResultSchema } from "../../shared/pty/ports";
 import { GIT_STATUS_COALESCE_DEBOUNCE_MS } from "../../shared/util/timing-constants";
 import { findProfile, registerAgentProfilesChannel } from "../features/agent-profiles";
@@ -32,7 +33,6 @@ import { startConfiguredLspHost } from "../features/lsp/host";
 import { registerLspChannel } from "../features/lsp/ipc";
 import { registerNotesChannel } from "../features/notes/index";
 import { localClaudeSummary } from "../features/notes/summary-claude";
-import type { SummaryLanguage } from "../features/notes/summary-text";
 import { PortForwards } from "../features/pty/forwards";
 import { PortWatcher } from "../features/pty/ports";
 import type { PtyHostHandle } from "../features/pty/types";
