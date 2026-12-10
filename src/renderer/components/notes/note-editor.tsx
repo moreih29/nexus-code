@@ -51,11 +51,8 @@ import { applyAnswerCard } from "./editor/answer-card";
 import { noteExtensions } from "./editor/extensions";
 import type { NoteHost } from "./editor/host";
 import { applyLineReport } from "./editor/line-report";
-import {
-  insertTranscriptTask,
-  MIME_TRANSCRIPT_LINE,
-  readTranscriptTask,
-} from "./editor/transcript-task";
+import { insertTranscriptLine } from "./editor/transcript-quote";
+import { MIME_TRANSCRIPT_LINE, readTranscriptTask } from "./editor/transcript-task";
 import { NoteHeader } from "./note-editor-header";
 import {
   useNoteAssets,
@@ -291,7 +288,7 @@ function LoadedNote({
           const task = readTranscriptTask(event.dataTransfer);
           if (task) {
             const shown = editorRef.current;
-            if (shown && !shown.isDestroyed) insertTranscriptTask(shown, task, at ?? undefined);
+            if (shown && !shown.isDestroyed) insertTranscriptLine(shown, task, at ?? undefined);
             event.preventDefault();
             return true;
           }
@@ -447,7 +444,7 @@ function LoadedNote({
             if (task) {
               e.preventDefault();
               if (editor && !editor.isDestroyed)
-                insertTranscriptTask(editor, task, editor.state.doc.content.size);
+                insertTranscriptLine(editor, task, editor.state.doc.content.size);
               return;
             }
             if (dropFiles.current(null, e.dataTransfer)) e.preventDefault();

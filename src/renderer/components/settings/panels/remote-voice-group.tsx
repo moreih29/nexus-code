@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import type { VoiceUsage } from "../../../../../packages/remote-protocol/src/voice";
 import { ipcCallResult } from "../../../ipc/client";
+import { useRemoteAccount } from "../../../services/remote/account";
 import { useLanguageStore } from "../../../state/stores/language";
 import { useVoiceStore, type VoiceLanguagePreference } from "../../../state/stores/voice";
 import { dateTimeFormat } from "../../../utils/intl-format";
-import { SettingsGroup, SettingsRow, SettingsSwitch } from "../section";
+import { SettingsGroup, SettingsPage, SettingsRow, SettingsSwitch } from "../section";
 import { SegmentedControl } from "../segmented-control";
 import { VoiceCollectRow } from "./remote-voice-collect";
 import { VoiceTermsSection } from "./remote-voice-terms";
@@ -113,7 +114,23 @@ export function VoiceUsageMeters({ usage }: { usage: VoiceUsage | "unavailable" 
   );
 }
 
-export function VoiceGroup() {
+export function VoicePanel() {
+  const { t } = useTranslation("settings");
+  const state = useRemoteAccount();
+  if (!state) return null;
+  if (state.status !== "signed-in") {
+    return (
+      <SettingsPage>
+        <SettingsGroup>
+          <p className="text-app-ui-sm text-muted-foreground">{t("remote.voice.signedOut")}</p>
+        </SettingsGroup>
+      </SettingsPage>
+    );
+  }
+  return <VoiceGroups />;
+}
+
+function VoiceGroups() {
   const { t } = useTranslation("settings");
   const language = useVoiceStore((s) => s.language);
   const setLanguage = useVoiceStore((s) => s.setLanguage);
@@ -140,27 +157,35 @@ export function VoiceGroup() {
     void ipcCallResult("appState", "set", { voiceSendNames: next });
   };
   return (
-    <SettingsGroup title={t("remote.voice.title")}>
-      <VoiceUsageMeters usage={usage} />
-      <SettingsRow label={t("remote.voice.language")}>
-        <SegmentedControl
-          options={[
-            { value: "app", label: NATIVE[appLanguage] ?? appLanguage },
-            { value: "multi", label: t("remote.voice.languageMulti") },
-          ]}
-          value={language}
-          onChange={choose}
-          label={t("remote.voice.language")}
+    <SettingsPage>
+      <SettingsGroup>
+        <VoiceUsageMeters usage={usage} />
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow label={t("remote.voice.language")}>
+          <SegmentedControl
+            options={[
+              { value: "app", label: NATIVE[appLanguage] ?? appLanguage },
+              { value: "multi", label: t("remote.voice.languageMulti") },
+            ]}
+            value={language}
+            onChange={choose}
+            label={t("remote.voice.language")}
+          />
+        </SettingsRow>
+        <SettingsSwitch
+          label={t("remote.voice.sendNames")}
+          description={t("remote.voice.sendNamesDescription")}
+          checked={sendNames}
+          onChange={chooseSendNames}
         />
-      </SettingsRow>
-      <VoiceTermsSection refresh={refresh} />
-      <VoiceCollectRow onCollected={() => setRefresh((n) => n + 1)} />
-      <SettingsSwitch
-        label={t("remote.voice.sendNames")}
-        description={t("remote.voice.sendNamesDescription")}
-        checked={sendNames}
-        onChange={chooseSendNames}
-      />
-    </SettingsGroup>
+      </SettingsGroup>
+      <SettingsGroup>
+        <VoiceTermsSection refresh={refresh} />
+      </SettingsGroup>
+      <SettingsGroup>
+        <VoiceCollectRow onCollected={() => setRefresh((n) => n + 1)} />
+      </SettingsGroup>
+    </SettingsPage>
   );
 }

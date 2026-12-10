@@ -24,7 +24,6 @@ import { asksPassword, DevicesGroup } from "./remote-devices-group";
 import { AccountKeyGroup, keyFailureText, useAccountKey } from "./remote-key-group";
 import { OutdatedGroup } from "./remote-outdated";
 import { PasswordDialog, type PasswordRequest } from "./remote-password-dialog";
-import { VoiceGroup } from "./remote-voice-group";
 import { SignInButton } from "./sign-in-buttons";
 import { SignInNotice } from "./sign-in-notice";
 
@@ -86,7 +85,6 @@ export function RemotePanel() {
       {state.status === "signed-in" && (
         <DevicesGroup thisDevice={state.device.id} room={room} keyState={key} />
       )}
-      {state.status === "signed-in" && <VoiceGroup />}
       {state.status === "signed-in" && <DeleteAccountGroup keyState={key} />}
     </SettingsPage>
   );

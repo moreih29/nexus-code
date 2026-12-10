@@ -16,7 +16,8 @@
     "profileRules": "워크스페이스별 프로필",
     "instructions": "지시",
     "remote": "계정과 기기",
-    "crossWorkspace": "권한"
+    "crossWorkspace": "권한",
+    "voice": "음성 입력"
   },
   "dialog": {
     "close": "설정 닫기",
@@ -1500,7 +1501,7 @@
       }
     },
     "voice": {
-      "title": "음성 입력",
+      "signedOut": "NexusCode 계정에 로그인하면 음성 입력을 사용할 수 있습니다.",
       "usage": "이번 달 사용량",
       "usageResets": "{{date}} 초기화",
       "usageOf": "{{used}} / {{limit}}분 · {{percent}}%",
@@ -1539,9 +1540,9 @@
       "sendNamesDescription": "받아쓰기 시 음성 인식 서비스로 함께 전송",
       "collect": {
         "label": "단어 자동 수집",
-        "description": "받아쓴 뒤 고친 단어를 하루 한 번 분석해 추가 · 노트 요약의 프로필과 모델 사용 · 이 컴퓨터의 구독 사용량 사용",
+        "description": "받아쓴 뒤 고친 단어를 하루 한 번 분석해 추가 · 이 컴퓨터의 Claude 구독 사용량 사용",
         "confirmTitle": "단어 자동 수집을 켤까요?",
-        "confirmDescription": "하루 한 번 이 컴퓨터에서 받아쓴 메시지와 보내기 전에 고친 내용을 비교해, 2회 이상 틀린 단어를 음성 인식 단어에 추가합니다. 분석에는 노트 요약에 고른 프로필과 모델로 이 컴퓨터의 구독 사용량이 쓰입니다.",
+        "confirmDescription": "하루 한 번 이 컴퓨터에서 받아쓴 메시지와 보내기 전에 고친 내용을 비교해, 2회 이상 틀린 단어를 음성 인식 단어에 추가합니다. 분석에는 아래에서 고른 Claude 프로필과 모델로 이 컴퓨터의 구독 사용량이 쓰입니다.",
         "confirmHint": "받아쓴 내용은 이 컴퓨터에만 30일 보관합니다.",
         "confirm": "켜기",
         "lastRun_one": "최근 수집 {{date}} · 단어 {{count}}개 추가",

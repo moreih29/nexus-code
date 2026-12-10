@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { AgentProfile } from "../../../shared/agent-profiles/profiles";
 import { defaultProfileId } from "../../../shared/agent-profiles/profiles";
-import type { RecordingSummarySettings } from "../../../shared/notes/summary";
+import type { ClaudeChoice } from "../../../shared/notes/summary";
 import type { SetVoiceTermsArgs, VoiceTermList } from "../../../shared/remote/voice";
 import type { VoiceCollectStatus } from "../../../shared/remote/voice-collect";
 import { writeAtomic } from "../notes/store-support";
@@ -56,7 +56,7 @@ type CollectFile = z.infer<typeof FileSchema>;
 
 export interface VoiceCollectOptions {
   enabled: () => boolean;
-  settings: () => RecordingSummarySettings;
+  settings: () => ClaudeChoice;
   profile: (id: string) => AgentProfile | null;
   claude: RunClaude;
 }

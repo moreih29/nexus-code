@@ -92,7 +92,7 @@ async function collector(saved: SetVoiceTermsArgs[], enabled = true) {
   const c = new VoiceTermCollector({
     userData: dir,
     enabled: () => enabled,
-    settings: () => ({ enabled: false, agent: "claude", model: "haiku" }),
+    settings: () => ({ model: "haiku" }),
     profile: (id) => ({ id, agent: "claude" }) as AgentProfile,
     claude: async ({ stdin, args }) => {
       runs.push(stdin);

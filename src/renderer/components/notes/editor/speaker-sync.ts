@@ -1,6 +1,6 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { summaryOrigin } from "../../../../shared/notes/summary";
+import { quoteOrigin, summaryOrigin } from "../../../../shared/notes/summary";
 import {
   renameSpeakersIn,
   type SpeakerRename,
@@ -75,9 +75,11 @@ export function syncSpeakerNames(
   const summaryRenames = speakerRenames(before, after, language);
   const summaryName = new Map(summaryRenames.map((r) => [r.voice, r.to]));
   const steps = tr.steps.length;
+  const quoted = quoteOrigin(after.id);
   doc.descendants((node, pos, parent) => {
-    if (node.type.name !== "taskItem") return;
-    const own = node.attrs.nexusOrigin === origin;
+    const quote = node.type.name === "blockquote" && node.attrs.nexusOrigin === quoted;
+    if (node.type.name !== "taskItem" && !quote) return;
+    const own = quote || node.attrs.nexusOrigin === origin;
     const inSummary = parent?.type.name === "taskList" && parent.attrs.nexusOrigin === origin;
     if (own) {
       const renames = [...changed].map((voice) => ({

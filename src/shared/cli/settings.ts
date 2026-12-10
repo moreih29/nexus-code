@@ -123,6 +123,7 @@ export const SETTINGS_PAGES = [
   "instructions",
   "profile-rules",
   "remote",
+  "voice",
   "about",
 ] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
@@ -138,7 +139,7 @@ const KEY_PAGES: readonly (readonly [string, SettingsPage])[] = [
   ["updates.", "about"],
   ["agentcli.agentcontext", "agent"],
   ["agentcli.", "cross-workspace"],
-  ["voice.", "remote"],
+  ["voice.", "voice"],
   ["lsp.", "language-servers"],
   ["remote.", "remote"],
   ["notes.", "notes"],

@@ -7,6 +7,7 @@ import { dateTimeFormat } from "../../../utils/intl-format";
 import { Button } from "../../ui/button";
 import { showConfirmDialog } from "../../ui/confirm-dialog";
 import { SettingsSwitch } from "../section";
+import { ClaudeChoiceRows } from "./claude-choice-rows";
 
 const REASONS = ["account", "signed-out", "missing", "limit", "server"] as const;
 
@@ -14,6 +15,8 @@ export function VoiceCollectRow({ onCollected }: { onCollected: () => void }) {
   const { t, i18n } = useTranslation("settings");
   const enabled = useVoiceStore((s) => s.collectTerms);
   const setEnabled = useVoiceStore((s) => s.setCollectTerms);
+  const agent = useVoiceStore((s) => s.collectAgent);
+  const setAgent = useVoiceStore((s) => s.setCollectAgent);
   const [status, setStatus] = useState<VoiceCollectStatus | null>(null);
   const [running, setRunning] = useState(false);
   useEffect(() => {
@@ -79,6 +82,16 @@ export function VoiceCollectRow({ onCollected }: { onCollected: () => void }) {
         checked={enabled}
         onChange={(next) => void choose(next)}
       />
+      {enabled && (
+        <ClaudeChoiceRows
+          value={agent}
+          disabled={false}
+          onChange={(next) => {
+            setAgent(next);
+            void ipcCallResult("appState", "set", { voiceCollectAgent: next });
+          }}
+        />
+      )}
       {enabled && (
         <div className="flex items-center justify-between gap-3 text-app-ui-sm text-muted-foreground">
           <span className="min-w-0 truncate" data-testid="voice-collect-status">

@@ -16,7 +16,8 @@
     "profileRules": "Profiles by workspace",
     "instructions": "Instructions",
     "remote": "Account & Devices",
-    "crossWorkspace": "Permissions"
+    "crossWorkspace": "Permissions",
+    "voice": "Voice input"
   },
   "dialog": {
     "close": "Close settings",
@@ -1500,7 +1501,7 @@
       }
     },
     "voice": {
-      "title": "Voice input",
+      "signedOut": "Sign in to your NexusCode account to use voice input.",
       "usage": "This month's usage",
       "usageResets": "Resets {{date}}",
       "usageOf": "{{used}} / {{limit}} min · {{percent}}%",
@@ -1539,9 +1540,9 @@
       "sendNamesDescription": "Sent with dictation to the speech recognition service",
       "collect": {
         "label": "Collect terms automatically",
-        "description": "Once a day, finds words you fixed after dictation and adds them · Uses the note summary's profile and model · Uses this computer's subscription",
+        "description": "Once a day, finds words you fixed after dictation and adds them · Uses this computer's Claude subscription",
         "confirmTitle": "Turn on automatic term collection?",
-        "confirmDescription": "Once a day, this computer compares dictated messages with what you sent after editing them, and adds words recognition got wrong twice or more to your recognition terms. The analysis runs with the profile and model chosen for note summaries, on this computer's subscription.",
+        "confirmDescription": "Once a day, this computer compares dictated messages with what you sent after editing them, and adds words recognition got wrong twice or more to your recognition terms. The analysis runs with the Claude profile and model chosen below, on this computer's subscription.",
         "confirmHint": "What dictation heard stays on this computer for 30 days.",
         "confirm": "Turn on",
         "lastRun_one": "Last run {{date}} · {{count}} term added",

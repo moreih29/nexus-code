@@ -46,8 +46,10 @@ function block(node: DocNode, indent: string): string {
         (_i, item) => (item.attrs?.checked ? "- [x] " : "- [ ] "),
         taskSource,
       );
-    case "blockquote":
-      return prefixLines(blocks(node.content ?? [], ""), `${indent}> `);
+    case "blockquote": {
+      const [first = "", ...rest] = blocks(node.content ?? [], "").split("\n");
+      return prefixLines([`${first}${taskSource(node)}`, ...rest].join("\n"), `${indent}> `);
+    }
     case "codeBlock": {
       const lang = typeof attrs.language === "string" ? attrs.language : "";
       const text = (node.content ?? []).map((t) => t.text ?? "").join("");
