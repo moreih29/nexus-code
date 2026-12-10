@@ -19,6 +19,7 @@ import { THEME_SOURCES } from "../design-tokens";
 import { KeybindingOverridesSchema } from "../keybindings/overrides";
 import { LSP_MAX_ACTIVE_WORKSPACES_LIMIT, LspLanguageSettingsSchema } from "../lsp/settings";
 import {
+  ClaudeChoiceSchema,
   DEFAULT_RECORDING_SUMMARY_SETTINGS,
   RecordingSummarySettingsSchema,
 } from "../notes/summary";
@@ -191,6 +192,7 @@ export const AppStateSchema = z.object({
 
   voiceSendNames: z.boolean().default(false),
   voiceTermCollect: z.boolean().default(false),
+  voiceCollectAgent: ClaudeChoiceSchema.catch({}).default({}),
 
   rememberedVoices: VoiceNameSettingsSchema.optional(),
 

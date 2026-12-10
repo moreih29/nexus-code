@@ -6,12 +6,6 @@ import type { TranscriptTask } from "./editor/transcript-task";
 import type { SummaryTaskTimes } from "./summary-task-times";
 import type { TranscriptJump } from "./transcript-rows";
 
-export interface TranscriptQuote {
-  speaker: string;
-  time: string;
-  text: string;
-}
-
 export const NO_RECORDINGS: readonly TranscriptRecording[] = [];
 
 export const NO_SUMMARIES: RecordingSummaries = {};
@@ -38,7 +32,7 @@ export type TranscriptPanelProps = {
       summaries: RecordingSummaries;
       taskTimes: SummaryTaskTimes;
       flushNote: () => Promise<boolean>;
-      onQuote: (quote: TranscriptQuote) => void;
+      onQuote: (line: TranscriptTask) => void;
       onTask: (task: TranscriptTask) => void;
       onShowTask: (recordingId: string, line: TranscriptLine) => void;
     }

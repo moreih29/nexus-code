@@ -96,7 +96,7 @@ export function remoteChannelOptions({
     voiceNames: () => stateService.getState().voiceSendNames ?? false,
     voiceCollect: {
       enabled: () => stateService.getState().voiceTermCollect ?? false,
-      settings: () => stateService.getState().noteSummary,
+      settings: () => stateService.getState().voiceCollectAgent,
       profile: (id) => findProfile(stateService, id),
       claude: localClaude({
         userData: app.getPath("userData"),

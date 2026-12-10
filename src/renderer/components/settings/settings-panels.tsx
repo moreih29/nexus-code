@@ -12,6 +12,7 @@ import { NotificationsPanel } from "./panels/notifications-panel";
 import { PermissionsPanel } from "./panels/permissions-panel";
 import { ProfileRulesPanel } from "./panels/profile-rules-panel";
 import { RemotePanel } from "./panels/remote-panel";
+import { VoicePanel } from "./panels/remote-voice-group";
 import { TerminalPanel } from "./panels/terminal-panel";
 
 export function SettingsPanels({ activeId, go }: { activeId: string; go: (id: string) => void }) {
@@ -28,6 +29,7 @@ export function SettingsPanels({ activeId, go }: { activeId: string; go: (id: st
   if (activeId === "profile-rules") return <ProfileRulesPanel />;
   if (activeId === "instructions") return <AgentInstructionsPanel />;
   if (activeId === "remote") return <RemotePanel />;
+  if (activeId === "voice") return <VoicePanel />;
   if (activeId === "browser-permissions") return <BrowserPermissionsPanel />;
   if (activeId === "keybindings") return <KeybindingsPanel />;
   if (activeId === "about") return <AboutPanel />;

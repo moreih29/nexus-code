@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import { isLongEnoughToSummarize } from "../../../shared/notes/summary";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
-import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
+import { speakerName } from "../../../shared/notes/transcript-edits";
 import { useRecorderStore } from "../../services/notes/recorder";
 import { resumeSecondPasses } from "../../services/notes/second-pass";
 import {
@@ -39,7 +39,7 @@ import {
 } from "./transcript-panel-types";
 import { PickedSpeaker, RecordingAftercare } from "./transcript-recording";
 
-export type { TranscriptQuote, TranscriptReading } from "./transcript-panel-types";
+export type { TranscriptReading } from "./transcript-panel-types";
 
 import { Row } from "./transcript-row";
 import {
@@ -255,17 +255,6 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const current = useRef({ casts, recordings, unnamed, onQuote, onTask });
   current.current = { casts, recordings, unnamed, onQuote, onTask };
 
-  const quote = useCallback((recordingId: string, line: TranscriptLine) => {
-    const { recordings: all, unnamed: label, onQuote: put } = current.current;
-    const recording = all.find((r) => r.id === recordingId);
-    if (!recording || !put) return;
-    put({
-      speaker: speakerName(recording, line.speaker, label),
-      time: clockOf(line.startMs),
-      text: line.text,
-    });
-  }, []);
-
   const taskOf = useCallback((recordingId: string, line: TranscriptLine) => {
     const { recordings: all, unnamed: label } = current.current;
     const recording = all.find((r) => r.id === recordingId);
@@ -278,6 +267,13 @@ export const TranscriptPanel = memo(function TranscriptPanel({
       text: line.text,
     };
   }, []);
+  const quote = useCallback(
+    (recordingId: string, line: TranscriptLine) => {
+      const task = taskOf(recordingId, line);
+      if (task) current.current.onQuote?.(task);
+    },
+    [taskOf],
+  );
   const addTask = useCallback(
     (recordingId: string, line: TranscriptLine) => {
       const task = taskOf(recordingId, line);

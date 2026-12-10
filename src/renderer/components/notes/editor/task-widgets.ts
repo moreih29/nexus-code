@@ -3,9 +3,11 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { taskSource } from "../../../../shared/notes/line-report";
+import { quotedSummaryOrigin } from "../../../../shared/notes/summary";
 
 export interface TaskWidget {
   dom: HTMLElement;
+  quote?: boolean;
   linkId?: string;
   origin?: string;
   speaker: string;
@@ -56,6 +58,28 @@ export function checklistWidgets(view: EditorView): ChecklistWidget[] {
   });
 }
 
+function quoteWidget(
+  previous: DecorationSet,
+  end: number,
+  origin: string,
+  source: { speaker: string; at?: number },
+): Decoration {
+  const attrs = JSON.stringify(["quote", origin, source.speaker, source.at]);
+  const old = previous.find(end, end, (spec) => spec.attrs === attrs)[0];
+  if (old) return old;
+  return Decoration.widget(
+    end,
+    () => {
+      const dom = document.createElement("span");
+      dom.dataset.noteTaskWidget = String(++widgetId);
+      widgets.set(dom, { dom, quote: true, origin, ...source, taskPos: () => undefined });
+      created();
+      return dom;
+    },
+    { attrs, side: 1, stopEvent: () => true, ignoreSelection: true },
+  );
+}
+
 function decorations(doc: ProseMirrorNode, previous = DecorationSet.empty): DecorationSet {
   const result: Decoration[] = [];
   doc.descendants((node, pos) => {
@@ -82,6 +106,13 @@ function decorations(doc: ProseMirrorNode, previous = DecorationSet.empty): Deco
       node.attrs.nexusOrigin.startsWith("report:")
     ) {
       result.push(Decoration.node(pos, pos + node.nodeSize, { class: "note-task-report" }));
+    }
+    if (node.type.name === "blockquote" && node.firstChild?.type.name === "paragraph") {
+      const origin = quotedSummaryOrigin(node.attrs.nexusOrigin);
+      const source = taskSource(node.attrs);
+      if (!origin || source.at === undefined) return;
+      result.push(quoteWidget(previous, pos + node.firstChild.nodeSize, origin, source));
+      return;
     }
     if (node.type.name !== "taskItem" || node.firstChild?.type.name !== "paragraph") return;
     const { nexusLink } = node.attrs;

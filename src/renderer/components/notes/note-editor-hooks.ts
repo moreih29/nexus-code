@@ -11,12 +11,12 @@ import { workspaceLinkPath } from "../../services/notes/workspace-links";
 import { type FileDragPayload, MIME_FILE } from "../../types/workbench-dnd";
 import { showToast } from "../ui/toast";
 import { syncSpeakerNames } from "./editor/speaker-sync";
+import { insertTranscriptQuote } from "./editor/transcript-quote";
 import {
   insertTranscriptTask,
   type TranscriptTask,
   transcriptTaskAt,
 } from "./editor/transcript-task";
-import type { TranscriptQuote } from "./transcript-panel-types";
 
 export function useNoteAssets({
   workspaceId,
@@ -225,27 +225,10 @@ export function useSpeakerNameSync(
 export function useTranscriptInserts(editor: Editor | null) {
   const { t } = useTranslation("notes");
   const quote = useCallback(
-    (q: TranscriptQuote) => {
-      if (!editor) return;
-      editor
-        .chain()
-        .focus()
-        .insertContent([
-          {
-            type: "blockquote",
-            content: [
-              {
-                type: "paragraph",
-                content: [
-                  { type: "text", marks: [{ type: "bold" }], text: q.speaker },
-                  { type: "text", text: ` (${q.time}) ${q.text}` },
-                ],
-              },
-            ],
-          },
-          { type: "paragraph" },
-        ])
-        .run();
+    (line: TranscriptTask) => {
+      if (editor && !editor.isDestroyed && insertTranscriptQuote(editor, line)) {
+        editor.commands.focus();
+      }
     },
     [editor],
   );
