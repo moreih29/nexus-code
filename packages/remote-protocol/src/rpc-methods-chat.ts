@@ -21,6 +21,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   MAX_CHAT_RUNS,
+  MAX_DICTATION_HEARD,
   MAX_IMAGE_EDGE,
   MAX_UPLOAD_BYTES,
   MAX_WAIT_MS,
@@ -160,6 +161,7 @@ export const chatMethods = {
       attachments: z.array(z.string()).max(MAX_ATTACHMENTS).optional(),
       from: AgentSenderSchema.optional(),
       when: z.enum(["next", "now", "after"]).optional(),
+      dictation: z.object({ heard: z.string().max(MAX_DICTATION_HEARD) }).optional(),
     }),
     result: z.object({
       remoteControl: RemoteControlState.optional(),

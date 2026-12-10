@@ -1521,10 +1521,45 @@
         "hint": "모든 기기의 받아쓰기에 적용",
         "saveFailed": "단어를 저장하지 못했습니다. 다시 시도하세요.",
         "tooLong": "단어는 {{max}}자까지 쓸 수 있습니다.",
-        "tooMany": "단어는 {{max}}개까지 둘 수 있습니다."
+        "tooMany": "단어는 {{max}}개까지 둘 수 있습니다.",
+        "count": "직접 {{manual}} · 자동 {{auto}}/{{autoMax}} · 전체 {{total}}/{{max}}",
+        "autoLegend": "✦ 자동 추가 단어 · {{days}}일간 쓰지 않으면 제외",
+        "autoTag": "자동",
+        "autoAbout": "{{term}} 정보",
+        "autoAdded": "{{date}} 추가 · 교정 {{hits}}회",
+        "autoExpires": "{{date}} 제외 예정",
+        "pin": "직접 추가 단어로 고정",
+        "removeAuto": "삭제",
+        "excluded": "제외한 단어 {{count}}",
+        "excludedHint": "삭제한 자동 단어 · 자동 수집 대상에서 제외 · 복원하면 다음 수집부터 추가 가능",
+        "restore": "{{term}} 복원",
+        "clearAuto": "자동 단어 모두 삭제"
       },
       "sendNames": "컴퓨터·워크스페이스 이름 보내기",
-      "sendNamesDescription": "받아쓰기 시 음성 인식 서비스로 함께 전송"
+      "sendNamesDescription": "받아쓰기 시 음성 인식 서비스로 함께 전송",
+      "collect": {
+        "label": "단어 자동 수집",
+        "description": "받아쓴 뒤 고친 단어를 하루 한 번 분석해 추가 · 노트 요약의 프로필과 모델 사용 · 이 컴퓨터의 구독 사용량 사용",
+        "confirmTitle": "단어 자동 수집을 켤까요?",
+        "confirmDescription": "하루 한 번 이 컴퓨터에서 받아쓴 메시지와 보내기 전에 고친 내용을 비교해, 2회 이상 틀린 단어를 음성 인식 단어에 추가합니다. 분석에는 노트 요약에 고른 프로필과 모델로 이 컴퓨터의 구독 사용량이 쓰입니다.",
+        "confirmHint": "받아쓴 내용은 이 컴퓨터에만 30일 보관합니다.",
+        "confirm": "켜기",
+        "lastRun_one": "최근 수집 {{date}} · 단어 {{count}}개 추가",
+        "lastRun_other": "최근 수집 {{date}} · 단어 {{count}}개 추가",
+        "lastFailed": "최근 수집 {{date}} · {{reason}}",
+        "never": "아직 수집하지 않음",
+        "pending": "분석 대기 {{count}}건",
+        "run": "지금 수집",
+        "running": "수집 중…",
+        "reason": {
+          "account": "NexusCode 로그인 필요",
+          "signed-out": "Claude 로그인 필요",
+          "missing": "Claude 프로필 없음",
+          "limit": "사용량 한도 도달",
+          "server": "서버 응답 없음",
+          "other": "분석 실패"
+        }
+      }
     },
     "pair": {
       "giveLabel": "새 기기 연결",

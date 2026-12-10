@@ -33,6 +33,7 @@ export interface RemoteServeOptions {
   controls?: () => ConsentControls;
   fileGrants?: FileGrants;
   legacyOutsideFiles?: () => boolean;
+  dictated?: (heard: string, sent: string) => void;
 }
 
 export interface RemoteServeRequest {
