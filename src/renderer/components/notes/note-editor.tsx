@@ -51,13 +51,23 @@ import { applyAnswerCard } from "./editor/answer-card";
 import { noteExtensions } from "./editor/extensions";
 import type { NoteHost } from "./editor/host";
 import { applyLineReport } from "./editor/line-report";
+import {
+  insertTranscriptTask,
+  MIME_TRANSCRIPT_LINE,
+  readTranscriptTask,
+} from "./editor/transcript-task";
 import { NoteHeader } from "./note-editor-header";
-import { useNoteAssets, useNoteDocumentEvents } from "./note-editor-hooks";
+import {
+  useNoteAssets,
+  useNoteDocumentEvents,
+  useSpeakerNameSync,
+  useTranscriptInserts,
+} from "./note-editor-hooks";
 import { NoteSelectionMenu } from "./selection-menu";
 import { NoteSummaryBanners } from "./summary-banner";
 import { sameSummaryTaskTimes, summaryTaskTimes } from "./summary-task-times";
 import { NoteTaskControls } from "./task-controls";
-import { TranscriptPanel, type TranscriptQuote } from "./transcript-panel";
+import { TranscriptPanel } from "./transcript-panel";
 import type { TranscriptJump } from "./transcript-rows";
 
 const TAB_TITLE_DELAY_MS = 150;
@@ -278,6 +288,13 @@ function LoadedNote({
         handleDrop: (view, event, _slice, moved) => {
           if (moved || !event.dataTransfer) return false;
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
+          const task = readTranscriptTask(event.dataTransfer);
+          if (task) {
+            const shown = editorRef.current;
+            if (shown && !shown.isDestroyed) insertTranscriptTask(shown, task, at ?? undefined);
+            event.preventDefault();
+            return true;
+          }
           if (!dropFiles.current(at, event.dataTransfer)) return false;
           event.preventDefault();
           event.stopPropagation();
@@ -313,6 +330,7 @@ function LoadedNote({
   }, [documentBase, editor, receiveDocumentEvent]);
 
   useNoteDocumentEvents(editorRef, note.id);
+  useSpeakerNameSync(editorRef, workspaceId, note.id);
 
   const typeTitle = (value: string) => {
     title.current = value;
@@ -352,31 +370,7 @@ function LoadedNote({
     closeNoteTabs(workspaceId, note.id);
   };
 
-  const quote = useCallback(
-    (q: TranscriptQuote) => {
-      if (!editor) return;
-      editor
-        .chain()
-        .focus()
-        .insertContent([
-          {
-            type: "blockquote",
-            content: [
-              {
-                type: "paragraph",
-                content: [
-                  { type: "text", marks: [{ type: "bold" }], text: q.speaker },
-                  { type: "text", text: ` (${q.time}) ${q.text}` },
-                ],
-              },
-            ],
-          },
-          { type: "paragraph" },
-        ])
-        .run();
-    },
-    [editor],
-  );
+  const { quote, addTask, showTask } = useTranscriptInserts(editor);
   const showSummary = useCallback(
     (recordingId: string) => {
       const e = editorRef.current;
@@ -440,10 +434,22 @@ function LoadedNote({
           {...{ [DND_FILE_SURFACE_ATTR]: "" }}
           onDragOver={(e) => {
             const types = e.dataTransfer.types;
-            if (types.includes(MIME_FILE) || types.includes("Files")) e.preventDefault();
+            if (
+              types.includes(MIME_FILE) ||
+              types.includes("Files") ||
+              types.includes(MIME_TRANSCRIPT_LINE)
+            )
+              e.preventDefault();
           }}
           onDrop={(e) => {
             if (e.defaultPrevented) return;
+            const task = readTranscriptTask(e.dataTransfer);
+            if (task) {
+              e.preventDefault();
+              if (editor && !editor.isDestroyed)
+                insertTranscriptTask(editor, task, editor.state.doc.content.size);
+              return;
+            }
             if (dropFiles.current(null, e.dataTransfer)) e.preventDefault();
           }}
         >
@@ -481,6 +487,8 @@ function LoadedNote({
             flushNote={flush}
             jump={transcriptJump}
             onQuote={quote}
+            onTask={addTask}
+            onShowTask={showTask}
             onClose={hideTranscript}
           />
         )}

@@ -11,13 +11,14 @@ import {
   type SummaryMode,
   summaryOrigin,
 } from "../../../shared/notes/summary";
+import type { SummaryLanguage } from "../../../shared/notes/summary-speakers";
 import type { NoteLocation } from "../../../shared/notes/types";
 import { bugReportErrorCode } from "../../../shared/remote/bug-report";
 import type { RecordError } from "../../infra/recent-errors";
 import { NoteError, type NotesStore } from "./store";
 import { summaryBlocks } from "./summary-blocks";
 import type { RunClaudeSummary } from "./summary-claude";
-import { type SummaryLanguage, summaryInput, summaryLanguage } from "./summary-text";
+import { summaryInput, summaryLanguage } from "./summary-text";
 
 const log = createLogger("notes-summary");
 

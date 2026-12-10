@@ -2,6 +2,7 @@ import type { TranscriptLine, TranscriptRecording } from "../../../shared/notes/
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
 import type { RecordingSummaries } from "../../services/notes/use-summaries";
 import type { DropdownMenuPoint } from "../ui/dropdown-menu";
+import type { TranscriptTask } from "./editor/transcript-task";
 import type { SummaryTaskTimes } from "./summary-task-times";
 import type { TranscriptJump } from "./transcript-rows";
 
@@ -38,6 +39,8 @@ export type TranscriptPanelProps = {
       taskTimes: SummaryTaskTimes;
       flushNote: () => Promise<boolean>;
       onQuote: (quote: TranscriptQuote) => void;
+      onTask: (task: TranscriptTask) => void;
+      onShowTask: (recordingId: string, line: TranscriptLine) => void;
     }
   | {
       reading: TranscriptReading;
@@ -45,6 +48,8 @@ export type TranscriptPanelProps = {
       taskTimes?: undefined;
       flushNote?: undefined;
       onQuote?: undefined;
+      onTask?: undefined;
+      onShowTask?: undefined;
     }
 );
 
