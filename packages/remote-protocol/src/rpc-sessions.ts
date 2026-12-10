@@ -352,6 +352,7 @@ export type SessionEvent = z.infer<typeof SessionEventSchema>;
 export const MAX_FOLDERS = 1000;
 
 export const MAX_ATTACHMENTS = 4;
+export const MAX_DICTATION_HEARD = 4000;
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 

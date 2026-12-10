@@ -14,12 +14,14 @@ import {
 } from "../../../../packages/remote-protocol/src/voice";
 import { bugReportErrorCode } from "../../../shared/remote/bug-report";
 import {
+  type SetVoiceTermsArgs,
   type TranscribeFailure,
   type TranscribeResult,
   VOICE_CLOSE_SIGNED_OUT,
   type VoiceEvent,
   type VoiceFailure,
   type VoiceStartResult,
+  type VoiceTermList,
   VoiceTermsSchema,
 } from "../../../shared/remote/voice";
 import {
@@ -312,13 +314,12 @@ export class VoiceSessions {
     return VoiceUsageSchema.parse(await this.deps.account.request("GET", "/voice/usage"));
   }
 
-  async terms(): Promise<string[]> {
-    return VoiceTermsSchema.parse(await this.deps.account.request("GET", "/voice/terms")).terms;
+  async terms(): Promise<VoiceTermList> {
+    return VoiceTermsSchema.parse(await this.deps.account.request("GET", "/voice/terms"));
   }
 
-  async setTerms(terms: readonly string[]): Promise<string[]> {
-    return VoiceTermsSchema.parse(await this.deps.account.request("PUT", "/voice/terms", { terms }))
-      .terms;
+  async setTerms(list: SetVoiceTermsArgs): Promise<VoiceTermList> {
+    return VoiceTermsSchema.parse(await this.deps.account.request("PUT", "/voice/terms", list));
   }
 
   async transcribe(

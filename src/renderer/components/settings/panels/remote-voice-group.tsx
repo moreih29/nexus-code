@@ -1,23 +1,15 @@
-import { Plus, X } from "lucide-react";
-import { type ClipboardEvent, type FormEvent, useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import type { VoiceUsage } from "../../../../../packages/remote-protocol/src/voice";
-import { MAX_VOICE_TERM_CHARS, MAX_VOICE_TERMS } from "../../../../shared/remote/voice";
 import { ipcCallResult } from "../../../ipc/client";
-import { addTerms, pastedTerms, removeTerm } from "../../../services/voice/terms";
 import { useLanguageStore } from "../../../state/stores/language";
 import { useVoiceStore, type VoiceLanguagePreference } from "../../../state/stores/voice";
 import { dateTimeFormat } from "../../../utils/intl-format";
-import { IconButton } from "../../ui/icon-button";
-import { SettingsGroup, SettingsRow, SettingsSection, SettingsSwitch } from "../section";
+import { SettingsGroup, SettingsRow, SettingsSwitch } from "../section";
 import { SegmentedControl } from "../segmented-control";
-
-const inputClass = cn(
-  "min-w-0 flex-1 rounded-(--radius-control) border border-border bg-background px-2 py-1",
-  "text-app-body text-foreground outline-none placeholder:text-muted-foreground",
-  "focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50",
-);
+import { VoiceCollectRow } from "./remote-voice-collect";
+import { VoiceTermsSection } from "./remote-voice-terms";
 
 const NATIVE: Record<string, string> = { en: "English", ko: "한국어" };
 
@@ -121,152 +113,6 @@ export function VoiceUsageMeters({ usage }: { usage: VoiceUsage | "unavailable" 
   );
 }
 
-export function VoiceTermChips({
-  terms,
-  disabled = false,
-  onRemove,
-}: {
-  terms: readonly string[] | "unavailable" | null;
-  disabled?: boolean;
-  onRemove: (term: string) => void;
-}) {
-  const { t } = useTranslation("settings");
-  if (terms === null || terms === "unavailable" || terms.length === 0) {
-    return (
-      <p className="text-app-ui-sm text-muted-foreground">
-        {terms === null
-          ? t("remote.voice.terms.loading")
-          : terms === "unavailable"
-            ? t("remote.voice.terms.unavailable")
-            : t("remote.voice.terms.empty")}
-      </p>
-    );
-  }
-  return (
-    <ul className="flex flex-wrap gap-1" aria-label={t("remote.voice.terms.label")}>
-      {terms.map((term) => (
-        <li
-          key={term}
-          className="inline-flex min-w-0 items-center gap-0.5 rounded-(--radius-pill) border border-border py-px pr-0.5 pl-2 text-app-ui-sm text-foreground"
-        >
-          <span className="truncate">{term}</span>
-          <IconButton
-            size="xs"
-            label={t("remote.voice.terms.remove", { term })}
-            disabled={disabled}
-            onClick={() => onRemove(term)}
-          >
-            <X className="size-3" aria-hidden="true" />
-          </IconButton>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function VoiceTermsSection() {
-  const { t } = useTranslation("settings");
-  const inputId = useId();
-  const [terms, setTerms] = useState<string[] | "unavailable" | null>(null);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void ipcCallResult("remote", "voiceTerms", undefined).then((result) => {
-      if (live) setTerms(result.ok ? result.value : "unavailable");
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  const ready = Array.isArray(terms) ? terms : null;
-
-  const save = async (next: string[]): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    const result = await ipcCallResult("remote", "setVoiceTerms", { terms: next });
-    setBusy(false);
-    if (!result.ok) {
-      setError(t("remote.voice.terms.saveFailed"));
-      return false;
-    }
-    setTerms(result.value);
-    return true;
-  };
-
-  const add = async (event?: FormEvent) => {
-    event?.preventDefault();
-    if (!ready || busy) return;
-    const next = addTerms(ready, input);
-    if (next.status === "none") {
-      setInput("");
-      setError(null);
-    } else if (next.status === "too-long") {
-      setError(t("remote.voice.terms.tooLong", { max: MAX_VOICE_TERM_CHARS }));
-    } else if (next.status === "too-many") {
-      setError(t("remote.voice.terms.tooMany", { max: MAX_VOICE_TERMS }));
-    } else {
-      const typed = input;
-      setInput("");
-      if (!(await save(next.terms))) setInput((now) => now || typed);
-    }
-  };
-
-  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const text = event.clipboardData.getData("text");
-    if (!/[\r\n]/.test(text)) return;
-    event.preventDefault();
-    const field = event.currentTarget;
-    const start = field.selectionStart ?? input.length;
-    const end = field.selectionEnd ?? input.length;
-    setInput(`${input.slice(0, start)}${pastedTerms(text)}${input.slice(end)}`);
-  };
-
-  return (
-    <SettingsSection
-      label={t("remote.voice.terms.label")}
-      htmlFor={inputId}
-      description={t("remote.voice.terms.hint")}
-    >
-      <form className="flex items-center gap-1.5" onSubmit={(e) => void add(e)}>
-        <input
-          id={inputId}
-          type="text"
-          className={inputClass}
-          value={input}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder={t("remote.voice.terms.placeholder")}
-          disabled={!ready}
-          onChange={(e) => setInput(e.target.value)}
-          onPaste={paste}
-        />
-        <IconButton
-          size="md"
-          label={t("remote.voice.terms.add")}
-          disabled={!ready || busy || input.trim() === ""}
-          onClick={() => void add()}
-        >
-          <Plus className="size-3.5" aria-hidden="true" />
-        </IconButton>
-      </form>
-      {error && (
-        <p className="text-app-ui-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      <VoiceTermChips
-        terms={terms}
-        disabled={busy}
-        onRemove={(term) => {
-          if (ready && !busy) void save(removeTerm(ready, term));
-        }}
-      />
-    </SettingsSection>
-  );
-}
-
 export function VoiceGroup() {
   const { t } = useTranslation("settings");
   const language = useVoiceStore((s) => s.language);
@@ -275,6 +121,7 @@ export function VoiceGroup() {
   const setSendNames = useVoiceStore((s) => s.setSendNames);
   const appLanguage = useLanguageStore((s) => s.preference);
   const [usage, setUsage] = useState<VoiceUsage | "unavailable" | null>(null);
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let live = true;
     void ipcCallResult("remote", "voiceUsage", undefined).then((result) => {
@@ -306,7 +153,8 @@ export function VoiceGroup() {
           label={t("remote.voice.language")}
         />
       </SettingsRow>
-      <VoiceTermsSection />
+      <VoiceTermsSection refresh={refresh} />
+      <VoiceCollectRow onCollected={() => setRefresh((n) => n + 1)} />
       <SettingsSwitch
         label={t("remote.voice.sendNames")}
         description={t("remote.voice.sendNamesDescription")}

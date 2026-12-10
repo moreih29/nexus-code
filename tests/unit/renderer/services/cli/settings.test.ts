@@ -348,10 +348,11 @@ describe("settings of the editor's views, the terminal's shell and voice terms",
 
   it("replaces the voice terms with a comma-separated list, each once", async () => {
     let kept: string[] = ["Nexus"];
-    answers["remote.voiceTerms"] = () => ({ ok: true, value: kept });
+    const listOf = () => ({ terms: kept, auto: [], excluded: [] });
+    answers["remote.voiceTerms"] = () => ({ ok: true, value: listOf() });
     answers["remote.setVoiceTerms"] = (args) => {
       kept = (args as { terms: string[] }).terms;
-      return { ok: true, value: kept };
+      return { ok: true, value: listOf() };
     };
     try {
       expect(await get("voice.terms")).toMatchObject({ value: "Nexus", changed: true });

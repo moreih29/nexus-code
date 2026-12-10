@@ -1,6 +1,7 @@
 import { LoaderCircle, Mic, Square } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MAX_DICTATION_HEARD } from "../../../../packages/remote-protocol/src";
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import { shortcutFor } from "../../keybindings/shortcut-labels";
 import { useVoiceAvailability, voiceLanguage } from "../../services/voice/availability";
@@ -29,6 +30,7 @@ export interface ComposerDictation {
   toggle(): void;
   finish(then: (text: string) => void): void;
   onFocus(): void;
+  takeHeard(): string | undefined;
 }
 
 export function useComposerDictation({
@@ -54,6 +56,8 @@ export function useComposerDictation({
   const [partial, setPartial] = useState<{ start: number; end: number } | null>(null);
   const active = phase !== "idle";
   const then = useRef<((text: string) => void) | null>(null);
+  const heardParts = useRef<string[]>([]);
+  if (!text.trim() && !active) heardParts.current = [];
 
   const toggle = () => {
     if (disabled && !active) return;
@@ -97,6 +101,8 @@ export function useComposerDictation({
   useEffect(() => {
     if (!ended || ended.seq === seen.current || !place.current) return;
     seen.current = ended.seq;
+    const said = `${ended.finals}${ended.partial}`.trim();
+    if (said) heardParts.current.push(said);
     const done = dictatedText(place.current, ended.finals, ended.partial);
     place.current = null;
     latest.current.setText(done.text);
@@ -120,6 +126,11 @@ export function useComposerDictation({
     toggle,
     finish,
     onFocus: () => focusedDictationTarget(owner),
+    takeHeard: () => {
+      const heard = heardParts.current.join(" ").slice(0, MAX_DICTATION_HEARD);
+      heardParts.current = [];
+      return heard || undefined;
+    },
   };
 }
 

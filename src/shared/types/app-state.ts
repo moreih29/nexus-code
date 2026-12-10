@@ -190,6 +190,7 @@ export const AppStateSchema = z.object({
   voiceLanguage: z.enum(["app", "multi"]).default("app"),
 
   voiceSendNames: z.boolean().default(false),
+  voiceTermCollect: z.boolean().default(false),
 
   rememberedVoices: VoiceNameSettingsSchema.optional(),
 

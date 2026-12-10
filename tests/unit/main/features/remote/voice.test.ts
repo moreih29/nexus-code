@@ -575,14 +575,29 @@ describe("the terms voice input listens for", () => {
     const { voice } = setup({
       request: async (method, path, body) => {
         asked.push({ method, path, body });
-        return method === "GET" ? { terms: ["Soniox"] } : { terms: ["Soniox", "Tauri"] };
+        return method === "GET"
+          ? { terms: ["Soniox"] }
+          : {
+              terms: ["Soniox", "Tauri"],
+              auto: [{ term: "Tauri", addedAt: 1, lastSeenAt: 2, hits: 2 }],
+              excluded: ["pnpm"],
+            };
       },
     });
-    expect(await voice.terms()).toEqual(["Soniox"]);
-    expect(await voice.setTerms(["Soniox", " Tauri ", "soniox"])).toEqual(["Soniox", "Tauri"]);
+    expect(await voice.terms()).toEqual({ terms: ["Soniox"], auto: [], excluded: [] });
+    const auto = [{ term: "Tauri", addedAt: 1, lastSeenAt: 2, hits: 2 }];
+    expect(await voice.setTerms({ terms: ["Soniox", "Tauri"], auto, excluded: ["pnpm"] })).toEqual({
+      terms: ["Soniox", "Tauri"],
+      auto,
+      excluded: ["pnpm"],
+    });
     expect(asked).toEqual([
       { method: "GET", path: "/voice/terms", body: undefined },
-      { method: "PUT", path: "/voice/terms", body: { terms: ["Soniox", " Tauri ", "soniox"] } },
+      {
+        method: "PUT",
+        path: "/voice/terms",
+        body: { terms: ["Soniox", "Tauri"], auto, excluded: ["pnpm"] },
+      },
     ]);
   });
 

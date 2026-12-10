@@ -181,9 +181,9 @@ function resetsAtOf(text: string, now: number): number | undefined {
   return reset.getTime();
 }
 
-type SummaryResponse = { output: SummaryOutput } | { error: SummaryError };
+type ClaudeStructured = { value: unknown } | { error: SummaryError };
 
-export function parseSummaryResult(run: SummaryRunResult, now = Date.now()): SummaryResponse {
+export function claudeStructured(run: SummaryRunResult, now = Date.now()): ClaudeStructured {
   if (run.canceled) return { error: { kind: "interrupted" } };
   if (run.timedOut) return { error: { kind: "timeout" } };
   if (
@@ -209,9 +209,17 @@ export function parseSummaryResult(run: SummaryRunResult, now = Date.now()): Sum
     }
     return { error: { kind: "failed", message: summaryDiagnostic(run.stderr) } };
   }
-  const output = outputSchema.safeParse(
-    envelope.structured_output ?? (envelope.result ? readJSON(envelope.result) : null),
-  );
+  return {
+    value: envelope.structured_output ?? (envelope.result ? readJSON(envelope.result) : null),
+  };
+}
+
+type SummaryResponse = { output: SummaryOutput } | { error: SummaryError };
+
+export function parseSummaryResult(run: SummaryRunResult, now = Date.now()): SummaryResponse {
+  const structured = claudeStructured(run, now);
+  if ("error" in structured) return structured;
+  const output = outputSchema.safeParse(structured.value);
   if (!output.success) return { error: { kind: "failed", message: "Invalid Claude summary" } };
   const summary = output.data.summary.map(plainText).filter(Boolean);
   const todos = output.data.todos

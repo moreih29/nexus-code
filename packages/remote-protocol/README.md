@@ -202,6 +202,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `terminal.resize` (`terminal.control`) sends `{ workspaceId, tabId, cols, rows }`: the columns (2 to 1000) and rows (1 to 500) the reader's pane can show. A terminal starts at the size of its pane on the serving device, and at 80 by 24 when that pane is not on screen there, as with a terminal another device opened. A 0.42.0 host takes the reader's size only while the terminal is not on its own screen, resizes it and answers `{ applied: true }`; while its user sees the terminal, its own pane decides and it answers `{ applied: false }`. A reader sends its size when it starts showing a terminal and when its pane changes size, and again when the answer was `false` and it shows the terminal later. A host before 0.42.0 answers MethodNotFound, and its terminals keep their size. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.43.0: what dictation heard
+
+`chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. Send it only for a message that began as dictation, with every dictation in the message joined by one space. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 In schema 0.16.0, `chat.instructions` can also return `session`, the tab's editable session text, and `layers`, its ordered persistent layers, including empty layers. The workspace layer comes from the parent for a worktree task. Hosts through desktop 0.36.1 only return the combined `instructions` text. Treat a response without `session` as read-only. With `chat.control`, a person can replace the session layer using `chat.instructions.set`. Send an empty string to clear it. The 5,000-character limit applies to both people and agents. An edit with `from` follows the receiving device's agent approval policy.
 
 Until it is published, other repos use it by a local path, e.g. `"@nexus-code/remote-protocol": "file:../nexus-code/packages/remote-protocol"`, after `npm run build` here: its exports point at `dist`.
@@ -1718,6 +1722,15 @@ With no turn running, each sends it at once.
 **`RPC_METHODS."chat.send".params.attachments`**
 
 Images chat.attach took and files chat.upload took, at most MAX_ATTACHMENTS.
+
+**`RPC_METHODS."chat.send".params.dictation`**
+
+`{ heard }`, since 0.43.0: what speech recognition wrote, before the user
+changed it, when the message began as dictation (at most
+MAX_DICTATION_HEARD characters; several dictations in one message are
+joined with one space). The serving device keeps it with the sent text
+on that computer and, when the user turned on automatic voice terms
+there, compares the two to find words recognition gets wrong.
 
 **`RPC_METHODS."chat.send".result`**
 

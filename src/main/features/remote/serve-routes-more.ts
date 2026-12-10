@@ -121,13 +121,13 @@ export async function routeMore(route: Route) {
       return peekChat(s, request.params as RpcParams<"chat.peek">, from);
     case "terminal.read":
       return readTerminal(s, request.params as RpcParams<"terminal.read">, from);
-    case "chat.send":
-      return sendChat(
-        s,
-        request.params as RpcParams<"chat.send">,
-        { device: from, attachments },
-        relay,
-      );
+    case "chat.send": {
+      const sending = request.params as RpcParams<"chat.send">;
+      const sent = await sendChat(s, sending, { device: from, attachments }, relay);
+      if (sending.dictation && !sending.from)
+        watches.dictated?.(sending.dictation.heard, sending.text);
+      return sent;
+    }
     case "files.write.begin":
     case "files.mkdir":
       return serveFileDestination(s, request, watches, fileWrites, checkCurrent, by);
