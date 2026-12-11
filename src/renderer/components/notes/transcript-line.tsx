@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ListTodo, Plus } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
@@ -51,6 +51,9 @@ export const LineRow = memo(function LineRow({
   summaryTask = false,
   onSpeaker,
   onQuote,
+  onTask,
+  onDragTask,
+  onShowTask,
   onShowInWhole,
 }: {
   rowKey: string;
@@ -66,17 +69,24 @@ export const LineRow = memo(function LineRow({
   summaryTask?: boolean;
   onSpeaker?: (recordingId: string, line: TranscriptLine, point: DropdownMenuPoint) => void;
   onQuote?: (recordingId: string, line: TranscriptLine) => void;
+  onTask?: (recordingId: string, line: TranscriptLine) => void;
+  onDragTask?: (recordingId: string, line: TranscriptLine, data: DataTransfer) => void;
+  onShowTask?: (recordingId: string, line: TranscriptLine) => void;
   onShowInWhole: (rowKey: string) => void;
 }) {
   const { t } = useTranslation("notes");
   const time = clockOf(line.startMs);
   const quiet = suggested || undecided;
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a drag source only; the to-do button does the same by keyboard
     <div
       className={cn(
         "group relative rounded-(--radius-control) text-app-ui-sm leading-5 text-foreground transition-colors duration-500",
         lit && "bg-[var(--sidebar-item-selected-bg)]",
+        onDragTask && "cursor-grab active:cursor-grabbing",
       )}
+      draggable={onDragTask ? true : undefined}
+      onDragStart={onDragTask ? (e) => onDragTask(recordingId, line, e.dataTransfer) : undefined}
       data-testid="transcript-line"
       data-lit={lit || undefined}
     >
@@ -93,11 +103,22 @@ export const LineRow = memo(function LineRow({
       ) : (
         <span className="mr-1.5 text-app-micro text-muted-foreground tabular-nums">{time}</span>
       )}
-      {summaryTask && (
-        <span className="mr-1.5 inline-flex items-center whitespace-nowrap rounded-(--radius-control) border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-1 text-app-micro text-[var(--state-info-fg)]">
-          {t("summary.task")}
-        </span>
-      )}
+      {summaryTask &&
+        (onShowTask ? (
+          <button
+            type="button"
+            className="mr-1.5 inline-flex items-center whitespace-nowrap rounded-(--radius-control) border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-1 text-app-micro text-[var(--state-info-fg)] hover:underline"
+            title={t("transcript.showTask")}
+            onClick={() => onShowTask(recordingId, line)}
+            data-testid="transcript-line-task-badge"
+          >
+            {t("summary.task")}
+          </button>
+        ) : (
+          <span className="mr-1.5 inline-flex items-center whitespace-nowrap rounded-(--radius-control) border border-[var(--state-info-border)] bg-[var(--state-info-bg)] px-1 text-app-micro text-[var(--state-info-fg)]">
+            {t("summary.task")}
+          </span>
+        ))}
       {onSpeaker ? (
         <button
           type="button"
@@ -133,6 +154,21 @@ export const LineRow = memo(function LineRow({
         </span>
       )}
       <Marked text={line.text} marks={marks} />
+      {onTask && (
+        <button
+          type="button"
+          className={cn(
+            "absolute top-0 hidden size-5 items-center justify-center rounded-(--radius-control) border border-border bg-popover text-muted-foreground group-hover:inline-flex hover:text-foreground",
+            onQuote ? "right-6" : "right-0",
+          )}
+          onClick={() => onTask(recordingId, line)}
+          aria-label={t("transcript.addTask")}
+          title={t("transcript.addTask")}
+          data-testid="transcript-line-task"
+        >
+          <ListTodo className="size-3" />
+        </button>
+      )}
       {onQuote && (
         <button
           type="button"

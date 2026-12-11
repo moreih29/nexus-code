@@ -2,8 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   addTerms,
   pastedTerms,
+  pinnedTerm,
   removeTerm,
+  restoredTerm,
   splitTerms,
+  withoutAutoTerms,
+  withoutTerm,
 } from "../../../../../src/renderer/services/voice/terms";
 
 describe("the terms the user types", () => {
@@ -65,5 +69,35 @@ describe("a list pasted into the one-line field", () => {
   test("keeps each line a term of its own", () => {
     expect(pastedTerms("Soniox\nTauri\r\n\r\n bun \r")).toBe("Soniox, Tauri, bun");
     expect(splitTerms(pastedTerms("a\nb, c"))).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("auto terms", () => {
+  const list = {
+    terms: ["Mine", "Zustand", "biome"],
+    auto: [
+      { term: "Zustand", addedAt: 1, lastSeenAt: 2, hits: 2 },
+      { term: "biome", addedAt: 1, lastSeenAt: 2, hits: 3 },
+    ],
+    excluded: ["pnpm"],
+  };
+
+  test("removing an auto term excludes it; removing your own does not", () => {
+    expect(withoutTerm(list, "Zustand")).toEqual({
+      terms: ["Mine", "biome"],
+      auto: [list.auto[1]],
+      excluded: ["pnpm", "Zustand"],
+    });
+    expect(withoutTerm(list, "Mine").excluded).toEqual(["pnpm"]);
+  });
+
+  test("pinning keeps the term as your own", () => {
+    expect(pinnedTerm(list, "biome")).toEqual({ ...list, auto: [list.auto[0]] });
+  });
+
+  test("removing all auto terms excludes them, and restoring takes one back", () => {
+    const cleared = withoutAutoTerms(list);
+    expect(cleared).toEqual({ terms: ["Mine"], auto: [], excluded: ["pnpm", "Zustand", "biome"] });
+    expect(restoredTerm(cleared, "Zustand").excluded).toEqual(["pnpm", "biome"]);
   });
 });

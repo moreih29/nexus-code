@@ -1,12 +1,8 @@
 import { z } from "zod";
 import { markdownText } from "../../../shared/notes/markdown-text";
 import { type SummaryError, summaryDiagnostic } from "../../../shared/notes/summary";
-import {
-  peopleIn,
-  recordingMs,
-  speakersOf,
-  type TranscriptRecording,
-} from "../../../shared/notes/transcript";
+import { type SummaryLanguage, summarySpeakers } from "../../../shared/notes/summary-speakers";
+import { peopleIn, recordingMs, type TranscriptRecording } from "../../../shared/notes/transcript";
 import { clockOf } from "../../../shared/notes/transcript-edits";
 
 export const MAX_INPUT_CHARS = 400_000;
@@ -29,8 +25,6 @@ export type SummaryOutput = z.infer<typeof outputSchema>;
 
 const { $schema, ...schema } = z.toJSONSchema(outputSchema, { target: "draft-7" });
 const jsonSchema = JSON.stringify(schema);
-
-export type SummaryLanguage = "ko" | "en";
 
 export function summaryArgs(language: string, model?: string, apiKey = false): string[] {
   return [
@@ -80,15 +74,6 @@ export function summaryLanguage(
   return language.length <= 35 && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language)
     ? language
     : appLanguage;
-}
-
-export function summarySpeakers(recording: TranscriptRecording, language: SummaryLanguage) {
-  return speakersOf(recording).map((voice, index) => ({
-    voice,
-    key: `S${index + 1}`,
-    name:
-      recording.speakers[voice]?.trim() || `${language === "ko" ? "화자" : "Speaker"} ${index + 1}`,
-  }));
 }
 
 export function summaryInput(
@@ -181,9 +166,9 @@ function resetsAtOf(text: string, now: number): number | undefined {
   return reset.getTime();
 }
 
-type SummaryResponse = { output: SummaryOutput } | { error: SummaryError };
+type ClaudeStructured = { value: unknown } | { error: SummaryError };
 
-export function parseSummaryResult(run: SummaryRunResult, now = Date.now()): SummaryResponse {
+export function claudeStructured(run: SummaryRunResult, now = Date.now()): ClaudeStructured {
   if (run.canceled) return { error: { kind: "interrupted" } };
   if (run.timedOut) return { error: { kind: "timeout" } };
   if (
@@ -209,9 +194,17 @@ export function parseSummaryResult(run: SummaryRunResult, now = Date.now()): Sum
     }
     return { error: { kind: "failed", message: summaryDiagnostic(run.stderr) } };
   }
-  const output = outputSchema.safeParse(
-    envelope.structured_output ?? (envelope.result ? readJSON(envelope.result) : null),
-  );
+  return {
+    value: envelope.structured_output ?? (envelope.result ? readJSON(envelope.result) : null),
+  };
+}
+
+type SummaryResponse = { output: SummaryOutput } | { error: SummaryError };
+
+export function parseSummaryResult(run: SummaryRunResult, now = Date.now()): SummaryResponse {
+  const structured = claudeStructured(run, now);
+  if ("error" in structured) return structured;
+  const output = outputSchema.safeParse(structured.value);
   if (!output.success) return { error: { kind: "failed", message: "Invalid Claude summary" } };
   const summary = output.data.summary.map(plainText).filter(Boolean);
   const todos = output.data.todos

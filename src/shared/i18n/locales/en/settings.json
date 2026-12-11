@@ -16,7 +16,8 @@
     "profileRules": "Profiles by workspace",
     "instructions": "Instructions",
     "remote": "Account & Devices",
-    "crossWorkspace": "Permissions"
+    "crossWorkspace": "Permissions",
+    "voice": "Voice input"
   },
   "dialog": {
     "close": "Close settings",
@@ -1500,7 +1501,7 @@
       }
     },
     "voice": {
-      "title": "Voice input",
+      "signedOut": "Sign in to your NexusCode account to use voice input.",
       "usage": "This month's usage",
       "usageResets": "Resets {{date}}",
       "usageOf": "{{used}} / {{limit}} min · {{percent}}%",
@@ -1521,10 +1522,45 @@
         "hint": "Used for dictation on all your devices",
         "saveFailed": "Couldn't save the terms. Try again.",
         "tooLong": "A term can be up to {{max}} characters.",
-        "tooMany": "You can keep up to {{max}} terms."
+        "tooMany": "You can keep up to {{max}} terms.",
+        "count": "Yours {{manual}} · Auto {{auto}}/{{autoMax}} · Total {{total}}/{{max}}",
+        "autoLegend": "✦ Added automatically · Dropped after {{days}} days unused",
+        "autoTag": "Auto",
+        "autoAbout": "About {{term}}",
+        "autoAdded": "Added {{date}} · Corrected {{hits}} times",
+        "autoExpires": "Drops on {{date}}",
+        "pin": "Keep as your own term",
+        "removeAuto": "Remove",
+        "excluded": "Excluded terms {{count}}",
+        "excludedHint": "Auto terms you removed · Not collected again · Restore one to allow it again",
+        "restore": "Restore {{term}}",
+        "clearAuto": "Remove all auto terms"
       },
       "sendNames": "Send computer and workspace names",
-      "sendNamesDescription": "Sent with dictation to the speech recognition service"
+      "sendNamesDescription": "Sent with dictation to the speech recognition service",
+      "collect": {
+        "label": "Collect terms automatically",
+        "description": "Once a day, finds words you fixed after dictation and adds them · Uses this computer's Claude subscription",
+        "confirmTitle": "Turn on automatic term collection?",
+        "confirmDescription": "Once a day, this computer compares dictated messages with what you sent after editing them, and adds words recognition got wrong twice or more to your recognition terms. The analysis runs with the Claude profile and model chosen below, on this computer's subscription.",
+        "confirmHint": "What dictation heard stays on this computer for 30 days.",
+        "confirm": "Turn on",
+        "lastRun_one": "Last run {{date}} · {{count}} term added",
+        "lastRun_other": "Last run {{date}} · {{count}} terms added",
+        "lastFailed": "Last run {{date}} · {{reason}}",
+        "never": "Not run yet",
+        "pending": "{{count}} waiting",
+        "run": "Run now",
+        "running": "Collecting…",
+        "reason": {
+          "account": "Sign in to NexusCode",
+          "signed-out": "Sign in to Claude",
+          "missing": "No Claude profile",
+          "limit": "Usage limit reached",
+          "server": "The server did not answer",
+          "other": "Analysis failed"
+        }
+      }
     },
     "pair": {
       "giveLabel": "Connect a new device",

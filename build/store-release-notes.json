@@ -1,5 +1,5 @@
 {
-  "version": "0.48.9",
-  "ko-kr": "• 앱을 오래 켜 두면 메모리가 계속 늘어 화면이 느려지던 문제 수정\n• 다른 컴퓨터의 대화를 볼 때 진행 상황이 끝날 무렵에야 한꺼번에 보이던 문제 수정",
-  "en-us": "• Fixes memory growing the longer the app stays open, which slowed the window\n• Fixes another computer's chat showing its progress only near the end"
+  "version": "0.49.0",
+  "ko-kr": "• 받아쓴 뒤 고친 단어를 하루 한 번 분석해 음성 인식 단어에 자동으로 추가하는 기능 추가\n• 설정에 음성 입력 페이지 추가\n• 녹취록 문장을 노트로 끌어 화자와 시각이 붙은 인용이나 할 일로 넣는 기능 추가\n• 녹취록에서 화자 이름을 바꾸면 노트 요약과 할 일에도 반영",
+  "en-us": "• Adds automatic collection of words you fix after dictation, once a day, into your recognition terms\n• Adds a Voice input page to Settings\n• Adds dragging transcript lines into a note as quotes or to-dos with speaker and time\n• Renaming a speaker in the transcript now updates the note summary and its to-dos"
 }

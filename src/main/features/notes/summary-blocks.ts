@@ -1,8 +1,9 @@
 import type { DocNode } from "../../../shared/notes/markdown";
 import { summaryOrigin } from "../../../shared/notes/summary";
+import { type SummaryLanguage, summarySpeakers } from "../../../shared/notes/summary-speakers";
 import { recordingMs, type TranscriptRecording } from "../../../shared/notes/transcript";
 import { clockOf } from "../../../shared/notes/transcript-edits";
-import { type SummaryLanguage, type SummaryOutput, summarySpeakers } from "./summary-text";
+import type { SummaryOutput } from "./summary-text";
 
 function textBlock(type: "heading" | "paragraph", text: string): DocNode {
   return {
@@ -36,9 +37,7 @@ export function summaryBlocks(
     });
   }
   if (output.todos.length) {
-    const speakers = new Map(
-      summarySpeakers(recording, language).map(({ key, name }) => [key, name]),
-    );
+    const speakers = new Map(summarySpeakers(recording, language).map((s) => [s.key, s]));
     const timestamps = new Set(recording.lines.map(({ startMs }) => Math.round(startMs)));
     blocks.push(textBlock("heading", ko ? "할 일" : "To-dos"), {
       type: "taskList",
@@ -46,7 +45,8 @@ export function summaryBlocks(
         type: "taskItem",
         attrs: {
           checked: false,
-          nexusSpeaker: speaker ? (speakers.get(speaker) ?? null) : null,
+          nexusSpeaker: (speaker && speakers.get(speaker)?.name) ?? null,
+          nexusVoice: (speaker && speakers.get(speaker)?.voice) ?? null,
           nexusAt: atMs !== null && timestamps.has(atMs) ? atMs : null,
         },
         content: [textBlock("paragraph", text)],

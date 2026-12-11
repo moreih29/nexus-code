@@ -12,6 +12,7 @@ import { broadcast } from "../../infra/ipc-router/index";
 import type { CliDevice, CliServices } from "../cli/context";
 import type { FsProvider } from "../fs/bridge/provider";
 import type { Keychain } from "../keychain/gate";
+import type { VoiceCollectOptions } from "../voice-terms/collector";
 import type { RemoteAccount } from "./account";
 import { KeyError } from "./account-keys-support";
 import { ServerError, SignedOutError, UnreachableError } from "./errors";
@@ -154,6 +155,7 @@ export interface RemoteChannelOptions {
   noteFile?: (workspaceId: string, noteId: string, src: string) => Promise<Uint8Array>;
   notes?: RemoteNotes;
   voiceNames?: () => boolean;
+  voiceCollect?: VoiceCollectOptions;
 }
 
 export async function roomDevices(

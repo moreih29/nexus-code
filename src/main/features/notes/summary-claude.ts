@@ -13,7 +13,12 @@ import {
 import { resolveLocalAgentCommand } from "../../infra/agent/local-agent-resolver";
 import { claudeConnectionEnv } from "../agent-profiles/connection-launch";
 import { expandHome } from "../agent-profiles/local";
-import { parseSummaryResult, type SummaryRunResult, summaryArgs } from "./summary-text";
+import {
+  claudeStructured,
+  parseSummaryResult,
+  type SummaryRunResult,
+  summaryArgs,
+} from "./summary-text";
 
 const RUN_TIMEOUT_MS = 15 * 60_000;
 const STATUS_TIMEOUT_MS = 20_000;
@@ -82,21 +87,45 @@ export type RunClaudeSummary = (input: {
   signal: AbortSignal;
 }) => Promise<ReturnType<typeof parseSummaryResult>>;
 
+export type RunClaude = (input: {
+  runId: string;
+  profile: AgentProfile;
+  args: (apiKey: boolean) => string[];
+  stdin: string;
+  signal: AbortSignal;
+}) => Promise<SummaryRunResult | { error: SummaryError }>;
+
+interface LocalClaudeOptions {
+  userData: string;
+  connectionKey?: (id: string, target: string | undefined) => Promise<string | undefined>;
+  openChannel?: (rootPath: string) => AgentChannel;
+}
+
 function withError(kind: SummaryError["kind"], message?: string) {
   return { error: { kind, message } };
 }
 
-export function localClaudeSummary(options: {
-  userData: string;
-  connectionKey?: (id: string, target: string | undefined) => Promise<string | undefined>;
-  openChannel?: (rootPath: string) => AgentChannel;
-}): RunClaudeSummary {
+export function localClaudeSummary(options: LocalClaudeOptions): RunClaudeSummary {
+  const claude = localClaude(options);
+  return async ({ runId, profile, model, language, stdin, signal }) => {
+    const result = await claude({
+      runId,
+      profile,
+      args: (apiKey) => summaryArgs(language, model, apiKey),
+      stdin,
+      signal,
+    });
+    return "error" in result ? result : parseSummaryResult(result);
+  };
+}
+
+export function localClaude(options: LocalClaudeOptions): RunClaude {
   const open =
     options.openChannel ??
     ((rootPath) => createLocalChannel({ ...resolveLocalAgentCommand(), rootPath }));
   const tempRoot = prepareTempRoot(options.userData);
   void tempRoot.catch(() => {});
-  return async ({ runId, profile, model, language, stdin, signal }) => {
+  return async ({ runId, profile, args, stdin, signal }) => {
     signal.throwIfAborted();
     const cwd = await fs.mkdtemp(path.join(await tempRoot, RUN_DIR_PREFIX));
     let channel: AgentChannel | undefined;
@@ -133,7 +162,10 @@ export function localClaudeSummary(options: {
         stdin: "",
         timeoutMs: STATUS_TIMEOUT_MS,
       });
-      if (status.canceled || status.timedOut) return parseSummaryResult(status);
+      if (status.canceled || status.timedOut) {
+        const stopped = claudeStructured(status);
+        return "error" in stopped ? stopped : withError("failed");
+      }
       const auth = claudeStatusOf(status.stdout);
       if (auth?.state === "signed-out") return withError("signed-out");
       if (!auth || status.code !== 0) {
@@ -142,17 +174,15 @@ export function localClaudeSummary(options: {
       const apiKey =
         profile.connection?.method === "api-key" ||
         Boolean(agentEnvValue(env, "ANTHROPIC_API_KEY", windows));
-      return parseSummaryResult(
-        await run(channel, signal, {
-          runId,
-          cwd,
-          program: found.path,
-          env,
-          args: summaryArgs(language, model, apiKey),
-          stdin,
-          timeoutMs: RUN_TIMEOUT_MS,
-        }),
-      );
+      return await run(channel, signal, {
+        runId,
+        cwd,
+        program: found.path,
+        env,
+        args: args(apiKey),
+        stdin,
+        timeoutMs: RUN_TIMEOUT_MS,
+      });
     } finally {
       if (channel) {
         channel.dispose();

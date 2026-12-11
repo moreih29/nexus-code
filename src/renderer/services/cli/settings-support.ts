@@ -108,7 +108,7 @@ export async function voiceTerms(): Promise<{ terms: string[] } | { unavailable:
   });
   const asked = ipcCallResult("remote", "voiceTerms", undefined).then(
     (result) =>
-      result.ok ? { terms: result.value } : { unavailable: voiceTermsFailure(result.kind) },
+      result.ok ? { terms: result.value.terms } : { unavailable: voiceTermsFailure(result.kind) },
     () => ({ unavailable: voiceTermsFailure(undefined) }),
   );
   return Promise.race([asked, late]).finally(() => clearTimeout(timer));

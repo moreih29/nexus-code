@@ -12,6 +12,7 @@ import {
   KeyBundleSchema,
   MAX_ATTACHMENT_BYTES,
   MAX_BYTES_CHUNK,
+  MAX_DICTATION_HEARD,
   MAX_IMAGE_EDGE,
   MAX_MARK_SEEN,
   MAX_PEEK_BYTES,
@@ -223,6 +224,17 @@ describe("the methods", () => {
     ]) {
       expect(params.safeParse({ ...ref, ...size }).success).toBe(false);
     }
+  });
+
+  test("chat.send carries what dictation heard, bounded", () => {
+    const { params } = RPC_METHODS["chat.send"];
+    const ref = { workspaceId: "w", tabId: "t", text: "Zustand 쓰자" };
+    expect(params.safeParse({ ...ref, dictation: { heard: "주스탠드 쓰자" } }).success).toBe(true);
+    expect(params.safeParse(ref).success).toBe(true);
+    expect(
+      params.safeParse({ ...ref, dictation: { heard: "a".repeat(MAX_DICTATION_HEARD + 1) } })
+        .success,
+    ).toBe(false);
   });
 
   test("a chat's page keeps items of kinds this version does not know", () => {

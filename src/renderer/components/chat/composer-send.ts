@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { ipcCallResult } from "../../ipc/client";
 import { fileMention } from "../../services/chat/composer-input";
 import {
   canRestoreFailedDraft,
@@ -12,6 +13,7 @@ import { base64Of } from "../../services/chat/picked-attachment";
 import type { QueuedMessage } from "../../services/chat/transport/queue";
 import { chatNoteTarget, sendWithNoteMentions } from "../../services/notes/chat-link";
 import type { useChatNotes } from "../../services/notes/chat-notes";
+import { useVoiceStore } from "../../state/stores/voice";
 import { showToast } from "../ui/toast";
 import { showError } from "./composer-chips";
 import {
@@ -144,6 +146,10 @@ export function useComposerSubmit({
       return;
     }
     const as = how === "queue" && running ? "queue" : how === "now" && running ? "now" : "send";
+    const heard = dictation.takeHeard();
+    if (heard && useVoiceStore.getState().collectTerms) {
+      void ipcCallResult("remote", "recordDictation", { heard, sent: body.slice(0, 20_000) });
+    }
     if (controller.submitPeer) {
       if (controller.submitPeer(as, body, images, files)) clear(pressed);
       return;

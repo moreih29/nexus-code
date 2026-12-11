@@ -35,11 +35,30 @@ export const MAX_VOICE_NAMES = 60;
 
 const VoiceTermSchema = z.string().max(MAX_VOICE_TERM_CHARS);
 
-export const VoiceTermsSchema = z.object({ terms: z.array(z.string()) });
+export const MAX_AUTO_VOICE_TERMS = 100;
+export const MAX_EXCLUDED_VOICE_TERMS = 300;
+
+export const AutoVoiceTermSchema = z.object({
+  term: VoiceTermSchema,
+  addedAt: z.number().int().nonnegative(),
+  lastSeenAt: z.number().int().nonnegative(),
+  hits: z.number().int().nonnegative(),
+});
+export type AutoVoiceTerm = z.infer<typeof AutoVoiceTermSchema>;
+
+export const VoiceTermsSchema = z.object({
+  terms: z.array(z.string()),
+  auto: z.array(AutoVoiceTermSchema).catch([]).default([]),
+  excluded: z.array(z.string()).catch([]).default([]),
+});
+export type VoiceTermList = z.infer<typeof VoiceTermsSchema>;
 
 export const SetVoiceTermsArgsSchema = z.object({
   terms: z.array(VoiceTermSchema).max(MAX_VOICE_TERMS),
+  auto: z.array(AutoVoiceTermSchema).max(MAX_AUTO_VOICE_TERMS).optional(),
+  excluded: z.array(VoiceTermSchema).max(MAX_EXCLUDED_VOICE_TERMS).optional(),
 });
+export type SetVoiceTermsArgs = z.infer<typeof SetVoiceTermsArgsSchema>;
 
 export function clipTerm(text: string, max = MAX_VOICE_TERM_CHARS): string {
   const clipped = text.slice(0, max);

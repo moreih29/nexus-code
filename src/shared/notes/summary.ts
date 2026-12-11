@@ -9,6 +9,11 @@ export const RecordingSummarySettingsSchema = z.object({
   model: z.string().min(1).max(256).optional(),
 });
 export type RecordingSummarySettings = z.infer<typeof RecordingSummarySettingsSchema>;
+export const ClaudeChoiceSchema = RecordingSummarySettingsSchema.pick({
+  profileId: true,
+  model: true,
+});
+export type ClaudeChoice = z.infer<typeof ClaudeChoiceSchema>;
 export const DEFAULT_RECORDING_SUMMARY_SETTINGS: RecordingSummarySettings = {
   enabled: false,
   agent: "claude",
@@ -68,4 +73,14 @@ export function failedSummary(run: RunningSummary, error: SummaryError): Recordi
 
 export function summaryOrigin(recordingId: string): string {
   return `summary:${recordingId}`;
+}
+
+export function quoteOrigin(recordingId: string): string {
+  return `quote:${recordingId}`;
+}
+
+export function quotedSummaryOrigin(origin: unknown): string | undefined {
+  return typeof origin === "string" && origin.startsWith("quote:")
+    ? summaryOrigin(origin.slice("quote:".length))
+    : undefined;
 }

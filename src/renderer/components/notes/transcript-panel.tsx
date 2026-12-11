@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import { isLongEnoughToSummarize } from "../../../shared/notes/summary";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
-import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
+import { speakerName } from "../../../shared/notes/transcript-edits";
 import { useRecorderStore } from "../../services/notes/recorder";
 import { resumeSecondPasses } from "../../services/notes/second-pass";
 import {
@@ -25,6 +25,7 @@ import { useNoteSummarySettings } from "../../state/stores/note-summary";
 import { useUIStore } from "../../state/stores/ui";
 import { showConfirmDialog } from "../ui/confirm-dialog";
 import { showToast } from "../ui/toast";
+import { writeTranscriptTask } from "./editor/transcript-task";
 import { SpeakerNameDialog } from "./speaker-name-dialog";
 import { summaryTaskRows } from "./summary-task-times";
 import { LineMoveMenu } from "./transcript-line";
@@ -38,7 +39,7 @@ import {
 } from "./transcript-panel-types";
 import { PickedSpeaker, RecordingAftercare } from "./transcript-recording";
 
-export type { TranscriptQuote, TranscriptReading } from "./transcript-panel-types";
+export type { TranscriptReading } from "./transcript-panel-types";
 
 import { Row } from "./transcript-row";
 import {
@@ -65,6 +66,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   taskTimes = NO_TASK_TIMES,
   flushNote,
   onQuote,
+  onTask,
+  onShowTask,
   onClose,
   jump,
 }: TranscriptPanelProps) {
@@ -249,19 +252,42 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     showInWhole(key);
   }, [jump, read, showInWhole]);
 
-  const current = useRef({ casts, recordings, unnamed, onQuote });
-  current.current = { casts, recordings, unnamed, onQuote };
+  const current = useRef({ casts, recordings, unnamed, onQuote, onTask });
+  current.current = { casts, recordings, unnamed, onQuote, onTask };
 
-  const quote = useCallback((recordingId: string, line: TranscriptLine) => {
-    const { recordings: all, unnamed: label, onQuote: put } = current.current;
+  const taskOf = useCallback((recordingId: string, line: TranscriptLine) => {
+    const { recordings: all, unnamed: label } = current.current;
     const recording = all.find((r) => r.id === recordingId);
-    if (!recording || !put) return;
-    put({
+    if (!recording || !line.text.trim()) return null;
+    return {
+      recordingId,
+      voice: line.speaker,
       speaker: speakerName(recording, line.speaker, label),
-      time: clockOf(line.startMs),
+      at: Math.round(line.startMs),
       text: line.text,
-    });
+    };
   }, []);
+  const quote = useCallback(
+    (recordingId: string, line: TranscriptLine) => {
+      const task = taskOf(recordingId, line);
+      if (task) current.current.onQuote?.(task);
+    },
+    [taskOf],
+  );
+  const addTask = useCallback(
+    (recordingId: string, line: TranscriptLine) => {
+      const task = taskOf(recordingId, line);
+      if (task) current.current.onTask?.(task);
+    },
+    [taskOf],
+  );
+  const dragTask = useCallback(
+    (recordingId: string, line: TranscriptLine, data: DataTransfer) => {
+      const task = taskOf(recordingId, line);
+      if (task) writeTranscriptTask(data, task);
+    },
+    [taskOf],
+  );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -422,6 +448,9 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                     onMerge={merge}
                     onSpeaker={readOnly ? undefined : openMove}
                     onQuote={readOnly ? undefined : quote}
+                    onTask={readOnly ? undefined : addTask}
+                    onDragTask={readOnly ? undefined : dragTask}
+                    onShowTask={onShowTask}
                     onShowInWhole={showInWhole}
                   />
                 </div>

@@ -224,7 +224,7 @@ export function NoteTaskControls({
                   {label}
                 </button>
               ))}
-            {chip ? (
+            {widget.quote ? null : chip ? (
               <ConversationChip {...chip} line />
             ) : (
               parent &&
@@ -240,7 +240,7 @@ export function NoteTaskControls({
                 />
               )
             )}
-            {!widget.linkId && failure && (
+            {!widget.quote && !widget.linkId && failure && (
               <span
                 className="note-task-chip text-(--state-error-fg)"
                 data-testid={

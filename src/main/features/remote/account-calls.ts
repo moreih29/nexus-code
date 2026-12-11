@@ -6,6 +6,7 @@ import { createLogger } from "../../../shared/log/main";
 import type { RoomState } from "../../../shared/remote/room";
 import { validateArgs } from "../../infra/ipc-router/index";
 import type { Keychain } from "../keychain/gate";
+import type { VoiceTermCollector } from "../voice-terms/collector";
 import type { RemoteAccount } from "./account";
 import type { AccountKeys } from "./account-keys";
 import type { BugReportDrafts } from "./bug-report-drafts";
@@ -43,6 +44,7 @@ export interface AccountCallDeps {
   peerFiles: PeerFileReads;
   roomState: () => RoomState;
   announce: () => void;
+  collector: VoiceTermCollector | null;
 }
 
 export function accountCalls({
@@ -62,6 +64,7 @@ export function accountCalls({
   peerFiles,
   roomState,
   announce,
+  collector,
 }: AccountCallDeps) {
   return {
     account: async () => ipcOk(account.state()),
@@ -233,8 +236,21 @@ export function accountCalls({
     voiceUsage: () => ask(() => voice.usage()),
     voiceTerms: () => ask(() => voice.terms()),
     setVoiceTerms: (args: unknown) => {
-      const { terms } = validateArgs(c.setVoiceTerms.args, args);
-      return ask(() => voice.setTerms(terms));
+      const list = validateArgs(c.setVoiceTerms.args, args);
+      return ask(() => voice.setTerms(list));
+    },
+    recordDictation: async (args: unknown) => {
+      const { heard, sent } = validateArgs(c.recordDictation.args, args);
+      await collector?.record(heard, sent).catch(() => {});
+      return ipcOk(undefined);
+    },
+    voiceCollectStatus: async () =>
+      collector ? ipcOk(await collector.status()) : ipcOk({ running: false, pending: 0 }),
+    collectVoiceTerms: async () =>
+      collector ? ipcOk(await collector.run()) : ipcOk({ running: false, pending: 0 }),
+    forgetDictations: async () => {
+      await collector?.forget();
+      return ipcOk(undefined);
     },
     voiceTranscribe: async (args: unknown) => {
       const { workspaceId, noteId, file, token, language } = validateArgs(

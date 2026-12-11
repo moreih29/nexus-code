@@ -6,7 +6,7 @@ import {
   defaultProfileId,
   profilesOf,
 } from "../../../shared/agent-profiles/profiles";
-import type { RecordingSummarySettings } from "../../../shared/notes/summary";
+import type { ClaudeChoice } from "../../../shared/notes/summary";
 import { isWindows } from "../../utils/platform";
 import { claudeModelLabel } from "../chat/claude/settings-defaults";
 import type { ModelInfo } from "../chat/model";
@@ -22,7 +22,7 @@ const FALLBACK_MODELS: readonly SummaryModel[] = CLAUDE_MODEL_ALIASES.map((value
   displayName: claudeModelLabel(value),
 }));
 
-export function summaryProfile(config: AgentProfiles, settings: RecordingSummarySettings) {
+export function summaryProfile(config: AgentProfiles, settings: ClaudeChoice) {
   const profiles = profilesOf(config, "claude");
   const defaultId = defaultProfileId("claude");
   const profileId = settings.profileId ?? defaultId;
