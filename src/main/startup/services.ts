@@ -81,7 +81,12 @@ export async function startGit(ctx: MainContext): Promise<void> {
   const registry = live.gitRegistry;
   registerTaskChannel({
     manager: workspaceManager,
-    getRepository: (workspaceId) => registry.getOrDetect(workspaceId),
+    getRepository: async (workspaceId) => {
+      const repo = await registry.getOrDetect(workspaceId);
+      if (repo) return repo;
+      await registry.refreshDetection(workspaceId);
+      return registry.getOrDetect(workspaceId);
+    },
   });
 }
 

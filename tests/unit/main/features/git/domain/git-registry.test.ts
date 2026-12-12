@@ -1,6 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AgentBackedProvider } from "../../../../../../src/main/features/fs/bridge/provider";
-import { GitRegistry } from "../../../../../../src/main/features/git/domain/registry";
+import {
+  GitRegistry,
+  NON_REPO_RECHECK_MS,
+} from "../../../../../../src/main/features/git/domain/registry";
 import {
   AGENT_REQUEST_FAILED_CODE,
   GIT_RUN_METHOD,
@@ -28,6 +31,56 @@ function makeSshWorkspace(remotePath = "/srv/repo"): WorkspaceMeta {
     tabs: [],
   };
 }
+
+describe("GitRegistry on a folder that becomes a repository later", () => {
+  it("looks again after a while and finds the new repository quietly", async () => {
+    let clock = 1_000_000;
+    const host = laterRepoHost();
+    const { registry, broadcast } = makeRegistryFor(
+      [[makeSshWorkspace(), host.provider]],
+      () => clock,
+    );
+
+    expect(await registry.getOrDetect(WORKSPACE_ID)).toBeNull();
+    expect(registry.getRepoInfo(WORKSPACE_ID)).toEqual({ kind: "non-repo" });
+    host.init();
+    clock += NON_REPO_RECHECK_MS - 1;
+    expect(await registry.getOrDetect(WORKSPACE_ID)).toBeNull();
+    expect(host.detectCalls()).toBe(1);
+
+    broadcast.mockClear();
+    clock += 1;
+    expect(await registry.getOrDetect(WORKSPACE_ID)).not.toBeNull();
+    expect(registry.getRepoInfo(WORKSPACE_ID)).toMatchObject({ kind: "repo" });
+    const kinds = broadcast.mock.calls.map(
+      ([, , payload]) => (payload as { info: { kind: string } }).info.kind,
+    );
+    expect(kinds).toEqual(["repo"]);
+  });
+
+  it("does not announce a recheck that still finds no repository", async () => {
+    let clock = 1_000_000;
+    const host = laterRepoHost();
+    const { registry, broadcast } = makeRegistryFor(
+      [[makeSshWorkspace(), host.provider]],
+      () => clock,
+    );
+    await registry.getOrDetect(WORKSPACE_ID);
+    broadcast.mockClear();
+    clock += NON_REPO_RECHECK_MS;
+    expect(await registry.getOrDetect(WORKSPACE_ID)).toBeNull();
+    expect(host.detectCalls()).toBe(2);
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
+  it("refreshDetection finds it right away", async () => {
+    const host = laterRepoHost();
+    const { registry } = makeRegistryFor([[makeSshWorkspace(), host.provider]]);
+    expect(await registry.getOrDetect(WORKSPACE_ID)).toBeNull();
+    host.init();
+    expect(await registry.refreshDetection(WORKSPACE_ID)).toMatchObject({ kind: "repo" });
+  });
+});
 
 describe("GitRegistry on a host without Git", () => {
   const OTHER_ID = "123e4567-e89b-12d3-a456-426614174021";
@@ -76,7 +129,7 @@ describe("GitRegistry on a host without Git", () => {
   });
 });
 
-function makeRegistryFor(hosts: Array<[WorkspaceMeta, AgentBackedProvider]>) {
+function makeRegistryFor(hosts: Array<[WorkspaceMeta, AgentBackedProvider]>, now?: () => number) {
   const providers = new Map(hosts.map(([workspace, provider]) => [workspace.id, provider]));
   const providerFor = (id: string): AgentBackedProvider => {
     const provider = providers.get(id);
@@ -90,8 +143,31 @@ function makeRegistryFor(hosts: Array<[WorkspaceMeta, AgentBackedProvider]>) {
     getFs: async (id: string) => providerFor(id),
   };
   const broadcast = mock((_channel: string, _event: string, _payload: unknown) => {});
-  const registry = new GitRegistry(manager as never, broadcast, null);
+  const registry = new GitRegistry(manager as never, broadcast, null, { now });
   return { registry, broadcast };
+}
+
+function laterRepoHost() {
+  const base = fakeAgentProvider();
+  let initialized = false;
+  let detectCalls = 0;
+  const provider: AgentBackedProvider = {
+    ...base,
+    callAgentMethod: async (method: string, params?: unknown) => {
+      if (method === GIT_DETECT_METHOD) {
+        detectCalls += 1;
+        if (!initialized) return { kind: "non-repo" };
+      }
+      return base.callAgentMethod(method, params);
+    },
+  };
+  return {
+    provider,
+    init: () => {
+      initialized = true;
+    },
+    detectCalls: () => detectCalls,
+  };
 }
 
 function noGitHost({ asError = false } = {}) {
