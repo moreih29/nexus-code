@@ -165,6 +165,7 @@ nexus chat new --profile 개인 --prompt "README 요약해줘"   # 그 에이전
 nexus chat send 3fa2 --after "끝나면 PR 올려줘"           # 턴이 끝날 때까지 보류 (id 출력)
 nexus chat send 3fa2 --now "그거 말고 이거부터"           # 턴 중에 바로 넣기 (Claude)
 nexus chat send 3fa2 "이거 봐줘" --file shot.png --file log.txt
+nexus chat new --prompt "이 로그 봐줘" --file crash.log
 nexus chat panel 3fa2                                    # 옆 패널: 할 일 · 작업 · 바뀐 파일 · 사용량 · 보류 메시지
 nexus chat unsend 3fa2 r7                                # 보류 메시지 회수 (#번호면 아직 안 읽은 메시지 회수)
 nexus chat edit 3fa2 r7 "PR 말고 커밋만"                  # 보류 메시지 고치기
@@ -190,7 +191,8 @@ nexus chat resume 5f2a                                   # 지난 대화 이어�
 - `chat send` 는 턴 중이면 에이전트가 지금 도구 다음에 읽습니다. 프로그램이 꺼져 있으면 다시 켜고 보냅니다. 사용자를 기다리는 탭에는 보내지 않습니다. 허용 여부는 사용자가 정합니다.
   - 입력창의 키와 같습니다. `--now` 는 ⌘↩(Claude 탭만), `--after` 는 ⌘⇧↩ 입니다. 텍스트 없이 `--now` 만 주면 아직 안 읽은 메시지를 바로 읽게 합니다(빈 입력창의 ⌘↩).
   - `--after` 로 보류한 메시지는 id 가 출력됩니다. `chat unsend` 로 회수하고, `chat edit` 로 고칩니다.
-  - `--file` 은 이 터미널이 있는 컴퓨터의 파일을 붙입니다. 여러 번 줄 수 있습니다. 파일은 탭의 에이전트가 읽는 곳에 쓰이고, 그 경로가 메시지 뒤에 붙습니다.
+  - `--file` 은 이 터미널이 있는 컴퓨터의 파일을 붙입니다. 여러 번 줄 수 있습니다. 파일은 탭의 에이전트가 읽는 곳에 쓰이고, 그 경로가 메시지 뒤에 붙습니다. 다른 컴퓨터의 탭(`--device`)에는 파일을 먼저 올린 뒤 보내며, `--image` 와 합쳐 4개까지 붙습니다.
+  - `chat new` 와 `worktree new` 도 `--file` · `--image` 를 받습니다. 탭을 연 뒤 `--prompt` 와 함께 첫 메시지로 보냅니다. `worktree new --command` 와는 함께 쓸 수 없습니다.
 - `chat read` 는 사용자와 에이전트의 말, 에이전트가 실행한 도구, 앱의 알림(중단, 오류 등)을 순서대로 출력합니다. 기본은 최근 20개, `--all` 이면 전부입니다. 각 항목에는 번호(`#N`)가 붙어, 다음에 `--since N` 으로 그 뒤만 읽습니다. `--subagents` 면 서브에이전트의 도구 호출도, `--max-chars N` 이면 항목마다 N 자까지만 보입니다.
 - `chat tool <탭> <번호|id>` 는 도구 호출 하나의 입력(JSON)과 출력을 자르지 않고 보여줍니다.
 - `chat wait` 에 탭을 여러 개 주면 먼저 끝나는 탭에서 끝나고, 어느 탭인지 알려줍니다.
@@ -320,6 +322,7 @@ nexus chat instructions 1a2b --clear --device "Mac mini"
 nexus chat rewind 1a2b 5 --device "Mac mini" --preview
 nexus chat set 1a2b --profile Work --device "Mac mini"
 nexus chat send 1a2b --after --image screenshot.png --device "Mac mini" "확인해 주세요"
+nexus chat send 1a2b --file report.md --device "Mac mini" "검토해 주세요"
 nexus tab rename 1a2b Review --device "Mac mini"
 nexus note transcript meeting --workspace site --device "Mac mini" --json
 nexus terminal shells --workspace site --device "Mac mini"
@@ -414,6 +417,7 @@ nexus workspace move lib --before api               # api 바로 위로 (--after
 nexus worktree new "로그인 수정" --prompt "로그인 후 원래 보던 페이지로 돌아가게 고쳐줘"
 nexus chat wait <탭 id> --workspace <작업 id>         # 출력된 명령 그대로. 그 에이전트가 끝날 때까지
 nexus worktree new 환불 --agent codex --prompt "환불 API 추가해줘"                  # Codex 탭으로
+nexus worktree new 설계 --prompt "이 문서대로 구현해줘" --file spec.md              # 첫 메시지에 파일 첨부
 nexus worktree new 실험 --command "gemini" --prompt "벤치마크 돌려줘"                 # 터미널에서 다른 명령으로
 nexus worktree switch 환불                                                          # 사용자 화면을 그 작업으로
 nexus worktree remove "로그인 수정" --delete-branch
