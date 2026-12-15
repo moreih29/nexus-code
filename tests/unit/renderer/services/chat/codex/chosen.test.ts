@@ -689,6 +689,7 @@ describe("saving Codex defaults", () => {
       service_tier: null,
       web_search: "cached",
       model_auto_compact_token_limit: null,
+      model_context_window: null,
     };
     let version = "before";
     const reply = ({ method, params }: Message) => {
@@ -725,8 +726,8 @@ describe("saving Codex defaults", () => {
           }[]) {
             config[keyPath] = value;
           }
-          version = "after";
-          return { result: { status: "ok" } };
+          version = `${version}+`;
+          return { result: { status: "ok", version } };
         default:
           return undefined;
       }
@@ -759,6 +760,22 @@ describe("saving Codex defaults", () => {
     expect(turn?.params?.sandboxPolicy).toBeUndefined();
     expect(turn?.params?.approvalPolicy).toBeUndefined();
     expect(sent.some((m) => m.method === "thread/settings/update")).toBe(false);
+  });
+
+  test("applies compact settings to this tab now, and new-conversation defaults afterwards", async () => {
+    const c = tab(undefined, undefined, configFixture().reply);
+    await c.saveDefaults({
+      changes: { model_context_window: "200000", sandbox_mode: "workspace-write" },
+    });
+    const writes = sent.filter((m) => m.method === "config/batchWrite");
+    expect(writes.map((m) => [m.params?.edits, m.params?.reloadUserConfig])).toEqual([
+      [[{ keyPath: "model_context_window", value: 200000, mergeStrategy: "replace" }], true],
+      [
+        [{ keyPath: "sandbox_mode", value: "workspace-write", mergeStrategy: "replace" }],
+        undefined,
+      ],
+    ]);
+    expect(writes.map((m) => m.params?.expectedVersion)).toEqual(["before", "before+"]);
   });
 
   test.each([
@@ -859,6 +876,9 @@ describe("saving Codex defaults", () => {
         [{ keyPath: "model_auto_compact_token_limit", value: 400000, mergeStrategy: "replace" }],
         [{ keyPath: "model_auto_compact_token_limit", value: null, mergeStrategy: "replace" }],
       ]);
+      expect(
+        sent.filter((m) => m.method === "config/batchWrite").map((m) => m.params?.reloadUserConfig),
+      ).toEqual([true, true]);
     } finally {
       closeCodexTab(workspaceId, t.id);
     }

@@ -75,6 +75,45 @@ export function relayedText(from: RelaySender, text: string): string {
   return `${relayHeader(from)}\n\n${text}`;
 }
 
+const QUOTED = String.raw`"(?:[^"\\]|\\.)*"`;
+const SENDER_LINE = new RegExp(
+  String.raw`^(?:The (${QUOTED}) tab \((Claude|Codex)\)|(Claude Code|Codex) in the (${QUOTED}) terminal|(An agent in a terminal)|(The manager \(an agent the user runs\)))(?: on the computer (${QUOTED}))? sent this, not the user\.`,
+);
+const DEVICE_ID = / --device (\S+) -$/;
+
+function unquoted(quoted: string | undefined): string | undefined {
+  if (quoted === undefined) return undefined;
+  try {
+    const value: unknown = JSON.parse(quoted);
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function relaySenderOf(text: string): RelaySender | undefined {
+  if (!text.startsWith(RELAY_MARK)) return undefined;
+  const end = text.indexOf("\n");
+  const line = text.slice(RELAY_MARK.length, end < 0 ? undefined : end);
+  if (line.startsWith("NexusCode, the app, sent this on its own, not the user.")) {
+    return { kind: "app" };
+  }
+  const match = SENDER_LINE.exec(line);
+  if (!match) return undefined;
+  const [, tabName, tabAgent, terminalAgent, terminalName, , manager, deviceName] = match;
+  const name = unquoted(tabName ?? terminalName);
+  const agent = (tabAgent ?? terminalAgent)?.startsWith("Codex") ? "codex" : "claude";
+  const from: RelaySender = manager
+    ? { kind: "manager" }
+    : tabAgent || terminalAgent
+      ? { kind: tabAgent ? "tab" : "terminal", agent }
+      : { kind: "terminal" };
+  if (name) from.name = name;
+  const device = unquoted(deviceName);
+  if (device !== undefined) from.device = { id: DEVICE_ID.exec(line)?.[1] ?? "", name: device };
+  return from;
+}
+
 export function withoutRelayHeader(text: string): string {
   if (!text.startsWith(RELAY_MARK)) return text;
   const end = text.indexOf("\n\n");

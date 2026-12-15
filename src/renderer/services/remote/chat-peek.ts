@@ -8,7 +8,12 @@ import {
   MAX_PEEK_TURNS,
   peekTools,
 } from "../../../../packages/remote-protocol/src";
-import { RELAY_MARK, type RelayedMessage, withoutRelayHeader } from "../../../shared/chat/relay";
+import {
+  RELAY_MARK,
+  type RelayedMessage,
+  relaySenderOf,
+  withoutRelayHeader,
+} from "../../../shared/chat/relay";
 import type {
   ChatPeekTail,
   RolloutEvent,
@@ -29,25 +34,8 @@ export function peekTurnCount(turns: number | undefined): number {
 }
 
 function senderOf(text: string): string {
-  const line = text.slice(
-    RELAY_MARK.length,
-    text.indexOf("\n") < 0 ? undefined : text.indexOf("\n"),
-  );
-  const named =
-    /^(?:The ("(?:[^"\\]|\\.)*") tab \(|(?:Claude Code|Codex) in the ("(?:[^"\\]|\\.)*") terminal)/.exec(
-      line,
-    );
-  const quoted = named?.[1] ?? named?.[2];
-  if (quoted) {
-    try {
-      const name: unknown = JSON.parse(quoted);
-      if (typeof name === "string" && name !== "") return name;
-    } catch {}
-  }
-  if (line.startsWith("The manager")) return "manager";
-  if (line.startsWith("NexusCode, the app")) return "app";
-  if (line.includes(" terminal")) return "terminal";
-  return "tab";
+  const from = relaySenderOf(text);
+  return from?.name || from?.kind || "tab";
 }
 
 const waits = (item: ChatItem): boolean => isWaiting(item);
