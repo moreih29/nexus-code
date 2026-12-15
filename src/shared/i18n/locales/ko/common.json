@@ -1696,6 +1696,7 @@
       "description": "Claude Code 자체 설정 · 이 호스트 터미널의 claude와 공유",
       "loading": "설정을 읽는 중…",
       "read_failed": "설정을 읽지 못했습니다: {{error}}",
+      "not_running": "이 탭의 Claude가 실행 중이 아닙니다. 대화가 다시 시작된 뒤 여세요.",
       "failed": "설정을 보내지 못했습니다: {{error}}",
       "running": "Claude 응답 후 적용 가능",
       "via_command": "대화에 /config 명령으로 적용",

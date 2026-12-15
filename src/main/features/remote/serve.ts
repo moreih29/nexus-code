@@ -91,6 +91,8 @@ export { listSessions, sessionAgents } from "./serving/sessions";
 export { DEFAULT_TERMINAL_LINES, readTerminal } from "./serving/terminal";
 export { createWorkspace } from "./serving/workspaces";
 
+const AGENT_STAGED: ReadonlySet<string> = new Set(["chat.attach", "chat.upload.begin"]);
+
 const AGENT_READS: ReadonlySet<string> = new Set([
   "sessions.list",
   "chat.read",
@@ -212,15 +214,17 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
       }
     }
     const checkInHandler = isFileTransferMethod(method);
-    const readOnly = AGENT_READS.has(method);
+    const readOnly = AGENT_READS.has(method) || AGENT_STAGED.has(method);
     if (by && (readOnly || checkInHandler)) watches.agents?.checkRead();
     if (by && watches.agents && !readOnly && !checkInHandler) {
       const device = { id: from, name: watches.deviceName?.(from) ?? shortId(from) };
       relay = relaySenderOf(by, device);
+      const ids = method === "chat.send" ? (params as { attachments?: string[] }).attachments : [];
       expectedMode = await watches.agents.check(s, {
         device,
         method,
         params: params as AgentRequest["params"],
+        ...(ids?.length ? { attached: attachments.describe(from, ids) } : {}),
         ...lifetimeOf(request),
       });
     }

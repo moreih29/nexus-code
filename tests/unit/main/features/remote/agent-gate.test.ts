@@ -230,6 +230,15 @@ describe("an agent's request from another computer", () => {
     });
   });
 
+  test("a message with attachments is asked about once, listing them", async () => {
+    const { g, services, asked } = gate("ask", ["once"]);
+    await g.check(services, { ...send(), attached: ["[plan.md]", "[image: image/png]"] });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({
+      change: { kind: "chatInput", detail: "Review", body: "hi\n\n[plan.md]\n[image: image/png]" },
+    });
+  });
+
   test("allowed until restart for any change between those workspaces", async () => {
     const { g, services, asked } = gate("ask", ["session", "once"]);
     const interrupt = (workspaceId = "w1") => ({

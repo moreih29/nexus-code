@@ -9,6 +9,7 @@ import {
   type Shrink,
 } from "../../../../../src/renderer/services/remote/chat-image";
 import type { ChatSource } from "../../../../../src/renderer/services/remote/chat-page";
+import { relayedText } from "../../../../../src/shared/chat/relay";
 
 const pic = (data: string, mediaType = "image/png") => ({ mediaType, data });
 
@@ -64,6 +65,25 @@ describe("an image of a chat", () => {
     expect(imageOf(source(), { kind: "tool", toolUseId: "tu1", index: 0 })?.data).toBe("CCCC");
     expect(imageOf(source(), { kind: "user", itemKey: "k1", index: 2 })).toBeNull();
     expect(imageOf(source(), { kind: "tool", toolUseId: "nope", index: 0 })).toBeNull();
+  });
+
+  test("is a received message's by its key, as a user message's", () => {
+    const sender = { kind: "manager" as const };
+    const base = source();
+    const relayed: ChatItem = {
+      kind: "user",
+      key: "k9",
+      uuid: "u9",
+      text: relayedText(sender, "look"),
+      images: [pic("EEEE")],
+      state: "taken",
+    };
+    const withReceived = {
+      ...base,
+      chat: { ...base.chat, model: { ...base.chat.model, items: [relayed] } },
+      relayed: [{ id: "u9", from: sender, at: 1 }],
+    };
+    expect(imageOf(withReceived, { kind: "user", itemKey: "k9", index: 0 })?.data).toBe("EEEE");
   });
 
   test("is a held message's by its id and index, none once it went", () => {

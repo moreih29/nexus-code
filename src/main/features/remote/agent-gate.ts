@@ -35,6 +35,7 @@ export interface AgentRequest {
     string,
     unknown
   > & { readonly from: AgentSender };
+  readonly attached?: readonly string[];
   readonly signal?: AbortSignal;
   readonly waits?: boolean;
 }

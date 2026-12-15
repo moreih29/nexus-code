@@ -18,6 +18,7 @@ import {
 import { ChatControllerSession } from "./controller-session";
 
 import {
+  CLAUDE_NOT_RUNNING,
   CONTROL_TIMEOUT_MS,
   nextRequestId,
   PANEL_REQUESTS,
@@ -95,7 +96,7 @@ export abstract class ChatControllerLive extends ChatControllerSession {
   }
 
   async prepareSend(): Promise<void> {
-    if (!(await this.ensureRunning())) throw new Error("Claude is not running");
+    if (!(await this.ensureRunning())) throw new Error(CLAUDE_NOT_RUNNING);
     this.flushNow();
   }
 
@@ -133,11 +134,11 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     queued = false,
     localSubmission = false,
   ): Promise<undefined> {
-    if (!(await this.ensureRunning())) throw new Error("Claude is not running");
+    if (!(await this.ensureRunning())) throw new Error(CLAUDE_NOT_RUNNING);
     await this.initializing;
     const restart = this.connectionRestart.whenIdle();
     if (restart && !(await this.connectionRestart.wait(restart)))
-      throw new Error(this.state.error ?? "Claude is not running");
+      throw new Error(this.state.error ?? CLAUDE_NOT_RUNNING);
     await this.refreshFreshInstructions();
     if (this.changingSession) throw new Error("Claude is changing the conversation");
     if (queued && !this.state.queue.some((entry) => entry.id === id && entry.status === "sending"))

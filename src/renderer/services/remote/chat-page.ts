@@ -115,7 +115,7 @@ export function viewItemOf(item: ChatItem): ViewItem {
       return rest;
     }
     case "received": {
-      const { uuid: _u, from, ...rest } = item;
+      const { uuid: _u, from, images, ...rest } = item;
       const { workspaceId, tabId, device, ...sender } = from;
       const replyTo =
         workspaceId && tabId
@@ -123,6 +123,7 @@ export function viewItemOf(item: ChatItem): ViewItem {
           : undefined;
       return {
         ...rest,
+        ...(images?.length ? { images: images.map(imageRef) } : {}),
         from: { ...sender, ...(device ? { device } : {}), ...(replyTo ? { replyTo } : {}) },
       };
     }

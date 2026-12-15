@@ -177,6 +177,15 @@ describe("the line the agent reads", () => {
 describe("withRelayed", () => {
   const said = relayedText(TAB, "Run the tests.");
 
+  it("keeps the images of a message it shows as received", () => {
+    const image = { mediaType: "image/png", data: "AAAA" };
+    const [shown] = withRelayed(
+      [user("u1", said, { uuid: "u1", images: [image] })],
+      [record("u1")],
+    );
+    expect(shown).toMatchObject({ kind: "received", text: "Run the tests.", images: [image] });
+  });
+
   it("shows a message a record names as received from its sender, without the line", () => {
     const items: ChatItem[] = [user("u1", said, { uuid: "uuid-1", at: 5 }), user("u2", "mine")];
     const shown = withRelayed(items, [record("uuid-1")]);

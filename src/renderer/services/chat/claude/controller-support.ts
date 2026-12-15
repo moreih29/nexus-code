@@ -11,6 +11,8 @@ import type { ListedKey } from "./config";
 import type { HistoryCut } from "./history";
 import { mainCallContextTokens } from "./stream-model";
 
+export const CLAUDE_NOT_RUNNING = "Claude is not running";
+
 export const log = createLogger("chat");
 
 export const CONTROL_TIMEOUT_MS = 15_000;
