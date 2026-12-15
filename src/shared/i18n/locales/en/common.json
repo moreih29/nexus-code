@@ -1823,7 +1823,7 @@
       },
       "codex": {
         "title": "Codex defaults",
-        "description": "Saved in this profile’s Codex configuration for new conversations. Model and default reasoning effort also apply to this tab’s next turn.",
+        "description": "Saved in this profile’s Codex configuration for new conversations. Model, default reasoning effort, compaction, context window, reasoning summary and verbosity also apply to this tab.",
         "effort": "Default reasoning effort",
         "automatic": "Automatic",
         "use_default": "Use default",

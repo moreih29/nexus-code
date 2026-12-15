@@ -9,6 +9,7 @@ import {
   type CodexConfigSet,
   codexConfigEdits,
   codexConfigSnapshot,
+  codexConfigWrites,
 } from "./config";
 import { CodexReplyError, MODE_SETTINGS, nextId, picksOf } from "./controller-support";
 import { CodexControllerTurn } from "./controller-turn";
@@ -259,15 +260,22 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
     }
     const edits = codexConfigEdits({ ...set, changes }, snapshot, remote);
     if (!edits.length) return;
-    const result = await this.request("config/batchWrite", {
-      edits,
-      ...(snapshot.filePath ? { filePath: snapshot.filePath } : {}),
-      ...(snapshot.version ? { expectedVersion: snapshot.version } : {}),
-    });
-    if (result.status === "okOverridden") {
-      throw new Error("Codex saved the defaults, but another config layer overrides a saved value");
+    let version = snapshot.version;
+    for (const write of codexConfigWrites(edits)) {
+      const result = await this.request("config/batchWrite", {
+        edits: write.edits,
+        ...(write.reload ? { reloadUserConfig: true } : {}),
+        ...(snapshot.filePath ? { filePath: snapshot.filePath } : {}),
+        ...(version ? { expectedVersion: version } : {}),
+      });
+      if (result.status === "okOverridden") {
+        throw new Error(
+          "Codex saved the defaults, but another config layer overrides a saved value",
+        );
+      }
+      if (result.status !== "ok") throw new Error("Codex did not confirm the config write");
+      version = typeof result.version === "string" ? result.version : undefined;
     }
-    if (result.status !== "ok") throw new Error("Codex did not confirm the config write");
     if (profileId !== this.profileId) return;
     for (const { keyPath, value } of edits) {
       if (typeof value !== "string") continue;
