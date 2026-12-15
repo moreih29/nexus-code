@@ -1,5 +1,5 @@
 {
-  "version": "0.49.1",
-  "ko-kr": "• 다른 에이전트가 보낸 메시지가 대화를 다시 열어도 받은 메시지로 표시\n• Codex 압축·컨텍스트 창 설정이 열린 탭에 바로 적용\n• Codex 탭에 /autocompact 추가\n• 에이전트 설정 창 문구 정리\n• 워크스페이스를 연 뒤 git init 한 폴더도 바로 작업 생성 가능",
-  "en-us": "• Messages relayed from other agents stay marked as received after a conversation is reopened\n• Codex compaction and context window settings now apply to the open tab right away\n• Adds /autocompact to Codex tabs\n• Clearer wording in the agent settings dialogs\n• Tasks can be created in a folder that became a Git repository after it was opened"
+  "version": "0.49.2",
+  "ko-kr": "• 다른 에이전트가 보낸 메시지의 이미지와 첨부 파일 표시\n• 다른 컴퓨터로 첨부와 함께 보낸 메시지는 받는 쪽에서 한 번만 승인\n• Claude가 실행 중이 아닌 탭에서 설정을 열 때 안내 문구 표시",
+  "en-us": "• Shows images and attached files on messages other agents send\n• A message sent to another computer with attachments is approved there once\n• Opening settings in a tab where Claude is not running now explains why"
 }
