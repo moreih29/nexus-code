@@ -121,6 +121,12 @@ export async function changeOf(
         detail: await title(),
         body: `Attach a ${String(params.mediaType)} image`,
       };
+    case "chat.upload.begin":
+      return {
+        kind: "chatInput",
+        detail: await title(),
+        body: `Attach ${String(params.name)} (${String(params.size)} B)`,
+      };
     case "chat.command":
       return {
         kind: "chatInput",

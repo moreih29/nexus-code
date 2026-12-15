@@ -57,7 +57,7 @@ function withPeer(): FakeApp {
       id: MINI,
       name: "Mac mini",
       serves: ["sessions", "chat.read", "agents", "agents.cli"],
-      schema: "0.2.0",
+      schema: "0.44.0",
     }),
   ];
   let uploads = 0;
@@ -116,11 +116,34 @@ describe("--file and --image to another computer", () => {
       ["up-1", MAX_BYTES_CHUNK],
       ["up-2", 0],
     ]);
+    expect(asked(app, "chat.upload.begin").every((p) => p.from !== undefined)).toBe(true);
+    const followUps = [...asked(app, "chat.upload.chunk"), ...asked(app, "chat.upload.end")];
+    expect(followUps.some((p) => "from" in p)).toBe(false);
     expect(asked(app, "chat.attach")).toMatchObject([{ mediaType: "image/gif" }]);
     expect(asked(app, "chat.send")[0]).toMatchObject({
       text: "see these",
       attachments: ["image-1", "file-up-1", "file-up-2"],
     });
+  });
+
+  test("chat send asks to update a computer that cannot take files from agents", async () => {
+    const app = withPeer();
+    const mini = app.peers.devices.find((d) => d.id === MINI);
+    if (mini) Object.assign(mini, { schema: "0.43.0" });
+    READABLE["/w/app/plan.md"] = "# Plan";
+    const result = await nexus(app, [
+      "chat",
+      "send",
+      "Review",
+      "x",
+      "--device",
+      "Mac mini",
+      "--file",
+      "plan.md",
+    ]);
+    expect(result.exitCode).toBe(3);
+    expect(result.stderr).toContain('Update NexusCode on "Mac mini" to send files there');
+    expect(app.peers.requests.some((r) => r.method.startsWith("chat."))).toBe(false);
   });
 
   test("chat send refuses more than four attachments before sending anything", async () => {

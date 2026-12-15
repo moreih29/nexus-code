@@ -84,7 +84,7 @@ export const worktreeNew: CliCommand = {
     const given = attaches(flags) ? await attachedOf(ctx, flags) : undefined;
     if (device) {
       requirePeerCli(ctx, device);
-      if (given) checkPeerAttached(given);
+      if (given) checkPeerAttached(device, given);
       const { workspaces } = await peerSessions(ctx, device, ctx.signal);
       const selected = pickPeerWorkspace(device, workspaces, flags.workspace as string | undefined);
       const created = await changePeerCli(ctx, device, "worktree.new", {

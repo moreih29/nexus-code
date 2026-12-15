@@ -520,6 +520,43 @@ describe("the room", () => {
     expect(a.served).toEqual([{ from: "b", method: "consent.answer" }]);
   });
 
+  test("an agent's file upload begins with its sender and goes on without one", async () => {
+    const relay = new MockRelay();
+    const key = await roomKey();
+    const served: { method: string; from?: unknown }[] = [];
+    const answers: Record<string, unknown> = {
+      "chat.upload.begin": { uploadId: "u1" },
+      "chat.upload.chunk": { ok: true },
+      "chat.upload.end": { attachmentId: "f1" },
+    };
+    const a = device(relay, "a", key, {
+      serves: () => ["sessions", "chat.control", "agents"],
+      serve: async ({ method, params }) => {
+        served.push({ method, from: (params as { from?: unknown }).from });
+        return answers[method];
+      },
+    });
+    const b = device(relay, "b", key);
+    a.room.start();
+    b.room.start();
+    await flushRelay();
+    const from = { kind: "tab" as const, workspaceId: "bw", tabId: "bt" };
+    await b.room.request("a", "chat.upload.begin", {
+      workspaceId: "w1",
+      tabId: "t1",
+      name: "plan.md",
+      size: 6,
+      from,
+    });
+    await b.room.request("a", "chat.upload.chunk", { uploadId: "u1", offset: 0, data: "IyBQbGFu" });
+    await b.room.request("a", "chat.upload.end", { uploadId: "u1" });
+    expect(served).toEqual([
+      { method: "chat.upload.begin", from },
+      { method: "chat.upload.chunk", from: undefined },
+      { method: "chat.upload.end", from: undefined },
+    ]);
+  });
+
   test("how busy a host is, advertised with its files and refused to agent senders", async () => {
     const relay = new MockRelay();
     const key = await roomKey();

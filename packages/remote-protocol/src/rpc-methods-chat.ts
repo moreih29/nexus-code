@@ -213,6 +213,7 @@ export const chatMethods = {
     capability: "chat.control",
     params: z.object({
       ...TabRef,
+      ...ReadBy,
       name: z.string().min(1).max(255),
       size: PositiveIntegerSchema.check(z.lte(MAX_UPLOAD_BYTES)),
       mediaType: z.string().min(1).max(255).optional(),

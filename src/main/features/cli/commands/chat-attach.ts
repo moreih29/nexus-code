@@ -7,11 +7,12 @@ import {
   MAX_UPLOAD_BYTES,
   type RpcParams,
 } from "../../../../../packages/remote-protocol/src";
+import { speaks } from "../../../../shared/remote/room";
 import { looksLike } from "../../remote/attachments";
 import { CliUsageError, type FlagSpec, type ParsedArgs } from "../args";
 import { type CliContext, type CliDevice, CliError } from "../context";
 import { callerPath } from "../paths";
-import { changePeerCli } from "../remote";
+import { askDevice, changePeerCli, deviceRef } from "../remote";
 
 export interface CliFile {
   name: string;
@@ -97,7 +98,15 @@ export function attachedLabel({ files, imageName }: CliAttached): string {
     .join("\n\n");
 }
 
-export function checkPeerAttached({ files, images }: CliAttached): void {
+export const PEER_FILES_SCHEMA = "0.44.0";
+
+export function checkPeerAttached(device: CliDevice, { files, images }: CliAttached): void {
+  if (files.length > 0 && !speaks(device.schema, PEER_FILES_SCHEMA)) {
+    throw new CliError(`Update NexusCode on "${device.name}" to send files there`, 3, {
+      error: "older",
+      device: deviceRef(device),
+    });
+  }
   if (files.length + images.length > MAX_ATTACHMENTS) {
     throw new CliUsageError(`another computer's tab takes at most ${MAX_ATTACHMENTS} attachments`);
   }
@@ -122,13 +131,25 @@ async function uploadToPeer(
     size: bytes.length,
   });
   for (let offset = 0; offset < bytes.length; offset += MAX_BYTES_CHUNK) {
-    await changePeerCli(ctx, device, "chat.upload.chunk", {
-      uploadId,
-      offset,
-      data: bytes.subarray(offset, offset + MAX_BYTES_CHUNK).toString("base64"),
-    });
+    await askDevice(
+      ctx,
+      device,
+      "chat.upload.chunk",
+      {
+        uploadId,
+        offset,
+        data: bytes.subarray(offset, offset + MAX_BYTES_CHUNK).toString("base64"),
+      },
+      ctx.signal,
+    );
   }
-  const { attachmentId } = await changePeerCli(ctx, device, "chat.upload.end", { uploadId });
+  const { attachmentId } = await askDevice(
+    ctx,
+    device,
+    "chat.upload.end",
+    { uploadId },
+    ctx.signal,
+  );
   return attachmentId;
 }
 
@@ -138,7 +159,7 @@ export async function peerAttachmentIds(
   ref: { workspaceId: string; tabId: string },
   attached: CliAttached,
 ): Promise<string[]> {
-  checkPeerAttached(attached);
+  checkPeerAttached(device, attached);
   const ids: string[] = [];
   for (const image of attached.images) {
     const { attachmentId } = await changePeerCli(ctx, device, "chat.attach", {

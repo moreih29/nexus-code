@@ -258,7 +258,7 @@ export const chatSend: CliCommand = {
       if (when === "after" || imagePath !== undefined || files.length > 0)
         requirePeerCli(ctx, device);
       const attached = await attachedOf(ctx, flags);
-      checkPeerAttached(attached);
+      checkPeerAttached(device, attached);
       return sendToPeer(ctx, device, flags, selector, text, timeoutMs, when, attached);
     }
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
