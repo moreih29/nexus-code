@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. Send it only for a message that began as dictation, with every dictation in the message joined by one space. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.45.0: images on received messages
+
+A `received` item, a message another agent, terminal or the app sent, carries optional `images`, as a `user` item does: one `{ mediaType, bytes }` per image, read with `chat.image` by `{ kind: "user", itemKey, index }` with the item's `key`. A host before 0.45.0 leaves the field out. A 0.45.0 host also stops asking its user about `chat.attach` and `chat.upload.begin` from an agent: they only hold the image or file on that computer, and the `chat.send` that uses them asks once, listing them. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.44.0: agents upload files
 
 `chat.upload.begin` takes optional `from`, the agent that sends the file, as `chat.attach` does. A 0.44.0 host asks its user about an upload with `from` under its agent approval policy before it begins. `chat.upload.chunk` and `chat.upload.end` carry no `from`: they go on with the upload `chat.upload.begin` started for the same device. A host before 0.44.0 drops the field and refuses the upload as not taken from agents. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
@@ -1791,8 +1795,9 @@ dropped when it goes 10 minutes without a chunk or a chunk is refused.
 
 **`RPC_METHODS."chat.upload.begin".params.from`**
 
-The agent that sends the file, since 0.44.0. The serving device asks
-its user under its agent approval policy, once for the whole upload.
+The agent that sends the file, since 0.44.0. A 0.44.0 host asks its
+user under its agent approval policy, once for the whole upload; from
+0.45.0 the chat.send that uses the file asks instead.
 
 **`RPC_METHODS."chat.upload.begin".params.name`**
 

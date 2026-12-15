@@ -133,6 +133,7 @@ export interface ReceivedItem {
   uuid?: string;
   from: MessageSource;
   text: string;
+  images?: ImageBlock[];
   at?: number;
 }
 

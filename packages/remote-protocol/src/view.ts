@@ -77,6 +77,7 @@ export const ReceivedItemSchema = z.object({
     replyTo: ReplyAddressSchema.optional(),
   }),
   text: z.string(),
+  images: z.array(ImageRefSchema).optional(),
   at,
 });
 

@@ -117,6 +117,14 @@ export class Attachments {
     });
   }
 
+  describe(device: string, ids: readonly string[]): string[] {
+    return ids.flatMap((id) => {
+      const kept = this.kept.find((k) => k.id === id && k.device === device);
+      if (!kept) return [];
+      return [kept.kind === "image" ? `[image: ${kept.mediaType}]` : `[${kept.name}]`];
+    });
+  }
+
   drop(ids: readonly string[]): void {
     const gone = new Set(ids);
     this.kept = this.kept.filter((k) => !gone.has(k.id));

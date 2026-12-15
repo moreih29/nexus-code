@@ -13,6 +13,7 @@ import {
 } from "./config";
 import { ChatControllerLive } from "./controller-live";
 import {
+  CLAUDE_NOT_RUNNING,
   COMMAND_DONE_MS,
   CONTEXT_RETRY_MS,
   CONTROL_TIMEOUT_MS,
@@ -224,7 +225,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
   }
 
   protected async settled(): Promise<void> {
-    if (!(await this.ensureRunning())) throw new Error("Claude is not running");
+    if (!(await this.ensureRunning())) throw new Error(CLAUDE_NOT_RUNNING);
     await this.initializing;
   }
 
@@ -344,7 +345,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
 
   async sendCommands(texts: readonly string[], waitForLast = false): Promise<void> {
     for (const [index, text] of texts.entries()) {
-      if (!(await this.ensureRunning())) throw new Error("Claude is not running");
+      if (!(await this.ensureRunning())) throw new Error(CLAUDE_NOT_RUNNING);
       await this.initializing;
       await this.refreshFreshInstructions();
       const message = userMessageOf(text, []);

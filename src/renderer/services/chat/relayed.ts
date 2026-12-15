@@ -85,6 +85,7 @@ function asReceived(item: UserItem, record: RelayedMessage): ChatItem {
     ...(item.uuid ? { uuid: item.uuid } : {}),
     from: relaySource(record.from),
     text,
+    ...(item.images.length > 0 ? { images: item.images } : {}),
     ...(item.at !== undefined ? { at: item.at } : {}),
   };
 }
