@@ -13,8 +13,10 @@ import {
   type PeerTab,
   peerSessions,
   pickPeerWorkspace,
+  requirePeerCli,
   resolvePeerTab,
 } from "../remote";
+import { type CliAttached, peerAttachmentIds } from "./chat-attach";
 import {
   agentOf,
   CHATS,
@@ -109,18 +111,20 @@ export async function newPeerChat(
     prompt: string;
     folder?: string;
     settings: { model?: string; effort?: string; mode?: string };
+    attached?: CliAttached;
   },
 ): Promise<CliOutput> {
   if (flags.show !== undefined) throw new CliUsageError("--show is for this computer's tabs");
   const { workspaces } = await peerSessions(ctx, device);
   const workspace = pickPeerWorkspace(device, workspaces, flags.workspace as string | undefined);
-  const { agent, prompt, folder, settings } = request;
+  const { agent, prompt, folder, settings, attached } = request;
+  if (attached) requirePeerCli(ctx, device);
   const from = await agentSenderOf(ctx);
   const profile = typeof flags.profile === "string" ? flags.profile.trim() : "";
   const { tabId, error } = await askDevice(ctx, device, "chat.new", {
     workspaceId: workspace.id,
     agent,
-    ...(prompt !== "" ? { prompt } : {}),
+    ...(prompt !== "" && !attached ? { prompt } : {}),
     ...(settings.model ? { model: settings.model } : {}),
     ...(settings.effort ? { effort: settings.effort } : {}),
     ...(settings.mode ? { permissionMode: settings.mode } : {}),
@@ -136,23 +140,52 @@ export async function newPeerChat(
     agent,
     cwd: folder ?? workspace.path,
   };
-  if (error !== undefined) {
-    const failure = Object.keys(settings).length
-      ? "could not set it"
-      : "could not submit its first prompt";
-    const sent = prompt === "" ? "" : " The prompt was not sent.";
+  const prompted = prompt !== "" || attached !== undefined;
+  const failed =
+    error ??
+    (attached
+      ? await sendAttachedToPeer(ctx, device, workspace.id, tabId, prompt, attached)
+      : undefined);
+  if (failed !== undefined) {
+    const failure =
+      Object.keys(settings).length && error !== undefined
+        ? "could not set it"
+        : "could not submit its first prompt";
+    const sent = prompted ? " The prompt was not sent." : "";
     return output(
-      `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${where}, but ${failure}: ${error}.${sent}`,
-      { ...json, error },
+      `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${where}, but ${failure}: ${failed}.${sent}`,
+      { ...json, error: failed },
       { exitCode: 1 },
     );
   }
-  const text =
-    prompt === ""
-      ? `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${where}.`
-      : `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${where} and sent it the prompt. To wait for it:\n` +
-        `  nexus chat wait ${shortId(tabId)} --workspace ${shortId(workspace.id)} --device ${shortId(device.id)}`;
+  const text = !prompted
+    ? `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${where}.`
+    : `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${where} and sent it the prompt. To wait for it:\n` +
+      `  nexus chat wait ${shortId(tabId)} --workspace ${shortId(workspace.id)} --device ${shortId(device.id)}`;
   return output(text, json);
+}
+
+export async function sendAttachedToPeer(
+  ctx: CliContext,
+  device: CliDevice,
+  workspaceId: string,
+  tabId: string,
+  text: string,
+  attached: CliAttached,
+): Promise<string | undefined> {
+  try {
+    const ref = { workspaceId, tabId };
+    const attachments = await peerAttachmentIds(ctx, device, ref, attached);
+    await askDevice(ctx, device, "chat.send", {
+      ...ref,
+      text,
+      from: await agentSenderOf(ctx),
+      attachments,
+    });
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 export async function interruptPeer(

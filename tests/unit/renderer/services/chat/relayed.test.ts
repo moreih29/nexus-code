@@ -12,6 +12,7 @@ import {
   type RelaySender,
   relayedText,
   relayHeader,
+  relaySenderOf,
   withoutRelayHeader,
   withRelayedMessage,
 } from "../../../../../src/shared/chat/relay";
@@ -126,6 +127,33 @@ describe("the line the agent reads", () => {
     expect(withoutRelayHeader(text)).toBe("Hi.");
   });
 
+  it("names its sender again from the line alone", () => {
+    const senders: RelaySender[] = [
+      { kind: "tab", agent: "codex", name: 'say "hi" \\ on the computer "x"' },
+      { kind: "tab", agent: "claude" },
+      { kind: "terminal", agent: "claude", name: "zsh" },
+      { kind: "terminal" },
+      { kind: "manager" },
+      { kind: "app" },
+      { kind: "tab", agent: "claude", name: "Plan", device: { id: "d1", name: "Office" } },
+      { kind: "manager", device: { id: "", name: "Office" } },
+    ];
+    for (const from of senders) {
+      for (const waits of [true, false, undefined]) {
+        const text = relayedText(
+          { ...from, workspaceId: "ws-1234567890", tabId: "tab-1234567890", waits },
+          "Hi.",
+        );
+        const { device, ...rest } = from;
+        const parsed = relaySenderOf(text);
+        expect(parsed && { ...parsed, device: undefined }).toEqual({ ...rest, device: undefined });
+        expect(parsed?.device?.name).toBe(device?.name);
+      }
+    }
+    expect(relaySenderOf("[nexus] hello\n\nHi.")).toBeUndefined();
+    expect(relaySenderOf("Hi.")).toBeUndefined();
+  });
+
   it("goes before the message, and comes off it again", () => {
     const text = relayedText(TAB, "Run the tests.\n\nThen tell me.");
     expect(text).toStartWith(`${relayHeader(TAB)}\n\nRun the tests.`);
@@ -180,8 +208,28 @@ describe("withRelayed", () => {
     expect(shown[2]?.kind === "received" && shown[2].from).toEqual({ kind: "manager" });
   });
 
-  it("leaves the user's own text that looks the same, and every item when no record names one", () => {
-    const items: ChatItem[] = [user("u1", said, { uuid: "uuid-9" })];
+  it("shows a resumed message as received from the sender its line names when no record does", () => {
+    const items: ChatItem[] = [user("u1", said, { uuid: "uuid-9", at: 3 }), user("u2", "mine")];
+    for (const records of [[record("uuid-1")], undefined]) {
+      const shown = withRelayed(items, records);
+      expect(shown[0]).toEqual({
+        kind: "received",
+        key: "u1",
+        uuid: "uuid-9",
+        from: { kind: "tab", agent: "claude", name: "Plan the refactor" },
+        text: "Run the tests.",
+        at: 3,
+      });
+      expect(shown[1]).toBe(items[1] as ChatItem);
+    }
+    expect(withRelayed(items, undefined)[0]).toBe(withRelayed(items, undefined)[0] as ChatItem);
+  });
+
+  it("leaves every item when no record or line names a sender", () => {
+    const items: ChatItem[] = [
+      user("u1", "mine"),
+      user("u2", "[nexus] something the user typed\n\nhello"),
+    ];
     expect(withRelayed(items, [record("uuid-1")])).toBe(items);
     expect(withRelayed(items, undefined)).toBe(items);
   });

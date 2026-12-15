@@ -11,6 +11,14 @@ import { type CliCommand, type CliOutput, output } from "../registry";
 import { DEVICE_FLAG, deviceFlag, resolveDevice } from "../remote";
 import { mayExecute, sandboxLevel } from "../sandbox";
 import { openerOf, senderOf } from "../sender";
+import {
+  ATTACH_FLAGS,
+  attachedLabel,
+  attachedOf,
+  attaches,
+  type CliAttached,
+  checkPeerAttached,
+} from "./chat-attach";
 import { SEND_TIMEOUT_MS } from "./chat-read-send";
 import { interruptPeer, newPeerChat, setPeerChat } from "./chat-remote";
 import {
@@ -36,10 +44,12 @@ export const chatNew: CliCommand = {
     "set before the prompt. A verified local chat tab can grant a mode up to its current\n" +
     "permission level. Other local increases require user approval, and unrestricted modes\n" +
     "require a grant from an unrestricted tab. --instructions-file reads the\n" +
-    "new tab's session instructions from a UTF-8 file on this computer.",
+    "new tab's session instructions from a UTF-8 file on this computer. --file and --image\n" +
+    "go with the first message, as chat send attaches them.",
   flags: {
     agent: { type: "string", value: "AGENT", description: "claude (default) or codex" },
     prompt: { type: "string", value: "TEXT", description: "The first message" },
+    ...ATTACH_FLAGS,
     "instructions-file": {
       type: "string",
       value: "FILE",
@@ -67,13 +77,16 @@ export const chatNew: CliCommand = {
     const deviceSelector = deviceFlag(flags);
     const settings = settingsFlags(agent, flags, deviceSelector === undefined);
     const device = await resolveDevice(ctx, deviceSelector);
+    const given = attaches(flags) ? await attachedOf(ctx, flags) : undefined;
     if (device) {
+      if (given) checkPeerAttached(device, given);
       const folder = typeof flags.cwd === "string" ? flags.cwd : undefined;
       return newPeerChat(ctx, device, flags, {
         agent,
         prompt,
         ...(folder ? { folder } : {}),
         settings,
+        ...(given ? { attached: given } : {}),
       });
     }
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
@@ -86,7 +99,9 @@ export const chatNew: CliCommand = {
           : workspace.rootPath;
     const instructions =
       instructionFile === undefined ? undefined : await readInstructionsFile(ctx, instructionFile);
-    const body = [prompt, instructions].filter(Boolean).join("\n\n");
+    const body = [prompt, given ? attachedLabel(given) : "", instructions]
+      .filter(Boolean)
+      .join("\n\n");
     const level = sandboxLevel(agent, settings.mode);
     const needsModeGrant =
       settings.mode !== undefined &&
@@ -117,15 +132,15 @@ export const chatNew: CliCommand = {
     const sender = await senderOf(ctx);
     const openedBy = openerOf(sender);
     ctx.signal?.throwIfAborted();
-    const { tabId, error } = await ctx.services.ui(
+    const opened = await ctx.services.ui(
       "chat.open",
       {
         workspaceId: workspace.id,
         agent,
         cwd,
-        prompt,
+        prompt: given ? "" : prompt,
         ...(instructions === undefined ? {} : { instructions }),
-        ...(sender && prompt !== "" ? { from: sender } : {}),
+        ...(sender && prompt !== "" && !given ? { from: sender } : {}),
         ...(openedBy ? { openedBy } : {}),
         placement: placementFor(ctx, workspace, flags.show !== true),
         ...(setting ? { settings } : {}),
@@ -136,11 +151,19 @@ export const chatNew: CliCommand = {
       },
       setting || prompt !== "" ? SEND_TIMEOUT_MS : undefined,
     );
+    const { tabId } = opened;
+    const error =
+      opened.error ??
+      (given
+        ? await sendAttached(ctx, { workspaceId: workspace.id, tabId }, prompt, given, sender)
+        : undefined);
+    const prompted = prompt !== "" || given !== undefined;
     const reach =
       workspace.id === ctx.caller.workspaceId ? "" : ` --workspace ${shortId(workspace.id)}`;
     if (error !== undefined) {
-      const failure = setting ? "could not set it" : "could not submit its first prompt";
-      const sent = prompt === "" ? "" : " The prompt was not sent.";
+      const failure =
+        setting && opened.error ? "could not set it" : "could not submit its first prompt";
+      const sent = prompted ? " The prompt was not sent." : "";
       return output(
         `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${cwd}, but ${failure}: ${error}.${sent}`,
         { tabId, workspaceId: workspace.id, agent, cwd, error },
@@ -148,11 +171,10 @@ export const chatNew: CliCommand = {
       );
     }
     if (delegated) logDelegation(ctx, tabId, delegated, settings.mode);
-    const text =
-      prompt === ""
-        ? `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${cwd}.`
-        : `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${cwd} and sent it the prompt. To wait for it:\n` +
-          `  nexus chat wait ${shortId(tabId)}${reach}`;
+    const text = !prompted
+      ? `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${cwd}.`
+      : `Opened ${AGENT_NAMES[agent]} tab ${shortId(tabId)} in ${cwd} and sent it the prompt. To wait for it:\n` +
+        `  nexus chat wait ${shortId(tabId)}${reach}`;
     return output(text, {
       tabId,
       workspaceId: workspace.id,
@@ -162,6 +184,31 @@ export const chatNew: CliCommand = {
     });
   },
 };
+
+export async function sendAttached(
+  ctx: CliContext,
+  target: { workspaceId: string; tabId: string },
+  text: string,
+  { files, images }: CliAttached,
+  from: Awaited<ReturnType<typeof senderOf>>,
+): Promise<string | undefined> {
+  try {
+    await ctx.services.ui(
+      "chat.send",
+      {
+        ...target,
+        text,
+        ...(from ? { from } : {}),
+        ...(files.length > 0 ? { files } : {}),
+        ...(images.length > 0 ? { images } : {}),
+      },
+      SEND_TIMEOUT_MS,
+    );
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
 
 export const chatInterrupt: CliCommand = {
   path: ["chat", "interrupt"],

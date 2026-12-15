@@ -48,6 +48,34 @@ const requirementKeys = {
   web_search: "allowedWebSearchModes",
 } as const;
 
+const newConversationOnly: ReadonlySet<string> = new Set([
+  "approval_policy",
+  "sandbox_mode",
+  "web_search",
+]);
+
+const sessionStatic: ReadonlySet<string> = new Set([
+  "model",
+  "model_reasoning_effort",
+  "plan_mode_reasoning_effort",
+  "service_tier",
+]);
+
+export function codexConfigWrites<T extends { keyPath: string }>(
+  edits: readonly T[],
+): { edits: T[]; reload: boolean }[] {
+  const held = edits.filter(({ keyPath }) => newConversationOnly.has(keyPath));
+  const rest = edits.filter(({ keyPath }) => !newConversationOnly.has(keyPath));
+  if (rest.every(({ keyPath }) => sessionStatic.has(keyPath)))
+    return edits.length ? [{ edits: [...edits], reload: false }] : [];
+  return held.length
+    ? [
+        { edits: rest, reload: true },
+        { edits: held, reload: false },
+      ]
+    : [{ edits: rest, reload: true }];
+}
+
 const remoteBlocked: Readonly<Record<string, string>> = {
   approval_policy: "never",
   sandbox_mode: "danger-full-access",

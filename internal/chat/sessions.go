@@ -155,7 +155,7 @@ func readClaudeSession(projects, path string, want os.FileInfo) (ClaudeSession, 
 	title := firstOf(
 		info.CustomTitle,
 		lastField(tail, head, "aiTitle"),
-		lastField(tail, nil, "lastPrompt"),
+		withoutRelayHeader(lastField(tail, nil, "lastPrompt")),
 		info.FirstPrompt,
 		command,
 	)
@@ -204,7 +204,7 @@ func promptOf(content json.RawMessage) (prompt, command string) {
 			}
 		}
 	}
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(withoutRelayHeader(text))
 	if m := commandName.FindStringSubmatch(text); m != nil {
 		return "", m[1]
 	}
@@ -212,6 +212,18 @@ func promptOf(content json.RawMessage) (prompt, command string) {
 		return "", ""
 	}
 	return oneLine(text), ""
+}
+
+const relayMark = "[nexus] "
+
+func withoutRelayHeader(text string) string {
+	if !strings.HasPrefix(text, relayMark) {
+		return text
+	}
+	if at := strings.Index(text, "\n\n"); at >= 0 {
+		return text[at+2:]
+	}
+	return text
 }
 
 func lastField(text, fallback []byte, key string) string {

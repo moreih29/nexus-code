@@ -19,7 +19,10 @@ export interface GitBinaryInfo {
   readonly version: string;
 }
 
+export const NON_REPO_RECHECK_MS = 30_000;
+
 export interface GitRegistryOptions {
+  readonly now?: () => number;
   readonly onRepoInfoChanged?: (workspaceId: string, info: RepoInfo) => void;
   readonly coalescer?: StatusCoalescer;
   readonly askpassManager?: GitHelpersIpcManager;
@@ -34,6 +37,8 @@ export class GitRegistry {
   private readonly detections = new Map<string, Promise<GitRepository | null>>();
   private readonly detectionAborts = new Map<string, AbortController>();
   private readonly generations = new Map<string, number>();
+  private readonly nonRepoCheckedAt = new Map<string, number>();
+  private readonly now: () => number;
   private readonly onRepoInfoChanged?: (workspaceId: string, info: RepoInfo) => void;
   private readonly coalescer?: StatusCoalescer;
   private readonly askpassManager?: GitHelpersIpcManager;
@@ -48,6 +53,7 @@ export class GitRegistry {
     this.broadcast = broadcast;
     this.bin = bin;
     this.onRepoInfoChanged = options.onRepoInfoChanged;
+    this.now = options.now ?? Date.now;
     this.coalescer = options.coalescer;
     this.askpassManager = options.askpassManager;
   }
@@ -64,12 +70,19 @@ export class GitRegistry {
     }
 
     const cachedInfo = this.repoInfos.get(workspaceId);
-    if (cachedInfo?.kind === "non-repo" || cachedInfo?.kind === "git-missing") return null;
+    if (cachedInfo?.kind === "git-missing") return null;
+    const recheck = cachedInfo?.kind === "non-repo";
+    if (
+      recheck &&
+      this.now() - (this.nonRepoCheckedAt.get(workspaceId) ?? 0) < NON_REPO_RECHECK_MS
+    ) {
+      return null;
+    }
 
     const pending = this.detections.get(workspaceId);
     if (pending) return pending;
 
-    return this.startDetection(workspaceId, signal);
+    return this.startDetection(workspaceId, signal, !recheck);
   }
 
   getRepoInfo(workspaceId: string): RepoInfo {
@@ -124,6 +137,7 @@ export class GitRegistry {
 
   dispose(workspaceId: string): void {
     this.bumpGeneration(workspaceId);
+    this.nonRepoCheckedAt.delete(workspaceId);
     this.disposeRepository(workspaceId);
     this.repoInfos.delete(workspaceId);
     const pendingAbort = this.detectionAborts.get(workspaceId);
@@ -150,12 +164,16 @@ export class GitRegistry {
     this.generations.set(workspaceId, this.currentGeneration(workspaceId) + 1);
   }
 
-  private startDetection(workspaceId: string, signal?: AbortSignal): Promise<GitRepository | null> {
+  private startDetection(
+    workspaceId: string,
+    signal?: AbortSignal,
+    announce = true,
+  ): Promise<GitRepository | null> {
     const executor = this.getAgentExecutor(workspaceId);
     const bin = this.requireGitBinary(["rev-parse", "--show-toplevel", "--git-dir"], executor);
     const generation = this.currentGeneration(workspaceId);
 
-    this.setDetecting(workspaceId);
+    if (announce) this.setDetecting(workspaceId);
 
     const controller = new AbortController();
     this.detectionAborts.set(workspaceId, controller);
@@ -210,7 +228,8 @@ export class GitRegistry {
       }
 
       this.disposeRepository(workspaceId);
-      this.setRepoInfo(workspaceId, info);
+      this.nonRepoCheckedAt.set(workspaceId, this.now());
+      if (this.repoInfos.get(workspaceId)?.kind !== info.kind) this.setRepoInfo(workspaceId, info);
       return null;
     } catch (error) {
       if (error instanceof GitError && error.kind === "git-missing") {

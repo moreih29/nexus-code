@@ -150,7 +150,7 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
     setPanelAsk((prev) => ({ part, seq: (prev?.seq ?? 0) + 1 }));
     shell.openPanel();
   };
-  const [configOpen, setConfigOpen] = useState(false);
+  const [config, setConfig] = useState<{ focus?: string } | null>(null);
   const [resumeQuery, setResumeQuery] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const profileId = props.profileId ?? defaultProfileId("codex");
@@ -447,7 +447,7 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
           onCommand={codexComposerCommand({
             controller,
             state,
-            setConfigOpen,
+            setConfigOpen: setConfig,
             setResumeQuery,
             askPanel,
             runCommand,
@@ -457,8 +457,9 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
       </ChatShell>
       <CodexDefaultsDialog
         source={controller}
-        open={configOpen}
-        onClose={() => setConfigOpen(false)}
+        open={config !== null}
+        focus={config?.focus}
+        onClose={() => setConfig(null)}
       />
       <LocalChatLook
         workspaceId={workspaceId}

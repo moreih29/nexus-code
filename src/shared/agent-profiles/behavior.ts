@@ -53,7 +53,7 @@ export const BEHAVIOR_FIELDS: readonly BehaviorField[] = [
   { id: "attribution", agent: "claude", path: ["attribution"], kind: "bool", fallback: true },
   { id: "sandbox", agent: "claude", path: ["sandbox", "enabled"], kind: "bool", fallback: false },
 
-  { id: "approvalPolicy", agent: "codex", path: ["approval_policy"], kind: "choice", options: ["untrusted", "on-request", "never"] },
+  { id: "approvalPolicy", agent: "codex", path: ["approval_policy"], kind: "choice", options: ["on-request", "never"] },
   { id: "sandboxMode", agent: "codex", path: ["sandbox_mode"], kind: "choice", options: ["read-only", "workspace-write", "danger-full-access"] },
   { id: "sandboxNetwork", agent: "codex", path: ["sandbox_workspace_write", "network_access"], kind: "bool", fallback: false },
   { id: "webSearch", agent: "codex", path: ["web_search"], kind: "choice", options: ["disabled", "cached", "indexed", "live"] },

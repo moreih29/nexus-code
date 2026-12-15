@@ -17,11 +17,22 @@ import {
 import { mayExecute } from "../sandbox";
 import { openerOf, senderOf } from "../sender";
 import { chatAgentFlag } from "./chat";
+import {
+  ATTACH_FLAGS,
+  attachedLabel,
+  attachedOf,
+  attaches,
+  checkPeerAttached,
+} from "./chat-attach";
+import { sendAttached } from "./chat-new-set";
+import { sendAttachedToPeer } from "./chat-remote";
 import { WORKSPACE_FLAG } from "./flags";
 
 import { pickWorktree, workspaceJson, worktreeFamily } from "./workspace-list";
 
 export const TASK_TIMEOUT_MS = 5 * 60_000;
+
+const NOT_AN_AGENT = "it runs a terminal, and --file and --image go to an agent tab";
 
 export const worktreeNew: CliCommand = {
   path: ["worktree", "new"],
@@ -35,9 +46,11 @@ export const worktreeNew: CliCommand = {
     'shell passes; PowerShell drops "") makes the worktree with no tab: a plain shell opens when\n' +
     "the user opens it, and terminal new --workspace <its id> opens one now. It starts behind the\n" +
     "user's view unless --show. The tab's id is printed for chat wait/read/send (a terminal's\n" +
-    "for terminal wait/read/send), which reach it with --workspace <its id>.",
+    "for terminal wait/read/send), which reach it with --workspace <its id>. --file and --image\n" +
+    "go with the agent's first message, as chat send attaches them.",
   flags: {
     prompt: { type: "string", value: "TEXT", description: "The agent's first prompt" },
+    ...ATTACH_FLAGS,
     agent: {
       type: "string",
       value: "AGENT",
@@ -64,33 +77,50 @@ export const worktreeNew: CliCommand = {
         : flags.agent !== undefined
           ? { agent: chatAgentFlag(flags.agent, "claude") }
           : undefined;
+    if (start && "command" in start && attaches(flags)) {
+      throw new CliUsageError("--file and --image go to an agent tab; omit --command");
+    }
     const device = await resolveDevice(ctx, deviceFlag(flags));
+    const given = attaches(flags) ? await attachedOf(ctx, flags) : undefined;
     if (device) {
       requirePeerCli(ctx, device);
+      if (given) checkPeerAttached(device, given);
       const { workspaces } = await peerSessions(ctx, device, ctx.signal);
       const selected = pickPeerWorkspace(device, workspaces, flags.workspace as string | undefined);
       const created = await changePeerCli(ctx, device, "worktree.new", {
         workspaceId: selected.parentId ?? selected.id,
         name,
-        prompt,
+        prompt: given ? "" : prompt,
         ...(start ? { start } : {}),
         show: flags.show === true,
       });
+      const failed = given
+        ? created.tabId !== undefined && "agent" in created.start
+          ? await sendAttachedToPeer(ctx, device, created.workspaceId, created.tabId, prompt, given)
+          : NOT_AN_AGENT
+        : undefined;
       const reach = `--workspace ${created.workspaceId} --device ${device.id}`;
       const wait = created.tabId
         ? `nexus ${"agent" in created.start ? "chat" : "terminal"} wait ${created.tabId} ${reach}`
         : undefined;
+      const unsent = failed === undefined ? "" : `\nThe prompt was not sent: ${failed}.`;
       return output(
-        `Made worktree ${name} (${shortId(created.workspaceId)}) on "${device.name}".${wait ? `\n  ${wait}` : ""}`,
-        { ...created, device: deviceRef(device), ...(wait ? { wait } : {}) },
+        `Made worktree ${name} (${shortId(created.workspaceId)}) on "${device.name}".${wait ? `\n  ${wait}` : ""}${unsent}`,
+        {
+          ...created,
+          device: deviceRef(device),
+          ...(wait ? { wait } : {}),
+          ...(failed === undefined ? {} : { error: failed }),
+        },
+        failed === undefined ? undefined : { exitCode: 1 },
       );
     }
     const [parent] = worktreeFamily(
       ctx,
       resolveWorkspace(ctx, flags.workspace as string | undefined),
     ) as [WorkspaceMeta];
-    const body = [flags.command as string | undefined, prompt]
-      .filter((part): part is string => part !== undefined && part.trim() !== "")
+    const body = [flags.command as string | undefined, prompt, given && attachedLabel(given)]
+      .filter((part): part is string => typeof part === "string" && part.trim() !== "")
       .join("\n\n");
     await mayExecute(ctx, parent, {
       kind: "worktreeNew",
@@ -99,7 +129,7 @@ export const worktreeNew: CliCommand = {
       ...(body !== "" ? { body } : {}),
     });
     const sender = await senderOf(ctx);
-    const from = prompt.trim() !== "" ? sender : undefined;
+    const from = prompt.trim() !== "" && !given ? sender : undefined;
     const openedBy = openerOf(sender);
     ctx.signal?.throwIfAborted();
     const created = await ctx.services.ui(
@@ -107,7 +137,7 @@ export const worktreeNew: CliCommand = {
       {
         parentId: parent.id,
         name,
-        prompt,
+        prompt: given ? "" : prompt,
         ...(start ? { start } : {}),
         show: flags.show === true,
         createdBy: ctx.caller,
@@ -117,7 +147,12 @@ export const worktreeNew: CliCommand = {
       TASK_TIMEOUT_MS,
     );
     const { workspaceId, tabId } = created;
-    const prompted = prompt.trim() !== "";
+    const failed = given
+      ? tabId !== undefined && "agent" in created.start
+        ? await sendAttached(ctx, { workspaceId, tabId }, prompt, given, sender)
+        : NOT_AN_AGENT
+      : undefined;
+    const prompted = (prompt.trim() !== "" || given !== undefined) && failed === undefined;
     const command = "command" in created.start ? created.start.command : undefined;
     if (tabId !== undefined && command !== undefined && command !== "" && prompted) {
       ctx.services.startedAgents.mark({ workspaceId, tabId }, ctx.services.clock.now());
@@ -141,13 +176,16 @@ export const worktreeNew: CliCommand = {
         `Its terminal ${id} runs ${command}${prompted ? " with the prompt" : ""}. To wait for it:\n` +
         `  nexus terminal wait ${id} ${reach}`;
     }
+    const unsent = failed === undefined ? "" : `\nThe prompt was not sent: ${failed}.`;
     return output(
-      `Made worktree ${made?.name ?? name} (${shortId(workspaceId)})${where}.\n${runs}`,
+      `Made worktree ${made?.name ?? name} (${shortId(workspaceId)})${where}.\n${runs}${unsent}`,
       {
         ...(made ? workspaceJson(ctx, made) : { id: workspaceId, name }),
         ...(tabId !== undefined ? { tabId } : {}),
         ...created.start,
+        ...(failed === undefined ? {} : { error: failed }),
       },
+      failed === undefined ? undefined : { exitCode: 1 },
     );
   },
 };

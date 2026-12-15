@@ -1,6 +1,7 @@
 import {
   CODEX_COMMANDS,
   CODEX_REMOTE_COMMANDS,
+  type CodexClientCommand,
 } from "../../../../../packages/remote-protocol/src/commands";
 import { type AppCommand, code, type Words } from "../app-commands";
 import type { CommandInfo } from "../model";
@@ -13,16 +14,39 @@ function namesOf(command: AppCommand): string[] {
   return [command.name, ...(command.aliases ?? [])];
 }
 
+const APP_COMMANDS: readonly { after: string; command: CodexClientCommand }[] = [
+  { after: "config", command: { name: "autocompact" } },
+];
+
+const CODEX_CONFIG_FOCUS: Readonly<Record<string, string | undefined>> = {
+  config: undefined,
+  settings: undefined,
+  autocompact: "model_auto_compact_token_limit",
+};
+
+export function codexConfigCommandOf(text: string): { focus?: string } | null {
+  const name = /^\/(\S+)$/.exec(text.trim())?.[1]?.toLowerCase();
+  if (!name || !Object.hasOwn(CODEX_CONFIG_FOCUS, name)) return null;
+  const focus = CODEX_CONFIG_FOCUS[name];
+  return focus ? { focus } : {};
+}
+
 export function codexCommandsListed(
   describe: (name: string) => string,
   collaboration = false,
 ): CommandInfo[] {
-  return CODEX_COMMANDS.filter((c) => collaboration || !collaborationModeOf(c.name)).map((c) => ({
-    name: c.name,
-    aliases: c.aliases,
-    argumentHint: c.argumentHint,
-    description: describe(c.name),
-  }));
+  const listed = CODEX_COMMANDS.flatMap((c) => [
+    c,
+    ...APP_COMMANDS.filter((app) => app.after === c.name).map(({ command }) => command),
+  ]);
+  return listed
+    .filter((c) => collaboration || !collaborationModeOf(c.name))
+    .map((c) => ({
+      name: c.name,
+      aliases: c.aliases,
+      argumentHint: c.argumentHint,
+      description: describe(c.name),
+    }));
 }
 
 const COMMAND_RE = /^\/(\S+)(?:\s+([\s\S]*))?$/;

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatConfig } from "../../../../packages/remote-protocol/src";
 import {
@@ -6,6 +6,7 @@ import {
   type CodexConfigSet,
   codexNumericConfigValue,
 } from "../../services/chat/codex/config";
+import { cn } from "../../utils/cn";
 import { SettingsGroup, SettingsRow } from "../settings/section";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -23,10 +24,12 @@ type Loaded = "loading" | { failed: string } | ChatConfig;
 export function CodexDefaultsDialog({
   source,
   open,
+  focus,
   onClose,
 }: {
   source: CodexDefaultsSource;
   open: boolean;
+  focus?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -52,6 +55,14 @@ export function CodexDefaultsDialog({
   }, [source, open]);
 
   const now = typeof loaded === "object" && !("failed" in loaded) ? loaded : null;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const shown = now !== null;
+  useEffect(() => {
+    if (!focus || !shown) return;
+    const row = bodyRef.current?.querySelector(`[data-config-key="${focus}"]`);
+    row?.scrollIntoView({ block: "center" });
+    row?.querySelector<HTMLElement>("button[role], input")?.focus();
+  }, [focus, shown]);
   const model = now?.keys.find((key) => key.key === "model")?.value;
   const chosen = draft.model ?? model;
   const levels = now?.models.find((m) => m.value === chosen)?.supportedEffortLevels ?? [];
@@ -107,17 +118,24 @@ export function CodexDefaultsDialog({
     const { key } = setting;
     if (key === CODEX_CONFIG_PROFILE_KEY) return null;
     return (
-      <CodexConfigRow
+      <div
         key={key}
-        setting={setting}
-        draft={draft[key]}
-        models={now?.models}
-        busy={busy}
-        dirty={changes[key] !== undefined}
-        invalid={invalid.has(key)}
-        modelChanged={Boolean(changes.model)}
-        onChange={(value) => pick(key, value)}
-      />
+        data-config-key={key}
+        className={cn(
+          focus === key && "-mx-2 rounded-(--radius-control) bg-[var(--state-hover-bg)] px-2 py-1",
+        )}
+      >
+        <CodexConfigRow
+          setting={setting}
+          draft={draft[key]}
+          models={now?.models}
+          busy={busy}
+          dirty={changes[key] !== undefined}
+          invalid={invalid.has(key)}
+          modelChanged={Boolean(changes.model)}
+          onChange={(value) => pick(key, value)}
+        />
+      </div>
     );
   };
 
@@ -128,7 +146,11 @@ export function CodexDefaultsDialog({
         description={t("chat.config.codex.description")}
         close
       />
-      <div className="mt-4 max-h-[55vh] overflow-y-auto" data-testid="codex-config">
+      <div
+        ref={bodyRef}
+        className="app-scrollbar -mx-4 mt-4 max-h-[55vh] overflow-y-auto px-4"
+        data-testid="codex-config"
+      >
         {loaded === "loading" ? (
           <div className="py-8 text-center text-app-ui-sm text-muted-foreground">
             {t("chat.config.loading")}

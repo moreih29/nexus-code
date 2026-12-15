@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   CODEX_INIT_PROMPT,
   codexCommandsListed,
+  codexConfigCommandOf,
   codexHooksOf,
   codexSkillsOf,
   codexStatusMarkdown,
@@ -23,6 +24,19 @@ describe("codex commands", () => {
     expect(names(true)).toContain("default");
     expect(parseCodexCommand("/plan")).toEqual({ name: "plan", args: "" });
     expect(parseCodexCommand("/default")).toEqual({ name: "default", args: "" });
+  });
+
+  test("/autocompact opens the defaults at the compaction limit, after /config in the menu", () => {
+    const names = codexCommandsListed((name) => name).map((c) => c.name);
+    expect(names.indexOf("autocompact")).toBe(names.indexOf("config") + 1);
+    expect(codexConfigCommandOf("/autocompact")).toEqual({
+      focus: "model_auto_compact_token_limit",
+    });
+    expect(codexConfigCommandOf(" /Config ")).toEqual({});
+    expect(codexConfigCommandOf("/settings")).toEqual({});
+    expect(codexConfigCommandOf("/autocompact now")).toBeNull();
+    expect(codexConfigCommandOf("/compact")).toBeNull();
+    expect(parseCodexCommand("/autocompact")).toBeNull();
   });
 
   test("the menu lists them with the app's words", () => {

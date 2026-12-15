@@ -2,6 +2,7 @@ import {
   type AppMessage,
   RELAY_MARK,
   type RelayedMessage,
+  relaySenderOf,
   withoutRelayHeader,
 } from "../../../shared/chat/relay";
 import type { ChatItem, MessageSource, UserItem } from "./model";
@@ -45,12 +46,11 @@ export function withRelayed(
   items: ChatItem[],
   records: readonly RelayedMessage[] | undefined,
 ): ChatItem[] {
-  if (!records || records.length === 0) return items;
-  const find = recordFinder(records);
+  const find = records && records.length > 0 ? recordFinder(records) : undefined;
   let changed = false;
   const shown = items.map((item): ChatItem => {
     if (item.kind !== "user") return item;
-    const record = find(item);
+    const record = find?.(item) ?? headerRecord(item);
     if (!record) return item;
     changed = true;
     const was = received.get(item);
@@ -63,6 +63,18 @@ export function withRelayed(
 }
 
 const received = new WeakMap<UserItem, { record: RelayedMessage; shown: ChatItem }>();
+const fromHeader = new WeakMap<UserItem, RelayedMessage | null>();
+
+function headerRecord(item: UserItem): RelayedMessage | undefined {
+  if (!item.text.startsWith(RELAY_MARK)) return undefined;
+  let record = fromHeader.get(item);
+  if (record === undefined) {
+    const from = relaySenderOf(item.text);
+    record = from ? { id: item.uuid ?? item.key, from, at: item.at ?? 0 } : null;
+    fromHeader.set(item, record);
+  }
+  return record ?? undefined;
+}
 
 function asReceived(item: UserItem, record: RelayedMessage): ChatItem {
   const text = withoutRelayHeader(item.text);

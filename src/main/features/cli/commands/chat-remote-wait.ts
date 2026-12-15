@@ -1,7 +1,6 @@
 import {
   MAX_WAIT_MS as MAX_REQUEST_WAIT_MS,
   type RemoteSession,
-  type RpcParams,
 } from "../../../../../packages/remote-protocol/src";
 import type { ChatAgent } from "../../../../shared/sessions/task-agent";
 import { shortId } from "../../../../shared/util/short-id";
@@ -13,13 +12,13 @@ import {
   agentSenderOf,
   askDevice,
   askPeerCli,
-  changePeerCli,
   deviceRef,
   type PeerTab,
   requirePeerCli,
   resolvePeerTab,
 } from "../remote";
 import { WAIT_POLL_MS, type WaitResult } from "../wait";
+import { type CliAttached, peerAttachmentIds } from "./chat-attach";
 import { chatStateText } from "./chat-text";
 
 export async function peerCliChat(
@@ -192,7 +191,7 @@ export async function sendToPeer(
   text: string,
   timeoutMs: number | null,
   when?: "now" | "after",
-  images: Pick<RpcParams<"chat.attach">, "mediaType" | "data">[] = [],
+  attached: CliAttached = { files: [], images: [] },
 ): Promise<CliOutput> {
   const peer = await resolvePeerTab(
     ctx,
@@ -204,19 +203,13 @@ export async function sendToPeer(
   if (
     peer.session.kind === "claude" &&
     remoteControlCommand(text) &&
-    !images.length &&
+    !attached.images.length &&
+    !attached.files.length &&
     (timeoutMs !== null || when === "after")
   ) {
     throw new CliUsageError("Remote Control is a setting change; omit --wait and --after");
   }
-  const attachments: string[] = [];
-  for (const image of images) {
-    const { attachmentId } = await changePeerCli(ctx, device, "chat.attach", {
-      ...target(peer),
-      ...image,
-    });
-    attachments.push(attachmentId);
-  }
+  const attachments = await peerAttachmentIds(ctx, device, target(peer), attached);
   const from = { ...(await agentSenderOf(ctx)), waits: timeoutMs !== null };
   const { at, heldId, remoteControl } = await askDevice(ctx, device, "chat.send", {
     ...target(peer),
