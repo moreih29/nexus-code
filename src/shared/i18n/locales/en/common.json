@@ -1693,12 +1693,12 @@
     },
     "config": {
       "title": "Claude settings",
-      "description": "Claude Code's own settings, shared with claude in a terminal on this host.",
+      "description": "Claude Code’s own settings · shared with claude in this host’s terminal",
       "loading": "Reading the settings…",
       "read_failed": "The settings could not be read: {{error}}",
       "failed": "The settings were not sent: {{error}}",
-      "running": "Apply after Claude’s reply.",
-      "via_command": "Applied with /config in the conversation.",
+      "running": "Available after Claude replies",
+      "via_command": "Applied with /config in the conversation",
       "apply_count": "Apply {{count}}",
       "default": "Default",
       "on": "On",
@@ -1709,7 +1709,7 @@
         "conversation": "Conversation",
         "work": "Work",
         "other": "Terminal and other",
-        "other_hint": "Mostly for claude in a terminal."
+        "other_hint": "Mostly for claude in a terminal"
       },
       "placeholder": {
         "language": "Default (English)"
@@ -1748,7 +1748,7 @@
         "defaultToAgentsView": "Open agents view by default",
         "leftArrowOpensAgents": "Left arrow opens agents view",
         "model": "Default model",
-        "effortDefault": "Default effort · {{model}}",
+        "effortDefault": "Default reasoning effort · {{model}}",
         "remoteControl": "Remote Control at startup",
         "agentPushNotifEnabled": "Push when Claude decides",
         "inputNeededNotifEnabled": "Push when actions required",
@@ -1756,17 +1756,17 @@
         "teammateMode": "Teammate mode"
       },
       "desc": {
-        "autoCompact": "Summarizes the conversation when the context fills up.",
-        "thinking": "Claude thinks before it answers.",
-        "outputStyle": "How Claude answers; saved for this folder.",
-        "language": "The language Claude answers in.",
-        "checkpoints": "Keeps what files were, for a rewind to bring back.",
-        "permissionMode": "The mode a new conversation starts in.",
-        "gitignore": "Files .gitignore names are left out of @ suggestions.",
-        "worktreeBaseRef": "Where a new worktree's branch starts.",
-        "model": "The model a new conversation starts with. The composer’s model chip sets only its tab’s.",
-        "effortDefault": "Saved for each model on its own; max is not saved.",
-        "remoteControl": "Turns on Remote Control in each new conversation, to follow it on claude.ai and in the mobile app."
+        "autoCompact": "Summarize and go on when the context fills up",
+        "thinking": "Think before answering",
+        "outputStyle": "How Claude answers · saved for this folder",
+        "language": "Language Claude answers in",
+        "checkpoints": "Earlier file contents kept for rewind",
+        "permissionMode": "Mode a new conversation starts in",
+        "gitignore": "Files .gitignore names left out of @ suggestions",
+        "worktreeBaseRef": "Where a new worktree branch starts",
+        "model": "Model a new conversation starts with · the composer’s model chip sets only its tab",
+        "effortDefault": "Saved per model · max not saved",
+        "remoteControl": "Remote Control on in each new conversation, to follow it on claude.ai and in the mobile app"
       },
       "option": {
         "outputStyle": {
@@ -1825,13 +1825,13 @@
       },
       "codex": {
         "title": "Codex defaults",
-        "description": "Saved in this profile’s Codex configuration for new conversations. Model, default reasoning effort, compaction, context window, reasoning summary and verbosity also apply to this tab.",
+        "description": "New-conversation defaults for this profile · model, reasoning effort, compaction, context window, reasoning summary and verbosity also apply to this tab",
         "effort": "Default reasoning effort",
         "automatic": "Automatic",
         "use_default": "Use default",
         "out_of_range": "Outside editable range",
         "invalid": {
-          "tokens": "Enter a whole number from 1 to 9,007,199,254,740,991.",
+          "tokens": "Enter a whole number of 1 or more.",
           "model_post_turn_compact_threshold_percent": "Enter a whole number from 0 to 100."
         },
         "keys": {
@@ -1848,13 +1848,13 @@
           "plan_mode_reasoning_effort": "Plan mode reasoning effort"
         },
         "descriptions": {
-          "model_auto_compact_token_limit": "Tokens that trigger compaction, subject to the model’s context limit. Automatic uses the model’s default.",
-          "model_auto_compact_token_limit_scope": "Count the full context or only tokens added after the carried prefix.",
-          "model_post_turn_compact_threshold_percent": "Compact after a final response at this share of usable context. Zero disables this extra trigger.",
-          "model_context_window": "Context capacity in tokens. Codex caps it at the model’s known maximum.",
-          "model_reasoning_summary": "Set the level of detail in reasoning summaries on supported models.",
-          "model_verbosity": "Set the level of detail in responses on supported models.",
-          "plan_mode_reasoning_effort": "Choose the reasoning effort Codex uses in Plan mode."
+          "model_auto_compact_token_limit": "Tokens that start compaction · Automatic uses the model default",
+          "model_auto_compact_token_limit_scope": "Count the full context or only tokens after the last compaction",
+          "model_post_turn_compact_threshold_percent": "Compact after a reply at this share of usable context · 0 turns it off",
+          "model_context_window": "Context capacity in tokens · capped at the model maximum",
+          "model_reasoning_summary": "Detail of reasoning summaries on supported models",
+          "model_verbosity": "Detail of answers on supported models",
+          "plan_mode_reasoning_effort": "Reasoning effort for Plan mode"
         }
       }
     },

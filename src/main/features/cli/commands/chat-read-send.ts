@@ -1,8 +1,4 @@
-import path from "node:path";
-import {
-  ImageMediaTypeSchema,
-  MAX_ATTACHMENT_BYTES,
-} from "../../../../../packages/remote-protocol/src";
+import { MAX_ATTACHMENTS } from "../../../../../packages/remote-protocol/src";
 import type { CliTabInfo } from "../../../../shared/cli/ui";
 import { shortId } from "../../../../shared/util/short-id";
 import {
@@ -10,14 +6,20 @@ import {
   remoteControlCommand,
   remoteControlOutput,
 } from "../../chat/remote-control";
-import { looksLike } from "../../remote/attachments";
-import { CliUsageError, exactArgs, type ParsedArgs } from "../args";
-import { type CliContext, CliError, resolveWorkspace } from "../context";
-import { callerPath } from "../paths";
+import { CliUsageError, exactArgs } from "../args";
+import { CliError, resolveWorkspace } from "../context";
 import { type CliCommand, output } from "../registry";
 import { DEVICE_FLAG, deviceFlag, requirePeerCli, resolveDevice } from "../remote";
 import { mayExecute } from "../sandbox";
 import { senderOf } from "../sender";
+import {
+  ATTACH_FLAGS,
+  attachedLabel,
+  attachedOf,
+  checkPeerAttached,
+  filesFlag,
+  imageFlag,
+} from "./chat-attach";
 import { readChat } from "./chat-new-set";
 import { readPeerChat } from "./chat-remote";
 import { peerChatTool, sendToPeer, waitOnPeer } from "./chat-remote-wait";
@@ -209,39 +211,6 @@ export const chatTool: CliCommand = {
   },
 };
 
-export async function attachments(
-  ctx: CliContext,
-  given: readonly string[],
-): Promise<{ name: string; data: string }[]> {
-  return Promise.all(
-    given.map(async (file) => {
-      const where = callerPath(ctx, file);
-      const data = await ctx.services.readFile(ctx.caller.workspaceId, where);
-      if (data === null) throw new CliError(`no file ${where}`);
-      return { name: path.basename(where), data };
-    }),
-  );
-}
-
-function filesFlag(flags: ParsedArgs["flags"]): string[] {
-  const given = flags.file;
-  if (given === undefined) return [];
-  const files = (Array.isArray(given) ? given : [String(given)]).filter((f) => f.trim() !== "");
-  if (files.length === 0) throw new CliUsageError("--file takes a path");
-  return files;
-}
-
-async function imageAttachment(ctx: CliContext, file: string) {
-  const [image] = await attachments(ctx, [file]);
-  if (!image) throw new CliUsageError("--image takes a path");
-  const bytes = Buffer.from(image.data, "base64");
-  if (bytes.length > MAX_ATTACHMENT_BYTES)
-    throw new CliUsageError(`the image exceeds ${MAX_ATTACHMENT_BYTES} bytes`);
-  const mediaType = ImageMediaTypeSchema.options.find((type) => looksLike(type, bytes));
-  if (!mediaType) throw new CliUsageError("--image needs a PNG, JPEG, GIF or WebP image");
-  return { mediaType, data: image.data };
-}
-
 export const chatSend: CliCommand = {
   path: ["chat", "send"],
   summary: "Send a Claude or Codex tab a message",
@@ -252,19 +221,14 @@ export const chatSend: CliCommand = {
     "messages. --after holds it until the turn ends. For held messages, use the printed id\n" +
     'with chat unsend and chat edit. "-" reads the text from standard input. --file attaches a\n' +
     "file of this computer (this terminal's), written where the tab's agent reads it, its\n" +
-    "path after the text. Refused while the tab waits for the user to answer a request.\n" +
+    "path after the text; to another computer's tab (--device) it is uploaded first, with\n" +
+    `--image at most ${MAX_ATTACHMENTS} in all. Refused while the tab waits for the user to answer a request.\n` +
     "--wait then waits as chat wait does and prints how it ended. Another computer's tab\n" +
     "(--device) also accepts --now and --after. Held peer messages are dropped when its user disables control by agents.",
   flags: {
     now: { type: "boolean", description: "During a turn: into it at once" },
     after: { type: "boolean", description: "During a turn: held until it ends" },
-    file: {
-      type: "string",
-      value: "PATH",
-      repeat: true,
-      description: "Attach a file; give it again for more",
-    },
-    image: { type: "string", value: "PATH", description: "Attach a PNG, JPEG, GIF or WebP image" },
+    ...ATTACH_FLAGS,
     wait: { type: "boolean", description: "Then wait until it is done" },
     timeout: TIMEOUT_FLAG,
     workspace: WORKSPACE_FLAG,
@@ -282,7 +246,7 @@ export const chatSend: CliCommand = {
       fromStdin ? (ctx.invocation.stdin ?? "").replace(/\r?\n$/, "") : words.join(" ")
     ).trim();
     const files = filesFlag(flags);
-    const imagePath = typeof flags.image === "string" ? flags.image : undefined;
+    const imagePath = imageFlag(flags);
     const hurry =
       when === "now" && words.length === 0 && files.length === 0 && imagePath === undefined;
     if (text === "" && files.length === 0 && imagePath === undefined && !hurry)
@@ -290,11 +254,12 @@ export const chatSend: CliCommand = {
     const timeoutMs = flags.wait === true ? waitTimeout(flags) : null;
     const device = await resolveDevice(ctx, deviceFlag(flags));
     if (device) {
-      if (files.length > 0) throw new CliUsageError("--file goes to this computer's tabs");
       if (hurry) throw new CliUsageError("--now with no text goes to this computer's tabs");
-      if (when === "after" || imagePath !== undefined) requirePeerCli(ctx, device);
-      const images = imagePath === undefined ? [] : [await imageAttachment(ctx, imagePath)];
-      return sendToPeer(ctx, device, flags, selector, text, timeoutMs, when, images);
+      if (when === "after" || imagePath !== undefined || files.length > 0)
+        requirePeerCli(ctx, device);
+      const attached = await attachedOf(ctx, flags);
+      checkPeerAttached(attached);
+      return sendToPeer(ctx, device, flags, selector, text, timeoutMs, when, attached);
     }
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
     const tab = await resolveChat(ctx, workspace, selector);
@@ -323,18 +288,15 @@ export const chatSend: CliCommand = {
       await ctx.services.ui("chat.hurry", target);
       return output(`Had ${tab.title} (${shortId(tab.id)}) read its messages now.`, target);
     }
-    const attached = await attachments(ctx, files);
-    const images = imagePath === undefined ? [] : [await imageAttachment(ctx, imagePath)];
-    const listed = attached.map((file) => `[${file.name}]`).join(" ");
+    const given = await attachedOf(ctx, flags);
+    const { files: attached, images } = given;
     await mayExecute(
       ctx,
       workspace,
       {
         kind: "chatInput",
         detail: tab.title,
-        body: [text, listed, imagePath === undefined ? "" : `[image: ${path.basename(imagePath)}]`]
-          .filter(Boolean)
-          .join("\n\n"),
+        body: [text, attachedLabel(given)].filter(Boolean).join("\n\n"),
       },
       { target: tab },
     );
