@@ -5,7 +5,7 @@ import { isUnder } from "../../../shared/fs/relative-path";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { locationLabel, type WorkspaceLocation } from "../../../shared/types/workspace";
 import { parseAppCommand, revealOf } from "../../services/chat/app-commands";
-import { parseCodexCommand } from "../../services/chat/codex/commands";
+import { codexConfigCommandOf, parseCodexCommand } from "../../services/chat/codex/commands";
 import type { CodexController } from "../../services/chat/codex/controller";
 import type { CodexModel } from "../../services/chat/codex/model";
 import { goalViewOf } from "../../services/chat/goal";
@@ -303,15 +303,16 @@ export function codexComposerCommand({
 }: {
   controller: CodexController;
   state: ChatTabState;
-  setConfigOpen: (open: boolean) => void;
+  setConfigOpen: (config: { focus?: string }) => void;
   setResumeQuery: (query: string) => void;
   askPanel: (part: RemotePanelPart) => void;
   runCommand: (command: CodexCommand) => Promise<void>;
   t: (key: string) => string;
 }): (text: string) => boolean {
   return (text) => {
-    if (/^\/(config|settings)$/i.test(text.trim())) {
-      setConfigOpen(true);
+    const config = codexConfigCommandOf(text);
+    if (config) {
+      setConfigOpen(config);
       return true;
     }
     if (parseAppCommand(text, [])?.name === "resume") {

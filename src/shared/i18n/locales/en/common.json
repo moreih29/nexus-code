@@ -1178,6 +1178,7 @@
     "rewind": {
       "action": "Rewind to before this message",
       "busy": "Can't rewind while Claude is working",
+      "busy_codex": "Can't rewind while Codex is working",
       "title": "Rewind to before this message",
       "description": "The conversation goes back to before this message, and the message goes back in the composer.",
       "checking": "Checking the changed files…",
@@ -1586,6 +1587,7 @@
           "fast": "Toggle Fast for this conversation (higher usage)",
           "effort": "Choose the reasoning effort (this tab only)",
           "config": "Edit the Codex profile’s conversation defaults",
+          "autocompact": "Set when Codex compacts the conversation",
           "new": "Start a new conversation in this tab",
           "resume": "Go on with an earlier conversation of this folder in this tab",
           "fork": "Copy this conversation into a new tab",

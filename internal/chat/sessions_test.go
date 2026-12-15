@@ -142,3 +142,27 @@ func TestSessionsFindsAProjectWhoseNameWasCut(t *testing.T) {
 		t.Fatalf("sessions = %+v", got)
 	}
 }
+
+func TestSessionsCallsARelayedConversationByItsMessage(t *testing.T) {
+	config := t.TempDir()
+	cwd := "/home/me/relay"
+	project := filepath.Join(config, "projects", "-home-me-relay")
+	header := `[nexus] The \"Plan\" tab (Claude) sent this, not the user. Your answer here is what it reads.\n\n`
+	writeSession(t, project, "55555555-5555-4555-8555-555555555555", time.Now(),
+		`{"type":"user","message":{"content":"`+header+`Fix the build"}}`,
+	)
+	writeSession(t, project, "66666666-6666-4666-8666-666666666666", time.Now().Add(-time.Hour),
+		`{"type":"user","message":{"content":"First ask"}}`,
+		`{"type":"last-prompt","lastPrompt":"`+header+`Then the docs"}`,
+	)
+	got := sessionsOf(t, config, cwd, 10)
+	if len(got) != 2 {
+		t.Fatalf("got %d sessions", len(got))
+	}
+	if got[0].Title != "Fix the build" || got[0].FirstPrompt != "Fix the build" {
+		t.Fatalf("first: %+v", got[0])
+	}
+	if got[1].Title != "Then the docs" {
+		t.Fatalf("second: %+v", got[1])
+	}
+}
