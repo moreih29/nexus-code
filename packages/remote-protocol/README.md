@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. Send it only for a message that began as dictation, with every dictation in the message joined by one space. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.44.0: agents upload files
+
+`chat.upload.begin` takes optional `from`, the agent that sends the file, as `chat.attach` does. A 0.44.0 host asks its user about an upload with `from` under its agent approval policy before it begins. `chat.upload.chunk` and `chat.upload.end` carry no `from`: they go on with the upload `chat.upload.begin` started for the same device. A host before 0.44.0 drops the field and refuses the upload as not taken from agents. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 In schema 0.16.0, `chat.instructions` can also return `session`, the tab's editable session text, and `layers`, its ordered persistent layers, including empty layers. The workspace layer comes from the parent for a worktree task. Hosts through desktop 0.36.1 only return the combined `instructions` text. Treat a response without `session` as read-only. With `chat.control`, a person can replace the session layer using `chat.instructions.set`. Send an empty string to clear it. The 5,000-character limit applies to both people and agents. An edit with `from` follows the receiving device's agent approval policy.
 
 Until it is published, other repos use it by a local path, e.g. `"@nexus-code/remote-protocol": "file:../nexus-code/packages/remote-protocol"`, after `npm run build` here: its exports point at `dist`.
@@ -1784,6 +1788,11 @@ Starts sending a file for the next chat.send to this tab, any file of
 at most MAX_UPLOAD_BYTES, a chunk a request (chat.upload.chunk), then
 chat.upload.end. Since 0.10.0. The upload is for this device only, and
 dropped when it goes 10 minutes without a chunk or a chunk is refused.
+
+**`RPC_METHODS."chat.upload.begin".params.from`**
+
+The agent that sends the file, since 0.44.0. The serving device asks
+its user under its agent approval policy, once for the whole upload.
 
 **`RPC_METHODS."chat.upload.begin".params.name`**
 

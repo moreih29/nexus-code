@@ -79,7 +79,7 @@ export const chatNew: CliCommand = {
     const device = await resolveDevice(ctx, deviceSelector);
     const given = attaches(flags) ? await attachedOf(ctx, flags) : undefined;
     if (device) {
-      if (given) checkPeerAttached(given);
+      if (given) checkPeerAttached(device, given);
       const folder = typeof flags.cwd === "string" ? flags.cwd : undefined;
       return newPeerChat(ctx, device, flags, {
         agent,
