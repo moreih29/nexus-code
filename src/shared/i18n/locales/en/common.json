@@ -1696,6 +1696,7 @@
       "description": "Claude Code’s own settings · shared with claude in this host’s terminal",
       "loading": "Reading the settings…",
       "read_failed": "The settings could not be read: {{error}}",
+      "not_running": "Claude is not running in this tab. Open this again once the conversation is running.",
       "failed": "The settings were not sent: {{error}}",
       "running": "Available after Claude replies",
       "via_command": "Applied with /config in the conversation",

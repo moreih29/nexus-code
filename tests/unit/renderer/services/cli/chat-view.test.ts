@@ -420,6 +420,7 @@ describe("pageEntriesOf", () => {
           key: "r1",
           from: { kind: "tab", name: "Fix build", device: { id: "d1", name: "MacBook" } },
           text: "Done?",
+          images: [{ mediaType: "image/png", bytes: 10 }],
         },
       ],
       tools: {
@@ -449,7 +450,7 @@ describe("pageEntriesOf", () => {
       {
         i: 43,
         role: "notice",
-        text: 'from tab "Fix build" on "MacBook": Done?',
+        text: 'from tab "Fix build" on "MacBook": Done? [1 image]',
         from: { kind: "tab", name: "Fix build", device: { id: "d1", name: "MacBook" } },
       },
     ]);

@@ -53,7 +53,9 @@ export function ReceivedBubble({ item }: { item: ReceivedItem }) {
   const what = NAMED_SOURCES.has(kind)
     ? t(`chat.received.${name ? "from_" : ""}${kind}`)
     : t("chat.received.from_kind", { kind });
-  const long = item.text.split("\n").length > RECEIVED_LINES || item.text.length > 600;
+  const { text, files } = splitAttachments(item.text);
+  const images = item.images ?? [];
+  const long = text.split("\n").length > RECEIVED_LINES || text.length > 600;
   return (
     <div className="group/received flex flex-col items-start gap-1" data-testid="chat-received">
       <span className="flex max-w-[85%] items-center gap-1.5 text-app-micro text-muted-foreground">
@@ -74,29 +76,52 @@ export function ReceivedBubble({ item }: { item: ReceivedItem }) {
           </>
         )}
       </span>
-      <div className="max-w-[85%] rounded-(--radius-raised) bg-[var(--chat-received-bg)] px-3 py-2 text-app-body select-text">
-        <div
-          className={cn(
-            "whitespace-pre-wrap break-words",
-            long && !open && "line-clamp-6 max-h-[9.5em] overflow-hidden",
-          )}
-        >
-          {item.text}
+      {images.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {images.map((_, i) => (
+            <ChatImage
+              // biome-ignore lint/suspicious/noArrayIndexKey: a message's images keep their order
+              key={i}
+              images={images}
+              index={i}
+              size="thumbnail"
+              className="max-h-32 max-w-48 rounded-(--radius-control) border border-border object-cover"
+            />
+          ))}
         </div>
-        {long && (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            className="mt-1 text-app-micro text-[var(--chat-received-fg)] hover:underline"
+      )}
+      {files.length > 0 && (
+        <div className="flex max-w-[85%] flex-wrap gap-1.5">
+          {files.map((path) => (
+            <AttachedFile key={path} path={path} namedOnly />
+          ))}
+        </div>
+      )}
+      {text && (
+        <div className="max-w-[85%] rounded-(--radius-raised) bg-[var(--chat-received-bg)] px-3 py-2 text-app-body select-text">
+          <div
+            className={cn(
+              "whitespace-pre-wrap break-words",
+              long && !open && "line-clamp-6 max-h-[9.5em] overflow-hidden",
+            )}
           >
-            {open ? t("chat.received.less") : t("chat.received.more")}
-          </button>
-        )}
-      </div>
+            {text}
+          </div>
+          {long && (
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              className="mt-1 text-app-micro text-[var(--chat-received-fg)] hover:underline"
+            >
+              {open ? t("chat.received.less") : t("chat.received.more")}
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex items-center gap-1 text-app-micro text-muted-foreground opacity-0 group-focus-within/received:opacity-100 group-hover/received:opacity-100">
         <MessageTime at={item.at} />
-        {item.text && <CopyButton text={item.text} label={t("chat.copy")} />}
+        {text && <CopyButton text={text} label={t("chat.copy")} />}
       </div>
     </div>
   );

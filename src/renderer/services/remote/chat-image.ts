@@ -25,7 +25,9 @@ export function imageOf(source: ChatSource, ref: ChatImageRef): ImageBlock | nul
   const { items, tools } = conversationOf(source);
   if (ref.kind === "user") {
     const item = items.find((i) => i.key === ref.itemKey);
-    return item?.kind === "user" ? (item.images[ref.index] ?? null) : null;
+    return item?.kind === "user" || item?.kind === "received"
+      ? (item.images?.[ref.index] ?? null)
+      : null;
   }
   return tools[ref.toolUseId]?.result?.images[ref.index] ?? null;
 }

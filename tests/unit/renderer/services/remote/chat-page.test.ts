@@ -14,6 +14,7 @@ import {
   pageWithSubagents,
   unreadSubagentsOf,
 } from "../../../../../src/renderer/services/remote/chat-page";
+import { relayedText } from "../../../../../src/shared/chat/relay";
 
 const user = (key: string, text = key): ChatItem => ({
   kind: "user",
@@ -54,6 +55,40 @@ function source(model: Partial<ChatModel>, history?: Partial<ChatModel>) {
     },
   };
 }
+
+test("a received message keeps its images on the page and in the model read from it", () => {
+  const sender = {
+    kind: "tab" as const,
+    agent: "claude" as const,
+    name: "Plan",
+    workspaceId: "w",
+    tabId: "t",
+  };
+  const item: ChatItem = {
+    kind: "user",
+    key: "k1",
+    uuid: "u1",
+    text: relayedText(sender, "look"),
+    images: [{ mediaType: "image/png", data: "AAAA" }],
+    state: "taken",
+  };
+  const page = chatPageOf({
+    ...source({ items: [item] }),
+    relayed: [{ id: "u1", from: sender, at: 1 }],
+  });
+  expect(ChatPageSchema.safeParse(page).success).toBe(true);
+  expect(page.items[0]).toMatchObject({
+    kind: "received",
+    text: "look",
+    images: [{ mediaType: "image/png", bytes: 3 }],
+  });
+  expect(modelOfPage(page).items[0]).toMatchObject({
+    kind: "received",
+    images: [
+      { mediaType: "image/png", data: "", remote: { kind: "user", itemKey: "k1", index: 0 } },
+    ],
+  });
+});
 
 test("Claude remote user echoes wait for confirmed stdin or a taken event, including after replay", () => {
   const clientNonce = "4df598dc-f794-42a4-b204-d43a3a137be3";

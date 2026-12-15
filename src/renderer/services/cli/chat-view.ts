@@ -197,11 +197,14 @@ function toolEntry(call: ToolCall | undefined): Entry | null {
   };
 }
 
+function imagesNote(count: number): string {
+  return count === 0 ? "" : ` [${count} image${count === 1 ? "" : "s"}]`;
+}
+
 function entriesOfItem(item: ChatItem, tools: ChatModel["tools"]): Entry[] {
   switch (item.kind) {
     case "user": {
-      const images = item.images.length;
-      const attached = images === 0 ? "" : ` [${images} image${images === 1 ? "" : "s"}]`;
+      const attached = imagesNote(item.images.length);
       const unread = isWaiting(item) ? { status: "unread" } : {};
       return [{ role: "user", text: `${item.text.trim()}${attached}`, ...unread }];
     }
@@ -227,19 +230,20 @@ function entriesOfItem(item: ChatItem, tools: ChatModel["tools"]): Entry[] {
       return [{ role: "notice", text: item.detail ? `${item.code}: ${item.detail}` : item.code }];
     case "received": {
       const relayed = relaySenderText(item.from);
+      const attached = imagesNote(item.images?.length ?? 0);
       if (relayed) {
         const { kind, agent, name, workspaceId, tabId } = item.from;
         const from = RelaySenderSchema.safeParse({ kind, agent, name, workspaceId, tabId });
         return [
           {
             role: "notice",
-            text: `from ${relayed}: ${item.text}`,
+            text: `from ${relayed}: ${item.text}${attached}`,
             ...(from.success ? { from: from.data } : {}),
           },
         ];
       }
       const from = item.from.name ? `${item.from.kind} ${item.from.name}` : item.from.kind;
-      return [{ role: "notice", text: `from ${from}: ${item.text}` }];
+      return [{ role: "notice", text: `from ${from}: ${item.text}${attached}` }];
     }
     case "task_end": {
       const what = item.description ?? item.summary ?? item.taskId;

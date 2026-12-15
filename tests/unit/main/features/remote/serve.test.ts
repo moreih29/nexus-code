@@ -154,6 +154,57 @@ test("a peer editing a task's workspace instructions asks for and changes the pa
   ]);
 });
 
+test("an agent's file is held without asking, and the message that uses it asks once, listing it", async () => {
+  const asked: unknown[] = [];
+  const base = services();
+  const s = {
+    ...base,
+    ui: async (op: string, args: unknown) => {
+      if (op === "consent.ask") {
+        asked.push(args);
+        return { answer: "deny" };
+      }
+      return base.ui(op as never, args as never);
+    },
+  } as CliServices;
+  const serve = serveWith(() => s, { agents: new AgentGate({ policy: () => "ask" }) });
+  const from = { kind: "tab" as const, workspaceId: "other-workspace", tabId: "other-tab" };
+  const { uploadId } = (await serve({
+    from: "d",
+    method: "chat.upload.begin",
+    params: { workspaceId: "w1", tabId: "t1", name: "plan.md", size: 6, from },
+  })) as { uploadId: string };
+  await serve({
+    from: "d",
+    method: "chat.upload.chunk",
+    params: { uploadId, offset: 0, data: Buffer.from("# Plan").toString("base64") },
+  });
+  const { attachmentId } = (await serve({
+    from: "d",
+    method: "chat.upload.end",
+    params: { uploadId },
+  })) as { attachmentId: string };
+  expect(asked).toEqual([]);
+  await expect(
+    serve({
+      from: "d",
+      method: "chat.send",
+      params: {
+        workspaceId: "w1",
+        tabId: "t1",
+        text: "see this",
+        attachments: [attachmentId],
+        from,
+      },
+    }),
+  ).rejects.toMatchObject({ code: RpcErrorCode.Forbidden });
+  expect(asked).toEqual([
+    expect.objectContaining({
+      change: expect.objectContaining({ kind: "chatInput", body: "see this\n\n[plan.md]" }),
+    }),
+  ]);
+});
+
 describe("an agent's request whose device waits for the user", () => {
   const edit = {
     from: "d",

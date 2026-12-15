@@ -79,7 +79,7 @@ export async function operationApproval(
 
 export async function changeOf(
   services: CliServices,
-  { method, params }: AgentRequest,
+  { method, params, attached }: AgentRequest,
   scope?: FileConsent,
   approval: Approval = "policy",
 ): Promise<CliChange> {
@@ -109,24 +109,18 @@ export async function changeOf(
         terminal: true,
       };
     case "chat.send":
-      return { kind: "chatInput", detail: await title(), body: String(params.text) };
+      return {
+        kind: "chatInput",
+        detail: await title(),
+        body: attached?.length
+          ? [String(params.text), attached.join("\n")].filter(Boolean).join("\n\n")
+          : String(params.text),
+      };
     case "chat.unqueue":
     case "chat.withdraw":
       return { kind: "chatInput", detail: await title() };
     case "chat.editHeld":
       return { kind: "chatInput", detail: await title(), body: String(params.text) };
-    case "chat.attach":
-      return {
-        kind: "chatInput",
-        detail: await title(),
-        body: `Attach a ${String(params.mediaType)} image`,
-      };
-    case "chat.upload.begin":
-      return {
-        kind: "chatInput",
-        detail: await title(),
-        body: `Attach ${String(params.name)} (${String(params.size)} B)`,
-      };
     case "chat.command":
       return {
         kind: "chatInput",

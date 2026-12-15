@@ -91,6 +91,15 @@ function itemOf(item: ViewItem, source?: PageSource): ChatItem | null {
         ...item,
         uuid: item.key,
         from: senderOf(item.from as ViewSender, source),
+        ...(item.images
+          ? {
+              images: (item.images as readonly ImageRef[]).map(({ mediaType }, index) => ({
+                mediaType,
+                data: "",
+                remote: { kind: "user", itemKey: item.key, index },
+              })),
+            }
+          : {}),
       } as ChatItem;
     case "assistant":
       return { ...item, uuid: item.key } as ChatItem;

@@ -17,6 +17,7 @@ import {
   modelChoiceOf,
 } from "../../services/chat/claude/config";
 import type { ChatController } from "../../services/chat/claude/controller";
+import { CLAUDE_NOT_RUNNING } from "../../services/chat/claude/controller-support";
 import type { ModelInfo } from "../../services/chat/model";
 import type { ChatTabState } from "../../services/chat/store";
 import { cn } from "../../utils/cn";
@@ -219,7 +220,9 @@ export function ConfigDialogView({
           </div>
         ) : "failed" in loaded ? (
           <div className="py-8 text-center text-app-ui-sm text-[var(--state-error-fg)]">
-            {t("chat.config.read_failed", { error: loaded.failed })}
+            {loaded.failed === CLAUDE_NOT_RUNNING
+              ? t("chat.config.not_running")
+              : t("chat.config.read_failed", { error: loaded.failed })}
           </div>
         ) : (
           <div className="flex flex-col gap-5 pb-1">
