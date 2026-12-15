@@ -7,6 +7,7 @@ import {
   unshareBehaviorFile,
   writeBehavior,
 } from "../../../../../src/main/features/agent-profiles/behavior";
+import { behaviorField } from "../../../../../src/shared/agent-profiles/behavior";
 import type { AgentProfile } from "../../../../../src/shared/agent-profiles/profiles";
 
 const posix = process.platform !== "win32";
@@ -391,5 +392,11 @@ describe("config.toml", () => {
       "conflict",
     );
     expect(await read(file)).toBe('model = "b"\n');
+  });
+});
+
+describe("Codex choices", () => {
+  test("offer only approval policies Codex still loads", () => {
+    expect(behaviorField("codex", "approvalPolicy")?.options).toEqual(["on-request", "never"]);
   });
 });

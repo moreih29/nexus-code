@@ -377,7 +377,7 @@ export function UserBubble({ item, ctx }: { item: UserItem; ctx: ItemContext }) 
               {item.text && <CopyButton text={item.text} label={t("chat.copy")} />}
               {actions?.onRewind && (actions.canRewindItem?.(item) ?? taken) && (
                 <IconButton
-                  label={actions.running ? t("chat.rewind.busy") : t("chat.rewind.action")}
+                  label={actions.running ? t("chat.rewind.busy", agent) : t("chat.rewind.action")}
                   blocked={actions.running}
                   onClick={() => actions.onRewind?.(item)}
                 >

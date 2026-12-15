@@ -185,6 +185,13 @@ describe("codex threads to go on with", () => {
     expect(threadsOf([{ id: "t2", preview: "x", path: "  " }])[0]).not.toHaveProperty("path");
   });
 
+  test("a thread another tab started is called by its message, not the line naming the sender", () => {
+    const preview =
+      '[nexus] The "Plan" tab (Claude) sent this, not the user. Your answer here is what it reads.\n\nFix the build';
+    const [listed] = threadsOf([{ id: "t1", preview, updatedAt: 1 }]);
+    expect(listed).toMatchObject({ title: "Fix the build", firstPrompt: "Fix the build" });
+  });
+
   test("a thread with nothing to call it by, or no id, is left out", () => {
     expect(threadsOf([{ id: "t1", preview: "  " }, { preview: "no id" }, null])).toEqual([]);
     expect(threadsOf(undefined)).toEqual([]);

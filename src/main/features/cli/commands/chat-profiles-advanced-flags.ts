@@ -111,7 +111,7 @@ export const AGENT_ONLY: Record<ChatAgent, readonly string[]> = {
 export const WIDTH: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   permissionMode: { plan: 0, dontAsk: 0, default: 1, acceptEdits: 2, auto: 3 },
   sandbox: { true: 0, false: 1 },
-  approvalPolicy: { untrusted: 0, "on-request": 1, never: 2 },
+  approvalPolicy: { "on-request": 0, never: 1 },
   sandboxMode: { "read-only": 0, "workspace-write": 1, "danger-full-access": 2 },
   sandboxNetwork: { false: 0, true: 1 },
 };

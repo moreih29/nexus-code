@@ -1,6 +1,6 @@
 import type { ProfileConnection } from "../../../../shared/agent-profiles/connection";
 import { profileOf } from "../../../../shared/agent-profiles/profiles";
-import type { RelayedMessage } from "../../../../shared/chat/relay";
+import { type RelayedMessage, withoutRelayHeader } from "../../../../shared/chat/relay";
 import { createLogger } from "../../../../shared/log/renderer";
 import type { ChatChosen, CodexFork, ProfileMove } from "../../../../shared/types/layout";
 import { cutText } from "../../../../shared/util/cut-text";
@@ -266,7 +266,9 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
     const thread = (raw ?? {}) as Record<string, unknown>;
     const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
     const id = text(thread.id);
-    const preview = text(thread.preview);
+    const preview = text(
+      typeof thread.preview === "string" ? withoutRelayHeader(thread.preview) : undefined,
+    );
     const title = text(thread.name) ?? preview;
     if (!id || !title) return [];
     const branch = text((thread.gitInfo as { branch?: unknown } | null)?.branch);

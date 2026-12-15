@@ -171,10 +171,10 @@ function behaviorValue(
       }
       return value;
     default: {
-      const options: string[] =
-        field.id === "approvalPolicy"
-          ? ["on-request", "never"]
-          : [...(field.options ?? []), ...(field.id === "outputStyle" ? file.outputStyles : [])];
+      const options: string[] = [
+        ...(field.options ?? []),
+        ...(field.id === "outputStyle" ? file.outputStyles : []),
+      ];
       if (typeof current === "string") options.push(current);
       const choices = [...new Set(options)].filter((option) => option !== field.fallback);
       if (value === field.fallback) return null;
