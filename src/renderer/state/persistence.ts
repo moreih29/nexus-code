@@ -22,9 +22,13 @@ function toSnapshot(workspaceId: string): LayoutSnapshot | null {
 
   if (!layout) return null;
 
-  const tabs = Object.values(tabRecord).filter(
-    (t) => t.type !== "untitled",
-  ) as LayoutSnapshot["tabs"];
+  const tabs = Object.values(tabRecord)
+    .filter((t) => t.type !== "untitled")
+    .map((tab) => {
+      if (tab.type !== "codex" || !tab.props.temporaryThread) return tab;
+      const { threadId: _id, temporaryThread: _temporary, ...props } = tab.props;
+      return { ...tab, props };
+    }) as LayoutSnapshot["tabs"];
   return {
     root: serialize(layout.root),
     activeGroupId: layout.activeGroupId,

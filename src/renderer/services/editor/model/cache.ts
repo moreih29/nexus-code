@@ -22,7 +22,7 @@ import {
   reloadEntryFromDisk,
   snapshot,
 } from "./entry";
-import { loadExternalEntry } from "./load-external-entry";
+import { createExternalEntry } from "./load-external-entry";
 import type { ModelEntry, SharedModelState } from "./types";
 
 export { isMonacoReady, onMonacoReady } from "../runtime/monaco-singleton";
@@ -63,7 +63,6 @@ export function initializeModelCache(monaco: typeof Monaco): void {
 const entries = new Map<string, ModelEntry>();
 const retainedByTabs = new Map<string, ModelEntry>();
 
-const pendingExternalLoads = new Map<string, Promise<ModelEntry>>();
 const releaseSubscribers = new Set<ModelReleaseSubscriber>();
 
 function cacheUriForInput(input: EditorInput): string {
@@ -139,13 +138,7 @@ export async function acquireModel(input: EditorInput): Promise<SharedModelState
   let entry = entries.get(cacheUri);
   if (!entry) {
     if (input.origin === "external") {
-      let pending = pendingExternalLoads.get(cacheUri);
-      if (!pending) {
-        pending = loadExternalEntry(input).finally(() => pendingExternalLoads.delete(cacheUri));
-        pendingExternalLoads.set(cacheUri, pending);
-      }
-      const loaded = await pending;
-      entry = entries.get(cacheUri) ?? loaded;
+      entry = createExternalEntry(input, cacheUri);
     } else if (input.origin === "untitled") {
       entry = createUntitledEntry(input, cacheUri, {
         requireMonaco,
@@ -168,6 +161,7 @@ export async function acquireModel(input: EditorInput): Promise<SharedModelState
   }
   try {
     await entry.loadPromise;
+    if (entry.disposed) throw new Error("Model disposed while loading");
     return snapshot(entry);
   } catch (error) {
     entry.refCount -= 1;

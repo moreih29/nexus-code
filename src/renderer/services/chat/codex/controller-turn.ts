@@ -178,7 +178,7 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
     }
     const threadId = this.model.threadId;
     if (!threadId) throw new Error("Codex has no thread to send to");
-    this.emptyThread = undefined;
+    this.markThreadUsed();
     const said = from && text ? relayedText(from, text) : text;
     const input = [
       ...(said ? [{ type: "text", text: said, text_elements: [] }] : []),

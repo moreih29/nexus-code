@@ -43,7 +43,6 @@ export function SearchPanel({ workspaceId, focusRequest = 0 }: SearchPanelProps)
   const [regexError, setRegexError] = useState<string | null>(null);
 
   const session = useSearchSession(workspaceId);
-  const startSearch = useSearchStore((s) => s.startSearch);
   const cancelSearch = useSearchStore((s) => s.cancelSearch);
   const clearSearch = useSearchStore((s) => s.clearSearch);
   const toggleGroup = useSearchStore((s) => s.toggleGroup);
@@ -58,7 +57,7 @@ export function SearchPanel({ workspaceId, focusRequest = 0 }: SearchPanelProps)
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const firstRowFocusRef = useRef<(() => void) | null>(null);
-  const { trigger, cancel } = useSearchDebounce(workspaceId);
+  const { trigger, flush, cancel } = useSearchDebounce(workspaceId);
   const showLoader = useLoaderDelay(session?.status);
   useGlobalSearchHotkey(inputRef);
 
@@ -83,40 +82,24 @@ export function SearchPanel({ workspaceId, focusRequest = 0 }: SearchPanelProps)
     prevStatusRef.current = status;
   }, [session?.status, session?.matchesFound, session?.results.length, t]);
 
-  function runSearch(query: string, opts: SearchOptions) {
-    if (!query) return;
+  function runSearch(query: string, opts: SearchOptions, immediate = true) {
     const result = validateRegexPattern(query, opts.isRegExp);
+    setRegexError(result.valid ? null : result.error);
     if (!result.valid) {
-      setRegexError(result.error);
+      cancel();
+      cancelSearch(workspaceId);
       return;
     }
-    setRegexError(null);
-    startSearch(workspaceId, query, opts);
+    if (immediate) flush(query, opts);
+    else trigger(query, opts);
   }
 
   function handleChange(value: string) {
     setInputValue(value);
-
-    if (options.isRegExp && value) {
-      const result = validateRegexPattern(value, true);
-      setRegexError(result.valid ? null : result.error);
-    } else {
-      setRegexError(null);
-    }
-
-    if (options.isRegExp && value) {
-      const result = validateRegexPattern(value, true);
-      if (!result.valid) {
-        cancel();
-        return;
-      }
-    }
-
-    trigger(value, options);
+    runSearch(value, options, false);
   }
 
   function handleEnter() {
-    cancel();
     runSearch(inputValue, options);
   }
 
@@ -134,28 +117,9 @@ export function SearchPanel({ workspaceId, focusRequest = 0 }: SearchPanelProps)
   function handleToggleOption(
     key: keyof Pick<SearchOptions, "isCaseSensitive" | "isWordMatch" | "isRegExp">,
   ) {
-    setOptions((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-
-      if (key === "isRegExp") {
-        if (next.isRegExp && inputValue) {
-          const result = validateRegexPattern(inputValue, true);
-          setRegexError(result.valid ? null : result.error);
-        } else {
-          setRegexError(null);
-        }
-      }
-
-      if (inputValue) {
-        const result = validateRegexPattern(inputValue, next.isRegExp);
-        if (result.valid) {
-          cancel();
-          startSearch(workspaceId, inputValue, next);
-        }
-      }
-
-      return next;
-    });
+    const next = { ...options, [key]: !options[key] };
+    setOptions(next);
+    runSearch(inputValue, next);
   }
 
   function handleInputArrowDown() {

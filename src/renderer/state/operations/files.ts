@@ -6,6 +6,7 @@ import { ipcCallResult, unwrapIpcResult } from "../../ipc/client";
 import { relativeTo } from "../../utils/path";
 import { getAncestors, joinPath } from "../stores/files/helpers";
 import { useFilesStore } from "../stores/files/store";
+import { registerWorkspaceCleanup } from "../workspace-cleanup";
 
 function isNotFoundMessage(message: string): boolean {
   return message.startsWith(`${FS_ERROR.NOT_FOUND}:`);
@@ -18,6 +19,11 @@ const _ensureRootPromises = new Map<string, Promise<void>>();
 const _watchChains = new Map<string, Promise<unknown>>();
 const panelWatches = new Map<string, { count: number; ready: Promise<boolean> }>();
 const childLoads = new Map<string, { reload: boolean; done: Promise<void> }>();
+
+registerWorkspaceCleanup((workspaceId) => {
+  _ensureRootPromises.delete(workspaceId);
+  _saveDebouncer.cancel(workspaceId);
+});
 
 function queueWatchCall(
   workspaceId: string,
@@ -51,9 +57,12 @@ export function retainPanelDirectoryWatch(workspaceId: string, relPath: string) 
   }
   const lease = watch;
   lease.count++;
+  let released = false;
   return {
     ready: lease.ready,
     release() {
+      if (released) return;
+      released = true;
       lease.count--;
       if (lease.count > 0) return;
       panelWatches.delete(key);
@@ -83,7 +92,8 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
   const inflight = _ensureRootPromises.get(workspaceId);
   if (inflight) return inflight;
 
-  const promise = (async () => {
+  const isCurrent = (): boolean => _ensureRootPromises.get(workspaceId) === promise;
+  const promise: Promise<void> = (async () => {
     const existing = useFilesStore.getState().trees.get(workspaceId);
     if (existing) return;
 
@@ -93,6 +103,7 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
       persistedRelPaths = [...new Set(result.relPaths.map((path) => path.replace(/^\/+/, "")))];
     } catch {}
 
+    if (!isCurrent()) return;
     useFilesStore.getState().initTree(workspaceId, rootAbsPath, persistedRelPaths);
 
     void queueWatchCall(workspaceId, "", "watch").then((result) => {
@@ -101,6 +112,7 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
 
     await loadChildren(workspaceId, rootAbsPath);
 
+    if (!isCurrent()) return;
     const sortedRel = [...persistedRelPaths].sort((a, b) => a.length - b.length);
     const groupsByDepth = new Map<number, string[]>();
     for (const rel of sortedRel) {
@@ -115,6 +127,7 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
 
     const sortedDepths = Array.from(groupsByDepth.keys()).sort((a, b) => a - b);
     for (const depth of sortedDepths) {
+      if (!isCurrent()) return;
       const group = groupsByDepth.get(depth);
       if (!group) continue;
       await Promise.all(
@@ -124,6 +137,7 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
           if (node && node.type === "dir" && !node.childrenLoaded) {
             await loadChildren(workspaceId, abs);
           }
+          if (!isCurrent()) return;
           const result = await queueWatchCall(workspaceId, rel, "watch");
           if (!result.ok) {
             if (isNotFoundMessage(result.message)) {
@@ -136,7 +150,7 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
       );
     }
 
-    if (staleRels.size > 0) {
+    if (isCurrent() && staleRels.size > 0) {
       const store = useFilesStore.getState();
       for (const rel of staleRels) {
         store.collapseDir(workspaceId, joinPath(rootAbsPath, rel));
@@ -159,8 +173,11 @@ export async function ensureRoot(workspaceId: string, rootAbsPath: string): Prom
   })();
 
   _ensureRootPromises.set(workspaceId, promise);
-  promise.finally(() => _ensureRootPromises.delete(workspaceId));
-  return promise;
+  try {
+    await promise;
+  } finally {
+    if (isCurrent()) _ensureRootPromises.delete(workspaceId);
+  }
 }
 
 export async function loadChildren(workspaceId: string, absPath: string): Promise<void> {

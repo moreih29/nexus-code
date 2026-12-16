@@ -1,4 +1,4 @@
-const COPY_SUFFIX_RE = /^(.+ copy)( \d+)?$/;
+const COPY_SUFFIX_RE = /^([\s\S]+ copy)(?: (\d+))?$/;
 
 function splitStemExt(name: string, isFolder: boolean): { stem: string; ext: string } {
   if (isFolder) return { stem: name, ext: "" };
@@ -10,14 +10,7 @@ function splitStemExt(name: string, isFolder: boolean): { stem: string; ext: str
 export function incrementFileName(name: string, isFolder = false): string {
   const { stem, ext } = splitStemExt(name, isFolder);
 
-  if (COPY_SUFFIX_RE.test(stem)) {
-    return (
-      stem.replace(COPY_SUFFIX_RE, (_m, g1: string, g2?: string) => {
-        const n = g2 ? parseInt(g2, 10) : 1;
-        return `${g1} ${n + 1}`;
-      }) + ext
-    );
-  }
-
-  return `${stem} copy${ext}`;
+  const copy = COPY_SUFFIX_RE.exec(stem);
+  if (!copy) return `${stem} copy${ext}`;
+  return `${copy[1]} ${BigInt(copy[2] ?? "1") + 1n}${ext}`;
 }

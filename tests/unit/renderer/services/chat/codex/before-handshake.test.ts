@@ -235,6 +235,22 @@ test("a failed restored Codex resume keeps the thread and waits for an explicit 
   });
 });
 
+test("a new thread is temporary only until its first message", async () => {
+  const c = new CodexController({ workspaceId: "ws-codex-handshake", tabId: "fresh", cwd: "/p" });
+  live.push(c);
+  const changes: [string, boolean][] = [];
+  c.setHooks({ onThread: (id, temporary) => changes.push([id, !!temporary]) });
+  scriptProgram(c, (message) => {
+    if (message.method === "thread/start") return { result: { thread: { id: "fresh" } } };
+    if (message.method === "turn/start") return { result: { turn: { id: "first" } } };
+    return { result: {} };
+  });
+  await c.prepareSend();
+  expect(changes.at(-1)).toEqual(["fresh", true]);
+  await c.send("first message");
+  expect(changes.at(-1)).toEqual(["fresh", false]);
+});
+
 test("a known empty Codex thread can be replaced when it has no rollout", async () => {
   const c = new CodexController({ workspaceId: "ws-codex-handshake", tabId: "empty", cwd: "/p" });
   live.push(c);

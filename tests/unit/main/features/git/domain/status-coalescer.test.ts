@@ -169,6 +169,28 @@ describe("createStatusCoalescer", () => {
     expect(scheduler.lastDelayMs).toBe(200);
   });
 
+  test("a fresh trigger supersedes an overdue deferred refresh", async () => {
+    let now = 0;
+    const scheduler = makeFakeScheduler();
+    const coalescer = createStatusCoalescer({
+      delayMs: 100,
+      suppressionMs: 500,
+      scheduler,
+      nowFn: () => now,
+    });
+    const old = mock(() => {});
+    const latest = mock(() => {});
+    coalescer.markRecentlyRefreshed("a");
+    coalescer.schedule("a", old);
+    now = 501;
+    coalescer.schedule("a", latest);
+    scheduler.tick();
+    scheduler.tick();
+    await flushMicrotasks();
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(old).not.toHaveBeenCalled();
+  });
+
   test("cancel drops a pending deferred run", () => {
     let fakeNow = 1000;
     const scheduler = makeFakeScheduler();

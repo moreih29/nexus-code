@@ -60,29 +60,20 @@ export const useSearchStore = create<SearchState>((set, get) => {
     const session = get().sessions.get(wsId);
     if (!session || session.status !== "running") return;
 
-    const groupMap = new Map<string, FileGroup>(session.results.map((g) => [g.relPath, g]));
-
+    const groups = new Map(session.results.map((group) => [group.relPath, group]));
+    const changed = new Set<string>();
     let addedMatches = 0;
-    for (const fm of batch) {
-      const existing = groupMap.get(fm.relPath);
-      if (existing) {
-        groupMap.set(fm.relPath, { ...existing, matches: [...existing.matches, ...fm.matches] });
-      } else {
-        groupMap.set(fm.relPath, {
-          relPath: fm.relPath,
-          matches: [...fm.matches],
-          expanded: true,
-        });
+    for (const { relPath, matches } of batch) {
+      let group = groups.get(relPath);
+      if (!group || !changed.has(relPath)) {
+        group = group
+          ? { ...group, matches: [...group.matches] }
+          : { relPath, matches: [], expanded: true };
+        groups.set(relPath, group);
+        changed.add(relPath);
       }
-      addedMatches += fm.matches.length;
-    }
-
-    const nextResults = [...session.results.map((g) => groupMap.get(g.relPath) ?? g)];
-    for (const fm of batch) {
-      if (!session.results.some((g) => g.relPath === fm.relPath)) {
-        const group = groupMap.get(fm.relPath);
-        if (group) nextResults.push(group);
-      }
+      for (const match of matches) group.matches.push(match);
+      addedMatches += matches.length;
     }
 
     set((state) => {
@@ -91,7 +82,7 @@ export const useSearchStore = create<SearchState>((set, get) => {
       const next = new Map(state.sessions);
       next.set(wsId, {
         ...cur,
-        results: nextResults,
+        results: Array.from(groups.values()),
         matchesFound: cur.matchesFound + addedMatches,
       });
       return { sessions: next };

@@ -84,7 +84,7 @@ const realLoadExternalEntry = await import(
   "../../../../../../src/renderer/services/editor/model/load-external-entry"
 );
 
-const loadExternalEntryMock = mock(async (input: { workspaceId: string; filePath: string }) => ({
+const createExternalEntryMock = mock((input: { workspaceId: string; filePath: string }) => ({
   input: { ...input, origin: "external" as const, readOnly: true },
   cacheUri: `file://${input.filePath}`,
   lspUri: `file://${input.filePath}`,
@@ -102,7 +102,7 @@ const loadExternalEntryMock = mock(async (input: { workspaceId: string; filePath
 
 mock.module("../../../../../../src/renderer/services/editor/model/load-external-entry", () => ({
   ...realLoadExternalEntry,
-  loadExternalEntry: loadExternalEntryMock,
+  createExternalEntry: createExternalEntryMock,
 }));
 
 const { acquireModel, getModelSnapshot, releaseModel } = await import(
@@ -121,14 +121,14 @@ beforeEach(() => {
   releaseModel(WS_INPUT);
   releaseModel(EXT_INPUT);
   createEntryMock.mockClear();
-  loadExternalEntryMock.mockClear();
+  createExternalEntryMock.mockClear();
   cleanupEntryMock.mockClear();
 });
 
 describe("acquireModel — origin branching", () => {
   test("concurrent acquires of one external file share a single load and entry", async () => {
     await Promise.all([acquireModel(EXT_INPUT), acquireModel(EXT_INPUT)]);
-    expect(loadExternalEntryMock).toHaveBeenCalledTimes(1);
+    expect(createExternalEntryMock).toHaveBeenCalledTimes(1);
 
     releaseModel(EXT_INPUT);
     expect(getModelSnapshot(EXT_INPUT)).not.toBeNull();
@@ -146,7 +146,7 @@ describe("acquireModel — origin branching", () => {
     const second = await acquireModel(EXT_INPUT);
 
     expect(second).toEqual(first);
-    expect(loadExternalEntryMock).toHaveBeenCalledTimes(2);
+    expect(createExternalEntryMock).toHaveBeenCalledTimes(2);
     releaseModel(EXT_INPUT);
   });
 });

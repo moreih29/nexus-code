@@ -326,7 +326,7 @@ export class CodexController extends CodexControllerSettings {
     const before = this.model;
     const model = applyCodexLines(before, lines, undefined, this.state.version);
     if (model === before) return;
-    if (model.running || model.lastResult) this.emptyThread = undefined;
+    if (model.running || model.lastResult) this.markThreadUsed();
     this.update((prev) => ({ ...prev, model, phase: phaseAfter(prev.phase, model) }));
     const pendingPick = this.turnPicks;
     if (

@@ -145,6 +145,37 @@ afterEach(() => {
   Object.assign(globalThis, { window: originalWindow });
 });
 
+test("restores an empty workspace without adding tabs", async () => {
+  connectRenderer();
+  registerAppStateChannel(memoryState(), { listWorkspaces: () => [workspace] });
+  registerStatePersistence(fakeTimer());
+  useLayoutStore.getState().ensureLayout(workspaceId);
+  expect(await flushStatePersistence()).toBe(true);
+  await restore();
+  expect(useLayoutStore.getState().byWorkspace[workspaceId].root).toMatchObject({ tabIds: [] });
+  expect(useTabsStore.getState().byWorkspace[workspaceId]).toEqual({});
+});
+
+test("restores Codex tabs without resuming threads that never received a message", async () => {
+  connectRenderer();
+  registerAppStateChannel(memoryState(), { listWorkspaces: () => [workspace] });
+  registerStatePersistence(fakeTimer());
+  const empty = addTab({ type: "codex", props: { cwd: "/repo" } });
+  const started = addTab({ type: "codex", props: { cwd: "/repo" } });
+  const store = useTabsStore.getState();
+  store.setCodexThread(workspaceId, empty, "fresh", true);
+  store.setCodexThread(workspaceId, started, "used", true);
+  store.setCodexThread(workspaceId, started, "used");
+  expect(await flushStatePersistence()).toBe(true);
+  expect(useTabsStore.getState().byWorkspace[workspaceId][empty].props).toMatchObject({
+    threadId: "fresh",
+  });
+  await restore();
+  const restored = useTabsStore.getState().byWorkspace[workspaceId];
+  expect(restored[empty].props).toEqual({ cwd: "/repo" });
+  expect(restored[started].props).toEqual({ cwd: "/repo", threadId: "used" });
+});
+
 test("restores external and workspace files beside a browser while excluding Untitled", async () => {
   const state = memoryState();
   connectRenderer();
