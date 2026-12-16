@@ -109,7 +109,12 @@ export interface TabsState {
   addChatRelayed: (workspaceId: string, tabId: string, record: RelayedMessage) => void;
   setLimitResume: (workspaceId: string, tabId: string, record: LimitResume | undefined) => void;
   setChatAttachments: (workspaceId: string, tabId: string, attachments: ChatAttachments) => void;
-  setCodexThread: (workspaceId: string, tabId: string, threadId: string) => void;
+  setCodexThread: (
+    workspaceId: string,
+    tabId: string,
+    threadId: string,
+    temporary?: boolean,
+  ) => void;
   setChatProfile: (workspaceId: string, tabId: string, profileId: string | undefined) => void;
 }
 

@@ -103,6 +103,29 @@ async function flushPromises(): Promise<void> {
 describe("renderer search store", () => {
   beforeEach(resetStore);
 
+  it("groups interleaved chunks once per path and preserves collapsed groups", () => {
+    useSearchStore.getState().startSearch(WS_A, "needle", BASE_OPTIONS);
+    const stream = latestStream();
+    stream.emitProgress(batch("a.ts", "first"));
+    useSearchStore.getState().toggleGroup(WS_A, "a.ts");
+    const previous = useSearchStore.getState().sessions.get(WS_A)!;
+    stream.emitProgress([
+      ...batch("b.ts", "second"),
+      ...batch("a.ts", "third"),
+      ...batch("b.ts", "fourth"),
+      ...batch("a.ts", "fifth"),
+    ]);
+    const session = useSearchStore.getState().sessions.get(WS_A)!;
+    expect(session.results.map((group) => group.relPath)).toEqual(["a.ts", "b.ts"]);
+    expect(session.results[0].expanded).toBe(false);
+    expect(session.results.map((group) => group.matches.map((match) => match.preview))).toEqual([
+      ["first", "third", "fifth"],
+      ["second", "fourth"],
+    ]);
+    expect(session.matchesFound).toBe(5);
+    expect(previous.results[0].matches).toHaveLength(1);
+  });
+
   it("progress appends new groups and merges matches for an existing group", () => {
     useSearchStore.getState().startSearch(WS_A, "needle", BASE_OPTIONS);
     const stream = latestStream();

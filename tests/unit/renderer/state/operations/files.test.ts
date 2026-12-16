@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
+const cleanups = new Set<(id: string) => void>();
+mock.module("../../../../../src/renderer/state/workspace-cleanup", () => ({
+  registerWorkspaceCleanup(fn: (id: string) => void) {
+    cleanups.add(fn);
+    return () => cleanups.delete(fn);
+  },
+}));
+
 const mockIpcCallResult = mock((_channel: string, _method: string, _args: unknown) =>
   Promise.resolve({ ok: true as const, value: undefined }),
 );
@@ -10,7 +18,7 @@ mock.module("../../../../../src/renderer/ipc/client", () => ({
   canUseIpcBridge: () => false,
 }));
 
-import {
+const {
   __cancelPendingSavesForTests,
   ensureRoot,
   loadChildren,
@@ -18,8 +26,11 @@ import {
   retainPanelDirectoryWatch,
   reveal,
   toggleExpand,
-} from "../../../../../src/renderer/state/operations/files";
-import { handleFsChanged, useFilesStore } from "../../../../../src/renderer/state/stores/files";
+} = await import("../../../../../src/renderer/state/operations/files");
+const { handleFsChanged, useFilesStore } = await import(
+  "../../../../../src/renderer/state/stores/files"
+);
+
 import type { DirEntry } from "../../../../../src/shared/fs/types";
 
 beforeEach(() => {
@@ -52,6 +63,16 @@ function setupReaddir(responses: Record<string, DirEntry[]>) {
 }
 
 describe("ensureRoot: initializes tree and calls IPC", () => {
+  it("does not recreate a removed workspace when its saved folders arrive", async () => {
+    setupReaddir({});
+    const pending = ensureRoot(WS_ID, ROOT);
+    for (const cleanup of cleanups) cleanup(WS_ID);
+    await pending;
+    expect(useFilesStore.getState().trees.has(WS_ID)).toBe(false);
+    expect(callsOf("watch")).toHaveLength(0);
+    expect(callsOf("readdir")).toHaveLength(0);
+  });
+
   it("prunes persisted rels whose fs.watch returns NOT_FOUND (stale-row cleanup)", async () => {
     const setExpandedCalls: string[][] = [];
 
@@ -187,6 +208,7 @@ describe("panel directory watches", () => {
         false,
       );
     } finally {
+      first.release();
       first.release();
       unwatchCallsAfterFirstRelease = callsOf("unwatch");
       second.release();

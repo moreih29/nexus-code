@@ -1,5 +1,4 @@
 import { absolutePathToFileUri } from "../../../../shared/fs/file-uri";
-import { workspaceUriFor } from "../../../../shared/fs/workspace-uri";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { requireMonaco } from "../runtime/monaco-singleton";
 import { ensureModelWithContent } from "./ensure-model";
@@ -7,11 +6,13 @@ import { errorCodeFromUnknown } from "./entry";
 import { decodeFileContent } from "./file-loader";
 import type { ModelEntry } from "./types";
 
-export async function loadExternalEntry(input: {
-  workspaceId: string;
-  filePath: string;
-}): Promise<ModelEntry> {
-  const cacheUri = workspaceUriFor(input.workspaceId, input.filePath);
+export function createExternalEntry(
+  input: {
+    workspaceId: string;
+    filePath: string;
+  },
+  cacheUri: string,
+): ModelEntry {
   const lspUri = absolutePathToFileUri(input.filePath);
   const monaco = requireMonaco();
   const monacoUri = monaco.Uri.parse(cacheUri);
@@ -41,6 +42,15 @@ export async function loadExternalEntry(input: {
     originatingWorkspaceId: input.workspaceId,
   };
 
+  entry.loadPromise = loadExternalContent(entry, monaco);
+  return entry;
+}
+
+async function loadExternalContent(
+  entry: ModelEntry,
+  monaco: ReturnType<typeof requireMonaco>,
+): Promise<void> {
+  const { input, monacoUri } = entry;
   try {
     const result = unwrapIpcResult(
       await ipcCallResult("fs", "readExternal", {
@@ -49,15 +59,16 @@ export async function loadExternalEntry(input: {
       }),
     );
 
+    if (entry.disposed) return;
     if (result.kind === "missing") {
       entry.phase = "error";
       entry.errorCode = "NOT_FOUND";
-      return entry;
+      return;
     }
 
     if (result.isBinary) {
       entry.phase = "binary";
-      return entry;
+      return;
     }
 
     const { kind: _kind, ...read } = result;
@@ -70,9 +81,8 @@ export async function loadExternalEntry(input: {
     entry.phase = "ready";
     entry.lastLoadedValue = model.getValue();
   } catch (error) {
+    if (entry.disposed) return;
     entry.phase = "error";
     entry.errorCode = errorCodeFromUnknown(error);
   }
-
-  return entry;
 }

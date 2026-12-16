@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect } from "react";
-import { openTerminal } from "@/services/terminal";
 import { cn } from "@/utils/cn";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { bannerEventId, useBannerDismissal } from "../../hooks/use-banner-dismissal";
@@ -50,19 +49,8 @@ export const WorkspacePanel = memo(function WorkspacePanel({
   const showOfflinePlaceholder = isRemoteWorkspace && !workspaceOnline;
 
   useEffect(() => {
-    if (showOfflinePlaceholder) return;
-
-    const layoutStore = useLayoutStore.getState();
-    layoutStore.ensureLayout(workspace.id);
-
-    const tabsForWs = useTabsStore.getState().byWorkspace[workspace.id];
-    const hasNoTabs = !tabsForWs || Object.keys(tabsForWs).length === 0;
-
-    if (hasNoTabs) {
-      openTerminal({ workspaceId: workspace.id, cwd: workspace.rootPath });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspace.id, workspace.rootPath, showOfflinePlaceholder]);
+    if (!showOfflinePlaceholder) useLayoutStore.getState().ensureLayout(workspace.id);
+  }, [workspace.id, showOfflinePlaceholder]);
 
   const handleActivateGroup = useCallback(
     (groupId: string) => useLayoutStore.getState().setActiveGroup(workspace.id, groupId),

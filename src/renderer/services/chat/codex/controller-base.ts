@@ -189,6 +189,12 @@ export abstract class CodexControllerBase {
     useChatStore.getState().update(this.key, update);
   }
 
+  protected markThreadUsed(): void {
+    const id = this.emptyThread;
+    this.emptyThread = undefined;
+    if (id && id === this.target.threadId && !this.resumingSelection) this.hooks.onThread?.(id);
+  }
+
   get isOpening(): boolean {
     return this.opening !== null;
   }

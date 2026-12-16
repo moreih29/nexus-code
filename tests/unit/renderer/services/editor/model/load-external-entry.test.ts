@@ -70,11 +70,13 @@ mock.module("../../../../../../src/renderer/services/editor/runtime/monaco-singl
   onMonacoReady: () => () => {},
 }));
 
-const { loadExternalEntry } = await import(
+const { createExternalEntry } = await import(
   "../../../../../../src/renderer/services/editor/model/load-external-entry"
 );
 
 const INPUT = { workspaceId: "ws-abc", filePath: "/external/src/lib.ts" };
+
+const CACHE_URI = "workspace://ws-abc/external/src/lib.ts";
 
 function makeFileContent(
   overrides: Partial<{
@@ -106,13 +108,23 @@ beforeEach(() => {
   );
 });
 
-describe("loadExternalEntry — success", () => {
+describe("createExternalEntry — success", () => {
+  test("ignores a late response before touching Monaco after disposal", async () => {
+    ipcCallMock.mockResolvedValueOnce({ ok: true, value: makeFileContent() });
+    const entry = createExternalEntry(INPUT, CACHE_URI);
+    entry.disposed = true;
+    await entry.loadPromise;
+    expect(getModelMock).not.toHaveBeenCalled();
+    expect(createModelMock).not.toHaveBeenCalled();
+  });
+
   test("returns a ready ModelEntry with origin=external, readOnly=true, originatingWorkspaceId", async () => {
     ipcCallMock.mockImplementation(() =>
       Promise.resolve({ ok: true as const, value: makeFileContent() }),
     );
 
-    const entry = await loadExternalEntry(INPUT);
+    const entry = createExternalEntry(INPUT, CACHE_URI);
+    await entry.loadPromise;
 
     expect(entry.phase).toBe("ready");
     expect(entry.model).not.toBeNull();

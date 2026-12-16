@@ -14,27 +14,6 @@ export function useSearchDebounce(workspaceId: string): UseSearchDebounceResult 
   const clearSearch = useSearchStore((s) => s.clearSearch);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevWorkspaceIdRef = useRef(workspaceId);
-
-  useEffect(() => {
-    if (prevWorkspaceIdRef.current !== workspaceId) {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      prevWorkspaceIdRef.current = workspaceId;
-    }
-  }, [workspaceId]);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-  }, []);
-
   const cancel = useCallback(() => {
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current);
@@ -42,36 +21,29 @@ export function useSearchDebounce(workspaceId: string): UseSearchDebounceResult 
     }
   }, []);
 
+  useEffect(() => cancel, [cancel]);
+
   const trigger = useCallback(
     (value: string, opts: SearchOptions) => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-
+      cancel();
       if (!value) {
         clearSearch(workspaceId);
         return;
       }
-
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         startSearch(workspaceId, value, opts);
       }, DEBOUNCE_MS);
     },
-    [workspaceId, startSearch, clearSearch],
+    [workspaceId, startSearch, clearSearch, cancel],
   );
 
   const flush = useCallback(
     (value: string, opts: SearchOptions) => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      if (!value) return;
-      startSearch(workspaceId, value, opts);
+      cancel();
+      if (value) startSearch(workspaceId, value, opts);
     },
-    [workspaceId, startSearch],
+    [workspaceId, startSearch, cancel],
   );
 
   return { trigger, flush, cancel };

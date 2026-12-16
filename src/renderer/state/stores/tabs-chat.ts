@@ -36,13 +36,21 @@ export function chatTabSetters(
   set: (change: (state: TabsState) => Pick<TabsState, "byWorkspace">) => void,
 ): ChatTabSetters {
   return {
-    setCodexThread(workspaceId, tabId, threadId) {
+    setCodexThread(workspaceId, tabId, threadId, temporary = false) {
       set((state) =>
         withTab(state, workspaceId, tabId, (tab) => {
           if (tab.type !== "codex") return tab;
-          if (tab.props.threadId === threadId && !tab.props.fork) return tab;
-          const { fork: _copied, ...props } = tab.props;
-          return { ...tab, props: { ...props, threadId } };
+          if (
+            tab.props.threadId === threadId &&
+            !tab.props.fork &&
+            !!tab.props.temporaryThread === temporary
+          )
+            return tab;
+          const { fork: _copied, temporaryThread: _temporary, ...props } = tab.props;
+          return {
+            ...tab,
+            props: { ...props, threadId, ...(temporary ? { temporaryThread: true as const } : {}) },
+          };
         }),
       );
     },

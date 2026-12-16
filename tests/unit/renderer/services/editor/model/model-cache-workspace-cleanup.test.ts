@@ -62,7 +62,9 @@ mock.module("../../../../../../src/renderer/ipc/client", () => ({
   canUseIpcBridge: () => false,
 }));
 
-const cleanupEntryMock = mock((_entry: unknown) => {});
+const cleanupEntryMock = mock((entry: { disposed: boolean }) => {
+  entry.disposed = true;
+});
 
 const realModelEntry = await import("../../../../../../src/renderer/services/editor/model/entry");
 
@@ -133,6 +135,21 @@ beforeEach(() => {
 });
 
 describe("forceDisposeExternalsForWorkspace", () => {
+  test("closing during a read invalidates all callers and reopening starts a new read", async () => {
+    const input = extInputA("/ext/reopen.py");
+    const first = acquireModel(input);
+    const second = acquireModel(input);
+    forceDisposeExternalsForWorkspace(WS_A);
+    const reopened = acquireModel(input);
+
+    const results = await Promise.allSettled([first, second, reopened]);
+    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected", "fulfilled"]);
+    expect(ipcCallMock).toHaveBeenCalledTimes(2);
+    expect(getModelSnapshot(input)).not.toBeNull();
+    releaseModel(input);
+    expect(getModelSnapshot(input)).toBeNull();
+  });
+
   test("disposes external entries for the closed workspace", async () => {
     const a1 = extInputA("/ext/wsc-cleanup-a1.py");
     const a2 = extInputA("/ext/wsc-cleanup-a2.py");
