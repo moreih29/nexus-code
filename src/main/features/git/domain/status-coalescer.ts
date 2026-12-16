@@ -55,6 +55,7 @@ export function createStatusCoalescer({
         deferPastWindow(workspaceId, runFn, lastAt + effectiveSuppressionMs - now);
         return;
       }
+      clearDeferred(workspaceId);
       deferredChain.delete(workspaceId);
       scheduleNow(workspaceId, runFn);
     },

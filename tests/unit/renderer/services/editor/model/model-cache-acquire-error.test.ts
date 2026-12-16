@@ -29,10 +29,10 @@ function makeEntry(input: ExternalInput, loadPromise: Promise<void> = Promise.re
 const realLoadExternalEntry = await import(
   "../../../../../../src/renderer/services/editor/model/load-external-entry"
 );
-const loadExternalEntryMock = mock(async (input: ExternalInput) => makeEntry(input));
+const createExternalEntryMock = mock((input: ExternalInput) => makeEntry(input));
 mock.module("../../../../../../src/renderer/services/editor/model/load-external-entry", () => ({
   ...realLoadExternalEntry,
-  loadExternalEntry: loadExternalEntryMock,
+  createExternalEntry: createExternalEntryMock,
 }));
 
 const { acquireModel, getModelSnapshot, releaseModel } = await import(
@@ -42,14 +42,14 @@ const { acquireModel, getModelSnapshot, releaseModel } = await import(
 beforeEach(() => {
   releaseModel(INPUT);
   releaseModel(INPUT);
-  loadExternalEntryMock.mockClear();
-  loadExternalEntryMock.mockImplementation(async (input: ExternalInput) => makeEntry(input));
+  createExternalEntryMock.mockClear();
+  createExternalEntryMock.mockImplementation((input: ExternalInput) => makeEntry(input));
 });
 
 describe("acquireModel — load rejection rollback", () => {
   test("removes an ipc-rejecting external entry and makes later releases no-ops", async () => {
     const ipcReject = new Error("ipc reject");
-    loadExternalEntryMock.mockImplementationOnce(async (input: ExternalInput) =>
+    createExternalEntryMock.mockImplementationOnce((input: ExternalInput) =>
       makeEntry(input, Promise.reject(ipcReject)),
     );
 
@@ -60,7 +60,7 @@ describe("acquireModel — load rejection rollback", () => {
     releaseModel(INPUT);
 
     await acquireModel(INPUT);
-    expect(loadExternalEntryMock).toHaveBeenCalledTimes(2);
+    expect(createExternalEntryMock).toHaveBeenCalledTimes(2);
     releaseModel(INPUT);
   });
 });
