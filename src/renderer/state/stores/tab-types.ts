@@ -55,6 +55,7 @@ export interface CodexTabProps {
   openedBy?: TerminalOpener;
   instructions?: string;
   threadId?: string;
+  temporaryThread?: true;
   fork?: CodexFork;
   profileId?: string;
   moves?: readonly ProfileMove[];

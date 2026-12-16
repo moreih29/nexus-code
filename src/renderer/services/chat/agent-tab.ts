@@ -107,9 +107,9 @@ export function codexTabHooks(workspaceId: string, tabId: string): CodexTabHooks
   const tabs = () => useTabsStore.getState();
   return {
     instructions: (threadId) => currentSessionInstructions(workspaceId, tabId, threadId),
-    onThread: (threadId) => {
+    onThread: (threadId, temporary) => {
       rememberSessionInstructions(workspaceId, tabId, threadId);
-      tabs().setCodexThread(workspaceId, tabId, threadId);
+      tabs().setCodexThread(workspaceId, tabId, threadId, temporary);
       syncNoteLinks(workspaceId, tabId);
     },
     onFirstMessage: (text) => tabs().setProcessTitle(workspaceId, tabId, titleOf(text)),

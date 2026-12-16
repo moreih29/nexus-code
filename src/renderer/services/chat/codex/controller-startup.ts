@@ -262,7 +262,7 @@ export abstract class CodexControllerStartup extends CodexControllerBase {
       }
       if (resumed) {
         requireThreadId(resumed, threadId);
-        this.emptyThread = undefined;
+        this.markThreadUsed();
         this.readGoal(threadId);
         return threadId;
       }

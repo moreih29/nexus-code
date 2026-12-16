@@ -70,7 +70,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
         this.hooks.onProfile?.(profileId);
         this.hooks.onChosen?.({});
       }
-      this.hooks.onThread?.(threadId);
+      this.hooks.onThread?.(threadId, this.emptyThread === threadId);
       this.hooks.onMoves?.([]);
       this.hooks.onTitle?.(this.model.threadName ?? title);
     }, checkTarget);
@@ -99,7 +99,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
           throw new Error(this.state.error ?? "Codex is not running");
         }
         const threadId = this.currentThread();
-        if (threadId) this.hooks.onThread?.(threadId);
+        if (threadId) this.hooks.onThread?.(threadId, this.emptyThread === threadId);
         this.hooks.onMoves?.([]);
         this.hooks.onTitle?.(this.model.threadName ?? "");
       },
@@ -136,7 +136,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
       }
       this.hooks.onProfile?.(profileId);
       const threadId = this.currentThread();
-      if (threadId) this.hooks.onThread?.(threadId);
+      if (threadId) this.hooks.onThread?.(threadId, this.emptyThread === threadId);
       this.hooks.onTitle?.(this.model.threadName ?? "");
     });
   }
@@ -422,7 +422,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     if (this.target.threadId && !this.resumingSelection)
       this.sandboxSessionId = crypto.randomUUID();
     this.target = { ...this.target, threadId, fork: undefined };
-    if (!this.resumingSelection) this.hooks.onThread?.(threadId);
+    if (!this.resumingSelection) this.hooks.onThread?.(threadId, this.emptyThread === threadId);
   }
 
   async refreshAccount(): Promise<void> {

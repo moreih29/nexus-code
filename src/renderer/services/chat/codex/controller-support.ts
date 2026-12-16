@@ -71,7 +71,7 @@ export interface CodexTabTarget {
 
 export interface CodexTabHooks {
   instructions?: (threadId?: string) => string;
-  onThread?: (threadId: string) => void;
+  onThread?: (threadId: string, temporary?: boolean) => void;
   onFirstMessage?: (text: string) => void;
   onTitle?: (title: string) => void;
   onProfile?: (profileId: string) => void;
