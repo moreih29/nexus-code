@@ -242,6 +242,7 @@ export function compactSummaries(file: LinksFile, summaries = summariesOf(file))
     if (
       keep.length < RECENT_SUMMARIES ||
       state.state === "running" ||
+      state.state === "review" ||
       (state.state === "done" && !state.seen)
     ) {
       keep.push(entry);

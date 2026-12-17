@@ -1,111 +1,152 @@
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/utils/cn";
-import { useVoicePrintAvailable } from "../../services/notes/voice-print";
-import { useNoteSummarySettings } from "../../state/stores/note-summary";
+import { PARTICIPANT_OPTIONS, type ParticipantCount } from "../../../shared/notes/transcript";
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
 import { Button } from "../ui/button";
 import { Popover } from "../ui/popover";
 
-export function AfterRecording() {
+export interface MeetingOptions {
+  participants?: ParticipantCount;
+  deviceId?: string;
+  language?: string;
+  memo?: boolean;
+  summarize?: boolean;
+}
+
+export function RecordingOptions({
+  options,
+  onChange,
+  voicePrint,
+  enabled,
+}: {
+  options: MeetingOptions;
+  onChange: (opts: MeetingOptions) => void;
+  voicePrint: boolean;
+  enabled: boolean;
+}) {
   const { t } = useTranslation("notes");
-  const summary = useNoteSummarySettings((s) => s.enabled);
-  const voicePrint = useVoicePrintAvailable();
   const [open, setOpen] = useState(false);
-  const label = summary ? t("recorder.after.on") : t("recorder.after.off");
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const summary = options.summarize ?? enabled;
+  const label = t(summary ? "recorder.after.on" : "recorder.after.off");
+  const field =
+    "max-w-40 truncate rounded-(--radius-control) border border-border bg-background px-1 py-1";
   return (
     <Popover
       open={open}
-      onOpenChange={setOpen}
-      label={t("recorder.after.title")}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next)
+          void navigator.mediaDevices
+            ?.enumerateDevices()
+            .then((all) =>
+              setDevices(
+                all.filter(
+                  (d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default",
+                ),
+              ),
+            )
+            .catch(() => setDevices([]));
+      }}
+      label={t("meeting.options")}
       side="bottom"
       align="end"
-      className="w-72 p-3"
+      className="w-80 p-3"
       testId="note-after-recording"
       trigger={
         <button
           type="button"
-          className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-(--radius-control) px-1.5 text-app-ui-sm text-muted-foreground hover:bg-[var(--state-hover-bg)] hover:text-foreground aria-expanded:bg-[var(--state-active-bg)] aria-expanded:text-foreground"
-          aria-label={`${t("recorder.after.title")} · ${label}`}
-          title={t("recorder.after.title")}
+          className="inline-flex h-7 items-center gap-1 rounded-(--radius-control) px-1 text-app-ui-sm text-muted-foreground hover:bg-[var(--state-hover-bg)]"
+          title={t("meeting.options")}
+          aria-label={`${t("meeting.options")} · ${label}`}
           data-testid="note-after-recording-toggle"
         >
-          <Sparkles className="size-3.5" aria-hidden="true" />
-          <span className="hidden @min-[720px]/note:inline">{label}</span>
-          <ChevronDown className="size-3" aria-hidden="true" />
+          <span className="hidden @min-[640px]/note:inline">{label}</span>
+          <ChevronDown className="size-4" />
         </button>
       }
     >
-      <AfterRecordingSteps
-        summary={summary}
-        voicePrint={voicePrint}
-        onSettings={() => {
-          setOpen(false);
-          useSettingsUIStore.getState().openSettingsAt("notes");
-        }}
-      />
-    </Popover>
-  );
-}
-
-export function AfterRecordingSteps({
-  summary,
-  voicePrint,
-  onSettings,
-}: {
-  summary: boolean;
-  voicePrint: boolean;
-  onSettings: () => void;
-}) {
-  const { t } = useTranslation("notes");
-  const steps = [
-    { key: "refine", label: t("transcript.refine"), hint: t("recorder.after.refineHint") },
-    ...(voicePrint
-      ? [
-          {
-            key: "speakers",
-            label: t("recorder.after.speakers"),
-            hint: t("recorder.after.speakersHint"),
-          },
-        ]
-      : []),
-    {
-      key: "summary",
-      label: t("recorder.after.summary"),
-      hint: summary ? t("recorder.after.summaryOn") : t("recorder.after.summaryOff"),
-      off: !summary,
-    },
-  ];
-  return (
-    <div className="flex flex-col gap-2.5">
-      <p className="font-medium text-foreground">{t("recorder.after.title")}</p>
-      <ol className="flex flex-col gap-2">
-        {steps.map((step, index) => (
-          <li key={step.key} className="flex gap-2" data-step={step.key}>
-            <span
-              className={cn(
-                "inline-flex size-4 shrink-0 items-center justify-center rounded-full border text-app-micro tabular-nums",
-                step.off
-                  ? "border-dashed border-border text-muted-foreground"
-                  : "border-ring text-foreground",
-              )}
-              aria-hidden="true"
+      <div className="flex flex-col gap-3 text-app-ui-sm">
+        <strong>{t("meeting.options")}</strong>
+        <label className="flex items-center justify-between">
+          {t("meeting.mic")}
+          <select
+            className={field}
+            value={options.deviceId ?? ""}
+            onChange={(e) => onChange({ ...options, deviceId: e.target.value })}
+          >
+            <option value="">{t("meeting.default")}</option>
+            {devices.map((d, i) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label || `${t("meeting.mic")} ${i + 1}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center justify-between">
+          {t("meeting.language")}
+          <select
+            className={field}
+            value={options.language ?? ""}
+            onChange={(e) => onChange({ ...options, language: e.target.value })}
+          >
+            <option value="">{t("meeting.default")}</option>
+            <option value="multi">{t("recorder.participantsAuto")}</option>
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        {voicePrint && (
+          <label className="flex items-center justify-between">
+            {t("recorder.participants")}
+            <select
+              className={field}
+              value={String(options.participants ?? "auto")}
+              onChange={(e) =>
+                onChange({
+                  ...options,
+                  participants: PARTICIPANT_OPTIONS.find((v) => String(v) === e.target.value),
+                })
+              }
             >
-              {index + 1}
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className={step.off ? "text-muted-foreground" : "text-foreground"}>
-                {step.label}
-              </span>
-              <span className="text-app-micro text-muted-foreground">{step.hint}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <Button variant="outline" size="sm" className="self-start" onClick={onSettings}>
-        {t("recorder.after.settings")}
-      </Button>
-    </div>
+              {PARTICIPANT_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {v === "auto" ? t("recorder.participantsAuto") : v}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={summary}
+            onChange={(e) => onChange({ ...options, summarize: e.target.checked })}
+          />
+          {t("meeting.once")}
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={!!options.memo}
+            onChange={(e) => onChange({ ...options, memo: e.target.checked })}
+          />
+          {t("meeting.memo")}
+        </label>
+        <span className="text-app-micro text-muted-foreground">{t("meeting.notice")}</span>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setOpen(false);
+            useSettingsUIStore.getState().openSettingsAt("notes");
+          }}
+        >
+          <Settings2 />
+          {t("recorder.after.settings")}
+        </Button>
+      </div>
+    </Popover>
   );
 }

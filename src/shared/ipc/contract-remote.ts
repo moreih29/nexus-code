@@ -15,17 +15,14 @@ import { PairingStateSchema } from "../remote/pairing";
 import { RoomStateSchema } from "../remote/room";
 import {
   SetVoiceTermsArgsSchema,
-  TranscribeResultSchema,
   TranscriptionSchema,
   VoiceAudioArgsSchema,
   VoiceEventSchema,
   VoiceStartArgsSchema,
   VoiceStartResultSchema,
   VoiceTermsSchema,
-  VoiceTranscribeArgsSchema,
   VoiceUsageSchema,
 } from "../remote/voice";
-import { RecordDictationArgsSchema, VoiceCollectStatusSchema } from "../remote/voice-collect";
 
 import { type ChannelDefinition, call, listen } from "./contract-procedures";
 import { remoteAccountCalls } from "./contract-remote-calls";
@@ -316,11 +313,6 @@ export const remoteContracts = {
       voiceUsage: call(z.void(), VoiceUsageSchema),
       voiceTerms: call(z.void(), VoiceTermsSchema),
       setVoiceTerms: call(SetVoiceTermsArgsSchema, VoiceTermsSchema),
-      recordDictation: call(RecordDictationArgsSchema, z.void()),
-      voiceCollectStatus: call(z.void(), VoiceCollectStatusSchema),
-      collectVoiceTerms: call(z.void(), VoiceCollectStatusSchema),
-      forgetDictations: call(z.void(), z.void()),
-      voiceTranscribe: call(VoiceTranscribeArgsSchema, TranscribeResultSchema),
       voiceTranscription: call(z.object({ id: z.string().min(1) }), TranscriptionSchema),
       voiceTranscriptionDrop: call(z.object({ id: z.string().min(1) }), z.void()),
       voiceMicrophone: call(z.void(), z.enum(["granted", "denied"])),

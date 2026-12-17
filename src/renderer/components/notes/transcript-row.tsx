@@ -4,6 +4,7 @@ import { speakerName } from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
 import { Button } from "../ui/button";
 import type { DropdownMenuPoint } from "../ui/dropdown-menu";
+import { takeAt } from "./meeting-panel";
 import { LineRow, PartialRow } from "./transcript-line";
 import { RecordingHeading, RecordingHeadingView } from "./transcript-recording";
 import {
@@ -16,6 +17,8 @@ import {
 
 export function Row({
   row,
+  sizes,
+  play,
   cast,
   workspaceId,
   noteId,
@@ -45,6 +48,8 @@ export function Row({
   onShowInWhole,
 }: {
   row: TranscriptRow;
+  sizes: Record<string, number>;
+  play: (file: string, offset: number, start: number, end: number) => void;
   cast: Cast;
   workspaceId: string;
   noteId: string;
@@ -93,6 +98,13 @@ export function Row({
       }
       return (
         <RecordingHeading
+          bytes={
+            recording.audioRemoved
+              ? 0
+              : recording.takes.every((t) => sizes[t.file] !== undefined)
+                ? recording.takes.reduce((sum, t) => sum + sizes[t.file], 0)
+                : undefined
+          }
           workspaceId={workspaceId}
           noteId={noteId}
           recording={recording}
@@ -113,9 +125,19 @@ export function Row({
     }
     case "line": {
       const suggestion = suggestions.find((s) => s.key === row.line.speaker);
+      const take = takeAt(recording, row.line.startMs);
+      const marked = recording.highlights?.some(
+        (at) => at >= row.line.startMs && at <= row.line.endMs,
+      );
       return (
         <LineRow
           rowKey={row.key}
+          marked={marked}
+          onPlay={
+            take && sizes[take.file] > 0
+              ? () => play(take.file, take.offsetMs, row.line.startMs, row.line.endMs)
+              : undefined
+          }
           recordingId={recording.id}
           line={row.line}
           name={

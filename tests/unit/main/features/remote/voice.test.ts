@@ -59,12 +59,11 @@ function setup(options: {
   state?: unknown;
   info?: () => Promise<unknown>;
   request?: (method: string, path: string, body?: unknown) => Promise<unknown>;
-  upload?: (path: string, bytes: Uint8Array, options: unknown) => Promise<unknown>;
+
   purpose?: "dictation" | "note";
   route?: ServerRoute;
   retryAfter?: SocketRetryAfter;
   recheckSignIn?: () => void;
-  names?: () => Promise<readonly string[]>;
   recordError?: RecordError;
 }) {
   const sockets: FakeSocket[] = [];
@@ -75,12 +74,11 @@ function setup(options: {
       info: (options.info ??
         (async () => ({ signIn: ["google"], voice: { version: 1 } }))) as never,
       request: (options.request ?? (async () => ({ ticket: "t-1" }))) as never,
-      upload: (options.upload ?? (async () => ({ id: "tr-1" }))) as never,
+
       route: options.route ?? new ServerRoute("https://nexus.example"),
       recheckSignIn: options.recheckSignIn ?? (() => {}),
     },
     ...(options.purpose ? { purpose: options.purpose } : {}),
-    ...(options.names ? { names: options.names } : {}),
     ...(options.retryAfter ? { retryAfter: options.retryAfter } : {}),
     ...(options.recordError ? { recordError: options.recordError } : {}),
     emit: (event) => events.push(event),
@@ -437,50 +435,6 @@ describe("a note's recording", () => {
     ]);
   });
 
-  test("sends a take for a second pass with its token, and tells why one was refused", async () => {
-    const calls: { path: string; bytes: Uint8Array; options: unknown }[] = [];
-    let answer: () => Promise<unknown> = async () => ({ id: "tr-9" });
-    const { voice } = setup({
-      purpose: "note",
-      upload: async (path, bytes, options) => {
-        calls.push({ path, bytes, options });
-        return answer();
-      },
-    });
-    const bytes = new Uint8Array([1, 2, 3]);
-    expect(await voice.transcribe(bytes, "audio/webm", "tok", "ko")).toEqual({
-      status: "submitted",
-      id: "tr-9",
-    });
-    expect(calls[0]).toEqual({
-      path: "/voice/transcriptions?v=1&lang=ko",
-      bytes,
-      options: { type: "audio/webm", headers: { "x-transcribe-token": "tok" } },
-    });
-    for (const [status, code, reason] of [
-      [403, undefined, "expired"],
-      [403, "quota_exceeded", "quota"],
-      [429, "too_many_transcriptions", "busy"],
-      [413, undefined, "too-big"],
-      [500, undefined, "failed"],
-    ] as const) {
-      answer = async () => {
-        throw new ServerError(status, code, "POST /voice/transcriptions");
-      };
-      expect(await voice.transcribe(bytes, "audio/webm", "tok", "ko")).toMatchObject({
-        status: "failed",
-        reason,
-      });
-    }
-    answer = async () => {
-      throw new UnreachableError(new TypeError("fetch failed"));
-    };
-    expect(await voice.transcribe(bytes, "audio/webm", "tok", "ko")).toMatchObject({
-      status: "failed",
-      reason: "network",
-    });
-  });
-
   test("asks after a second pass, and has it dropped", async () => {
     const asked: string[] = [];
     const { voice } = setup({
@@ -503,72 +457,34 @@ describe("a note's recording", () => {
 });
 
 describe("the terms voice input listens for", () => {
-  test("a ticket's body carries the names, deduped, capped and clipped; none without names", () => {
-    expect(ticketBody([])).toBeUndefined();
-    expect(ticketBody(["  ", ""])).toBeUndefined();
-    expect(ticketBody(["Mac Studio", "mac studio", " api-server "])).toEqual({
-      voiceTerms: ["Mac Studio", "api-server"],
+  test("only recognized technical terms enter a ticket, deduplicated and capped", () => {
+    expect(ticketBody(["Mac Studio", " api-server ", "Jev", "jev", " soniox "])).toEqual({
+      voiceTerms: ["Jev", "Soniox"],
+      voiceDecision2: true,
     });
-    const many = Array.from({ length: 80 }, (_, i) => `workspace-${i}`);
-    expect(ticketBody(many)?.voiceTerms).toHaveLength(60);
-    expect(ticketBody(["x".repeat(100)])?.voiceTerms).toEqual(["x".repeat(80)]);
+    expect(
+      ticketBody(
+        "Git GitHub Claude Codex Gemini Soniox OpenAI Jev Node.js React RPC MCP SDK".split(" "),
+      ).voiceTerms,
+    ).toHaveLength(12);
   });
 
-  test("a session's ticket is asked with the names in its body, never in the socket's URL", async () => {
-    const asked: { method: string; path: string; body: unknown }[] = [];
-    const { voice, socket } = setup({
-      names: async () => ["Mac Studio", "api-server"],
-      request: async (method, path, body) => {
-        asked.push({ method, path, body });
-        return { ticket: "t-1" };
-      },
-    });
-    const started = voice.start("ko");
-    const s = await socket();
-    expect(asked).toEqual([
-      {
-        method: "POST",
-        path: "/relay/ticket?v=2",
-        body: { voiceTerms: ["Mac Studio", "api-server"] },
-      },
-    ]);
-    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&ticket=t-1");
-    s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
-    expect((await started).status).toBe("ready");
-  });
-
-  test("without names, or when gathering them fails, the ticket is asked with no body", async () => {
-    for (const names of [undefined, async () => [], async () => Promise.reject(new Error("x"))]) {
+  for (const purpose of ["dictation", "note"] as const) {
+    test(`${purpose} requests review without chat context`, async () => {
       const bodies: unknown[] = [];
       const { voice, socket } = setup({
-        ...(names ? { names } : {}),
-        request: async (_method, _path, body) => {
+        purpose,
+        request: async (_m, _p, body) => {
           bodies.push(body);
-          return { ticket: "t-1" };
+          return { ticket: "t" };
         },
       });
-      const started = voice.start("en");
-      (await socket()).say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 9 });
+      const started = voice.start("ko", purpose === "note" ? ["Jev"] : []);
+      (await socket()).say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
       expect((await started).status).toBe("ready");
-      expect(bodies).toEqual([undefined]);
-    }
-  });
-
-  test("a note's session sends the names too", async () => {
-    const bodies: unknown[] = [];
-    const { voice, socket } = setup({
-      purpose: "note",
-      names: async () => ["Work PC"],
-      request: async (_method, _path, body) => {
-        bodies.push(body);
-        return { ticket: "t-1" };
-      },
+      expect(bodies).toEqual([{ voiceDecision2: true }]);
     });
-    const started = voice.start("ko");
-    (await socket()).say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 9 });
-    await started;
-    expect(bodies).toEqual([{ voiceTerms: ["Work PC"] }]);
-  });
+  }
 
   test("reads the account's terms, and replaces them with the list the server kept", async () => {
     const asked: { method: string; path: string; body: unknown }[] = [];
@@ -627,4 +543,20 @@ test("an oversized voice upgrade refusal fails and aborts the response", async (
   expect(await started).toMatchObject({ status: "failed", reason: "response-too-large" });
   expect(aborted).toBe(true);
   expect(s.readyState).toBe(3);
+});
+
+test("dictation requests review and carries temporary hints only in the ticket body", async () => {
+  const bodies: unknown[] = [];
+  const { voice, socket } = setup({
+    request: async (_m, _p, body) => {
+      bodies.push(body);
+      return { ticket: "t" };
+    },
+  });
+  const started = voice.start("ko", ["Jev", "soniox"]);
+  const s = await socket();
+  expect(bodies).toEqual([{ voiceTerms: ["Jev", "Soniox"], voiceDecision2: true }]);
+  expect(s.url).not.toContain("Jev");
+  s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
+  expect((await started).status).toBe("ready");
 });

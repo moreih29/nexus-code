@@ -1,9 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Search, X } from "lucide-react";
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
-import { isLongEnoughToSummarize } from "../../../shared/notes/summary";
+import { summaryOrigin } from "../../../shared/notes/summary";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { speakerName } from "../../../shared/notes/transcript-edits";
 import { useRecorderStore } from "../../services/notes/recorder";
@@ -21,11 +20,11 @@ import {
   visibleVoiceSuggestions,
   voiceSuggestionKey,
 } from "../../services/notes/voice-memory";
-import { useNoteSummarySettings } from "../../state/stores/note-summary";
 import { useUIStore } from "../../state/stores/ui";
 import { showConfirmDialog } from "../ui/confirm-dialog";
 import { showToast } from "../ui/toast";
 import { writeTranscriptTask } from "./editor/transcript-task";
+import { type Clip, EvidencePlayer, MeetingQuestions, useRecordingSizes } from "./meeting-panel";
 import { SpeakerNameDialog } from "./speaker-name-dialog";
 import { summaryTaskRows } from "./summary-task-times";
 import { LineMoveMenu } from "./transcript-line";
@@ -37,7 +36,8 @@ import {
   NO_UNDECIDED,
   type TranscriptPanelProps,
 } from "./transcript-panel-types";
-import { PickedSpeaker, RecordingAftercare } from "./transcript-recording";
+import { RecordingAftercare } from "./transcript-recording";
+import { TranscriptToolbar } from "./transcript-toolbar";
 
 export type { TranscriptReading } from "./transcript-panel-types";
 
@@ -95,13 +95,14 @@ export const TranscriptPanel = memo(function TranscriptPanel({
 
   const recordings = file?.recordings ?? NO_RECORDINGS;
   const latest = recordings.at(-1);
-  const summaryOn = useNoteSummarySettings((s) => s.enabled);
-  const summaryNext =
-    !readOnly &&
-    latest !== undefined &&
-    summaryOn &&
-    summaries[latest.id] === undefined &&
-    isLongEnoughToSummarize(latest);
+  const sizes = useRecordingSizes(workspaceId, noteId, recordings, liveId, readOnly);
+  const [clip, setClip] = useState<Clip>();
+  const play = useCallback((file: string, offset: number, start: number, end: number) => {
+    setClip({ file, offset, start: Math.max(offset, start - 3000), end: end + 3000 });
+  }, []);
+  useEffect(() => {
+    if (clip && !sizes[clip.file]) setClip(undefined);
+  }, [clip, sizes]);
   const read = useMemo(() => readRecordings(recordings), [recordings]);
   const taskRows = useMemo(() => summaryTaskRows(read, taskTimes), [read, taskTimes]);
   const rerun = useCallback(
@@ -243,14 +244,27 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     [setReveal, setLit],
   );
 
+  const reveal = useCallback(
+    (id: string, at: number) => {
+      const key = transcriptJumpKey(read, { speaker: "", origin: summaryOrigin(id), at });
+      if (key) showInWhole(key);
+    },
+    [read, showInWhole],
+  );
   const lastJump = useRef<TranscriptJump | undefined>(undefined);
   useEffect(() => {
     if (!jump || jump === lastJump.current) return;
     const key = transcriptJumpKey(read, jump);
-    if (!key) return;
+    if (!key) {
+      if (file) {
+        lastJump.current = jump;
+        showToast({ kind: "info", message: t("meeting.noSource") });
+      }
+      return;
+    }
     lastJump.current = jump;
     showInWhole(key);
-  }, [jump, read, showInWhole]);
+  }, [jump, read, showInWhole, file, t]);
 
   const current = useRef({ casts, recordings, unnamed, onQuote, onTask });
   current.current = { casts, recordings, unnamed, onQuote, onTask };
@@ -318,83 +332,45 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     >
       <TranscriptSash beside panel={panel} />
       <TranscriptSash beside={false} panel={panel} />
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-3">
-        <span className="shrink-0 whitespace-nowrap text-app-ui-sm font-medium text-foreground">
-          {t("transcript.title")}
-        </span>
-        <div className="mr-auto flex min-w-0 pl-1">
-          {alone && (
-            <PickedSpeaker
-              name={alone.name}
-              color={alone.color}
-              onClear={() => {
-                setSpeaker(null);
-                scroller.current?.focus({ preventScroll: true });
-              }}
-            />
-          )}
-        </div>
-        {recordings.length > 0 && (
-          <button
-            ref={searchToggleRef}
-            type="button"
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-(--radius-control) text-muted-foreground hover:bg-[var(--state-hover-bg)] hover:text-foreground aria-pressed:bg-[var(--state-active-bg)] aria-pressed:text-foreground"
-            onClick={() => (searching ? closeSearch() : setSearching(true))}
-            aria-label={t("transcript.search")}
-            aria-pressed={searching}
-            title={t("transcript.search")}
-            data-testid="transcript-search-toggle"
-          >
-            <Search className="size-3.5" />
-          </button>
-        )}
-        <button
-          type="button"
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-(--radius-control) text-muted-foreground hover:bg-[var(--state-hover-bg)] hover:text-foreground"
-          onClick={onClose}
-          aria-label={t("transcript.hide")}
-          title={t("transcript.hide")}
-        >
-          <X className="size-3.5" />
-        </button>
-      </div>
-      {searching && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5">
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              e.stopPropagation();
-              if (query) setQuery("");
-              else if (speaker) setSpeaker(null);
-              else closeSearch();
-            }}
-            placeholder={t("transcript.searchPlaceholder")}
-            aria-label={t("transcript.search")}
-            className="h-7 min-w-0 flex-1 rounded-(--radius-control) border border-border bg-transparent px-2 text-app-ui-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
-            data-testid="transcript-search"
-          />
-          {query.trim() && (
-            <span
-              className="shrink-0 text-app-micro text-muted-foreground tabular-nums"
-              aria-live="polite"
-              data-testid="transcript-search-count"
-            >
-              {matches}
-            </span>
-          )}
-        </div>
-      )}
-      {!readOnly && latest && latest.id !== liveId && (
-        <RecordingAftercare
+      <TranscriptToolbar
+        {...{
+          alone,
+          searchToggleRef,
+          searching,
+          closeSearch,
+          setSearching,
+          onClose,
+          searchRef,
+          query,
+          setQuery,
+          matches,
+        }}
+        hasRecordings={recordings.length > 0}
+        clearSpeaker={(focus = true) => {
+          setSpeaker(null);
+          if (focus) scroller.current?.focus({ preventScroll: true });
+        }}
+      />
+      {!readOnly && flushNote && !recordingHere && (
+        <MeetingQuestions
+          recordings={recordings}
           workspaceId={workspaceId}
           noteId={noteId}
-          recording={latest}
-          summaryNext={summaryNext}
+          flush={flushNote}
+          reveal={reveal}
         />
+      )}
+      {clip && sizes[clip.file] > 0 && (
+        <EvidencePlayer
+          key={clip.file}
+          workspaceId={workspaceId}
+          noteId={noteId}
+          clip={clip}
+          close={() => setClip(undefined)}
+        />
+      )}
+      {!readOnly && latest && latest.id !== liveId && (
+        <RecordingAftercare workspaceId={workspaceId} noteId={noteId} recording={latest} />
       )}
       <div
         ref={scroller}
@@ -420,6 +396,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                 >
                   <Row
                     row={row}
+                    sizes={sizes}
+                    play={play}
                     cast={casts.get(row.recording.id) as Cast}
                     workspaceId={workspaceId}
                     noteId={noteId}
@@ -437,7 +415,10 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                     narrowed={narrowed}
                     lit={lit === row.key}
                     summaryTask={taskRows.has(row.key)}
-                    summarizing={summaries[row.recording.id]?.state === "running"}
+                    summarizing={
+                      summaries[row.recording.id]?.state === "running" ||
+                      summaries[row.recording.id]?.state === "review"
+                    }
                     readOnly={readOnly}
                     lengthMs={reading?.lengthMs[row.recording.id]}
                     onRerun={rerun}

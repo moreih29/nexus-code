@@ -9,6 +9,7 @@ import {
   withoutAutoTerms,
   withoutTerm,
 } from "../../../../../src/renderer/services/voice/terms";
+import { AppStateSchema } from "../../../../../src/shared/types/app-state";
 
 describe("the terms the user types", () => {
   test("split at commas and line breaks, trimmed, the empty ones out", () => {
@@ -100,4 +101,21 @@ describe("auto terms", () => {
     expect(cleared).toEqual({ terms: ["Mine"], auto: [], excluded: ["pnpm", "Zustand", "biome"] });
     expect(restoredTerm(cleared, "Zustand").excluded).toEqual(["pnpm", "biome"]);
   });
+});
+
+test("legacy collection preferences are discarded independently of voice input settings", () => {
+  const state = AppStateSchema.parse({
+    voiceTermCollect: true,
+    voiceCollectAgent: {},
+    voiceChatTerms: false,
+    voiceDecision2: false,
+    voiceSendNames: true,
+    voiceLanguage: "multi",
+  });
+  expect(state).not.toHaveProperty("voiceTermCollect");
+  expect(state).not.toHaveProperty("voiceCollectAgent");
+  expect(state).not.toHaveProperty("voiceChatTerms");
+  expect(state.voiceLanguage).toBe("multi");
+  expect(state).not.toHaveProperty("voiceDecision2");
+  expect(state).not.toHaveProperty("voiceSendNames");
 });

@@ -45,11 +45,36 @@ export const SummaryErrorSchema = z.object({
 });
 export type SummaryError = z.infer<typeof SummaryErrorSchema>;
 
+const evidence = z
+  .object({ text: z.string().min(1).max(300), atMs: z.number().int().nonnegative().nullable() })
+  .strict();
+export const FindingSchema = evidence
+  .extend({ kind: z.enum(["decision", "open", "discussion", "uncertain"]) })
+  .strict();
+export const TodoSchema = evidence
+  .extend({
+    text: z.string().min(1).max(200),
+    speaker: z.string().max(40).nullable(),
+    requester: z.string().max(40).nullable().optional(),
+    due: z.string().max(80).nullable().optional(),
+  })
+  .strict();
+export const MeetingOutputSchema = z.strictObject({
+  summary: z.array(z.string().min(1).max(300)).max(7),
+  findings: z.array(FindingSchema).max(36).optional(),
+  todos: z.array(TodoSchema).max(15),
+});
+export type MeetingOutput = z.infer<typeof MeetingOutputSchema>;
+export const MeetingAnswerSchema = z.union([
+  z.object({ answer: z.string(), sources: z.array(z.number()) }),
+  z.object({ error: SummaryErrorSchema }),
+]);
 const summaryRun = RecordingSummarySettingsSchema.pick({
   agent: true,
   profileId: true,
   model: true,
 }).extend({
+  replacement: z.boolean().optional(),
   runId: z.uuid(),
   startedAt: z.number().nonnegative(),
   seen: z.boolean(),
@@ -59,6 +84,11 @@ const finished = summaryRun.extend({ endedAt: z.number().nonnegative() });
 export const RecordingSummarySchema = z.discriminatedUnion("state", [
   summaryRun.extend({ state: z.literal("running") }),
   finished.extend({ state: z.literal("done"), todos: z.number().int().nonnegative().max(15) }),
+  finished.extend({
+    state: z.literal("review"),
+    draft: MeetingOutputSchema,
+    language: z.enum(["ko", "en"]),
+  }),
   finished.extend({ state: z.literal("failed"), error: SummaryErrorSchema }),
   finished.extend({ state: z.literal("skipped") }),
   finished.extend({ state: z.literal("undone") }),

@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { NumberSchema } from "../../../packages/remote-protocol/src/validation";
 import { NoteLinkEntrySchema } from "../notes/links";
-import { RecordingSummariesSchema, RecordingSummarySchema } from "../notes/summary";
+import {
+  MeetingAnswerSchema,
+  RecordingSummariesSchema,
+  RecordingSummarySchema,
+} from "../notes/summary";
 import { TranscriptFileSchema } from "../notes/transcript";
 import {
   VoiceNameLearnArgsSchema,
@@ -42,6 +46,8 @@ export const notesContracts = {
       linksOfConversation: call(NotesArgs.linksOfConversation, z.array(LinkedNoteSchema)),
       summaries: call(NotesArgs.summaries, RecordingSummariesSchema),
       summaryVisibility: call(NotesArgs.summaryVisibility, z.void()),
+      recordingSizes: call(NotesArgs.recordingSizes, z.array(z.number().nonnegative())),
+      askMeeting: call(NotesArgs.askMeeting, MeetingAnswerSchema),
       summarize: call(NotesArgs.summarize, RecordingSummarySchema.nullable()),
       cancel: call(NotesArgs.cancel, z.boolean()),
       undo: call(NotesArgs.undo, z.number().int().nonnegative()),

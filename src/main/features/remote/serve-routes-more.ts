@@ -123,10 +123,7 @@ export async function routeMore(route: Route) {
       return readTerminal(s, request.params as RpcParams<"terminal.read">, from);
     case "chat.send": {
       const sending = request.params as RpcParams<"chat.send">;
-      const sent = await sendChat(s, sending, { device: from, attachments }, relay);
-      if (sending.dictation && !sending.from)
-        watches.dictated?.(sending.dictation.heard, sending.text);
-      return sent;
+      return sendChat(s, sending, { device: from, attachments }, relay);
     }
     case "files.write.begin":
     case "files.mkdir":

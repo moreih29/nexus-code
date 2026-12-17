@@ -9,9 +9,11 @@ import {
   AUDIO_BITS_PER_SECOND,
   AUDIO_SLICE_MS,
   type Ending,
+  live,
   set,
   setTake,
   type TakeFailure,
+  useRecorderStore,
 } from "./recorder-state";
 
 const t = (key: string, options?: Record<string, unknown>) =>
@@ -38,7 +40,10 @@ export function closeDroppedTake(a: Active, now: number): number {
 
 export function recordAudio(a: Active, stream: MediaStream, file: string): MediaRecorder | null {
   const type = "audio/webm;codecs=opus";
-  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported(type)) return null;
+  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported(type)) {
+    set({ audioStatus: "failed" });
+    return null;
+  }
   const media = new MediaRecorder(stream, {
     mimeType: type,
     audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
@@ -57,7 +62,10 @@ export function recordAudio(a: Active, stream: MediaStream, file: string): Media
           new Uint8Array(await piece.arrayBuffer()),
         );
         a.audioSaved = true;
+        if (live.active === a && useRecorderStore.getState().audioStatus !== "failed")
+          set({ audioStatus: "saved" });
       } catch (error) {
+        if (live.active === a) set({ audioStatus: "failed" });
         console.warn("[notes] recording not written", error);
         if (!failed) showToast({ kind: "error", message: t("failure.write") });
         failed = true;
@@ -66,7 +74,10 @@ export function recordAudio(a: Active, stream: MediaStream, file: string): Media
   };
   a.mediaDone = new Promise((resolve) => {
     media.onstop = () => resolve();
-    media.onerror = () => resolve();
+    media.onerror = () => {
+      if (live.active === a) set({ audioStatus: "failed" });
+      resolve();
+    };
   });
   media.start(AUDIO_SLICE_MS);
   return media;

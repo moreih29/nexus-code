@@ -110,10 +110,16 @@ export const NotesArgs = {
   linksOfConversation: NoteConversationSchema,
   summaries: z.object(note),
   summaryVisibility: z.object({ ...note, tabId: z.string().min(1).max(256), visible: z.boolean() }),
+  askMeeting: z.object({
+    ...recording,
+    question: z.string().trim().min(1).max(2000),
+    includeMemo: z.boolean(),
+  }),
+  recordingSizes: z.object({ ...note, files: z.array(z.string().regex(TAKE_FILE_RE)).max(1000) }),
   summarize: z.object({ ...recording, mode: SummaryModeSchema.optional() }),
   cancel: z.object(recording),
   undo: z.object(recording),
-  dismiss: z.object(recording),
+  dismiss: z.object({ ...recording, runId: z.uuid().optional() }),
   addLink: z.object({
     ...note,
     link: NewNoteLinkSchema,

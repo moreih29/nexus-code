@@ -82,7 +82,20 @@ function quoteWidget(
 
 function decorations(doc: ProseMirrorNode, previous = DecorationSet.empty): DecorationSet {
   const result: Decoration[] = [];
-  doc.descendants((node, pos) => {
+  doc.descendants((node, pos, parent) => {
+    if (
+      node.type.name === "listItem" &&
+      node.firstChild?.type.name === "paragraph" &&
+      typeof parent?.attrs.nexusOrigin === "string" &&
+      parent.attrs.nexusOrigin.startsWith("summary:")
+    ) {
+      const source = taskSource(node.attrs);
+      if (source.at !== undefined)
+        result.push(
+          quoteWidget(previous, pos + node.firstChild.nodeSize, parent.attrs.nexusOrigin, source),
+        );
+      return;
+    }
     if (node.type.name === "taskList") {
       const old = previous.find(pos, pos, (spec) => spec.checklist === true)[0];
       result.push(

@@ -418,6 +418,7 @@ function LoadedNote({
       />
       <ConversationChips />
       <NoteSummaryBanners
+        editor={editor}
         workspaceId={workspaceId}
         noteId={note.id}
         summaries={summaries}

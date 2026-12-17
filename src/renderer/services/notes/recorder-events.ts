@@ -45,14 +45,15 @@ export function onEvent({ id, event }: VoiceEvent): void {
       const text = event.text.trim();
       set({ partial: null });
       if (!text) return;
-      const now = a.takeLengthMs ?? Date.now() - a.takeSince;
+      const offset = a.offsetMs - a.replayMs;
+      const now = a.replayMs + (a.takeLengthMs ?? Date.now() - a.takeSince);
       const label = event.speaker ?? "1";
       const startMs = event.startMs ?? Math.max(0, now - 2000);
       const endMs = event.endMs ?? now;
       const line: TranscriptLine = {
-        speaker: voiceOfLabel(a, label, { at: a.offsetMs + startMs, ms: endMs - startMs }),
-        startMs: a.offsetMs + startMs,
-        endMs: a.offsetMs + endMs,
+        speaker: voiceOfLabel(a, label, { at: offset + startMs, ms: endMs - startMs }),
+        startMs: offset + startMs,
+        endMs: offset + endMs,
         text,
       };
       update((r) => ({ ...r, lines: [...r.lines, line] }));
@@ -90,18 +91,13 @@ export function onEvent({ id, event }: VoiceEvent): void {
       endTake(event.reason === "session" ? "chain" : "stop");
       return;
     case "error":
-      if (event.transcribeToken) {
-        const token = event.transcribeToken;
-        setTake((tk) => ({ ...tk, token }));
-      }
       if (event.code === "unauthorized") tellFailure("signed-out", "note");
       else showToast({ kind: "error", message: t("failure.recognition") });
       return;
     case "done":
       setTake((tk) => ({
         ...tk,
-        seconds: Math.max(tk.seconds, event.seconds),
-        ...(event.transcribeToken ? { token: event.transcribeToken } : {}),
+        seconds: Math.max(tk.seconds, event.seconds - a.replayMs / 1000),
       }));
       return;
     case "ready":

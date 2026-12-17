@@ -12,7 +12,6 @@ import { broadcast } from "../../infra/ipc-router/index";
 import type { CliDevice, CliServices } from "../cli/context";
 import type { FsProvider } from "../fs/bridge/provider";
 import type { Keychain } from "../keychain/gate";
-import type { VoiceCollectOptions } from "../voice-terms/collector";
 import type { RemoteAccount } from "./account";
 import { KeyError } from "./account-keys-support";
 import { ServerError, SignedOutError, UnreachableError } from "./errors";
@@ -23,7 +22,6 @@ import { grantFailure } from "./peer-file-grants";
 import type { PhonePushActivity } from "./phone-push";
 import type { RemoteRoom } from "./room";
 import { RpcFailure } from "./room";
-import type { VoiceNames } from "./voice-names";
 
 export function signInOptions(): { loginHint?: string } {
   const loginHint = process.env.NEXUS_REMOTE_LOGIN_HINT?.trim();
@@ -152,10 +150,8 @@ export interface RemoteChannelOptions {
   repository?: (workspaceId: string) => Promise<RemoteRepository | null>;
   stats?: (workspaceId: string) => Promise<SystemStats | null>;
   theme?: () => string | undefined;
-  noteFile?: (workspaceId: string, noteId: string, src: string) => Promise<Uint8Array>;
+
   notes?: RemoteNotes;
-  voiceNames?: () => boolean;
-  voiceCollect?: VoiceCollectOptions;
 }
 
 export async function roomDevices(
@@ -205,24 +201,21 @@ export async function roomDevices(
   });
 }
 
-export function peerUpdates(voiceNames: VoiceNames) {
-  return (from: string, method: string, params: unknown): void => {
-    if (method === "chat.update") {
-      broadcast("remote", "peerChatUpdate", {
-        deviceId: from,
-        update: params as RpcNotificationParams<"chat.update">,
-      });
-    } else if (method === "terminal.update") {
-      broadcast("remote", "peerTerminalUpdate", {
-        deviceId: from,
-        update: params as RpcNotificationParams<"terminal.update">,
-      });
-    } else if (method === "sessions.update") {
-      voiceNames.took(from, params as RpcNotificationParams<"sessions.update">);
-      broadcast("remote", "peerSessionsUpdate", {
-        deviceId: from,
-        update: params as RpcNotificationParams<"sessions.update">,
-      });
-    }
-  };
+export function peerUpdates(from: string, method: string, params: unknown): void {
+  if (method === "chat.update") {
+    broadcast("remote", "peerChatUpdate", {
+      deviceId: from,
+      update: params as RpcNotificationParams<"chat.update">,
+    });
+  } else if (method === "terminal.update") {
+    broadcast("remote", "peerTerminalUpdate", {
+      deviceId: from,
+      update: params as RpcNotificationParams<"terminal.update">,
+    });
+  } else if (method === "sessions.update") {
+    broadcast("remote", "peerSessionsUpdate", {
+      deviceId: from,
+      update: params as RpcNotificationParams<"sessions.update">,
+    });
+  }
 }

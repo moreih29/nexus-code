@@ -158,7 +158,7 @@ test("restart marks stale runs interrupted and a retry recovers blocks committed
   });
 });
 
-test("undo removes only matching top-level blocks and manual rerun replaces its previous summary", async () => {
+test("a rerun creates a review draft without removing previous blocks", async () => {
   const onRemoved = mock(() => {});
   const { summaries, store, target } = await setup({ onRemoved });
   const { noteId, recordingId } = target;
@@ -181,16 +181,12 @@ test("undo removes only matching top-level blocks and manual rerun replaces its 
   await summaries.waitForIdle();
   const { doc } = await store.read(location, noteId);
   expect(doc.content?.filter((block) => block.attrs?.nexusOrigin === nexusOrigin)).toHaveLength(5);
-  expect(await summaries.undo(target)).toBe(5);
-  expect((await store.read(location, noteId)).doc.content).toEqual([handwritten, unrelated]);
-  expect(onRemoved.mock.calls).toEqual([
-    [target, nexusOrigin],
-    [target, nexusOrigin],
-  ]);
   expect(await summaries.states(location, noteId)).toMatchObject({
-    [recordingId]: { state: "undone" },
+    [recordingId]: { state: "review", draft: output },
   });
-  expect(await summaries.summarize(target, "auto")).toBeNull();
+  expect(onRemoved).not.toHaveBeenCalled();
+  expect(await summaries.dismiss(target)).toBe(true);
+  expect((await store.read(location, noteId)).doc).toEqual(doc);
 });
 
 test("an older editor drops unknown attributes with all summary text and tasks intact", async () => {
@@ -280,4 +276,95 @@ test("summary retention keeps active and undoable entries and still deduplicates
   expect(states[recordingId]).toBeUndefined();
   expect(await summaries.summarize(target, "auto")).toBeNull();
   expect(runClaude).not.toHaveBeenCalled();
+});
+
+test("a failed rerun leaves the original document intact and retry still produces a review", async () => {
+  const runClaude = mock<NotesSummaryOptions["runClaude"]>(async () => ({ output }));
+  const { summaries, target, store } = await setup({ runClaude });
+  await summaries.summarize(target, "auto");
+  await summaries.waitForIdle();
+  const original = (await store.read(location, target.noteId)).doc;
+  runClaude.mockResolvedValueOnce({ error: { kind: "limit" } });
+  await summaries.summarize(target, "rerun");
+  await summaries.waitForIdle();
+  expect((await store.read(location, target.noteId)).doc).toEqual(original);
+  expect((await summaries.states(location, target.noteId))[target.recordingId]?.state).toBe(
+    "failed",
+  );
+  await summaries.summarize(target, "retry");
+  await summaries.waitForIdle();
+  expect(runClaude).toHaveBeenCalledTimes(3);
+  expect((await summaries.states(location, target.noteId))[target.recordingId]?.state).toBe(
+    "review",
+  );
+  expect(await summaries.dismiss(target, randomUUID())).toBe(false);
+  expect((await store.read(location, target.noteId)).doc).toEqual(original);
+});
+
+test("questions only include opted-in prose and return real transcript offsets without touching the note", async () => {
+  const runClaude = mock<NotesSummaryOptions["runClaude"]>(async () => ({
+    output: {
+      summary: ["보류"],
+      todos: [],
+      findings: [
+        { kind: "open", text: "A", atMs: 18000 },
+        { kind: "decision", text: "B", atMs: 123 },
+      ],
+    },
+  }));
+  const { summaries, target, store } = await setup({ runClaude });
+  await store.appendBlocks(location, target.noteId, [
+    paragraph("직접 쓴 메모"),
+    { ...paragraph("다른 요약"), attrs: { nexusOrigin: "summary:other" } },
+    { type: "codeBlock", content: [{ type: "text", text: "private code" }] },
+  ]);
+  const before = await store.read(location, target.noteId);
+  expect(await summaries.ask(target, "조건은?", false)).toEqual({
+    answer: "보류",
+    sources: [18000],
+  });
+  expect(runClaude.mock.calls[0][0].stdin).not.toContain("직접 쓴 메모");
+  await summaries.ask(target, "조건은?", true);
+  const input = runClaude.mock.calls[1][0];
+  expect(input.question).toBe(true);
+  expect(input.stdin).toContain("직접 쓴 메모");
+  expect(input.stdin).not.toContain("다른 요약");
+  expect(input.stdin).not.toContain("private code");
+  expect((await store.read(location, target.noteId)).doc).toEqual(before.doc);
+});
+
+test("marks and optional notes supply context while decisions and assignees keep distinct evidence", async () => {
+  const runClaude = mock<NotesSummaryOptions["runClaude"]>(async () => ({
+    output: {
+      summary: ["검증 필요"],
+      findings: [
+        { kind: "open", text: "보류", atMs: 18000 },
+        { kind: "decision", text: "검증 진행", atMs: 10 },
+      ],
+      todos: [{ text: "데이터 준비", speaker: "S2", requester: "S1", due: "금요일", atMs: 45000 }],
+    },
+  }));
+  const { summaries, target, store } = await setup({ runClaude });
+  await store.appendBlocks(location, target.noteId, [paragraph("기준 미확정")]);
+  await store.saveTranscript(location, target.noteId, {
+    version: 1,
+    recordings: [{ ...recording, highlights: [23600], includeMemo: true }],
+  });
+  await summaries.summarize(target, "auto");
+  await summaries.waitForIdle();
+  expect(runClaude.mock.calls[0][0].stdin).toContain("23600");
+  expect(runClaude.mock.calls[0][0].stdin).toContain("기준 미확정");
+  const { doc } = await store.read(location, target.noteId);
+  expect(docToMarkdown(doc)).toContain("요청 한여울 · 기한 금요일");
+  expect(docToMarkdown(doc)).toContain("미결사항");
+  expect(doc.content?.at(-1)?.content?.[0]?.attrs).toMatchObject({
+    nexusVoice: "1",
+    nexusAt: 45000,
+  });
+  expect(
+    doc.content
+      ?.filter((b) => b.type === "bulletList")
+      .slice(1)
+      .map((b) => b.content?.[0]?.attrs?.nexusAt),
+  ).toEqual([null, 18000]);
 });

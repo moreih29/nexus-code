@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import i18next from "i18next";
 import { noteLabel } from "../../../shared/notes/line-report";
 import type { NoteLinkEntry } from "../../../shared/notes/links";
+import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { ipcCallResult } from "../../ipc/client";
@@ -17,6 +18,7 @@ import { startTask } from "../workspace/tasks";
 import { notesApi } from "./api";
 import { tabLinkTarget } from "./conversation";
 import { sendToConversation } from "./send-to-conversation";
+import { transcriptKey, useTranscriptsStore } from "./transcripts";
 
 interface TaskNote {
   workspaceId: string;
@@ -164,6 +166,17 @@ function trackTask(editor: Editor, pos: number) {
   };
 }
 
+export function taskEvidence(note: TaskNote, origin: string | undefined, at: number | undefined) {
+  if (!origin?.startsWith("summary:") || at === undefined) return;
+  const recording = useTranscriptsStore
+    .getState()
+    .byNote[transcriptKey(note.workspaceId, note.noteId)]?.recordings.find(
+      (r) => r.id === origin.slice(8),
+    );
+  const line = recording?.lines.find((l) => Math.round(l.startMs) === at);
+  if (!line || !recording) return;
+  return [clockOf(at), speakerName(recording, line.speaker), line.text.slice(0, 800)].join(" · ");
+}
 export async function assignNoteTask(
   editor: Editor,
   pos: number,
@@ -172,6 +185,7 @@ export async function assignNoteTask(
   flush: () => Promise<boolean>,
   destination: Destination,
   reveal = true,
+  evidence?: string,
 ): Promise<{ queued: boolean; linked: boolean }> {
   const node = editor.state.doc.nodeAt(pos);
   if (node?.type.name !== "taskItem" || !node.firstChild) throw new Error("missing to-do");
@@ -218,7 +232,21 @@ export async function assignNoteTask(
   try {
     if (!(await flush())) throw new Error("could not save the note");
     const noteTitle = title();
-    const prompt = noteTaskPrompt(text, noteTitle, heading, note.noteId);
+    const promptFor = (report: boolean) =>
+      evidence
+        ? [
+            i18next.t("notes:tasks.promptItem", {
+              text: noteLabel(text, "", Infinity),
+              interpolation: { escapeValue: false },
+            }),
+            i18next.t("notes:meeting.quoted", {
+              source: JSON.stringify(evidence),
+              interpolation: { escapeValue: false },
+            }),
+            ...(report ? [i18next.t("notes:tasks.promptReport")] : []),
+          ].join("\n")
+        : noteTaskPrompt(text, noteTitle, heading, note.noteId, report);
+    const prompt = promptFor(true);
     if ("tabId" in destination) {
       await attach(destination.workspaceId, destination.tabId);
       const queued = await sendToConversation(destination.workspaceId, destination.tabId, prompt);
@@ -230,7 +258,7 @@ export async function assignNoteTask(
       .workspaces.find(({ id }) => id === note.workspaceId);
     if (!workspace) throw new Error("missing workspace");
     const { agent } = destination;
-    const fallbackPrompt = noteTaskPrompt(text, noteTitle, heading, note.noteId, false);
+    const fallbackPrompt = promptFor(false);
     const parent = noteTaskParent(workspace);
     if (destination.worktree) {
       const started = await startTask(

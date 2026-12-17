@@ -1,8 +1,6 @@
-import { app, powerMonitor } from "electron";
+import { powerMonitor } from "electron";
 import { DEFAULT_THEME } from "../../shared/design-tokens";
-import { findProfile } from "../features/agent-profiles/connection-save";
 import type { KeychainControl } from "../features/keychain/gate";
-import { localClaude } from "../features/notes/summary-claude";
 import type { registerRemoteChannel } from "../features/remote";
 import { type SystemStatsSources, systemStats } from "../features/system-stats";
 import type { WorkspaceManager } from "../features/workspace/manager";
@@ -74,14 +72,6 @@ export function remoteChannelOptions({
     fs: (workspaceId) => workspaceManager.getFs(workspaceId),
     stats: (workspaceId) => systemStats(systemStatsSources, workspaceId),
     repository: async (workspaceId) => (await live.gitRegistry?.getOrDetect(workspaceId)) ?? null,
-    noteFile: async (workspaceId, noteId, src) => {
-      if (!live.notesFeature) throw new Error("notes are not ready");
-      return live.notesFeature.store.readAsset(
-        live.notesFeature.locationOf(workspaceId),
-        noteId,
-        src,
-      );
-    },
     notes: {
       list: async (workspaceId) => {
         if (!live.notesFeature) throw new Error("notes are not ready");
@@ -92,16 +82,6 @@ export function remoteChannelOptions({
         return live.notesFeature.attachPhoto(workspaceId, noteId, bytes, ext, name);
       },
       recording: () => live.notesFeature?.recording(),
-    },
-    voiceNames: () => stateService.getState().voiceSendNames ?? false,
-    voiceCollect: {
-      enabled: () => stateService.getState().voiceTermCollect ?? false,
-      settings: () => stateService.getState().voiceCollectAgent,
-      profile: (id) => findProfile(stateService, id),
-      claude: localClaude({
-        userData: app.getPath("userData"),
-        connectionKey: async (id, target) => live.profileConnectionKeys?.get(id, target),
-      }),
     },
   };
 }

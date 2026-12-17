@@ -113,7 +113,13 @@ export const Composer = memo(function Composer({
   });
   const running = model.running;
   const blocked = phase === "not-found" || phase === "held" || phase === "starting";
-  const dictation = useComposerDictation({ text, setText, areaRef, disabled: blocked });
+  const dictation = useComposerDictation({
+    items: model.items,
+    text,
+    setText,
+    areaRef,
+    disabled: blocked,
+  });
   const hasText = text.trim() !== "" || images.length > 0 || files.length > 0 || notes.length > 0;
   const canSend =
     !blocked &&
