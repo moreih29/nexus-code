@@ -11,6 +11,7 @@ import {
   VoiceServerMessageSchema,
   VoiceUsageSchema,
 } from "../../../packages/remote-protocol/src/voice";
+import { MAX_CHAT_TERMS } from "./chat-terms";
 
 export const VOICE_FAILURES = [
   "signed-out",
@@ -31,7 +32,6 @@ export const VOICE_CLOSE_SIGNED_OUT = 4001;
 
 export const MAX_VOICE_TERMS = 300;
 export const MAX_VOICE_TERM_CHARS = 80;
-export const MAX_VOICE_NAMES = 60;
 
 const VoiceTermSchema = z.string().max(MAX_VOICE_TERM_CHARS);
 
@@ -68,6 +68,8 @@ export function clipTerm(text: string, max = MAX_VOICE_TERM_CHARS): string {
 export const VoiceStartArgsSchema = z.object({
   language: VoiceLanguageSchema,
   purpose: VoicePurposeSchema.optional(),
+  startId: z.uuid().optional(),
+  chatTerms: z.array(VoiceTermSchema).max(MAX_CHAT_TERMS).optional(),
 });
 
 export const VoiceStartResultSchema = z.discriminatedUnion("status", [
@@ -95,32 +97,5 @@ export const VoiceEventSchema = z.object({
   ]),
 });
 export type VoiceEvent = z.infer<typeof VoiceEventSchema>;
-
-export const VoiceTranscribeArgsSchema = z.object({
-  workspaceId: z.string().min(1),
-  noteId: z.string().min(1),
-  file: z.string().min(1).max(200),
-  token: z.string().min(1).max(4096),
-  language: VoiceLanguageSchema,
-});
-
-export const TranscribeFailureSchema = z.enum([
-  "signed-out",
-  "expired",
-  "too-big",
-  "quota",
-  "busy",
-  "missing",
-  "network",
-  "failed",
-]);
-
-export type TranscribeFailure = z.infer<typeof TranscribeFailureSchema>;
-
-export const TranscribeResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("submitted"), id: z.string() }),
-  z.object({ status: z.literal("failed"), reason: TranscribeFailureSchema, message: z.string() }),
-]);
-export type TranscribeResult = z.infer<typeof TranscribeResultSchema>;
 
 export { TranscriptionSchema, VoiceUsageSchema };

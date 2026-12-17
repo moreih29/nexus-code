@@ -1,4 +1,5 @@
 export const FRAME_MS = 100;
+export const MAX_BUFFERED_FRAMES = 20_000 / FRAME_MS;
 
 export function frameSamples(sampleRate: number): number {
   return Math.max(1, Math.round((sampleRate * FRAME_MS) / 1000));

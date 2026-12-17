@@ -33,10 +33,11 @@ export const NoteSummaryAttributes = Extension.create({
       ],
       attributes: {
         nexusOrigin: summaryAttribute,
+        nexusGenerated: summaryAttribute,
       },
     },
     {
-      types: ["taskItem", "blockquote"],
+      types: ["taskItem", "blockquote", "listItem"],
       attributes: {
         nexusSpeaker: summaryAttribute,
         nexusVoice: summaryAttribute,

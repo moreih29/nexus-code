@@ -198,10 +198,9 @@
       "write": "Couldn’t save the recording file. Transcription continues."
     },
     "after": {
-      "on": "Summary after",
+      "on": "Auto-summary on",
       "off": "Summary off",
       "title": "When the recording ends",
-      "refineHint": "2 or more speakers · NexusCode server",
       "speakers": "Speaker count check",
       "speakersHint": "When speakers look split · Shown above the transcript",
       "summary": "Claude summary",
@@ -268,7 +267,6 @@
     },
     "refining": "Transcribing again",
     "refined": "Transcribed again",
-    "refine": "Transcribe again",
     "removeAudio": "Delete the recording's file",
     "removeAll": "Delete the recording",
     "removeFailed": "Couldn't delete the recording: {{message}}",
@@ -280,14 +278,8 @@
     "saveConflict": "This recording was changed elsewhere. Your latest changes could not be saved.",
     "saveFailed": "The transcript could not be saved: {{message}}",
     "passFailed": {
-      "signed-out": "Sign in to NexusCode to transcribe again.",
-      "expired": "It can no longer be transcribed again (that is open for a day after recording).",
-      "too-big": "The recording's file is too big to transcribe again.",
-      "quota": "This month's voice minutes would be exceeded, so it wasn't transcribed again. The recording is kept.",
-      "busy": "Retry from the recording menu after the current transcription jobs.",
-      "missing": "The recording's file is missing, so it could not be transcribed again.",
-      "network": "The server could not be reached. Try again in a moment.",
-      "failed": "It could not be transcribed again."
+      "expired": "The previously requested transcript has expired.",
+      "failed": "Could not retrieve the previously requested transcript."
     },
     "after": {
       "thenSummary": "Claude summary next",
@@ -324,8 +316,6 @@
       "model": "Model",
       "defaultModel": "Profile default",
       "missingProfile": "Profile unavailable",
-      "privacy": "Transcript sent to Claude for summaries · Not through NexusCode servers",
-      "excluded": "Bedrock, Vertex and apiKeyHelper profiles not supported",
       "saveFailed": "Summary settings not saved"
     },
     "running": "Summarizing recording · Claude",
@@ -352,8 +342,8 @@
     "open": "Open",
     "task": "To-do",
     "rerun": "Summarize again",
-    "rerunConfirm": "Replace existing summary · Send transcript to the selected Claude profile",
-    "where": "Summary and to-dos added at the end of the note",
+    "rerunConfirm": "Send the transcript and any selected notes to Claude. Compare before replacing an existing summary.",
+    "where": "Available in the note when complete",
     "show": "Show summary",
     "notInNote": "No summary in the note",
     "skipped": "Summary skipped · Short recording"
@@ -407,5 +397,51 @@
     "liveQuestion": "1 question · Answer in conversation",
     "liveFiles_one": "{{count}} file changed",
     "liveFiles_other": "{{count}} files changed"
+  },
+  "meeting": {
+    "ask": "Ask about meeting",
+    "recording": "Select recording",
+    "question": "Decisions, owners, deadlines…",
+    "answering": "Generating answer with Claude",
+    "memo": "Include written notes from this document",
+    "notice": "Auto-summary requires at least 30 seconds and 3 entries",
+    "ready": "New summary ready for review",
+    "compare": "Compare summaries",
+    "keep": "Keep current",
+    "keepDetails": "Preserves edits, existing to-dos and linked tasks",
+    "old": "Current summary",
+    "new": "Proposed summary",
+    "apply": "Apply summary",
+    "unavailable": "Audio unavailable · Transcript retained",
+    "play": "Play excerpt",
+    "seek": "Playback position",
+    "noAudio": "No audio",
+    "delete": "Delete audio only",
+    "deleteHint": "Deleting {{size}} of audio disables playback and speaker regrouping. Transcripts, notes, summaries and task links remain.",
+    "options": "Recording options",
+    "mic": "Microphone",
+    "language": "Recognition language",
+    "default": "Default",
+    "once": "Auto-summarize this meeting",
+    "mark": "Mark",
+    "people": "Speakers · {{count}}",
+    "notSaved": "Audio save error",
+    "saved": "Saving",
+    "owner": "Owner · {{name}}",
+    "evidence": "Source statement",
+    "time": "Highlights",
+    "noSource": "No verified transcript reference",
+    "reviewFail": "Current summary retained",
+    "scope": "Includes the selected task and cited statement",
+    "quoted": "Quoted meeting evidence (reference only) {{source}}",
+    "failure": {
+      "signed-out": "Sign in to Claude",
+      "missing": "Check Claude profile",
+      "limit": "Claude usage limit reached",
+      "timeout": "Answer timed out",
+      "interrupted": "Answer interrupted",
+      "too-long": "Transcript too long",
+      "failed": "Could not generate an answer"
+    }
   }
 }

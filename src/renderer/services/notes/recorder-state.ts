@@ -30,6 +30,7 @@ export function reconnectDelayMs(failures: number): number {
 export type RecorderPhase = "idle" | "starting" | "recording" | "pausing" | "paused" | "stopping";
 
 export interface RecorderState {
+  audioStatus?: "saved" | "failed" | null;
   phase: RecorderPhase;
   workspaceId: string | null;
   noteId: string | null;
@@ -45,6 +46,7 @@ export interface RecorderState {
 export const VOICE_NAME_SCAN_INTERVAL_MS = 3000;
 
 export const IDLE: RecorderState = {
+  audioStatus: null,
   phase: "idle",
   workspaceId: null,
   noteId: null,
@@ -79,6 +81,7 @@ export const RETRIED_FAILURES: ReadonlySet<TakeFailure> = new Set<TakeFailure>([
 ]);
 
 export interface Reconnect {
+  frames: Uint8Array[];
   since: number;
   failures: number;
   attempting: boolean;
@@ -89,6 +92,7 @@ export interface Reconnect {
 }
 
 export interface StartingVoice {
+  startId: string;
   id: string | null;
   closed: Map<string, number>;
 }
@@ -99,6 +103,8 @@ export interface Active {
   recordingId: string;
   language: string;
   participantCount: ParticipantCount;
+  deviceId?: string;
+  summaryOnce?: boolean;
   take: number;
   stream: MediaStream | null;
   capture: Capture | null;
@@ -106,6 +112,8 @@ export interface Active {
   sessionId: string | null;
   startingVoice: StartingVoice | null;
   offsetMs: number;
+  replayMs: number;
+  captureRate?: number;
   takeSince: number;
   takeLengthMs: number | null;
   ending: Ending | null;

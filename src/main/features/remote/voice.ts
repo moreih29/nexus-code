@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import WebSocket from "ws";
-import { z } from "zod";
 import {
   type Transcription,
   TranscriptionSchema,
@@ -13,10 +12,9 @@ import {
   VoiceUsageSchema,
 } from "../../../../packages/remote-protocol/src/voice";
 import { bugReportErrorCode } from "../../../shared/remote/bug-report";
+import { MAX_CHAT_TERMS, vocabulary } from "../../../shared/remote/chat-terms";
 import {
   type SetVoiceTermsArgs,
-  type TranscribeFailure,
-  type TranscribeResult,
   VOICE_CLOSE_SIGNED_OUT,
   type VoiceEvent,
   type VoiceFailure,
@@ -34,7 +32,6 @@ import type { RemoteAccount } from "./account";
 import { OutdatedError, ServerError, SignedOutError, UnreachableError } from "./errors";
 import { retryAfterSeconds, SocketRetryAfter } from "./retry-after";
 import { askTicket } from "./ticket";
-import { voiceNamesOf } from "./voice-names";
 
 export const READY_TIMEOUT_MS = 10_000;
 export const END_TIMEOUT_MS = 8_000;
@@ -65,10 +62,9 @@ export interface UpgradeRefusal {
 }
 
 export interface VoiceSessionsDeps {
-  account: Pick<RemoteAccount, "state" | "info" | "request" | "upload" | "route" | "recheckSignIn">;
+  account: Pick<RemoteAccount, "state" | "info" | "request" | "route" | "recheckSignIn">;
   purpose?: VoicePurpose;
   emit(event: VoiceEvent): void;
-  names?: () => Promise<readonly string[]>;
   socket?: (url: string) => VoiceSocket;
   retryAfter?: SocketRetryAfter;
   recordError?: RecordError;
@@ -78,7 +74,6 @@ interface Open {
   id: string;
   socket: VoiceSocket;
   endTimer?: ReturnType<typeof setTimeout>;
-  cancelled?: boolean;
 }
 
 export function refusalOf(status: number | undefined, code: string | undefined): VoiceFailure {
@@ -90,17 +85,14 @@ export function refusalOf(status: number | undefined, code: string | undefined):
   return "failed";
 }
 
-export function transcribeRefusalOf(error: ServerError): TranscribeFailure {
-  if (error.code === "quota_exceeded") return "quota";
-  if (error.status === 429 || error.code === "too_many_transcriptions") return "busy";
-  if (error.status === 403) return "expired";
-  if (error.status === 413) return "too-big";
-  return "failed";
-}
-
-export function ticketBody(names: readonly string[]): { voiceTerms: string[] } | undefined {
-  const voiceTerms = voiceNamesOf([names]);
-  return voiceTerms.length > 0 ? { voiceTerms } : undefined;
+export function ticketBody(terms: readonly string[]) {
+  const hints = new Set<string>();
+  for (const raw of terms) {
+    const term = vocabulary.get(raw.trim().toLowerCase());
+    if (term) hints.add(term);
+    if (hints.size === MAX_CHAT_TERMS) break;
+  }
+  return { voiceDecision2: true, ...(hints.size ? { voiceTerms: [...hints] } : {}) };
 }
 
 function failed(reason: VoiceFailure, message: string): VoiceStartResult {
@@ -109,7 +101,7 @@ function failed(reason: VoiceFailure, message: string): VoiceStartResult {
 
 export class VoiceSessions {
   private open: Open | null = null;
-  private starting = false;
+  private starting?: { id: string; controller: AbortController };
   private readonly retryAfter: SocketRetryAfter;
 
   constructor(private readonly deps: VoiceSessionsDeps) {
@@ -117,7 +109,7 @@ export class VoiceSessions {
   }
 
   has(id: string): boolean {
-    return this.open?.id === id;
+    return this.open?.id === id || this.starting?.id === id;
   }
 
   private noteFailure(reason: string, message?: string): void {
@@ -125,30 +117,42 @@ export class VoiceSessions {
     if (code) this.deps.recordError?.("voice", code, undefined, message);
   }
 
-  async start(language: string): Promise<VoiceStartResult> {
+  async start(
+    language: string,
+    terms: readonly string[] = [],
+    id: string = randomUUID(),
+  ): Promise<VoiceStartResult> {
     if (this.open || this.starting) return failed("in-use", "voice input is already on");
-    this.starting = true;
+    const pending = { id, controller: new AbortController() };
+    this.starting = pending;
     try {
-      return await this.connect(language);
+      return await this.connect(language, terms, id, pending.controller.signal);
     } finally {
-      this.starting = false;
+      if (this.starting === pending) this.starting = undefined;
     }
   }
 
-  private async connect(language: string): Promise<VoiceStartResult> {
+  private async connect(
+    language: string,
+    terms: readonly string[],
+    id: string,
+    signal: AbortSignal,
+  ): Promise<VoiceStartResult> {
     const { account } = this.deps;
     const state = account.state();
     if (state.status !== "signed-in") return failed("signed-out", "not signed in to NexusCode");
     if (this.retryAfter.remaining() > 0) return this.rateLimited();
     let ticket: string;
-    const names = (this.deps.names?.() ?? Promise.resolve([])).catch(() => []);
     try {
       const info = await account.info();
+      signal.throwIfAborted();
       if (!info.voice) return failed("unavailable", "the server has no voice input");
-      const body = ticketBody(await names);
+      const body = ticketBody(this.deps.purpose === "note" ? [] : terms);
       if (this.retryAfter.remaining() > 0) return this.rateLimited();
-      ticket = await askTicket(account, body);
+      ticket = await askTicket(account, body, signal);
+      signal.throwIfAborted();
     } catch (error) {
+      if (signal.aborted) return failed("failed", "voice start cancelled");
       if (error instanceof SignedOutError) return failed("signed-out", error.message);
       if (error instanceof OutdatedError) return failed("outdated", error.message);
       if (error instanceof UnreachableError) return failed("network", error.message);
@@ -173,7 +177,6 @@ export class VoiceSessions {
     const socket = (this.deps.socket ?? ((u) => new WebSocket(u) as unknown as VoiceSocket))(
       url.toString(),
     );
-    const id = randomUUID();
 
     return new Promise<VoiceStartResult>((resolve) => {
       let settled = false;
@@ -181,6 +184,11 @@ export class VoiceSessions {
         settle(failed("network", "the server did not get voice input ready"));
         socket.terminate();
       }, READY_TIMEOUT_MS);
+      const abort = () => {
+        settle(failed("failed", "voice start cancelled"));
+        socket.terminate();
+      };
+      signal.addEventListener("abort", abort, { once: true });
       const settle = (
         result: VoiceStartResult,
         recorded: "with-message" | "code-only" = "with-message",
@@ -188,7 +196,8 @@ export class VoiceSessions {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        if (result.status === "failed") {
+        signal.removeEventListener("abort", abort);
+        if (!signal.aborted && result.status === "failed") {
           this.noteFailure(result.reason, recorded === "with-message" ? result.message : undefined);
         }
         if (result.status === "ready") this.open = { id, socket };
@@ -273,7 +282,7 @@ export class VoiceSessions {
         settle(failed(signedOut ? "signed-out" : "network", `the voice socket closed (${code})`));
         const open = this.open;
         if (open?.id !== id) return;
-        if (!open.endTimer && !open.cancelled) {
+        if (!open.endTimer) {
           this.noteFailure("dropped", `the voice socket closed (${code})`);
         }
         clearTimeout(open.endTimer);
@@ -304,9 +313,16 @@ export class VoiceSessions {
   }
 
   cancel(id?: string): void {
+    const pending = this.starting;
+    if (pending && (id === undefined || pending.id === id)) {
+      this.starting = undefined;
+      pending.controller.abort();
+    }
     const open = this.open;
     if (!open || (id !== undefined && open.id !== id)) return;
-    open.cancelled = true;
+    this.open = null;
+    clearTimeout(open.endTimer);
+    this.deps.emit({ id: open.id, event: { t: "closed", code: 1000 } });
     open.socket.close(1000);
   }
 
@@ -322,31 +338,6 @@ export class VoiceSessions {
     return VoiceTermsSchema.parse(await this.deps.account.request("PUT", "/voice/terms", list));
   }
 
-  async transcribe(
-    recording: Uint8Array,
-    type: string,
-    token: string,
-    language: string,
-  ): Promise<TranscribeResult> {
-    const query = new URLSearchParams({ v: String(VOICE_VERSION), lang: language });
-    try {
-      const answer = await this.deps.account.upload(`/voice/transcriptions?${query}`, recording, {
-        type,
-        headers: { "x-transcribe-token": token },
-      });
-      return { status: "submitted", id: SubmittedSchema.parse(answer).id };
-    } catch (error) {
-      if (error instanceof SignedOutError)
-        return { status: "failed", reason: "signed-out", message: error.message };
-      if (error instanceof UnreachableError)
-        return { status: "failed", reason: "network", message: error.message };
-      if (error instanceof ServerError) {
-        return { status: "failed", reason: transcribeRefusalOf(error), message: error.message };
-      }
-      throw error;
-    }
-  }
-
   async transcription(id: string): Promise<Transcription> {
     const transcription = TranscriptionSchema.parse(
       await this.deps.account.request("GET", `/voice/transcriptions/${encodeURIComponent(id)}`),
@@ -359,8 +350,6 @@ export class VoiceSessions {
     await this.deps.account.request("DELETE", `/voice/transcriptions/${encodeURIComponent(id)}`);
   }
 }
-
-const SubmittedSchema = z.object({ id: z.string().min(1) });
 
 function errorOf(body: string): string | undefined {
   try {

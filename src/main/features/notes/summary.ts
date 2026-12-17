@@ -11,14 +11,14 @@ import {
   type SummaryMode,
   summaryOrigin,
 } from "../../../shared/notes/summary";
+import { summaryBlocks } from "../../../shared/notes/summary-blocks";
 import type { SummaryLanguage } from "../../../shared/notes/summary-speakers";
 import type { NoteLocation } from "../../../shared/notes/types";
 import { bugReportErrorCode } from "../../../shared/remote/bug-report";
 import type { RecordError } from "../../infra/recent-errors";
 import { NoteError, type NotesStore } from "./store";
-import { summaryBlocks } from "./summary-blocks";
 import type { RunClaudeSummary } from "./summary-claude";
-import { summaryInput, summaryLanguage } from "./summary-text";
+import { meetingMemo, summaryInput, summaryLanguage } from "./summary-text";
 
 const log = createLogger("notes-summary");
 
@@ -81,8 +81,6 @@ export class NotesSummary {
     const controller = new AbortController();
     this.runs.set(run.runId, controller);
     let next: RecordingSummary | undefined;
-    let removed = 0;
-    const origin = summaryOrigin(target.recordingId);
     try {
       next = await this.edit(target, async (current, inHistory) => {
         if (
@@ -96,24 +94,12 @@ export class NotesSummary {
         if (!isLongEnoughToSummarize(recording)) {
           return { next: { ...run, state: "skipped", endedAt: Date.now() } };
         }
-        return {
-          next: run,
-          updateDocument:
-            mode === "rerun"
-              ? async () => {
-                  removed = await this.opts.store.removeBlocksByOrigin(
-                    target.location,
-                    target.noteId,
-                    origin,
-                  );
-                }
-              : undefined,
-        };
+        if (mode === "rerun" || current?.replacement) run.replacement = true;
+        return { next: run };
       });
     } finally {
       if (next?.state !== "running") this.runs.delete(run.runId);
     }
-    if (removed) this.opts.onRemoved(target, origin);
     if (next?.state === "running") {
       this.tail = this.tail
         .then(() => this.execute(target, run, profileId, controller.signal))
@@ -123,6 +109,50 @@ export class NotesSummary {
         });
     }
     return next ?? null;
+  }
+
+  async ask(target: SummaryTarget, question: string, includeMemo: boolean) {
+    const settings = this.opts.settings();
+    const profile = this.opts.profile(settings.profileId ?? defaultProfileId("claude"));
+    if (this.closed || profile?.agent !== "claude") return { error: { kind: "missing" as const } };
+    const recording = await this.recording(target);
+    const note = await this.opts.store.read(target.location, target.noteId);
+    const language = this.opts.language();
+    const stdin = summaryInput(
+      note.title,
+      recording,
+      language,
+      includeMemo ? meetingMemo(note.doc) : "",
+      question,
+    );
+    if (!stdin) return { error: { kind: "too-long" as const } };
+    const runId = randomUUID();
+    const controller = new AbortController();
+    this.runs.set(runId, controller);
+    try {
+      const result = await this.opts.runClaude({
+        runId,
+        profile,
+        model: settings.model,
+        language: summaryLanguage(recording, language),
+        question: true,
+        stdin,
+        signal: controller.signal,
+      });
+      if ("error" in result) return result;
+      const times = new Set(recording.lines.map((line) => Math.round(line.startMs)));
+      const sources = [
+        ...new Set(
+          (result.output.findings ?? []).flatMap(({ atMs }) =>
+            atMs !== null && times.has(atMs) ? [atMs] : [],
+          ),
+        ),
+      ];
+      const answer = result.output.summary.join("\n");
+      return answer ? { answer, sources } : { error: { kind: "failed" as const } };
+    } finally {
+      this.runs.delete(runId);
+    }
   }
 
   async cancel(target: SummaryTarget): Promise<boolean> {
@@ -135,11 +165,19 @@ export class NotesSummary {
     );
   }
 
-  async dismiss(target: SummaryTarget): Promise<boolean> {
+  async dismiss(target: SummaryTarget, runId?: string): Promise<boolean> {
     return Boolean(
       await this.edit(target, async (current) =>
-        current && current.state !== "running" && !current.seen
-          ? { next: { ...current, seen: true } }
+        current &&
+        (!runId || current.runId === runId) &&
+        current.state !== "running" &&
+        !current.seen
+          ? {
+              next:
+                current.state === "review"
+                  ? { ...current, state: "done", todos: current.draft.todos.length, seen: true }
+                  : { ...current, seen: true },
+            }
           : undefined,
       ),
     );
@@ -224,13 +262,18 @@ export class NotesSummary {
       const recording = await this.recording(target);
       const origin = summaryOrigin(recordingId);
       const applied = note.doc.content?.filter((block) => block.attrs?.nexusOrigin === origin);
-      if (applied?.length) {
+      if (applied?.length && !run.replacement) {
         const todos = applied.find((block) => block.type === "taskList")?.content?.length ?? 0;
         await finish(done(Math.min(todos, 15)));
         return;
       }
       const language = this.opts.language();
-      const stdin = summaryInput(note.title, recording, language);
+      const stdin = summaryInput(
+        note.title,
+        recording,
+        language,
+        recording.includeMemo ? meetingMemo(note.doc) : "",
+      );
       if (!stdin) {
         await finish(failedSummary(run, { kind: "too-long" }));
         return;
@@ -252,6 +295,16 @@ export class NotesSummary {
       if ("error" in response) {
         await finish(failedSummary(run, response.error));
       } else {
+        if (applied?.length) {
+          await finish({
+            ...run,
+            state: "review",
+            draft: response.output,
+            language,
+            endedAt: Date.now(),
+          });
+          return;
+        }
         const blocks = summaryBlocks(recording, response.output, language);
         await finish(done(response.output.todos.length), async () => {
           await this.recording(target);

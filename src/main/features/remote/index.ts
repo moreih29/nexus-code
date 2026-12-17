@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { app, shell } from "electron";
 import { renderSVG } from "uqr";
@@ -11,7 +12,6 @@ import { appErrors } from "../../infra/recent-errors";
 import type { CliRemote } from "../cli/context";
 import type { PeerFileReader } from "../custom-protocols/nexus-workspace";
 import { SEALED_FILES } from "../keychain/files";
-import { voiceCollector } from "../voice-terms";
 import { showAppWindow } from "../window/app-windows";
 import { RemoteAccount, SavedAccountSchema } from "./account";
 import { accountCalls } from "./account-calls";
@@ -56,7 +56,6 @@ import { TerminalWatches } from "./terminal-watches";
 import { askTicket } from "./ticket";
 import { Uploads } from "./uploads";
 import { VoiceSessions } from "./voice";
-import { listedComputers, VoiceNames } from "./voice-names";
 
 const log = createLogger("remote-index");
 
@@ -150,6 +149,9 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
   let keys: AccountKeys | null = null;
   const recentErrors = appErrors;
   const relayFailed = (code: string, status?: number) => recentErrors.record("relay", code, status);
+  void rm(join(app.getPath("userData"), "voice-terms", "collect.json"), { force: true }).catch(() =>
+    log.warn("Could not remove legacy dictation history"),
+  );
   const server = remoteServer(process.env, app.isPackaged, (message) => log.warn(message));
   const accountOwner = (): string | null => remoteAccountKey(account.state());
   const reportDrafts = new BugReportDrafts(
@@ -220,20 +222,8 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
     },
   });
   const socketRetryAfter = new SocketRetryAfter();
-  const voiceNames = new VoiceNames({
-    enabled: () => options.voiceNames?.() ?? false,
-    workspaces: () =>
-      options
-        .services()
-        ?.listWorkspaces()
-        .map((w) => w.name) ?? [],
-    computers: () => listedComputers(roomState),
-    list: (deviceId, timeoutMs) => inRoom().request(deviceId, "sessions.list", {}, timeoutMs),
-  });
-  const names = () => voiceNames.collect();
   const voice = new VoiceSessions({
     account,
-    names,
     retryAfter: socketRetryAfter,
     recordError: recentErrors.record,
     emit: (event) => broadcast("remote", "voiceEvent", event),
@@ -241,13 +231,11 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
   const noteVoice = new VoiceSessions({
     account,
     purpose: "note",
-    names,
     retryAfter: socketRetryAfter,
     recordError: recentErrors.record,
     emit: (event) => broadcast("remote", "voiceEvent", event),
   });
   const sessionOf = (id: string) => (noteVoice.has(id) ? noteVoice : voice);
-  const collector = voiceCollector(options.voiceCollect, app.getPath("userData"), account, voice);
 
   const relayUrl = async (signal: AbortSignal) => {
     const ticket = await askTicket(account, undefined, signal);
@@ -331,7 +319,6 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
             }
           : {}),
         ...(options.notes ? { notes: options.notes } : {}),
-        ...(collector ? { dictated: (heard, sent) => void collector.record(heard, sent) } : {}),
         agents: agentGate,
         attachments,
         uploads,
@@ -356,7 +343,7 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
           peer,
         );
       },
-      onNotification: peerUpdates(voiceNames),
+      onNotification: peerUpdates,
       onForeignKey: () => void keys?.refresh().catch(() => {}),
       onAccountEvent: () => void keys?.refresh().catch(() => {}),
       onPairFrame: (frame) => pairing.onRoomFrame(frame),
@@ -419,7 +406,6 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
         pairing,
         voice,
         noteVoice,
-        collector,
         sessionOf,
         peerFiles,
         roomState: () => roomState,
@@ -427,7 +413,6 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
       }),
       ...peerCalls({
         inRoom,
-        voiceNames,
         peerFiles,
         peerGrants,
         watches,
@@ -483,7 +468,6 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
       account.cancelSignIn();
       voice.cancel();
       noteVoice.cancel();
-      collector?.dispose();
       room?.stop("shutdown");
     },
   };

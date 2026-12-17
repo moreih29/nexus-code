@@ -1,15 +1,11 @@
 import i18next from "i18next";
 import { create } from "zustand";
-import {
-  asksSpeakerCount,
-  type TranscriptRecording,
-  withSecondPass,
-} from "../../../shared/notes/transcript";
-import type { TranscribeResult } from "../../../shared/remote/voice";
+import { type TranscriptRecording, withSecondPass } from "../../../shared/notes/transcript";
 import { showToast } from "../../components/ui/toast";
 import { ipcCallResult } from "../../ipc/client";
 import { useNoteSummarySettings } from "../../state/stores/note-summary";
 import { notesApi } from "./api";
+import { flushPendingNoteSaves } from "./save";
 import {
   flushTranscript,
   loadTranscript,
@@ -17,7 +13,6 @@ import {
   updateRecording,
   useTranscriptsStore,
 } from "./transcripts";
-import { voicePrintAvailable } from "./voice-print";
 
 export const POLL_MS = 4000;
 export const GIVE_UP_MS = 45 * 60_000;
@@ -53,31 +48,14 @@ function setTake(
   }));
 }
 
-function tell(reason: Extract<TranscribeResult, { status: "failed" }>["reason"] | "failed"): void {
+function tell(reason: "expired" | "failed"): void {
   showToast({ kind: "error", message: i18next.t(`notes:transcript.passFailed.${reason}`) });
 }
 
-export const MIN_SECOND_PASS_SECONDS = 5;
-
-interface PassTake {
-  token?: string;
-  pass: string;
-  seconds: number;
-}
-
-function refinable(take: PassTake): boolean {
-  return take.pass === "none" && !!take.token && take.seconds >= MIN_SECOND_PASS_SECONDS;
-}
-
-export function canSecondPass(recording: { takes: readonly PassTake[] }): boolean {
-  return recording.takes.some((t) => refinable(t) || t.pass === "pending");
-}
-
-export async function runSecondPass(
+export async function finishPendingTranscription(
   workspaceId: string,
   noteId: string,
   recordingId: string,
-  refine = true,
 ): Promise<void> {
   if (useSecondPassStore.getState().running[recordingId]) return;
   useSecondPassStore.setState((s) => ({ running: { ...s.running, [recordingId]: true } }));
@@ -86,46 +64,6 @@ export async function runSecondPass(
     await flushTranscript(workspaceId, noteId, false, true);
     const recording = recordingOf(workspaceId, noteId, recordingId);
     if (!recording) return;
-    let told = false;
-    for (const [index, take] of recording.takes.entries()) {
-      if (!refine || !refinable(take) || !take.token) continue;
-      const sent = await ipcCallResult("remote", "voiceTranscribe", {
-        workspaceId,
-        noteId,
-        file: take.file,
-        token: take.token,
-        language: recording.language,
-      });
-      const result: TranscribeResult = sent.ok
-        ? sent.value
-        : { status: "failed", reason: "failed", message: sent.message };
-      if (result.status === "submitted") {
-        setTake(
-          workspaceId,
-          noteId,
-          recordingId,
-          index,
-          {
-            pass: "pending",
-            transcriptionId: result.id,
-          },
-          ["token"],
-        );
-      } else {
-        const spent = result.reason === "expired" || result.reason === "too-big";
-        setTake(
-          workspaceId,
-          noteId,
-          recordingId,
-          index,
-          spent ? { pass: "error" } : {},
-          spent ? ["token"] : [],
-        );
-        if (!told) tell(result.reason);
-        told = true;
-      }
-    }
-    await flushTranscript(workspaceId, noteId, false, true);
     const result = await waitForPasses(workspaceId, noteId, recordingId);
     const latest = recordingOf(workspaceId, noteId, recordingId);
     if (!result || !latest || !useNoteSummarySettings.getState().enabled) return;
@@ -144,13 +82,18 @@ export async function summarizeIfSettled(
   workspaceId: string,
   noteId: string,
   recordingId: string,
+  once = false,
 ): Promise<void> {
-  if (!useNoteSummarySettings.getState().enabled) return;
+  if (!once && !useNoteSummarySettings.getState().enabled) return;
   const recording = recordingOf(workspaceId, noteId, recordingId);
   if (!recording) return;
-  if (asksSpeakerCount(recording, true) && (await voicePrintAvailable())) return;
-  await flushTranscript(workspaceId, noteId, false, true);
-  await notesApi.summarize(workspaceId, noteId, recordingId, "auto").catch(() => {
+  if (recording.skipSummary || (recording.includeMemo && !(await flushPendingNoteSaves()))) return;
+  try {
+    await flushTranscript(workspaceId, noteId, false, true);
+  } catch {
+    return;
+  }
+  await notesApi.summarize(workspaceId, noteId, recordingId, once ? "rerun" : "auto").catch(() => {
     showToast({ kind: "error", message: i18next.t("notes:summary.actionFailed") });
   });
 }
@@ -235,6 +178,6 @@ export async function resumeSecondPasses(workspaceId: string, noteId: string): P
   const file = await loadTranscript(workspaceId, noteId);
   for (const r of file.recordings) {
     if (r.takes.some((t) => t.pass === "pending" && t.transcriptionId))
-      void runSecondPass(workspaceId, noteId, r.id);
+      void finishPendingTranscription(workspaceId, noteId, r.id);
   }
 }

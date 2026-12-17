@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
   dropRecording,
+  markRecording,
   pauseRecording,
   reconnectDelayMs,
   resumeRecording,
@@ -385,8 +386,10 @@ test.each([
     });
     expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["recording"]);
     expect(hardware.stopTrack).not.toHaveBeenCalled();
-    expect(hardware.stopCapture).toHaveBeenCalledTimes(1);
-
+    expect(hardware.stopCapture).not.toHaveBeenCalled();
+    const send = hardware.start.mock.calls[0]![2];
+    for (let j = 0; j < 50; j++) send(new Uint8Array(4800));
+    expect(calls.filter((c) => c === "voiceAudio")).toHaveLength(0);
     clock.mockReturnValue(75_000);
     second.resolve({ ...ready, id: "voice-2" });
     await until(() => takesOf().length === 2);
@@ -399,6 +402,18 @@ test.each([
     });
     expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["inactive", "recording"]);
     expect(FakeMediaRecorder.made[1]?.stream).toBe(hardware.stream);
+    expect(calls.filter((c) => c === "voiceAudio")).toHaveLength(50);
+    voiceEvent({
+      id: "voice-2",
+      event: { t: "final", text: "recovered", startMs: 500, endMs: 1500 },
+    });
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines[0]).toMatchObject({
+      startMs: 60500,
+      endMs: 61500,
+      text: "recovered",
+    });
+    send(new Uint8Array(4800));
+    expect(calls.filter((c) => c === "voiceAudio")).toHaveLength(51);
     expect(takesOf()).toMatchObject([
       { offsetMs: 0, seconds: 65 },
       { offsetMs: 65_000, seconds: 0 },
@@ -507,18 +522,18 @@ test.each([
   }
 });
 
-test("a take keeps the token its session gave when ready", async () => {
+test("a new take never stores a legacy upload token", async () => {
   const hardware = mockHardware();
   startVoice = () => ({ ...ready, transcribeToken: "token-1" });
   try {
     await startRecording(workspaceId, noteId, "en");
-    expect(takesOf()).toMatchObject([{ offsetMs: 0, token: "token-1" }]);
+    expect(takesOf()[0]?.token).toBeUndefined();
   } finally {
     hardware.restore();
   }
 });
 
-test("a take dropped for too long ends its file within the token's reach and records on without one", async () => {
+test("a long disconnect preserves the local recording across takes", async () => {
   const hardware = mockHardware();
   const restoreMedia = withMediaRecorder();
   const timers = quickTimers("splitDroppedTake(");
@@ -531,12 +546,14 @@ test("a take dropped for too long ends its file within the token's reach and rec
     if (!voiceEvent) throw new Error("missing voice listener");
     clock.mockReturnValue(70_000);
     voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    const send = hardware.start.mock.calls[0]![2];
+    for (let i = 0; i < 250; i++) send(new Uint8Array(4800));
     clock.mockReturnValue(180_000);
     await until(() => takesOf().length === 2);
 
     expect(timers.delays).toEqual([110_000]);
     expect(takesOf()).toMatchObject([
-      { offsetMs: 0, seconds: 170, token: "token-1" },
+      { offsetMs: 0, seconds: 170 },
       { offsetMs: 170_000, seconds: 0 },
     ]);
     expect(takesOf()[1]?.token).toBeUndefined();
@@ -546,11 +563,12 @@ test("a take dropped for too long ends its file within the token's reach and rec
     clock.mockReturnValue(200_000);
     second.resolve({ ...ready, id: "voice-2", transcribeToken: "token-2" });
     await until(() => takesOf().length === 3);
+    expect(calls.filter((c) => c === "voiceAudio")).toHaveLength(200);
 
     expect(takesOf()).toMatchObject([
       { offsetMs: 0, seconds: 170 },
       { offsetMs: 170_000, seconds: 20 },
-      { offsetMs: 190_000, token: "token-2" },
+      { offsetMs: 190_000 },
     ]);
     expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual([
       "inactive",
@@ -604,6 +622,29 @@ test("a voice start the app could not deliver ends the recording instead of leav
     expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
     expect(useTranscriptsStore.getState().byNote[key]?.recordings ?? []).toEqual([]);
   } finally {
+    hardware.restore();
+  }
+});
+
+test("important times are relative to the recording and meeting preferences are local", async () => {
+  const hardware = mockHardware();
+  const clock = spyOn(Date, "now").mockReturnValue(10000);
+  try {
+    await startRecording(workspaceId, noteId, "ko", "auto", {
+      deviceId: "mic-2",
+      memo: true,
+      summarize: false,
+    });
+    expect(hardware.open).toHaveBeenCalledWith("mic-2");
+    clock.mockReturnValue(13500);
+    markRecording();
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]).toMatchObject({
+      highlights: [3500],
+      includeMemo: true,
+      skipSummary: true,
+    });
+  } finally {
+    clock.mockRestore();
     hardware.restore();
   }
 });

@@ -173,6 +173,10 @@ export function noteFileCalls(ctx: NotesContext): Record<string, NoteCall> {
       if (announce) changed({ locationKey: location.key, noteId, change: "saved" });
       return ipcOk(undefined);
     },
+    recordingSizes: async (args: unknown) => {
+      const { workspaceId, noteId, files } = validateArgs(c.recordingSizes.args, args);
+      return ipcOk(await store.recordingSizes(locationOf(workspaceId), noteId, files));
+    },
     hasRecordingAudio: async (args: unknown) => {
       const { workspaceId, noteId, files } = validateArgs(c.hasRecordingAudio.args, args);
       return ipcOk(await store.hasRecordingAudio(locationOf(workspaceId), noteId, files));

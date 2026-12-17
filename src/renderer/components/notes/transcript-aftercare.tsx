@@ -9,7 +9,7 @@ import {
   type TranscriptRecording,
 } from "../../../shared/notes/transcript";
 import { regroupKey, regroupRecording, useRegroupStore } from "../../services/notes/regroup";
-import { summarizeIfSettled, useSecondPassStore } from "../../services/notes/second-pass";
+import { useSecondPassStore } from "../../services/notes/second-pass";
 import { updateRecording } from "../../services/notes/transcripts";
 import { useVoicePrintAvailable } from "../../services/notes/voice-print";
 import { Button } from "../ui/button";
@@ -43,24 +43,20 @@ export function SpeakerCountPrompt({
   workspaceId,
   noteId,
   recording,
-  summaryNext,
+
   className,
 }: {
   workspaceId: string;
   noteId: string;
   recording: TranscriptRecording;
-  summaryNext: boolean;
+
   className?: string;
 }) {
   const { t } = useTranslation("notes");
   const [open, setOpen] = useState(false);
-  const settle = () => {
-    if (summaryNext) void summarizeIfSettled(workspaceId, noteId, recording.id);
-  };
   const regroup = async (count: number) => {
     setOpen(false);
     await regroupRecording(workspaceId, noteId, recording.id, count);
-    settle();
   };
   return (
     <div
@@ -73,9 +69,6 @@ export function SpeakerCountPrompt({
       <p className="text-app-ui-sm text-[var(--state-warning-fg)]">
         {t("transcript.regroup.prompt", { count: peopleIn(recording) })}
       </p>
-      {summaryNext && (
-        <p className="text-app-micro text-muted-foreground">{t("transcript.after.summaryWaits")}</p>
-      )}
       <div className="flex flex-wrap items-center gap-1">
         {[2, 3, 4, 5, 6]
           .filter((count) => count >= protectedVoiceCount(recording))
@@ -110,7 +103,6 @@ export function SpeakerCountPrompt({
               ...r,
               speakerPromptDismissed: true,
             }));
-            settle();
           }}
         >
           {t("common:action.close")}
@@ -131,12 +123,10 @@ export function RecordingAftercare({
   workspaceId,
   noteId,
   recording,
-  summaryNext,
 }: {
   workspaceId: string;
   noteId: string;
   recording: TranscriptRecording;
-  summaryNext: boolean;
 }) {
   const { t } = useTranslation("notes");
   const { refining, progress, regroupReason } = useRecordingWork(workspaceId, noteId, recording);
@@ -152,7 +142,6 @@ export function RecordingAftercare({
           {progress !== undefined
             ? t("transcript.regroup.progress", { percent: progress })
             : t("transcript.refining")}
-          {summaryNext && ` · ${t("transcript.after.thenSummary")}`}
         </span>
       </p>
     );
@@ -160,12 +149,7 @@ export function RecordingAftercare({
   if (regroupReason || !shouldPromptSpeakerCount(recording)) return null;
   return (
     <div className="shrink-0 border-b border-border px-3 py-2" data-testid="recording-aftercare">
-      <SpeakerCountPrompt
-        workspaceId={workspaceId}
-        noteId={noteId}
-        recording={recording}
-        summaryNext={summaryNext}
-      />
+      <SpeakerCountPrompt workspaceId={workspaceId} noteId={noteId} recording={recording} />
     </div>
   );
 }

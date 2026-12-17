@@ -1,13 +1,9 @@
-import {
-  numberSpeakers,
-  type ParticipantCount,
-  peopleIn,
-  takeFile,
-} from "../../../shared/notes/transcript";
+import { numberSpeakers, type ParticipantCount, takeFile } from "../../../shared/notes/transcript";
 import { VOICE_CLOSE_SIGNED_OUT } from "../../../shared/remote/voice";
 import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { voiceAvailability, voiceAvailabilityNow } from "../voice/availability";
 import { CaptureError, openMicrophone, startCapture } from "../voice/capture";
+import { MAX_BUFFERED_FRAMES } from "../voice/pcm";
 import { onEvent } from "./recorder-events";
 import {
   closeDroppedTake,
@@ -24,6 +20,7 @@ import {
   IDLE,
   live,
   newRecordingId,
+  recorderElapsedMs,
   recordingOf,
   refreshLiveNames,
   regrouped,
@@ -34,7 +31,7 @@ import {
   update,
   useRecorderStore,
 } from "./recorder-state";
-import { runSecondPass } from "./second-pass";
+import { summarizeIfSettled } from "./second-pass";
 import { flushTranscript, loadTranscript, updateRecording, updateTranscript } from "./transcripts";
 import { clearVoiceSuggestions, refreshVoiceSuggestions } from "./voice-memory";
 import { VOICE_PRINT_RATE, VoiceTracker, voicePrintAvailable } from "./voice-print";
@@ -64,6 +61,7 @@ export async function startRecording(
   noteId: string,
   language: string,
   participantCount: ParticipantCount = "auto",
+  options: { deviceId?: string; memo?: boolean; summarize?: boolean } = {},
 ): Promise<void> {
   const a = live.active;
   if (a) {
@@ -83,6 +81,8 @@ export async function startRecording(
     recordingId,
     language,
     participantCount,
+    deviceId: options.deviceId,
+    summaryOnce: options.summarize,
     take: -1,
     stream: null,
     capture: null,
@@ -90,6 +90,7 @@ export async function startRecording(
     sessionId: null,
     startingVoice: null,
     offsetMs: 0,
+    replayMs: 0,
     takeSince: 0,
     takeLengthMs: null,
     ending: null,
@@ -113,6 +114,8 @@ export async function startRecording(
       {
         id: recordingId,
         startedAt: Date.now(),
+        ...(options.memo ? { includeMemo: true } : {}),
+        ...(options.summarize === false ? { skipSummary: true } : {}),
         language,
         participantCount: "auto",
         takes: [],
@@ -158,7 +161,7 @@ export async function startTake(a: Active): Promise<TakeFailure | null> {
     if (!access) return "failed";
     if (!access.ok || access.value === "denied") return "denied";
     try {
-      const stream = await openMicrophone();
+      const stream = await openMicrophone(a.deviceId);
       if (live.active !== a) {
         for (const track of stream.getTracks()) track.stop();
         return "gone";
@@ -169,7 +172,7 @@ export async function startTake(a: Active): Promise<TakeFailure | null> {
       return error instanceof CaptureError ? error.reason : "failed";
     }
   }
-  const starting: StartingVoice = { id: null, closed: new Map() };
+  const starting: StartingVoice = { startId: crypto.randomUUID(), id: null, closed: new Map() };
   a.startingVoice = starting;
   try {
     return await startVoiceTake(a, a.stream, starting);
@@ -188,6 +191,7 @@ async function startVoiceTake(
   const started = await ipcCallResult("remote", "voiceStart", {
     language: a.language,
     purpose: "note",
+    startId: starting.startId,
   });
   if (live.active !== a) {
     if (started.ok && started.value.status === "ready")
@@ -196,7 +200,7 @@ async function startVoiceTake(
   }
   if (!started.ok) return "failed";
   if (started.value.status === "failed") return started.value.reason;
-  const { id, sampleRate, transcribeToken } = started.value;
+  const { id, sampleRate } = started.value;
   starting.id = id;
   function closedFailure(): TakeFailure | null {
     if (live.active !== a) return "gone";
@@ -215,35 +219,66 @@ async function startVoiceTake(
     update((r) => ({ ...r, voicePrint: true, participantCount: count }));
   }
   const voices = a.voices;
-  voices?.startTake();
-  try {
-    const capture = await startCapture(
-      stream,
-      sampleRate,
-      (audio) => {
-        if (live.active === a && !starting.closed.has(id))
-          void ipcCallResult("remote", "voiceAudio", { id, audio });
-      },
-      { keepStream: true, ...(voices ? { onSamples: (s: Float32Array) => voices.hear(s) } : {}) },
-    );
-    failure = closedFailure();
-    if (failure) {
-      capture.stop();
-      return failure;
+  if (!a.capture || a.captureRate !== sampleRate) {
+    a.capture?.stop();
+    a.capture = null;
+    if (a.reconnect) a.reconnect.frames.length = 0;
+    try {
+      const capture = await startCapture(
+        stream,
+        sampleRate,
+        (audio) => {
+          if (live.active !== a) return;
+          if (a.sessionId) {
+            void ipcCallResult("remote", "voiceAudio", { id: a.sessionId, audio });
+          } else if (a.reconnect && !a.reconnect.ending) {
+            const frames = a.reconnect.frames;
+            frames.push(audio);
+            if (frames.length > MAX_BUFFERED_FRAMES) frames.shift();
+          }
+        },
+        {
+          keepStream: true,
+          ...(voices
+            ? {
+                onSamples: (s: Float32Array) => {
+                  if (a.sessionId) voices.hear(s);
+                },
+              }
+            : {}),
+        },
+      );
+      failure = closedFailure();
+      if (failure) {
+        capture.stop();
+        return failure;
+      }
+      a.capture = capture;
+      a.captureRate = sampleRate;
+    } catch (error) {
+      failure = closedFailure();
+      if (failure) return failure;
+      void ipcCallResult("remote", "voiceCancel", { id });
+      return error instanceof CaptureError ? error.reason : "failed";
     }
-    a.capture = capture;
-  } catch (error) {
-    failure = closedFailure();
-    if (failure) return failure;
-    void ipcCallResult("remote", "voiceCancel", { id });
-    return error instanceof CaptureError ? error.reason : "failed";
   }
+  voices?.startTake();
   const now = Date.now();
   const resumedAt = a.reconnect ? closeDroppedTake(a, now) : null;
   a.take += 1;
   a.sessionId = id;
   a.ending = null;
   a.offsetMs = a.take === 0 ? 0 : (resumedAt ?? useRecorderStore.getState().baseMs);
+  a.replayMs = 0;
+  for (const audio of a.reconnect?.frames ?? []) {
+    if (voices) {
+      const pcm = new Int16Array(audio.buffer, audio.byteOffset, audio.byteLength / 2);
+      voices.hear(Float32Array.from(pcm, (x) => x / 32768));
+    }
+    void ipcCallResult("remote", "voiceAudio", { id, audio });
+    a.replayMs += (audio.byteLength * 500) / sampleRate;
+  }
+  a.replayMs = Math.min(a.offsetMs, Math.round(a.replayMs));
   a.takeSince = now;
   a.takeLengthMs = null;
   const file = takeFile(a.recordingId, a.take);
@@ -257,7 +292,6 @@ async function startVoiceTake(
         offsetMs: a.offsetMs,
         seconds: 0,
         pass: "none",
-        ...(transcribeToken ? { token: transcribeToken } : {}),
       },
     ],
   }));
@@ -278,7 +312,7 @@ function failedTake(a: Active, failure: TakeFailure): void {
   if (failure === "gone") return;
   releaseMicrophone(a);
   tellTakeFailure(failure);
-  if (failure === "signed-out" && a.take >= 0) void finishRecording(a, false);
+  if (failure === "signed-out" && a.take >= 0) void finishRecording(a);
 }
 
 export function endTake(ending: Ending): void {
@@ -331,10 +365,10 @@ export async function finishTake(a: Active, signedOut = false): Promise<void> {
     await flushTranscript(a.workspaceId, a.noteId, true);
     return;
   }
-  await finishRecording(a, !signedOut);
+  await finishRecording(a);
 }
 
-export async function finishRecording(a: Active, secondPass = true): Promise<void> {
+export async function finishRecording(a: Active): Promise<void> {
   updateRecording(a.workspaceId, a.noteId, a.recordingId, numberSpeakers);
   live.active = null;
   stopListening();
@@ -344,12 +378,14 @@ export async function finishRecording(a: Active, secondPass = true): Promise<voi
   const recording = file.recordings.find((r) => r.id === a.recordingId);
   if (!recording) return;
   if (a.audioSaved && a.voices) await refreshVoiceSuggestions(a, a.voices.nameSamples());
-  void runSecondPass(
-    a.workspaceId,
-    a.noteId,
-    a.recordingId,
-    secondPass && peopleIn(recording) >= 2,
-  );
+  await summarizeIfSettled(a.workspaceId, a.noteId, a.recordingId, a.summaryOnce === true);
+}
+
+export function markRecording() {
+  const state = useRecorderStore.getState();
+  if (!live.active || state.phase !== "recording") return;
+  const at = Math.round(recorderElapsedMs(state, Date.now()));
+  update((r) => ({ ...r, highlights: [...(r.highlights ?? []), at] }));
 }
 
 export function pauseRecording(): void {
@@ -375,7 +411,7 @@ export function dropRecording(workspaceId: string, noteId: string): void {
   live.active = null;
   stopListening();
   clearVoiceSuggestions(a);
-  const id = a.sessionId ?? a.startingVoice?.id;
+  const id = a.sessionId ?? a.startingVoice?.id ?? a.startingVoice?.startId;
   if (id) void ipcCallResult("remote", "voiceCancel", { id });
   stopCapture(a);
   releaseMicrophone(a);

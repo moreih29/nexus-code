@@ -68,7 +68,7 @@ beforeEach(() => {
           if (startSignedOut) return { status: "failed", reason: "signed-out" };
           if (startRateLimited) return { status: "failed", reason: "rate-limited" };
           if (revokeBeforeReply) emitVoiceEvent({ t: "closed", code: VOICE_CLOSE_SIGNED_OUT });
-          return { status: "ready", id: "session", sampleRate: 8000, maxSeconds: 600 };
+          return { status: "ready", id: "session", sampleRate: 16000, maxSeconds: 600 };
         }
         if (method === "readTranscript") return EMPTY_TRANSCRIPT;
         if (method === "voicePrint") return null;
@@ -160,7 +160,7 @@ test("rate-limited dictation and recording show the retry message and leave capt
   await startRecording(workspaceId, noteId, "en");
   expect(useDictationStore.getState().phase).toBe("idle");
   expect(useRecorderStore.getState().phase).toBe("idle");
-  expect(start).not.toHaveBeenCalled();
+  expect(start).toHaveBeenCalledTimes(1);
   expect(toasts.map((toast) => toast.message)).toEqual([
     "Too many voice requests. Try again in a moment.",
     "Too many voice requests. Try again in a moment.",
@@ -183,8 +183,8 @@ test.each([false, true])("4001 ends dictation with early close=%p", async (early
     expect(useDictationStore.getState().ended?.finals).toBe("kept text");
   }
   expect(useDictationStore.getState().phase).toBe("idle");
-  expect(stop).toHaveBeenCalledTimes(early ? 0 : 1);
-  expect(stopTrack).toHaveBeenCalledTimes(early ? 1 : 0);
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(stopTrack).toHaveBeenCalledTimes(1);
   expect(calls.filter((call) => call === "voiceStart")).toHaveLength(1);
   expect(toasts.map((toast) => toast.message)).toEqual(["Sign in to use voice input."]);
 });
@@ -215,4 +215,64 @@ test("ready dictation and recording start in the usual order using cached availa
   expect(useRecorderStore.getState().phase).toBe("recording");
   expect(calls).toEqual(startCalls);
   expect(toasts).toEqual([]);
+});
+
+test("forwards early microphone frames once and keeps unconfirmed dictation in the draft", async () => {
+  await availability.voiceAvailabilityNow();
+  start.mockImplementationOnce(async (_stream, _rate, send) => {
+    send(new Uint8Array(3200));
+    send(new Uint8Array(3200));
+    expect(calls).not.toContain("voiceAudio");
+    return { level: () => 0, stop() {} };
+  });
+  await toggleDictation(owner, "ko", ["Jev"]);
+  expect(calls.filter((x) => x === "voiceAudio")).toHaveLength(2);
+  emitVoiceEvent({ t: "partial", text: "아직 삭제" });
+  await toggleDictation(owner, "ko");
+  emitVoiceEvent({ t: "closed", code: 1006 });
+  expect(useDictationStore.getState().ended).toMatchObject({
+    confirmed: false,
+    partial: "아직 삭제",
+  });
+});
+
+test("a successful stop only confirms finalized words", async () => {
+  await availability.voiceAvailabilityNow();
+  await toggleDictation(owner, "ko");
+  emitVoiceEvent({ t: "final", text: "삭제하지 마" });
+  await toggleDictation(owner, "ko");
+  emitVoiceEvent({ t: "done", seconds: 3 });
+  emitVoiceEvent({ t: "closed", code: 1000 });
+  expect(useDictationStore.getState().ended).toMatchObject({
+    confirmed: true,
+    finals: "삭제하지 마",
+  });
+});
+
+test("a second press cancels the pending dictation by its own id before a ready reply", async () => {
+  await availability.voiceAvailabilityNow();
+  const reply = Promise.withResolvers<unknown>();
+  const opened = Promise.withResolvers<string>();
+  const cancelled: string[] = [];
+  const ipc = window.ipc;
+  const original = ipc.call;
+  ipc.call = async (channel, method, args) => {
+    if (method === "voiceStart") {
+      opened.resolve((args as { startId: string }).startId);
+      return reply.promise;
+    }
+    if (method === "voiceCancel") cancelled.push((args as { id: string }).id);
+    return original(channel, method, args);
+  };
+  const pending = toggleDictation(owner, "ko");
+  const id = await opened.promise;
+  await toggleDictation(owner, "ko");
+  expect(id).toBeTruthy();
+  expect(cancelled).toEqual([id]);
+  ipc.call = original;
+  await toggleDictation(owner, "ko");
+  reply.resolve({ status: "failed", reason: "failed" });
+  await pending;
+  expect(useDictationStore.getState().phase).toBe("listening");
+  expect(toasts).toHaveLength(0);
 });

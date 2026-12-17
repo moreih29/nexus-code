@@ -1,14 +1,9 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
-import {
-  canSecondPass,
-  runSecondPass,
-  summarizeIfSettled,
-} from "../../../../../src/renderer/services/notes/second-pass";
+import { finishPendingTranscription } from "../../../../../src/renderer/services/notes/second-pass";
 import {
   dropTranscript,
   loadTranscript,
-  updateRecording,
 } from "../../../../../src/renderer/services/notes/transcripts";
 import * as voicePrint from "../../../../../src/renderer/services/notes/voice-print";
 import { useNoteSummarySettings } from "../../../../../src/renderer/state/stores/note-summary";
@@ -66,14 +61,14 @@ test("retains a second-pass job when saving fails and discards it only after a s
       });
     });
   try {
-    await runSecondPass(workspaceId, noteId, recording.id);
+    await finishPendingTranscription(workspaceId, noteId, recording.id);
     expect(drop).not.toHaveBeenCalled();
     expect((await loadTranscript(workspaceId, noteId)).recordings[0]).toMatchObject({
       takes: [{ pass: "pending", transcriptionId: "job" }],
       lines: [line],
     });
 
-    await runSecondPass(workspaceId, noteId, recording.id);
+    await finishPendingTranscription(workspaceId, noteId, recording.id);
     expect(drop).toHaveBeenCalledTimes(1);
     const completed = (await loadTranscript(workspaceId, noteId)).recordings[0];
     expect(completed?.takes[0]?.pass).toBe("done");
@@ -102,7 +97,7 @@ test("reports an empty second pass as an error while retaining the live transcri
   });
   const save = spyOn(notesApi, "saveTranscript").mockResolvedValue();
   try {
-    await runSecondPass(workspaceId, noteId, recording.id);
+    await finishPendingTranscription(workspaceId, noteId, recording.id);
     expect((await loadTranscript(workspaceId, noteId)).recordings[0]).toMatchObject({
       takes: [{ pass: "error" }],
       lines: [line],
@@ -150,7 +145,7 @@ test("automatically summarizes a resumed pass only after its refined transcript 
     await saved.promise;
   });
   const summarize = spyOn(notesApi, "summarize").mockResolvedValue(null);
-  const run = runSecondPass(workspaceId, noteId, recording.id);
+  const run = finishPendingTranscription(workspaceId, noteId, recording.id);
   try {
     await polled.promise;
     expect(summarize).not.toHaveBeenCalled();
@@ -214,7 +209,7 @@ test.each([
   });
   const summarize = spyOn(notesApi, "summarize").mockResolvedValue(null);
   try {
-    await runSecondPass(workspaceId, noteId, recording.id, false);
+    await finishPendingTranscription(workspaceId, noteId, recording.id);
     expect(summarize).toHaveBeenCalledTimes(expected);
   } finally {
     summarize.mockRestore();
@@ -224,7 +219,7 @@ test.each([
   }
 });
 
-test("waits for the speaker count before summarizing a recording whose speakers look split", async () => {
+test("starts a summary without waiting for uncertain speaker counts", async () => {
   const previousSettings = useNoteSummarySettings.getState();
   useNoteSummarySettings.setState({ enabled: true });
   const split: TranscriptRecording = {
@@ -254,13 +249,7 @@ test("waits for the speaker count before summarizing a recording whose speakers 
   const prints = spyOn(voicePrint, "voicePrintAvailable").mockResolvedValue(true);
   const summarize = spyOn(notesApi, "summarize").mockResolvedValue(null);
   try {
-    await runSecondPass(workspaceId, noteId, recording.id, false);
-    expect(summarize).not.toHaveBeenCalled();
-    updateRecording(workspaceId, noteId, recording.id, (r) => ({
-      ...r,
-      speakerPromptDismissed: true,
-    }));
-    await summarizeIfSettled(workspaceId, noteId, recording.id);
+    await finishPendingTranscription(workspaceId, noteId, recording.id);
     expect(summarize).toHaveBeenCalledTimes(1);
     expect(summarize).toHaveBeenCalledWith(workspaceId, noteId, recording.id, "auto");
   } finally {
@@ -274,10 +263,8 @@ test("waits for the speaker count before summarizing a recording whose speakers 
 });
 
 test.each([
-  [4.9, false],
-  [5, true],
-  [60, true],
-])("a take of %d seconds with a token goes to a second pass: %p", async (seconds, sent) => {
+  4.9, 5, 60,
+])("does not upload an unsubmitted %d second take even with a legacy token", async (seconds) => {
   const savedWindow = globalThis.window;
   const transcribe = mock(() => ({ status: "failed", reason: "failed", message: "stop here" }));
   globalThis.window = {
@@ -294,15 +281,15 @@ test.each([
     pass: "none" as const,
     token: "from-ready",
   };
-  expect(canSecondPass({ takes: [take] })).toBe(sent);
+
   const read = spyOn(notesApi, "readTranscript").mockResolvedValue({
     version: 1,
     recordings: [{ ...recording, takes: [take] }],
   });
   const save = spyOn(notesApi, "saveTranscript").mockResolvedValue(undefined as never);
   try {
-    await runSecondPass(workspaceId, noteId, recording.id);
-    expect(transcribe).toHaveBeenCalledTimes(sent ? 1 : 0);
+    await finishPendingTranscription(workspaceId, noteId, recording.id);
+    expect(transcribe).not.toHaveBeenCalled();
   } finally {
     save.mockRestore();
     read.mockRestore();

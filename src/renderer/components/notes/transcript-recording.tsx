@@ -11,8 +11,8 @@ import {
 } from "../../../shared/notes/transcript";
 import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
+import { formatBytes } from "../../../shared/util/format-bytes";
 import { regroupRecording } from "../../services/notes/regroup";
-import { canSecondPass, runSecondPass } from "../../services/notes/second-pass";
 import { removeRecording } from "../../services/notes/transcripts";
 import {
   canSuggestNames,
@@ -134,6 +134,7 @@ export const RecordingHeading = memo(function RecordingHeading({
   onAccept,
   onMerge,
   promptAbove,
+  bytes,
 }: {
   workspaceId: string;
   noteId: string;
@@ -141,6 +142,7 @@ export const RecordingHeading = memo(function RecordingHeading({
   cast: Cast;
   live: boolean;
   promptAbove: boolean;
+  bytes?: number;
   summarizing: boolean;
   onRerun: (recordingId: string) => void;
   first: boolean;
@@ -179,6 +181,16 @@ export const RecordingHeading = memo(function RecordingHeading({
   };
 
   const remove = async (text: boolean) => {
+    if (
+      !text &&
+      !(await showConfirmDialog({
+        title: t("meeting.delete"),
+        description: t("meeting.deleteHint", { size: bytes ? formatBytes(bytes, "notes") : "" }),
+        confirmLabel: t("transcript.removeAudio"),
+        variant: "destructive",
+      }))
+    )
+      return;
     clearVoiceSuggestions(ref);
     try {
       await removeRecording(workspaceId, noteId, recording.id, text);
@@ -228,6 +240,11 @@ export const RecordingHeading = memo(function RecordingHeading({
           <span className="shrink-0">{t("transcript.refined")}</span>
         ) : null}
         <Participants recording={recording} />
+        {!live && bytes !== undefined && (
+          <span className="shrink-0">
+            {bytes ? formatBytes(bytes, "notes") : t("meeting.noAudio")}
+          </span>
+        )}
         {!live && (
           <DropdownMenuRoot>
             <DropdownMenuTrigger>
@@ -241,17 +258,6 @@ export const RecordingHeading = memo(function RecordingHeading({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {canSecondPass(recording) && !refining && (
-                <DropdownMenuItem
-                  disabled={progress !== undefined}
-                  onSelect={() => void runSecondPass(workspaceId, noteId, recording.id)}
-                >
-                  <span className="flex items-center gap-2">
-                    <Sparkles className="size-3.5" aria-hidden="true" />
-                    {t("transcript.refine")}
-                  </span>
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem
                 disabled={
                   summarizing ||
@@ -267,7 +273,7 @@ export const RecordingHeading = memo(function RecordingHeading({
                 </span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={Boolean(regroupReason)}
+                disabled={Boolean(regroupReason) || bytes === 0}
                 onSelect={() => setRegroupOpen(true)}
               >
                 <span className="flex items-center gap-2">
@@ -277,7 +283,11 @@ export const RecordingHeading = memo(function RecordingHeading({
               </DropdownMenuItem>
               {memoryStatus?.available && memoryStatus.suggest && (
                 <DropdownMenuItem
-                  disabled={Boolean(regroupReason || searching) || !canSuggestNames(memoryStatus)}
+                  disabled={
+                    bytes === 0 ||
+                    Boolean(regroupReason || searching) ||
+                    !canSuggestNames(memoryStatus)
+                  }
                   onSelect={() => void findNames()}
                 >
                   <span className="flex items-center gap-2">
@@ -287,7 +297,7 @@ export const RecordingHeading = memo(function RecordingHeading({
                 </DropdownMenuItem>
               )}
               {regroupReason && <DropdownMenuText muted>{regroupReason}</DropdownMenuText>}
-              {!recording.audioRemoved && (
+              {!recording.audioRemoved && bytes !== 0 && (
                 <DropdownMenuItem
                   disabled={progress !== undefined}
                   onSelect={() => void remove(false)}
@@ -313,7 +323,6 @@ export const RecordingHeading = memo(function RecordingHeading({
           workspaceId={workspaceId}
           noteId={noteId}
           recording={recording}
-          summaryNext={false}
           className="mb-2"
         />
       )}

@@ -2,7 +2,7 @@
 
 [English](#nexuscode-privacy-policy)
 
-시행일: 2026년 11월 24일
+시행일: 2026년 12월 17일
 
 NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 오류 정보는 사용자가 버그 신고를 보낼 때만 보냅니다. 앱은 로그인하지 않고도 쓸 수 있고, 그때는 **설정 → 원격**에서 로그인 방법 목록을 불러올 때 말고는 개발자가 운영하는 서버와 통신하지 않습니다. 이 요청에는 계정이나 기기에 관한 정보가 들어 있지 않습니다. NexusCode 계정으로 로그인해 원격, 음성 입력, 노트 녹음, 모바일 앱, 버그 신고를 쓸 때만 아래 [NexusCode 계정](#nexuscode-계정)에 적은 정보가 개발자가 운영하는 서버(이하 "서버")를 거칩니다.
 
@@ -27,7 +27,10 @@ NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 
 - **계정 비밀번호와 종단간 암호화**: 계정 비밀번호는 서버로 보내지 않습니다. 기기들이 함께 쓰는 계정 키는 기기에서 계정 비밀번호로 잠근 뒤 서버에 맡기며, 서버는 이를 열 수 없습니다.
 - **원격**: 기기 사이에 오가는 내용(에이전트 세션, 터미널 화면, 파일, 사진)은 종단간 암호화되어 서버를 거쳐 전달됩니다. 서버는 어느 기기에서 어느 기기로 가는지와 크기, 시각만 알 수 있고, 내용을 열거나 저장하지 않습니다.
 - **음성 입력**: 말하는 동안 소리를 서버를 거쳐 음성 인식 서비스 Soniox로 보내 실시간으로 받아씁니다. 서버는 소리와 받아쓴 글을 저장하지 않습니다. 음성 입력에 쓴 시간은 기록합니다. 사용자가 등록한 **음성 인식 단어**는 계정을 지울 때까지 서버에 저장합니다. 받아쓸 때 이 단어 목록도 소리와 함께 Soniox에 보냅니다.
-- **노트 녹음**: 녹음하는 동안의 소리는 음성 입력처럼 Soniox로 보내 실시간으로 받아쓰고, 목소리를 구별해 말한 사람별로 나눕니다(누구인지 알아내지는 않습니다). 앱도 컴퓨터에서 목소리를 소리로 구별합니다. 줄마다 목소리 특징(성문)을 컴퓨터 안에서 계산하며, 이 값은 컴퓨터 밖으로 나가지 않고 녹음하는 동안 메모리에만 두며 저장하지 않습니다. 녹음이 끝난 뒤 더 정확한 녹취록을 얻으려고 녹음 파일을 서버를 거쳐 Soniox로 한 번 더 보낼 수 있습니다. 이 파일은 녹취록이 나오면 바로 지우고, 녹취록은 앱이 가져가면 지우며, 늦어도 파일을 보내고 하루 안에 모두 지웁니다. 서버는 그동안 녹음 길이와 처리 상태만 보관합니다.
+- **대화 용어** — 채팅에서 받아쓰기를 시작하면 기기에서 최근 AI 답변 6개를 살펴보고 미리 정한 기술 용어 중 최대 12개를 골라 서버를 통해 Soniox에 보냅니다. 답변 본문과 기기·워크스페이스 이름 목록은 보내지 않습니다. 노트 녹음에는 대화 용어를 사용하지 않습니다.
+- **음성 재판정** — 서버가 이 기능을 지원하면 받아쓰기와 노트 녹음 중 일부 용어의 발음을 확인하기 위해 해당 음성 구간(최대 3초)과 후보 용어를 OpenRouter를 통해 Google Gemini에 보냅니다. 서버는 데이터 수집을 거부하고 요청 내용을 보관하지 않는 경로만 요청합니다.
+- **회의 요약 및 질문** — 데스크톱 앱에서 요약을 실행하거나 회의에 질문하면 선택한 Claude 프로필을 통해 노트 제목과 해당 회의의 녹취록, 질문이 있는 경우 질문 내용을 보냅니다. 직접 작성한 메모는 포함을 선택할 때만 보냅니다. 이 요청은 NexusCode 서버를 거치지 않습니다.
+- **노트 녹음**: 녹음하는 동안의 소리는 음성 입력처럼 Soniox로 보내 실시간으로 받아쓰고, 목소리를 구별해 말한 사람별로 나눕니다(누구인지 알아내지는 않습니다). 앱도 컴퓨터에서 목소리를 소리로 구별합니다. 줄마다 목소리 특징(성문)을 컴퓨터 안에서 계산하며, 이 값은 컴퓨터 밖으로 나가지 않고 녹음하는 동안 메모리에만 두며 저장하지 않습니다. 현재 데스크톱 앱은 녹음 종료 후 전체 파일을 다시 보내지 않습니다. 이전 버전에서 이미 보낸 파일은 기존 절차에 따라 처리됩니다. 이 파일은 녹취록이 나오면 바로 지우고, 녹취록은 앱이 가져가면 지우며, 늦어도 파일을 보내고 하루 안에 모두 지웁니다. 서버는 그동안 녹음 길이와 처리 상태만 보관합니다.
 - **사용량**: 음성 입력과 노트 녹음에 쓴 시간을 달마다 기록합니다.
 - **버그 신고**: 모바일 앱과 데스크톱 앱의 **설정 → 정보 → 버그 신고**에서 신고를 보내면, 서버는 사용자가 쓴 설명과 앱이 붙인 정보, 신고를 보낸 기기의 플랫폼(`ios`, `darwin` 등)을 계정과 연결해 보관합니다. 로그인한 계정으로만 보낼 수 있습니다. 앱이 붙이는 정보는 앱 버전(휴대폰과 태블릿은 빌드 번호도), 운영체제와 그 버전(컴퓨터는 `macOS-26.1`처럼 운영체제 이름과 버전), 기기 종류(휴대폰, 태블릿, 컴퓨터), 휴대폰과 태블릿의 모델 식별자(예: iPhone16,2, iPad14,1), 컴퓨터의 CPU 종류(예: arm64), 앱이 쓰는 원격 규약의 버전, 앱 언어입니다. 끄지 않았으면 최근 오류 기록도 붙입니다. 오류 기록은 최근 20건까지 영역, 오류 코드, HTTP 상태, 몇 초 전에 생겼는지를 담고, 앱 메모리에만 두며 저장하지 않으므로 앱을 끄면 지워집니다. 오류 코드에는 실패한 요청이나 작업의 종류(메서드 이름 등)가 들어갈 수 있습니다. 데스크톱 앱은 같은 오류가 되풀이되면 한 건으로 묶어 횟수를 붙이고, 오류 문장도 붙입니다. 오류 문장은 기록할 때와 보낼 때 모두 파일 경로(경로 전체), 이메일 주소, 토큰과 키 같은 비밀값, 웹 주소의 사용자 정보·쿼리·프래그먼트, IP 주소(루프백·미지정 주소 제외)를 `<path>` 같은 자리표시로 가리고 한 줄 300자까지만 남깁니다. 오류 문장은 창, 파일 선택 창, 업데이트, 앱 상태, 화면 표시, 서버 연결, 음성 입력의 오류에만 붙이고, 파일, 에이전트 대화, 노트, 녹취록, Git, 터미널, SSH처럼 사용자의 내용이나 이름이 섞일 수 있는 곳의 오류는 문장 없이 코드만 붙입니다. 서버는 신고를 보관하기 전에 오류 문장을 같은 규칙으로 한 번 더 가립니다. 모바일 앱은 오류 문장을 붙이지 않습니다. 대화와 세션 내용, 터미널 화면, 노트와 녹취록, 파일 내용, 위치, 연결된 컴퓨터 목록, 앱의 로그 파일은 보내지 않습니다. 다만 데스크톱 앱의 오류 문장에는 가리기 규칙에 없는 파일 이름이나 상대 경로, 기기·워크스페이스 이름이 남을 수 있습니다. 앱은 보내기 전에 붙일 정보를 화면에 그대로 보여 주고, 최근 오류 기록은 끄고 보낼 수 있습니다. 신고는 버그를 고치는 데만 씁니다. 처리를 마친(닫은) 신고는 90일 뒤에 지우고, 늦어도 접수 후 1년이 지나면 지웁니다. 계정을 지우면 바로 지웁니다. **이메일로 답장 받기**를 켠 신고에만 계정의 이메일 주소로 답장합니다. 모바일 앱에서 보내지 못한 신고는 기기 백업에 들어가지 않는 앱 캐시에 남겨 두었다가, 보내거나 버리거나 로그아웃하거나 계정을 지우면 지웁니다. 데스크톱 앱은 신고도, 신고에 붙일 최근 오류 기록도 디스크에 남기지 않습니다.
 - **모바일 앱**: 채팅과 노트에 붙일 사진은 사용자가 고른 것만 읽어 종단간 암호화해 컴퓨터로 보냅니다. 카메라는 기기를 연결할 때 QR 코드를 읽는 데만 씁니다. QR 코드 내용은 기기 안에서 읽고, 카메라 화면은 저장하거나 보내지 않습니다. 마이크는 음성 입력에 씁니다. 컴퓨터에서 음성 입력을 할 때처럼 소리는 서버를 거쳐 Soniox로 보냅니다.
@@ -63,6 +66,7 @@ Soniox는 받은 소리와 글을 모델 학습에 쓰지 않습니다.
 | Amazon Web Services, Inc. | 연결 중계 | 대한민국(서울) | 위 계정 정보와 음성(전달만) | 저장하지 않음 |
 | Cloudflare, Inc. | 서버와 데이터베이스 운영 | 미국 등 Cloudflare의 데이터 센터 | 위 계정 정보, 원격의 암호화된 내용(전달만) | 계정을 지울 때까지(가입 요청, 버그 신고, 관리 기록은 위에 적은 기간) |
 | Soniox | 음성 인식 | 미국 | 음성 입력과 노트 녹음의 소리, 노트 녹음 파일, 음성 인식 단어 | 실시간 소리는 받아쓰는 동안, 녹음 파일과 그 녹취록은 최대 하루 |
+| OpenRouter, Google Gemini | 음성 재판정 | 미국 등 | 해당 음성 구간 및 후보 용어 | 요청 내용 미보관 경로만 사용 |
 | Google, GitHub | 로그인 | 미국 | 사용자가 그 서비스에서 직접 로그인합니다 | 각 서비스의 방침에 따름 |
 | Apple Inc. | 로그인, 푸시 알림 전달 | 미국 등 | Apple에서 직접 로그인(계정을 지울 때 Apple에 토큰 폐기 요청) · 휴대폰의 푸시 토큰, 정해진 알림 문구와 종류 | 로그인은 Apple의 방침에 따름 · 푸시는 전달 대기 중 임시 보관(최대 15분으로 설정) |
 
@@ -72,7 +76,7 @@ Microsoft Store에서 설치한 앱은 Store가 업데이트하며, 앱이 따�
 
 ## 다른 서비스
 
-Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, GitHub, Google, 그리고 사용자가 접속하는 호스트와 웹 사이트는 각자의 개인정보처리방침을 따릅니다.
+Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenRouter, GitHub, Google, 그리고 사용자가 접속하는 호스트와 웹 사이트는 각자의 개인정보처리방침을 따릅니다.
 
 ## 문의
 
@@ -88,7 +92,7 @@ Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, GitHu
 
 # NexusCode Privacy Policy
 
-Effective November 24, 2026
+Effective December 17, 2026
 
 NexusCode sends no usage statistics or analytics to its developer. Error information is sent only when you send a bug report. The app works without signing in, and then it does not talk to any server the developer runs, except to list the ways to sign in when you open **Settings → Remote**; that request carries nothing about you or your device. Only when you sign in to a NexusCode account to use remote, voice input, note recording, the mobile app or bug reports does the information under [NexusCode account](#nexuscode-account) go through the developer's server (the "server").
 
@@ -113,7 +117,10 @@ What the server handles when you sign in and use account features.
 - **Account password and end-to-end encryption**: your account password is never sent to the server. The account key your devices share is locked with it on your device before the server keeps it, and the server cannot open it.
 - **Remote**: what passes between your devices (agent sessions, terminal screens, files, photos) is end-to-end encrypted and relayed by the server. The server can tell only which device it goes from and to, its size and its time; it cannot read it and does not store it.
 - **Voice input**: while you speak, the sound goes through the server to the speech-to-text service Soniox, which transcribes it as you speak. The server does not store the sound or the transcript. It records how long you used voice input. The server keeps the **speech recognition words** you add until you delete your account. It sends the list to Soniox along with the audio for transcription.
-- **Note recording**: while you record, the sound goes to Soniox and is transcribed as voice input is, with voices told apart so the text is split by speaker (it does not identify anyone). The app also tells the voices apart on your computer by how they sound: it works out a voice print of each line there, which never leaves the computer, is kept in memory only while you record, and is not saved. After the recording, its file may go once more through the server to Soniox for a more accurate text. The file is deleted as soon as its text is ready, the text once the app has it, and both within a day of the file being sent at the latest. Until then the server keeps only the recording's length and how far its transcription is.
+- **Chat terms** — When you start dictation in a chat, your device selects up to 12 terms from a fixed vocabulary found in the last six AI replies. It sends those terms through the server to Soniox. It does not send the replies or lists of device and workspace names. Note recording does not use chat terms.
+- **Audio review** — When supported by the server, dictation and note recording may send audio clips of up to three seconds and candidate terms to Google Gemini through OpenRouter to check specific pronunciations. The server requests routes with zero data retention and disallows data collection.
+- **Meeting summaries and questions** — When you run a summary or ask a meeting question, the desktop app sends the note title, the relevant transcript and any question through your selected Claude profile. It includes your written notes only when selected. These requests bypass the NexusCode server.
+- **Note recording**: while you record, the sound goes to Soniox and is transcribed as voice input is, with voices told apart so the text is split by speaker (it does not identify anyone). The app also tells the voices apart on your computer by how they sound: it works out a voice print of each line there, which never leaves the computer, is kept in memory only while you record, and is not saved. The current desktop app does not upload the entire recording again after recording stops. Files already sent by older versions finish processing as before. The file is deleted as soon as its text is ready, the text once the app has it, and both within a day of the file being sent at the latest. Until then the server keeps only the recording's length and how far its transcription is.
 - **Usage**: the time you used voice input and note recording is recorded each month.
 - **Bug reports**: when you send a report from **Settings → About → Report a bug** in the mobile or desktop app, the server keeps what you wrote, what the app adds and the platform of the device that sent it (such as `ios` or `darwin`), linked to your account. Only a signed-in account can send one. The app adds its version (and, on a phone or tablet, its build number), the operating system and its version (on a computer, its name and version, as in `macOS-26.1`), the kind of device (phone, tablet or computer), a phone's or tablet's model identifier (such as iPhone16,2 or iPad14,1), a computer's CPU type (such as arm64), the version of the remote protocol the app speaks, and the app's language. Unless you turn them off, it also adds its recent errors: up to the last 20, each with its area, error code, HTTP status and how many seconds ago it happened, kept in the app's memory only, never saved, and gone when the app quits. An error's code can include the kind of request or operation that failed (such as its method name). The desktop app puts an error that keeps coming back into one entry with a count, and also adds the error's message. When it records the message and again when it sends it, it hides file paths (whole), email addresses, secrets such as tokens and keys, a web address's user, query and fragment, and IP addresses (except loopback and unspecified addresses) behind placeholders such as `<path>`, and keeps one line of at most 300 characters. Only errors from windows, file pickers, updates, app state, page display, the server connection and voice input carry a message; errors from files, agent conversations, notes, transcripts, Git, terminals, SSH and other places where your content or names can appear go with their code alone. The server hides the same things in each message once more before it keeps the report. The mobile app adds no error messages. Conversation and session content, terminal screens, notes and transcripts, file contents, location, the list of linked computers and the app's log files are not sent. A desktop error's message can still hold a file name, a relative path, or a device or workspace name that the hiding rules miss. The app shows what it adds, as it will be sent, before you send, and you can send without the recent errors. Reports are used only to fix bugs. A report is deleted 90 days after it is closed, and a year after it was received at the latest, and at once when you delete your account. The developer replies by email, to your account's address, only to a report sent with **Reply by email** (on mobile, **Reply to me by email**) on. A report the mobile app could not send stays in the app's cache, which device backups leave out, until it is sent or discarded, you sign out or you delete your account. The desktop app keeps neither a report nor the recent errors it would add on disk.
 - **Mobile app**: it reads only the photos you choose to attach to chats and notes and sends them end-to-end encrypted to your computer. It uses the camera only to scan QR codes when you link devices. It reads the QR code on the device without saving or sending the camera image. It uses the microphone for voice input. The audio goes through the server to Soniox, as it does on a computer.
@@ -149,6 +156,7 @@ The relay decrypts the TLS connection and can see the same information as the Cl
 | Amazon Web Services, Inc. | Connection relay | Republic of Korea (Seoul) | The account information and voice data above (relayed only) | Not stored |
 | Cloudflare, Inc. | Runs the server and its database | Cloudflare data centers, including in the US | The account information above, and remote's encrypted content (relayed only) | Until you delete your account (sign-up requests, bug reports and the admin log: as above) |
 | Soniox | Speech-to-text | United States | The sound of voice input and note recording, note recordings' files, and speech recognition words | Live audio for the duration of transcription. Files and their text for up to a day. |
+| OpenRouter, Google Gemini | Audio review | United States and elsewhere | Short audio clips and candidate terms | Zero data retention routes only |
 | Google, GitHub | Sign-in | United States | You sign in at their service directly | As their policies say |
 | Apple Inc. | Sign-in, push notification delivery | United States and elsewhere | Direct sign-in at Apple (the server asks Apple to revoke the token on account deletion) · Phone push token, fixed notification text and kind | Sign-in follows Apple's policy · Push notifications are held for delivery (delivery window set to at most 15 minutes) |
 
@@ -158,7 +166,7 @@ The Microsoft Store updates the app installed from it; that app does not check f
 
 ## Other services
 
-The Microsoft Store, the Apple App Store, Amazon Web Services, Cloudflare, Soniox, GitHub, Google, and the hosts and websites you connect to follow their own privacy policies.
+The Microsoft Store, the Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenRouter, GitHub, Google, and the hosts and websites you connect to follow their own privacy policies.
 
 ## Contact
 

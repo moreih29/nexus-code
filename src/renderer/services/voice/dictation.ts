@@ -11,6 +11,7 @@ import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
 import { voiceAvailability, voiceAvailabilityNow } from "./availability";
 import { type Capture, CaptureError, openMicrophone, startCapture } from "./capture";
+import { FRAME_MS, MAX_BUFFERED_FRAMES } from "./pcm";
 
 export const STOP_TIMEOUT_MS = 10_000;
 
@@ -21,6 +22,7 @@ export interface EndedDictation {
   finals: string;
   partial: string;
   seq: number;
+  confirmed: boolean;
 }
 
 interface DictationState {
@@ -49,8 +51,11 @@ interface Session {
   owner: string;
   id: string | null;
   capture: Capture | null;
-  revokedBeforeStart?: Set<string>;
-  releaseStartingStream?: () => void;
+  startId?: string;
+  closedBeforeStart?: Map<string, number>;
+  failed?: boolean;
+  done?: boolean;
+  releaseStream?: () => void;
   abandoned: boolean;
   stopTimer?: ReturnType<typeof setTimeout>;
   levelTimer?: ReturnType<typeof setInterval>;
@@ -126,8 +131,8 @@ function listen(): void {
 function onEvent({ id, event }: VoiceEvent): void {
   if (!session) return;
   if (session.id !== id) {
-    if (event.t === "closed" && event.code === VOICE_CLOSE_SIGNED_OUT) {
-      session.revokedBeforeStart?.add(id);
+    if (event.t === "closed") {
+      session.closedBeforeStart?.set(id, event.code);
     }
     return;
   }
@@ -143,29 +148,31 @@ function onEvent({ id, event }: VoiceEvent): void {
       stopDictation();
       return;
     case "error":
+      session.failed = true;
       if (event.code === "unauthorized") tellFailure("signed-out");
       else showToast({ kind: "error", message: i18next.t("common:voice.failure.recognition") });
       return;
     case "done":
+      session.done = true;
+      return;
     case "ready":
       return;
     case "closed": {
-      const stopping = useDictationStore.getState().phase === "stopping";
       if (event.code === VOICE_CLOSE_SIGNED_OUT) tellFailure("signed-out");
-      else if (event.code !== 1000 && !stopping) {
+      else if (!session.failed && (event.code !== 1000 || !session.done)) {
         showToast({ kind: "error", message: i18next.t("common:voice.failure.dropped") });
       }
-      finish();
+      finish(event.code === 1000);
       return;
     }
   }
 }
 
-function finish(): void {
+function finish(clean = false): void {
   const ending = session;
   if (!ending) return;
   session = null;
-  ending.releaseStartingStream?.();
+  ending.releaseStream?.();
   ending.capture?.stop();
   clearTimeout(ending.stopTimer);
   clearInterval(ending.levelTimer);
@@ -177,19 +184,33 @@ function finish(): void {
     finals: "",
     partial: "",
     level: 0,
-    ended: { owner: ending.owner, finals, partial, seq: endedCount },
+    ended: {
+      owner: ending.owner,
+      finals,
+      partial,
+      seq: endedCount,
+      confirmed: clean && !!ending.done && !ending.failed && !partial.trim(),
+    },
   });
 }
 
-export async function toggleDictation(owner: string, language: string): Promise<void> {
+export async function toggleDictation(
+  owner: string,
+  language: string,
+  chatTerms?: string[],
+): Promise<void> {
   if (session) {
     stopDictation();
     return;
   }
-  await startDictation(owner, language);
+  await startDictation(owner, language, chatTerms);
 }
 
-async function startDictation(owner: string, language: string): Promise<void> {
+async function startDictation(
+  owner: string,
+  language: string,
+  chatTerms?: string[],
+): Promise<void> {
   listen();
   const mine: Session = { owner, id: null, capture: null, abandoned: false };
   session = mine;
@@ -207,6 +228,7 @@ async function startDictation(owner: string, language: string): Promise<void> {
   if (availability === "signed-out" || availability === "unavailable") return giveUp(availability);
 
   const access = await ipcCallResult("remote", "voiceMicrophone", undefined);
+  if (mine.abandoned) return giveUp();
   if (!access.ok || access.value === "denied") return giveUp("denied");
   let stream: MediaStream;
   try {
@@ -222,52 +244,72 @@ async function startDictation(owner: string, language: string): Promise<void> {
     return giveUp();
   }
 
-  const revoked = new Set<string>();
-  mine.revokedBeforeStart = revoked;
-  const started = await ipcCallResult("remote", "voiceStart", { language });
-  mine.revokedBeforeStart = undefined;
-  if (!started.ok) {
+  const closed = new Map<string, number>();
+  mine.closedBeforeStart = closed;
+  mine.releaseStream = stopStream;
+  const frames: Uint8Array[] = [];
+  let forwarding = false;
+  const send = (audio: Uint8Array) => {
+    if (session !== mine) return;
+    if (forwarding && mine.id) void ipcCallResult("remote", "voiceAudio", { id: mine.id, audio });
+    else if (frames.length < MAX_BUFFERED_FRAMES) frames.push(audio);
+  };
+  mine.startId = crypto.randomUUID();
+  const startedPromise = ipcCallResult("remote", "voiceStart", {
+    startId: mine.startId,
+    language,
+    ...(chatTerms?.length ? { chatTerms } : {}),
+  });
+  const opening = startCapture(stream, 16000, send, { keepStream: true }).catch(() => null);
+  const started = await startedPromise.catch(() => null);
+  const early = await opening;
+  mine.closedBeforeStart = undefined;
+  const ready = started?.ok && started.value.status === "ready" ? started.value : null;
+  const code = ready ? closed.get(ready.id) : undefined;
+  if (!ready || code !== undefined || mine.abandoned) {
+    early?.stop();
     stopStream();
-    return giveUp("failed");
+    if (ready && code === undefined) void ipcCallResult("remote", "voiceCancel", { id: ready.id });
+    return giveUp(
+      code === VOICE_CLOSE_SIGNED_OUT
+        ? "signed-out"
+        : started?.ok && started.value.status === "failed"
+          ? started.value.reason
+          : "failed",
+    );
   }
-  if (started.value.status === "failed") {
-    stopStream();
-    return giveUp(started.value.reason);
-  }
-  const { id, sampleRate, maxSeconds } = started.value;
-  if (revoked.has(id)) {
-    stopStream();
-    return giveUp("signed-out");
-  }
+  const { id, sampleRate, maxSeconds } = ready;
   mine.id = id;
-  if (mine.abandoned) {
-    stopStream();
-    void ipcCallResult("remote", "voiceCancel", { id });
-    return giveUp();
-  }
-  mine.releaseStartingStream = stopStream;
-  try {
-    mine.capture = await startCapture(stream, sampleRate, (audio) => {
-      if (session === mine) void ipcCallResult("remote", "voiceAudio", { id, audio });
-    });
-  } catch (error) {
-    void ipcCallResult("remote", "voiceCancel", { id });
-    return giveUp(error instanceof CaptureError ? error.reason : "failed");
-  } finally {
-    mine.releaseStartingStream = undefined;
+  if (early && sampleRate === 16000) {
+    mine.capture = early;
+  } else {
+    early?.stop();
+    frames.length = 0;
+    try {
+      mine.capture = await startCapture(stream, sampleRate, send, { keepStream: true });
+    } catch (error) {
+      stopStream();
+      void ipcCallResult("remote", "voiceCancel", { id });
+      return giveUp(error instanceof CaptureError ? error.reason : "failed");
+    }
   }
   if (mine.abandoned || session !== mine) {
     mine.capture.stop();
+    stopStream();
     void ipcCallResult("remote", "voiceCancel", { id });
     return giveUp();
   }
+  const bufferedMs = frames.length * FRAME_MS;
+  forwarding = true;
+  for (const frame of frames) send(frame);
+  frames.length = 0;
   mine.levelTimer = setInterval(() => {
     if (session === mine && mine.capture)
       useDictationStore.setState({ level: mine.capture.level() });
   }, 100);
   useDictationStore.setState({
     phase: "listening",
-    listeningSince: Date.now(),
+    listeningSince: Date.now() - bufferedMs,
     limitMs: maxSeconds * 1000,
   });
 }
@@ -275,20 +317,22 @@ async function startDictation(owner: string, language: string): Promise<void> {
 export function stopDictation(): void {
   const current = session;
   if (!current) return;
+  if (useDictationStore.getState().phase === "stopping") return;
   if (!current.id || !current.capture) {
-    current.abandoned = true;
-    session = null;
-    useDictationStore.setState({ phase: "idle", owner: null, finals: "", partial: "" });
+    cancelDictation(current.owner);
     return;
   }
-  if (useDictationStore.getState().phase === "stopping") return;
   current.capture.stop();
+  current.capture = null;
+  current.releaseStream?.();
+  current.releaseStream = undefined;
   clearInterval(current.levelTimer);
   useDictationStore.setState({ phase: "stopping", level: 0 });
   void ipcCallResult("remote", "voiceStop", { id: current.id });
   current.stopTimer = setTimeout(() => {
     if (session === current) {
       if (current.id) void ipcCallResult("remote", "voiceCancel", { id: current.id });
+      showToast({ kind: "error", message: i18next.t("common:voice.failure.dropped") });
       finish();
     }
   }, STOP_TIMEOUT_MS);
@@ -297,8 +341,10 @@ export function stopDictation(): void {
 export function cancelDictation(owner: string): void {
   const current = session;
   if (!current || current.owner !== owner) return;
-  if (current.id) void ipcCallResult("remote", "voiceCancel", { id: current.id });
+  const id = current.id ?? current.startId;
+  if (id) void ipcCallResult("remote", "voiceCancel", { id });
   current.abandoned = true;
+  current.releaseStream?.();
   current.capture?.stop();
   clearTimeout(current.stopTimer);
   clearInterval(current.levelTimer);
