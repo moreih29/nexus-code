@@ -74,7 +74,6 @@ interface Open {
   id: string;
   socket: VoiceSocket;
   endTimer?: ReturnType<typeof setTimeout>;
-  cancelled?: boolean;
 }
 
 export function refusalOf(status: number | undefined, code: string | undefined): VoiceFailure {
@@ -102,7 +101,7 @@ function failed(reason: VoiceFailure, message: string): VoiceStartResult {
 
 export class VoiceSessions {
   private open: Open | null = null;
-  private starting = false;
+  private starting?: { id: string; controller: AbortController };
   private readonly retryAfter: SocketRetryAfter;
 
   constructor(private readonly deps: VoiceSessionsDeps) {
@@ -110,7 +109,7 @@ export class VoiceSessions {
   }
 
   has(id: string): boolean {
-    return this.open?.id === id;
+    return this.open?.id === id || this.starting?.id === id;
   }
 
   private noteFailure(reason: string, message?: string): void {
@@ -118,17 +117,27 @@ export class VoiceSessions {
     if (code) this.deps.recordError?.("voice", code, undefined, message);
   }
 
-  async start(language: string, terms: readonly string[] = []): Promise<VoiceStartResult> {
+  async start(
+    language: string,
+    terms: readonly string[] = [],
+    id: string = randomUUID(),
+  ): Promise<VoiceStartResult> {
     if (this.open || this.starting) return failed("in-use", "voice input is already on");
-    this.starting = true;
+    const pending = { id, controller: new AbortController() };
+    this.starting = pending;
     try {
-      return await this.connect(language, terms);
+      return await this.connect(language, terms, id, pending.controller.signal);
     } finally {
-      this.starting = false;
+      if (this.starting === pending) this.starting = undefined;
     }
   }
 
-  private async connect(language: string, terms: readonly string[]): Promise<VoiceStartResult> {
+  private async connect(
+    language: string,
+    terms: readonly string[],
+    id: string,
+    signal: AbortSignal,
+  ): Promise<VoiceStartResult> {
     const { account } = this.deps;
     const state = account.state();
     if (state.status !== "signed-in") return failed("signed-out", "not signed in to NexusCode");
@@ -136,11 +145,14 @@ export class VoiceSessions {
     let ticket: string;
     try {
       const info = await account.info();
+      signal.throwIfAborted();
       if (!info.voice) return failed("unavailable", "the server has no voice input");
       const body = ticketBody(this.deps.purpose === "note" ? [] : terms);
       if (this.retryAfter.remaining() > 0) return this.rateLimited();
-      ticket = await askTicket(account, body);
+      ticket = await askTicket(account, body, signal);
+      signal.throwIfAborted();
     } catch (error) {
+      if (signal.aborted) return failed("failed", "voice start cancelled");
       if (error instanceof SignedOutError) return failed("signed-out", error.message);
       if (error instanceof OutdatedError) return failed("outdated", error.message);
       if (error instanceof UnreachableError) return failed("network", error.message);
@@ -165,7 +177,6 @@ export class VoiceSessions {
     const socket = (this.deps.socket ?? ((u) => new WebSocket(u) as unknown as VoiceSocket))(
       url.toString(),
     );
-    const id = randomUUID();
 
     return new Promise<VoiceStartResult>((resolve) => {
       let settled = false;
@@ -173,6 +184,11 @@ export class VoiceSessions {
         settle(failed("network", "the server did not get voice input ready"));
         socket.terminate();
       }, READY_TIMEOUT_MS);
+      const abort = () => {
+        settle(failed("failed", "voice start cancelled"));
+        socket.terminate();
+      };
+      signal.addEventListener("abort", abort, { once: true });
       const settle = (
         result: VoiceStartResult,
         recorded: "with-message" | "code-only" = "with-message",
@@ -180,7 +196,8 @@ export class VoiceSessions {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        if (result.status === "failed") {
+        signal.removeEventListener("abort", abort);
+        if (!signal.aborted && result.status === "failed") {
           this.noteFailure(result.reason, recorded === "with-message" ? result.message : undefined);
         }
         if (result.status === "ready") this.open = { id, socket };
@@ -265,7 +282,7 @@ export class VoiceSessions {
         settle(failed(signedOut ? "signed-out" : "network", `the voice socket closed (${code})`));
         const open = this.open;
         if (open?.id !== id) return;
-        if (!open.endTimer && !open.cancelled) {
+        if (!open.endTimer) {
           this.noteFailure("dropped", `the voice socket closed (${code})`);
         }
         clearTimeout(open.endTimer);
@@ -296,9 +313,16 @@ export class VoiceSessions {
   }
 
   cancel(id?: string): void {
+    const pending = this.starting;
+    if (pending && (id === undefined || pending.id === id)) {
+      this.starting = undefined;
+      pending.controller.abort();
+    }
     const open = this.open;
     if (!open || (id !== undefined && open.id !== id)) return;
-    open.cancelled = true;
+    this.open = null;
+    clearTimeout(open.endTimer);
+    this.deps.emit({ id: open.id, event: { t: "closed", code: 1000 } });
     open.socket.close(1000);
   }
 

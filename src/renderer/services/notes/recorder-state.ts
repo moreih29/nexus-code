@@ -92,6 +92,7 @@ export interface Reconnect {
 }
 
 export interface StartingVoice {
+  startId: string;
   id: string | null;
   closed: Map<string, number>;
 }

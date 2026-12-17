@@ -68,6 +68,7 @@ export function clipTerm(text: string, max = MAX_VOICE_TERM_CHARS): string {
 export const VoiceStartArgsSchema = z.object({
   language: VoiceLanguageSchema,
   purpose: VoicePurposeSchema.optional(),
+  startId: z.uuid().optional(),
   chatTerms: z.array(VoiceTermSchema).max(MAX_CHAT_TERMS).optional(),
 });
 
