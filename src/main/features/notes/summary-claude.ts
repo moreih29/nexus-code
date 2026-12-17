@@ -83,6 +83,7 @@ export type RunClaudeSummary = (input: {
   profile: AgentProfile;
   model?: string;
   language: string;
+  question?: boolean;
   stdin: string;
   signal: AbortSignal;
 }) => Promise<ReturnType<typeof parseSummaryResult>>;
@@ -107,11 +108,11 @@ function withError(kind: SummaryError["kind"], message?: string) {
 
 export function localClaudeSummary(options: LocalClaudeOptions): RunClaudeSummary {
   const claude = localClaude(options);
-  return async ({ runId, profile, model, language, stdin, signal }) => {
+  return async ({ runId, profile, model, language, stdin, signal, question }) => {
     const result = await claude({
       runId,
       profile,
-      args: (apiKey) => summaryArgs(language, model, apiKey),
+      args: (apiKey) => summaryArgs(language, model, apiKey, question),
       stdin,
       signal,
     });

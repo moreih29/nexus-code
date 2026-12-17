@@ -63,6 +63,12 @@ export function noteReadCalls(ctx: NotesContext): Record<string, NoteCall> {
       }
       return ipcOk(undefined);
     },
+    askMeeting: async (args: unknown) => {
+      const request = validateArgs(c.askMeeting.args, args);
+      return ipcOk(
+        await summary.ask(summaryTarget(request), request.question, request.includeMemo),
+      );
+    },
     summarize: async (args: unknown) => {
       const request = validateArgs(c.summarize.args, args);
       return ipcOk(await summary.summarize(summaryTarget(request), request.mode ?? "auto"));
@@ -71,8 +77,10 @@ export function noteReadCalls(ctx: NotesContext): Record<string, NoteCall> {
       ipcOk(await summary.cancel(summaryTarget(validateArgs(c.cancel.args, args)))),
     undo: async (args: unknown) =>
       ipcOk(await summary.undo(summaryTarget(validateArgs(c.undo.args, args)))),
-    dismiss: async (args: unknown) =>
-      ipcOk(await summary.dismiss(summaryTarget(validateArgs(c.dismiss.args, args)))),
+    dismiss: async (args: unknown) => {
+      const request = validateArgs(c.dismiss.args, args);
+      return ipcOk(await summary.dismiss(summaryTarget(request), request.runId));
+    },
     addLink: async (args: unknown) => {
       const { workspaceId, noteId, link, touchExisting } = validateArgs(c.addLink.args, args);
       const location = locationOf(workspaceId);

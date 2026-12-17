@@ -2,6 +2,7 @@ import { promises as fs, constants as fsConstants } from "node:fs";
 import * as path from "node:path";
 import { withBlocks } from "../../../shared/notes/insert";
 import type { DocNode } from "../../../shared/notes/markdown";
+import { protectedSummaryBlock } from "../../../shared/notes/summary-blocks";
 import {
   RECORDING_ID_RE,
   TAKE_FILE_RE,
@@ -118,6 +119,12 @@ export class NotesStore extends NotesStoreCards {
     return this.queueWrite(this.documentTurns, dir, async () => {
       const { doc } = await this.read(location, id);
       const previous = doc.content ?? [];
+      if (
+        previous.some(
+          (block) => block.attrs?.nexusOrigin === origin && protectedSummaryBlock(block),
+        )
+      )
+        throw new NoteError("conflict", "Summary contains edits or linked tasks");
       const content = previous.filter((block) => block.attrs?.nexusOrigin !== origin);
       const removed = previous.length - content.length;
       if (removed) {
@@ -203,20 +210,24 @@ export class NotesStore extends NotesStoreCards {
     await writeAtomic(path.join(dir, TRANSCRIPT_JSON), `${JSON.stringify(file)}\n`);
   }
 
+  async recordingSizes(location: NoteLocation, id: string, files: readonly string[]) {
+    return Promise.all(
+      files.map(async (file) => {
+        if (!TAKE_FILE_RE.test(file)) return 0;
+        const stat = await fs.stat(this.assetPath(location, id, file)).catch(() => null);
+        return stat?.isFile() ? stat.size : 0;
+      }),
+    );
+  }
+
   async hasRecordingAudio(
     location: NoteLocation,
     id: string,
     files: readonly string[],
   ): Promise<boolean> {
-    if (!files.length) return false;
-    const present = await Promise.all(
-      files.map(async (file) => {
-        if (!TAKE_FILE_RE.test(file)) return false;
-        const stat = await fs.stat(this.assetPath(location, id, file)).catch(() => null);
-        return Boolean(stat?.isFile() && stat.size > 0);
-      }),
+    return (
+      files.length > 0 && (await this.recordingSizes(location, id, files)).every((size) => size > 0)
     );
-    return present.every(Boolean);
   }
 
   async appendAudio(

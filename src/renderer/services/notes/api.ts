@@ -1,3 +1,4 @@
+import { isDrivePath, toSlashPath } from "../../../shared/fs/drive-path";
 import type {
   NewNoteLink,
   NoteConversation,
@@ -24,10 +25,21 @@ import type {
   NoteSummaryChanged,
   NoteSummaryCompleted,
 } from "../../../shared/types/notes";
+import { workspaceLocationKey } from "../../../shared/types/workspace";
 import { ipcCallResult, ipcListen, unwrapIpcResult } from "../../ipc/client";
 
 const call = async <T>(p: Promise<import("../../ipc/client").IpcResult<T>>): Promise<T> =>
   unwrapIpcResult(await p);
+
+export function withNoteLocation<T extends { locationKey: string }>(receive: (event: T) => void) {
+  return (event: T) => {
+    const key = event.locationKey;
+    const path = key.startsWith("local:") ? key.slice(6) : "";
+    if (!isDrivePath(path)) return receive(event);
+    const locationKey = workspaceLocationKey({ kind: "local", rootPath: toSlashPath(path) });
+    receive({ ...event, locationKey });
+  };
+}
 
 export const notesApi = {
   list: (workspaceId: string): Promise<NoteSummary[]> =>
@@ -46,20 +58,38 @@ export const notesApi = {
     call(ipcCallResult("notes", "summaries", { workspaceId, noteId })),
   summaryVisibility: (workspaceId: string, noteId: string, tabId: string, visible: boolean) =>
     call(ipcCallResult("notes", "summaryVisibility", { workspaceId, noteId, tabId, visible })),
+  askMeeting: (
+    workspaceId: string,
+    noteId: string,
+    recordingId: string,
+    question: string,
+    includeMemo: boolean,
+  ) =>
+    call(
+      ipcCallResult("notes", "askMeeting", {
+        workspaceId,
+        noteId,
+        recordingId,
+        question,
+        includeMemo,
+      }),
+    ),
+  recordingSizes: (workspaceId: string, noteId: string, files: string[]) =>
+    call(ipcCallResult("notes", "recordingSizes", { workspaceId, noteId, files })),
   summarize: (workspaceId: string, noteId: string, recordingId: string, mode?: SummaryMode) =>
     call(ipcCallResult("notes", "summarize", { workspaceId, noteId, recordingId, mode })),
   cancelSummary: (workspaceId: string, noteId: string, recordingId: string) =>
     call(ipcCallResult("notes", "cancel", { workspaceId, noteId, recordingId })),
   undoSummary: (workspaceId: string, noteId: string, recordingId: string) =>
     call(ipcCallResult("notes", "undo", { workspaceId, noteId, recordingId })),
-  dismissSummary: (workspaceId: string, noteId: string, recordingId: string) =>
-    call(ipcCallResult("notes", "dismiss", { workspaceId, noteId, recordingId })),
+  dismissSummary: (workspaceId: string, noteId: string, recordingId: string, runId?: string) =>
+    call(ipcCallResult("notes", "dismiss", { workspaceId, noteId, recordingId, runId })),
   onSummaryChanged: (cb: (event: NoteSummaryChanged) => void): (() => void) =>
-    ipcListen("notes", "summaryChanged", cb),
+    ipcListen("notes", "summaryChanged", withNoteLocation(cb)),
   onSummaryCompleted: (cb: (event: NoteSummaryCompleted) => void): (() => void) =>
     ipcListen("notes", "summaryCompleted", cb),
   onBlocksRemoved: (cb: (event: NoteBlocksRemoved) => void): (() => void) =>
-    ipcListen("notes", "blocksRemoved", cb),
+    ipcListen("notes", "blocksRemoved", withNoteLocation(cb)),
   addLink: (
     workspaceId: string,
     noteId: string,
@@ -89,9 +119,9 @@ export const notesApi = {
   removeLink: (workspaceId: string, noteId: string, linkId: string) =>
     call(ipcCallResult("notes", "removeLink", { workspaceId, noteId, linkId })),
   onLinksChanged: (cb: (event: NoteLinksChanged) => void): (() => void) =>
-    ipcListen("notes", "linksChanged", cb),
+    ipcListen("notes", "linksChanged", withNoteLocation(cb)),
   onLineReported: (cb: (event: NoteLineReported) => void): (() => void) =>
-    ipcListen("notes", "lineReported", cb),
+    ipcListen("notes", "lineReported", withNoteLocation(cb)),
   save: (workspaceId: string, noteId: string, change: NoteSaveChange): Promise<NoteSummary> =>
     call(
       ipcCallResult("notes", "save", {
@@ -177,11 +207,12 @@ export const notesApi = {
     text = false,
   ): Promise<TranscriptFile> =>
     call(ipcCallResult("notes", "removeRecording", { workspaceId, noteId, recordingId, text })),
-  onChanged: (cb: (event: NoteChanged) => void): (() => void) => ipcListen("notes", "changed", cb),
+  onChanged: (cb: (event: NoteChanged) => void): (() => void) =>
+    ipcListen("notes", "changed", withNoteLocation(cb)),
   onPhotoAdded: (cb: (event: NotePhotoAdded) => void): (() => void) =>
-    ipcListen("notes", "photoAdded", cb),
+    ipcListen("notes", "photoAdded", withNoteLocation(cb)),
   onBlocksAdded: (cb: (event: NoteBlocksAdded) => void): (() => void) =>
-    ipcListen("notes", "blocksAdded", cb),
+    ipcListen("notes", "blocksAdded", withNoteLocation(cb)),
 };
 
 export function imageExt(mime: string): "png" | "jpg" | "gif" | "webp" | null {

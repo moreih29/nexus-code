@@ -14,11 +14,9 @@ const c = ipcContract.remote.call;
 
 import type { RemoteRoom } from "./room";
 import { sourcesChanged } from "./serving/file-links";
-import type { VoiceNames } from "./voice-names";
 
 export interface PeerCallDeps {
   inRoom: () => RemoteRoom;
-  voiceNames: VoiceNames;
   peerFiles: PeerFileReads;
   peerGrants: PeerFileGrants;
   watches: ChatWatches;
@@ -30,7 +28,6 @@ export interface PeerCallDeps {
 
 export function peerCalls({
   inRoom,
-  voiceNames,
   peerFiles,
   peerGrants,
   watches,
@@ -42,19 +39,11 @@ export function peerCalls({
   return {
     peerSessions: (args: unknown) => {
       const { deviceId } = validateArgs(c.peerSessions.args, args);
-      return askPeer(async () => {
-        const list = await inRoom().request(deviceId, "sessions.list", {});
-        voiceNames.took(deviceId, list);
-        return list;
-      });
+      return askPeer(() => inRoom().request(deviceId, "sessions.list", {}));
     },
     peerSessionsWatch: (args: unknown) => {
       const { deviceId } = validateArgs(c.peerSessionsWatch.args, args);
-      return askPeer(async () => {
-        const list = await inRoom().request(deviceId, "sessions.watch", {});
-        voiceNames.took(deviceId, list);
-        return list;
-      });
+      return askPeer(() => inRoom().request(deviceId, "sessions.watch", {}));
     },
     peerSessionsUnwatch: (args: unknown) => {
       const { deviceId, watchId } = validateArgs(c.peerSessionsUnwatch.args, args);

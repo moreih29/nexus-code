@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import {
   type AutoVoiceTerm,
-  MAX_AUTO_VOICE_TERMS,
   MAX_VOICE_TERM_CHARS,
   MAX_VOICE_TERMS,
   type VoiceTermList,
@@ -23,10 +22,6 @@ import { Button } from "../../ui/button";
 import { IconButton } from "../../ui/icon-button";
 import { Popover } from "../../ui/popover";
 import { SettingsSection } from "../section";
-
-const AUTO_DAYS = 30;
-const DAY_MS = 86_400_000;
-const SOON_MS = 7 * DAY_MS;
 
 const inputClass = cn(
   "min-w-0 flex-1 rounded-(--radius-control) border border-border bg-background px-2 py-1",
@@ -57,14 +52,11 @@ function AutoChip({
   const { t } = useTranslation("settings");
   const day = useDay();
   const [open, setOpen] = useState(false);
-  const expires = auto.lastSeenAt + AUTO_DAYS * DAY_MS;
-  const soon = expires - Date.now() < SOON_MS;
   return (
     <li
       className={cn(
         chipClass,
         "border-dashed border-[var(--state-info-border)] bg-[var(--state-info-bg)] text-foreground",
-        soon && "opacity-60",
       )}
       data-testid="voice-term-auto"
     >
@@ -95,9 +87,6 @@ function AutoChip({
           </div>
           <p className="text-app-ui-sm text-muted-foreground">
             {t("remote.voice.terms.autoAdded", { date: day(auto.addedAt), hits: auto.hits })}
-          </p>
-          <p className="text-app-ui-sm text-muted-foreground">
-            {t("remote.voice.terms.autoExpires", { date: day(expires) })}
           </p>
           <div className="mt-2 flex gap-1.5">
             <Button
@@ -261,14 +250,13 @@ function ExcludedTerms({
   );
 }
 
-export function VoiceTermsSection({ refresh }: { refresh: number }) {
+export function VoiceTermsSection() {
   const { t } = useTranslation("settings");
   const inputId = useId();
   const [list, setList] = useState<VoiceTermList | "unavailable" | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` asks again
   useEffect(() => {
     let live = true;
     void ipcCallResult("remote", "voiceTerms", undefined).then((result) => {
@@ -277,7 +265,7 @@ export function VoiceTermsSection({ refresh }: { refresh: number }) {
     return () => {
       live = false;
     };
-  }, [refresh]);
+  }, []);
   const ready = list && list !== "unavailable" ? list : null;
 
   const save = async (next: VoiceTermList): Promise<boolean> => {
@@ -333,9 +321,6 @@ export function VoiceTermsSection({ refresh }: { refresh: number }) {
         ready && (
           <span className="text-app-ui-sm text-muted-foreground tabular-nums">
             {t("remote.voice.terms.count", {
-              manual: ready.terms.length - ready.auto.length,
-              auto: ready.auto.length,
-              autoMax: MAX_AUTO_VOICE_TERMS,
               total: ready.terms.length,
               max: MAX_VOICE_TERMS,
             })}
@@ -373,9 +358,7 @@ export function VoiceTermsSection({ refresh }: { refresh: number }) {
       <VoiceTermChips list={list} disabled={busy} onChange={change} />
       <p className="text-app-ui-sm text-muted-foreground">{t("remote.voice.terms.hint")}</p>
       {ready && ready.auto.length > 0 && (
-        <p className="text-app-ui-sm text-muted-foreground">
-          {t("remote.voice.terms.autoLegend", { days: AUTO_DAYS })}
-        </p>
+        <p className="text-app-ui-sm text-muted-foreground">{t("remote.voice.terms.autoLegend")}</p>
       )}
       {ready && <ExcludedTerms list={ready} disabled={busy} onChange={change} />}
     </SettingsSection>

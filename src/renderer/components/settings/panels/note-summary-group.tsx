@@ -22,10 +22,7 @@ export function NoteSummaryGroup() {
     }
   };
   return (
-    <SettingsGroup
-      title={t("summary.settings.heading")}
-      description={t("summary.settings.privacy")}
-    >
+    <SettingsGroup title={t("summary.settings.heading")}>
       <SettingsSwitch
         label={t("summary.settings.enabled")}
         checked={settings.enabled}
@@ -37,7 +34,6 @@ export function NoteSummaryGroup() {
         disabled={busy}
         onChange={(choice) => void save({ ...settings, ...choice })}
       />
-      <p className="text-app-ui-sm text-muted-foreground">{t("summary.settings.excluded")}</p>
     </SettingsGroup>
   );
 }

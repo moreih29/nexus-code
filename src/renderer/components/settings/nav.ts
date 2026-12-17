@@ -308,7 +308,8 @@ export function settingsNav(
         "음성",
         "받아쓰기",
         "단어",
-        "자동 수집",
+        "기술 용어",
+        "Gemini",
       ],
     },
     {

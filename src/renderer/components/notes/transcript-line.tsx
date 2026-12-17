@@ -1,4 +1,4 @@
-import { ListTodo, Plus } from "lucide-react";
+import { Bookmark, ListTodo, Play, Plus } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
@@ -39,6 +39,8 @@ function Marked({ text, marks }: { text: string; marks: readonly number[] }) {
 
 export const LineRow = memo(function LineRow({
   rowKey,
+  onPlay,
+  marked,
   recordingId,
   line,
   name,
@@ -57,6 +59,8 @@ export const LineRow = memo(function LineRow({
   onShowInWhole,
 }: {
   rowKey: string;
+  onPlay?: () => void;
+  marked?: boolean;
   recordingId: string;
   line: TranscriptLine;
   name: string;
@@ -90,6 +94,20 @@ export const LineRow = memo(function LineRow({
       data-testid="transcript-line"
       data-lit={lit || undefined}
     >
+      {marked && (
+        <Bookmark className="mr-1 inline size-3 fill-current text-[var(--state-warning-fg)]" />
+      )}
+      {onPlay && (
+        <button
+          type="button"
+          onClick={onPlay}
+          title={t("meeting.play")}
+          aria-label={`${t("meeting.play")} ${time}`}
+          className="mr-1 inline-flex size-5 items-center justify-center rounded text-[var(--state-info-fg)] hover:bg-[var(--state-hover-bg)]"
+        >
+          <Play className="size-3" />
+        </button>
+      )}
       {narrowed ? (
         <button
           type="button"

@@ -1,10 +1,11 @@
 import { LoaderCircle, Mic, Square } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_DICTATION_HEARD } from "../../../../packages/remote-protocol/src";
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import { shortcutFor } from "../../keybindings/shortcut-labels";
+import type { ChatItem } from "../../services/chat/model";
 import { useVoiceAvailability, voiceLanguage } from "../../services/voice/availability";
+import { chatTerms } from "../../services/voice/chat-terms";
 import {
   cancelDictation,
   type DictationPhase,
@@ -30,15 +31,16 @@ export interface ComposerDictation {
   toggle(): void;
   finish(then: (text: string) => void): void;
   onFocus(): void;
-  takeHeard(): string | undefined;
 }
 
 export function useComposerDictation({
+  items,
   text,
   setText,
   areaRef,
   disabled,
 }: {
+  items?: readonly ChatItem[];
   text: string;
   setText: (text: string) => void;
   areaRef: RefObject<HTMLTextAreaElement | null>;
@@ -56,8 +58,6 @@ export function useComposerDictation({
   const [partial, setPartial] = useState<{ start: number; end: number } | null>(null);
   const active = phase !== "idle";
   const then = useRef<((text: string) => void) | null>(null);
-  const heardParts = useRef<string[]>([]);
-  if (!text.trim() && !active) heardParts.current = [];
 
   const toggle = () => {
     if (disabled && !active) return;
@@ -67,7 +67,7 @@ export function useComposerDictation({
       const caret = area ? area.selectionEnd : latest.current.text.length;
       place.current = placeOf(latest.current.text, caret);
     }
-    void toggleDictation(owner, voiceLanguage());
+    void toggleDictation(owner, voiceLanguage(), !active && items ? chatTerms(items) : undefined);
   };
   const finish = (next: (text: string) => void) => {
     if (phase === "idle") {
@@ -101,8 +101,6 @@ export function useComposerDictation({
   useEffect(() => {
     if (!ended || ended.seq === seen.current || !place.current) return;
     seen.current = ended.seq;
-    const said = `${ended.finals}${ended.partial}`.trim();
-    if (said) heardParts.current.push(said);
     const done = dictatedText(place.current, ended.finals, ended.partial);
     place.current = null;
     latest.current.setText(done.text);
@@ -115,7 +113,7 @@ export function useComposerDictation({
     }
     const after = then.current;
     then.current = null;
-    after?.(done.text);
+    if (ended.confirmed) after?.(done.text);
   }, [ended, areaRef]);
 
   return {
@@ -126,11 +124,6 @@ export function useComposerDictation({
     toggle,
     finish,
     onFocus: () => focusedDictationTarget(owner),
-    takeHeard: () => {
-      const heard = heardParts.current.join(" ").slice(0, MAX_DICTATION_HEARD);
-      heardParts.current = [];
-      return heard || undefined;
-    },
   };
 }
 

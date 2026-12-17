@@ -32,10 +32,10 @@ const t = (key: string, options?: Record<string, unknown>) =>
 export async function dropped(a: Active): Promise<void> {
   a.sessionId = null;
   clearTimeout(a.endTimer);
-  a.capture?.stop();
-  a.capture = null;
+
   clearInterval(a.levelTimer);
   const r: Reconnect = {
+    frames: [],
     since: Date.now(),
     failures: 0,
     attempting: false,
@@ -81,7 +81,7 @@ export async function reconnect(a: Active, r: Reconnect): Promise<void> {
   }
   if (!RETRIED_FAILURES.has(failure)) {
     tellTakeFailure(failure);
-    await settleDropped(a, "stop", failure === "signed-out");
+    await settleDropped(a, "stop");
     return;
   }
   r.failures += 1;
@@ -117,14 +117,12 @@ export function endReconnect(a: Active, r: Reconnect, ending: "pause" | "stop"):
   else void settleDropped(a, ending);
 }
 
-export async function settleDropped(
-  a: Active,
-  ending: "pause" | "stop",
-  signedOut = false,
-): Promise<void> {
+export async function settleDropped(a: Active, ending: "pause" | "stop"): Promise<void> {
   clearTimeout(a.reconnect?.timer);
   clearTimeout(a.reconnect?.splitTimer);
   a.reconnect = null;
+  a.capture?.stop();
+  a.capture = null;
   const baseMs = closeDroppedTake(a, Date.now());
   releaseMicrophone(a);
   set({
@@ -144,5 +142,5 @@ export async function settleDropped(
     await flushTranscript(a.workspaceId, a.noteId, true);
     return;
   }
-  await finishRecording(a, !signedOut);
+  await finishRecording(a);
 }

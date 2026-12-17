@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/react";
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,8 +13,10 @@ import {
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
 import { Button } from "../ui/button";
 import { showToast } from "../ui/toast";
+import { SummaryReview } from "./summary-review";
 
 export function NoteSummaryBanners({
+  editor,
   workspaceId,
   noteId,
   summaries,
@@ -22,6 +25,7 @@ export function NoteSummaryBanners({
 }: {
   workspaceId: string;
   noteId: string;
+  editor?: Editor | null;
   summaries: RecordingSummaries;
   flush: () => Promise<boolean>;
   onShow?: (recordingId: string) => void;
@@ -32,13 +36,22 @@ export function NoteSummaryBanners({
   if (entries.length === 0) return null;
   return (
     <div className="app-scrollbar flex max-h-40 shrink-0 flex-col gap-1 overflow-y-auto border-b border-border px-3 py-1.5">
-      {entries.map(([recordingId, summary]) => (
-        <SummaryBanner
-          key={summary.runId}
-          {...{ workspaceId, noteId, recordingId, summary, flush }}
-          onShow={onShow && (() => onShow(recordingId))}
-        />
-      ))}
+      {entries.map(([recordingId, summary]) =>
+        summary.state === "review" ? (
+          editor ? (
+            <SummaryReview
+              key={summary.runId}
+              {...{ editor, summary, workspaceId, noteId, recordingId, flush }}
+            />
+          ) : null
+        ) : (
+          <SummaryBanner
+            key={summary.runId}
+            {...{ workspaceId, noteId, recordingId, summary, flush }}
+            onShow={onShow && (() => onShow(recordingId))}
+          />
+        ),
+      )}
     </div>
   );
 }
@@ -124,7 +137,7 @@ export function SummaryBanner({
             <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
           )}
           <span className="min-w-0">
-            {label}
+            {label} {error && summary.replacement && t("meeting.reviewFail")}
             {running && <span className="text-muted-foreground"> · {t("summary.where")}</span>}
           </span>
         </span>

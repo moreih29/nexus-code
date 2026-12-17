@@ -18,10 +18,11 @@ export interface Capture {
 
 const WORKLET_URL = new URL("./frame-collector.worklet.js", import.meta.url).href;
 
-export async function openMicrophone(): Promise<MediaStream> {
+export async function openMicrophone(deviceId?: string): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({
       audio: {
+        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
         channelCount: 1,
         echoCancellation: true,
         noiseSuppression: true,

@@ -7,9 +7,8 @@ import { useRemoteAccount } from "../../../services/remote/account";
 import { useLanguageStore } from "../../../state/stores/language";
 import { useVoiceStore, type VoiceLanguagePreference } from "../../../state/stores/voice";
 import { dateTimeFormat } from "../../../utils/intl-format";
-import { SettingsGroup, SettingsPage, SettingsRow, SettingsSwitch } from "../section";
+import { SettingsGroup, SettingsPage, SettingsRow } from "../section";
 import { SegmentedControl } from "../segmented-control";
-import { VoiceCollectRow } from "./remote-voice-collect";
 import { VoiceTermsSection } from "./remote-voice-terms";
 
 const NATIVE: Record<string, string> = { en: "English", ko: "한국어" };
@@ -134,11 +133,8 @@ function VoiceGroups() {
   const { t } = useTranslation("settings");
   const language = useVoiceStore((s) => s.language);
   const setLanguage = useVoiceStore((s) => s.setLanguage);
-  const sendNames = useVoiceStore((s) => s.sendNames);
-  const setSendNames = useVoiceStore((s) => s.setSendNames);
   const appLanguage = useLanguageStore((s) => s.preference);
   const [usage, setUsage] = useState<VoiceUsage | "unavailable" | null>(null);
-  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let live = true;
     void ipcCallResult("remote", "voiceUsage", undefined).then((result) => {
@@ -151,10 +147,6 @@ function VoiceGroups() {
   const choose = (next: VoiceLanguagePreference) => {
     setLanguage(next);
     void ipcCallResult("appState", "set", { voiceLanguage: next });
-  };
-  const chooseSendNames = (next: boolean) => {
-    setSendNames(next);
-    void ipcCallResult("appState", "set", { voiceSendNames: next });
   };
   return (
     <SettingsPage>
@@ -173,18 +165,9 @@ function VoiceGroups() {
             label={t("remote.voice.language")}
           />
         </SettingsRow>
-        <SettingsSwitch
-          label={t("remote.voice.sendNames")}
-          description={t("remote.voice.sendNamesDescription")}
-          checked={sendNames}
-          onChange={chooseSendNames}
-        />
       </SettingsGroup>
       <SettingsGroup>
-        <VoiceTermsSection refresh={refresh} />
-      </SettingsGroup>
-      <SettingsGroup>
-        <VoiceCollectRow onCollected={() => setRefresh((n) => n + 1)} />
+        <VoiceTermsSection />
       </SettingsGroup>
     </SettingsPage>
   );

@@ -1,12 +1,10 @@
 import { shell } from "electron";
-import { MAX_TRANSCRIBE_BYTES } from "../../../../packages/remote-protocol/src/voice";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcOk } from "../../../shared/ipc/result";
 import { createLogger } from "../../../shared/log/main";
 import type { RoomState } from "../../../shared/remote/room";
 import { validateArgs } from "../../infra/ipc-router/index";
 import type { Keychain } from "../keychain/gate";
-import type { VoiceTermCollector } from "../voice-terms/collector";
 import type { RemoteAccount } from "./account";
 import type { AccountKeys } from "./account-keys";
 import type { BugReportDrafts } from "./bug-report-drafts";
@@ -44,7 +42,6 @@ export interface AccountCallDeps {
   peerFiles: PeerFileReads;
   roomState: () => RoomState;
   announce: () => void;
-  collector: VoiceTermCollector | null;
 }
 
 export function accountCalls({
@@ -64,7 +61,6 @@ export function accountCalls({
   peerFiles,
   roomState,
   announce,
-  collector,
 }: AccountCallDeps) {
   return {
     account: async () => ipcOk(account.state()),
@@ -215,8 +211,8 @@ export function accountCalls({
       return ipcOk(await pairing.answer(allow));
     },
     voiceStart: async (args: unknown) => {
-      const { language, purpose } = validateArgs(c.voiceStart.args, args);
-      return ipcOk(await (purpose === "note" ? noteVoice : voice).start(language));
+      const { language, purpose, chatTerms } = validateArgs(c.voiceStart.args, args);
+      return ipcOk(await (purpose === "note" ? noteVoice : voice).start(language, chatTerms));
     },
     voiceAudio: async (args: unknown) => {
       const { id, audio } = validateArgs(c.voiceAudio.args, args);
@@ -238,45 +234,6 @@ export function accountCalls({
     setVoiceTerms: (args: unknown) => {
       const list = validateArgs(c.setVoiceTerms.args, args);
       return ask(() => voice.setTerms(list));
-    },
-    recordDictation: async (args: unknown) => {
-      const { heard, sent } = validateArgs(c.recordDictation.args, args);
-      await collector?.record(heard, sent).catch(() => {});
-      return ipcOk(undefined);
-    },
-    voiceCollectStatus: async () =>
-      collector ? ipcOk(await collector.status()) : ipcOk({ running: false, pending: 0 }),
-    collectVoiceTerms: async () =>
-      collector ? ipcOk(await collector.run()) : ipcOk({ running: false, pending: 0 }),
-    forgetDictations: async () => {
-      await collector?.forget();
-      return ipcOk(undefined);
-    },
-    voiceTranscribe: async (args: unknown) => {
-      const { workspaceId, noteId, file, token, language } = validateArgs(
-        c.voiceTranscribe.args,
-        args,
-      );
-      let bytes: Uint8Array;
-      try {
-        if (!options.noteFile) throw new Error("no notes");
-        bytes = await options.noteFile(workspaceId, noteId, file);
-      } catch (error) {
-        return ipcOk({
-          status: "failed" as const,
-          reason: "missing" as const,
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-      if (bytes.byteLength > MAX_TRANSCRIBE_BYTES) {
-        return ipcOk({
-          status: "failed" as const,
-          reason: "too-big" as const,
-          message: `${bytes.byteLength} bytes`,
-        });
-      }
-      const type = file.endsWith(".ogg") ? "audio/ogg" : "audio/webm";
-      return ipcOk(await noteVoice.transcribe(bytes, type, token, language));
     },
     voiceTranscription: (args: unknown) => {
       const { id } = validateArgs(c.voiceTranscription.args, args);

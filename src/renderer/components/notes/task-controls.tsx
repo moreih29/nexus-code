@@ -17,6 +17,7 @@ import {
   checklistTasks,
   NOTE_TASK_BATCH_LIMIT,
   type NoteTaskBatchOutcome,
+  taskEvidence,
   taskRepoKind,
 } from "../../services/notes/task";
 import { useGitStore } from "../../state/stores/git";
@@ -24,6 +25,7 @@ import { useTerminalStore } from "../../state/stores/terminal";
 import { selectWorkspaceConnectionStatus, useWorkspacesStore } from "../../state/stores/workspaces";
 import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { Button } from "../ui/button";
+import { showConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog } from "../ui/dialog";
 import { DialogHeader } from "../ui/dialog-header";
 import {
@@ -42,7 +44,7 @@ import {
   type TaskWidget,
   taskWidgets,
 } from "./editor/task-widgets";
-import { ConversationDestinations, useDestinations } from "./send-to-agent";
+import { TaskConversationPicker } from "./task-conversation-picker";
 import type { TranscriptJump } from "./transcript-rows";
 
 const NO_WIDGETS: TaskWidget[] = [];
@@ -140,12 +142,39 @@ export function NoteTaskControls({
   const run = async (widget: TaskWidget, destination: Parameters<typeof assignNoteTask>[5]) => {
     const pos = widget.taskPos();
     if (pos === undefined || assigning.current || editor.isDestroyed) return;
-    if (!editor.state.doc.nodeAt(pos)?.firstChild?.textContent.trim()) return;
+    const task = editor.state.doc.nodeAt(pos);
+    if (!task?.firstChild?.textContent.trim()) return;
     assigning.current = true;
     setBusy(true);
     recordOutcome(widget, "linked");
     try {
-      const outcome = await assignNoteTask(editor, pos, note, title, flush, destination);
+      const source = taskEvidence(note, widget.origin, widget.at);
+      if (source) {
+        const ok = await showConfirmDialog({
+          title: t("tasks.action"),
+          description: [task.firstChild.textContent, source].join("\n\n"),
+          hint: t("meeting.scope"),
+
+          confirmLabel: t("agent.send"),
+        });
+        if (
+          !ok ||
+          editor.isDestroyed ||
+          widget.taskPos() !== pos ||
+          editor.state.doc.nodeAt(pos) !== task
+        )
+          return;
+      }
+      const outcome = await assignNoteTask(
+        editor,
+        pos,
+        note,
+        title,
+        flush,
+        destination,
+        true,
+        source,
+      );
       if (!outcome.linked) showToast({ kind: "info", message: t("tasks.sentWithoutLink") });
       if (outcome.queued) showToast({ kind: "info", message: t("agent.sentQueued") });
     } catch {
@@ -204,7 +233,12 @@ export function NoteTaskControls({
         const chip = widget.linkId ? chips.get(widget.linkId) : undefined;
         const failure = failures.get(widget);
         const at = widget.at;
-        const label = [widget.speaker, at === undefined ? "" : clockOf(at)]
+        const label = [
+          widget.speaker && !widget.quote && widget.origin?.startsWith("summary:")
+            ? t("meeting.owner", { name: widget.speaker })
+            : widget.speaker,
+          at === undefined ? "" : clockOf(at),
+        ]
           .filter(Boolean)
           .join(" ");
         return createPortal(
@@ -428,48 +462,5 @@ function TaskMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenuRoot>
-  );
-}
-
-function TaskConversationPicker({
-  note,
-  onClose,
-  onSend,
-}: {
-  note: NotePlace;
-  onClose: () => void;
-  onSend: (destination: { workspaceId: string; tabId: string }) => void;
-}) {
-  const { t } = useTranslation("notes");
-  const destinations = useDestinations(note.workspaceId, note.noteId, true);
-  const [selected, setSelected] = useState<string>();
-  const choice = destinations.find(({ session }) => session.key === selected);
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      aria-describedby={undefined}
-    >
-      <DialogHeader title={t("agent.existing")} close />
-      <div className="mt-3 flex flex-col gap-3">
-        <ConversationDestinations
-          destinations={destinations}
-          selected={selected}
-          onSelect={setSelected}
-        />
-        <Button
-          className="self-end"
-          size="sm"
-          disabled={!choice}
-          onClick={() => {
-            if (choice) onSend(choice.session);
-          }}
-        >
-          {t("agent.send")}
-        </Button>
-      </div>
-    </Dialog>
   );
 }
