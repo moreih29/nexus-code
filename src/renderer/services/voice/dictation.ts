@@ -51,6 +51,7 @@ interface Session {
   owner: string;
   id: string | null;
   capture: Capture | null;
+  startId?: string;
   closedBeforeStart?: Map<string, number>;
   failed?: boolean;
   done?: boolean;
@@ -253,15 +254,17 @@ async function startDictation(
     if (forwarding && mine.id) void ipcCallResult("remote", "voiceAudio", { id: mine.id, audio });
     else if (frames.length < MAX_BUFFERED_FRAMES) frames.push(audio);
   };
+  mine.startId = crypto.randomUUID();
   const startedPromise = ipcCallResult("remote", "voiceStart", {
+    startId: mine.startId,
     language,
     ...(chatTerms?.length ? { chatTerms } : {}),
   });
   const opening = startCapture(stream, 16000, send, { keepStream: true }).catch(() => null);
-  const started = await startedPromise;
+  const started = await startedPromise.catch(() => null);
   const early = await opening;
   mine.closedBeforeStart = undefined;
-  const ready = started.ok && started.value.status === "ready" ? started.value : null;
+  const ready = started?.ok && started.value.status === "ready" ? started.value : null;
   const code = ready ? closed.get(ready.id) : undefined;
   if (!ready || code !== undefined || mine.abandoned) {
     early?.stop();
@@ -270,7 +273,7 @@ async function startDictation(
     return giveUp(
       code === VOICE_CLOSE_SIGNED_OUT
         ? "signed-out"
-        : started.ok && started.value.status === "failed"
+        : started?.ok && started.value.status === "failed"
           ? started.value.reason
           : "failed",
     );
@@ -316,10 +319,7 @@ export function stopDictation(): void {
   if (!current) return;
   if (useDictationStore.getState().phase === "stopping") return;
   if (!current.id || !current.capture) {
-    current.abandoned = true;
-    current.releaseStream?.();
-    session = null;
-    useDictationStore.setState({ phase: "idle", owner: null, finals: "", partial: "" });
+    cancelDictation(current.owner);
     return;
   }
   current.capture.stop();
@@ -341,7 +341,8 @@ export function stopDictation(): void {
 export function cancelDictation(owner: string): void {
   const current = session;
   if (!current || current.owner !== owner) return;
-  if (current.id) void ipcCallResult("remote", "voiceCancel", { id: current.id });
+  const id = current.id ?? current.startId;
+  if (id) void ipcCallResult("remote", "voiceCancel", { id });
   current.abandoned = true;
   current.releaseStream?.();
   current.capture?.stop();

@@ -248,3 +248,31 @@ test("a successful stop only confirms finalized words", async () => {
     finals: "삭제하지 마",
   });
 });
+
+test("a second press cancels the pending dictation by its own id before a ready reply", async () => {
+  await availability.voiceAvailabilityNow();
+  const reply = Promise.withResolvers<unknown>();
+  const opened = Promise.withResolvers<string>();
+  const cancelled: string[] = [];
+  const ipc = window.ipc;
+  const original = ipc.call;
+  ipc.call = async (channel, method, args) => {
+    if (method === "voiceStart") {
+      opened.resolve((args as { startId: string }).startId);
+      return reply.promise;
+    }
+    if (method === "voiceCancel") cancelled.push((args as { id: string }).id);
+    return original(channel, method, args);
+  };
+  const pending = toggleDictation(owner, "ko");
+  const id = await opened.promise;
+  await toggleDictation(owner, "ko");
+  expect(id).toBeTruthy();
+  expect(cancelled).toEqual([id]);
+  ipc.call = original;
+  await toggleDictation(owner, "ko");
+  reply.resolve({ status: "failed", reason: "failed" });
+  await pending;
+  expect(useDictationStore.getState().phase).toBe("listening");
+  expect(toasts).toHaveLength(0);
+});

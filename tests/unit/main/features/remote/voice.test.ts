@@ -560,3 +560,39 @@ test("dictation requests review and carries temporary hints only in the ticket b
   s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
   expect((await started).status).toBe("ready");
 });
+
+test("cancelling before a ticket arrives frees the slot without cancelling its replacement", async () => {
+  const delayed = Promise.withResolvers<{ ticket: string }>();
+  let calls = 0;
+  const { voice, socket, sockets } = setup({
+    request: async () => (++calls === 1 ? delayed.promise : { ticket: "new" }),
+  });
+  const old = voice.start("ko", [], "first");
+  await Promise.resolve();
+  expect(calls).toBe(1);
+  voice.cancel("first");
+  const next = voice.start("ko", [], "second");
+  const current = await socket();
+  delayed.resolve({ ticket: "old" });
+  expect((await old).status).toBe("failed");
+  expect(voice.has("second")).toBe(true);
+  voice.cancel("first");
+  expect(sockets).toHaveLength(1);
+  current.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
+  expect(await next).toMatchObject({ status: "ready", id: "second" });
+  voice.cancel("second");
+});
+
+test("cancelling during the socket handshake permits immediate restart", async () => {
+  const { voice, socket } = setup({ purpose: "note" });
+  const pending = voice.start("ko", [], "first");
+  const first = await socket();
+  voice.cancel("first");
+  const next = voice.start("ko", [], "second");
+  expect(first.readyState).toBe(3);
+  expect((await pending).status).toBe("failed");
+  const second = await socket();
+  second.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
+  expect(await next).toMatchObject({ status: "ready", id: "second" });
+  voice.cancel();
+});

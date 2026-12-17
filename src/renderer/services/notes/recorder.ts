@@ -172,7 +172,7 @@ export async function startTake(a: Active): Promise<TakeFailure | null> {
       return error instanceof CaptureError ? error.reason : "failed";
     }
   }
-  const starting: StartingVoice = { id: null, closed: new Map() };
+  const starting: StartingVoice = { startId: crypto.randomUUID(), id: null, closed: new Map() };
   a.startingVoice = starting;
   try {
     return await startVoiceTake(a, a.stream, starting);
@@ -191,6 +191,7 @@ async function startVoiceTake(
   const started = await ipcCallResult("remote", "voiceStart", {
     language: a.language,
     purpose: "note",
+    startId: starting.startId,
   });
   if (live.active !== a) {
     if (started.ok && started.value.status === "ready")
@@ -410,7 +411,7 @@ export function dropRecording(workspaceId: string, noteId: string): void {
   live.active = null;
   stopListening();
   clearVoiceSuggestions(a);
-  const id = a.sessionId ?? a.startingVoice?.id;
+  const id = a.sessionId ?? a.startingVoice?.id ?? a.startingVoice?.startId;
   if (id) void ipcCallResult("remote", "voiceCancel", { id });
   stopCapture(a);
   releaseMicrophone(a);

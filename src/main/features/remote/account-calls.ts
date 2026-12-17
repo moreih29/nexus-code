@@ -211,8 +211,10 @@ export function accountCalls({
       return ipcOk(await pairing.answer(allow));
     },
     voiceStart: async (args: unknown) => {
-      const { language, purpose, chatTerms } = validateArgs(c.voiceStart.args, args);
-      return ipcOk(await (purpose === "note" ? noteVoice : voice).start(language, chatTerms));
+      const { language, purpose, chatTerms, startId } = validateArgs(c.voiceStart.args, args);
+      return ipcOk(
+        await (purpose === "note" ? noteVoice : voice).start(language, chatTerms, startId),
+      );
     },
     voiceAudio: async (args: unknown) => {
       const { id, audio } = validateArgs(c.voiceAudio.args, args);
