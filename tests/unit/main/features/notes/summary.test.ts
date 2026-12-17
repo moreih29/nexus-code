@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Schema } from "@tiptap/pm/model";
 import { NotesStore } from "../../../../../src/main/features/notes/store";
+import { writeLinks } from "../../../../../src/main/features/notes/store-support";
 import {
   NotesSummary,
   type NotesSummaryOptions,
@@ -245,31 +246,32 @@ test("summary retention keeps active and undoable entries and still deduplicates
   const run = () => ({ agent: "claude" as const, runId: randomUUID(), startedAt: 1, seen: false });
   const running = "r000000001a";
   const undoable = "r000000001b";
-  await store.editSummary(location, noteId, running, async () => ({
-    next: { ...run(), state: "running" },
-  }));
-  await store.editSummary(location, noteId, undoable, async () => ({
-    next: { ...run(), state: "done", endedAt: 2, todos: 1 },
-  }));
-  await store.editSummary(location, noteId, recordingId, async () => ({
-    next: { ...run(), state: "skipped", endedAt: 3 },
-  }));
+  const review = "r000000001c";
   const failedId = (index: number) => `r${index.toString(36).padStart(6, "0")}012c`;
-  for (let index = 0; index < 52; index++) {
-    await store.editSummary(location, noteId, failedId(index), async () => ({
-      next: {
-        ...run(),
-        state: "failed",
-        endedAt: 10 + index,
-        error: { kind: "failed", message: "Bearer credential" },
-      },
-    }));
-  }
+  const failed = (index: number) => ({
+    ...run(),
+    state: "failed" as const,
+    endedAt: 10 + index,
+    error: { kind: "failed" as const, message: "Bearer credential" },
+  });
+  await writeLinks(store.noteDir(location, noteId), {
+    version: 1,
+    conversations: {},
+    summaries: {
+      [running]: { ...run(), state: "running" },
+      [undoable]: { ...run(), state: "done", endedAt: 2, todos: 1 },
+      [review]: { ...run(), state: "review", endedAt: 2, language: "ko", draft: output },
+      [recordingId]: { ...run(), state: "skipped", endedAt: 3 },
+      ...Object.fromEntries(Array.from({ length: 51 }, (_, i) => [failedId(i), failed(i)])),
+    },
+  });
+  await store.editSummary(location, noteId, failedId(51), async () => ({ next: failed(51) }));
   const states = await summaries.states(location, noteId);
-  expect(Object.keys(states)).toHaveLength(52);
+  expect(Object.keys(states)).toHaveLength(53);
   expect(states).toMatchObject({
     [running]: { state: "running" },
     [undoable]: { state: "done" },
+    [review]: { state: "review", draft: output },
     [failedId(51)]: { state: "failed", error: { message: "Bearer [redacted]" } },
   });
   expect(states[failedId(0)]).toBeUndefined();
