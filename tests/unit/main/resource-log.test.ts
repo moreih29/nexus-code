@@ -78,7 +78,7 @@ describe("resource log", () => {
       top: ["chat claude a30623ec 900 MB", "terminal 402952ec 120 MB"],
     });
     expect(summaryLine(sample())).toBe(
-      "resources: main 300 MB, app processes 1200 MB, 1 workspace agents 40 MB, " +
+      "resources: main 300 MB, app processes 1200 MB, 1 workspace agent 40 MB, " +
         "2 process trees under them 1020 MB (largest: chat claude a30623ec 900 MB, " +
         "terminal 402952ec 120 MB), system 16000 of 32000 MB free",
     );

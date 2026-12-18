@@ -90,7 +90,7 @@ function treesText(value: unknown): string {
   const largest = top.length
     ? ` (largest: ${top.map((item) => item.slice(0, 60)).join("; ")})`
     : "";
-  return `${count} process trees under the workspace agents ${mb} MB${largest}, `;
+  return `${counted(count, "process tree")} under the workspace agents ${mb} MB${largest}, `;
 }
 
 function previousRun(
@@ -191,4 +191,8 @@ export function beginRun(
       } catch {}
     },
   };
+}
+
+export function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

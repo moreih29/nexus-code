@@ -4,6 +4,7 @@ import type { AgentChannel, ChannelLifecycleEvent } from "../../infra/agent/chan
 import { resourceWatch } from "../../infra/resource-log";
 import { ChatHostLaunch } from "./host-launch";
 import {
+  chatExitLine,
   log,
   type Subscription,
   WORKSPACE_CHAT_CLOSE_MS,
@@ -68,6 +69,7 @@ export class ChatHost extends ChatHostLaunch {
       const kept = (await this.askAttachRoot(channel)) !== null;
       return channel.call("chat.close", { ...params, ...(kept ? { keepAttachments: true } : {}) });
     };
+    if (!isPrintRunReader(tabId)) log.info(`a chat tab was closed (tab=${key})`);
     const run = (async () => {
       try {
         return await (removal ? Promise.race([close(), removal.expired]) : close());
@@ -255,17 +257,13 @@ export class ChatHost extends ChatHostLaunch {
   }
 
   private logExit(workspaceId: string, tabId: string, payload: Record<string, unknown>): void {
-    const { code, signal } = payload;
-    const tab = `${workspaceId}:${tabId}`;
-    if (typeof signal !== "string" && (code === 0 || code === null)) {
-      log.info(`a chat program exited (tab=${tab}, code=${String(code)})`);
-      return;
-    }
-    const held = resourceWatch.lastTreeMb(workspaceId, tabId);
-    const memory = held === undefined ? "" : `, last seen holding ${held} MB`;
-    log.warn(
-      `a chat program exited (tab=${tab}, code=${String(code)}, signal=${String(signal)}${memory})`,
+    const line = chatExitLine(
+      `${workspaceId}:${tabId}`,
+      payload,
+      resourceWatch.lastTreeMb(workspaceId, tabId),
     );
+    if (line.abnormal) log.warn(line.text);
+    else log.info(line.text);
   }
 
   protected noteForStatus(event: string, payload: Record<string, unknown>): void {
