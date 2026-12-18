@@ -66,6 +66,20 @@ function turnError(model: ChatModel): string | undefined {
   return model.lastResult.subtype;
 }
 
+function cutShortTurn(model: ChatModel): string | undefined {
+  for (let i = model.items.length - 1; i >= 0; i--) {
+    const item = model.items[i];
+    if (!opensTurn(item)) continue;
+    const error = item.kind === "user" ? item.turnResult?.error : undefined;
+    if (!error) return undefined;
+    const exit = model.process === "exited" ? model.exit : undefined;
+    if (exit?.signal) return `${error} (signal ${exit.signal})`;
+    if (exit && exit.code !== null && exit.code !== 0) return `${error} (code ${exit.code})`;
+    return error;
+  }
+  return undefined;
+}
+
 function sinceOf(model: ChatModel): number | undefined {
   if (model.running && model.turn?.startedAt !== undefined) return model.turn.startedAt;
   for (let i = model.items.length - 1; i >= 0; i--) {
@@ -129,6 +143,8 @@ export function chatInfoOf(
     const failure = model.lastResult?.failure?.kind;
     return { agent, state: "error", message: error, ...(failure ? { failure } : {}), ...at };
   }
+  const cutShort = cutShortTurn(model);
+  if (cutShort) return { agent, state: "error", message: cutShort, ...at };
   return { agent, state: "idle", ...told, ...at };
 }
 

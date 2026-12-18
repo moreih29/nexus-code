@@ -199,6 +199,37 @@ describe("chatInfoOf", () => {
       message: "API Error: 529 overloaded",
     });
   });
+
+  it("stops on an error when the program ended before the turn did", () => {
+    const items: ChatModel["items"] = [
+      {
+        kind: "user",
+        key: "u1",
+        text: "go",
+        images: [],
+        state: "taken",
+        turnResult: { error: "the program exited" },
+      },
+      { kind: "notice", key: "n1", code: "exited" },
+    ];
+    const killed = chat({ items, process: "exited", exit: { code: null, signal: "killed" } });
+    expect(chatInfoOf("claude", killed, false)).toEqual({
+      agent: "claude",
+      state: "error",
+      message: "the program exited (signal killed)",
+    });
+    const failed = chat({ items, process: "exited", exit: { code: 3 } });
+    expect(chatInfoOf("claude", failed, false).message).toBe("the program exited (code 3)");
+    const restarted = chat({ items });
+    expect(chatInfoOf("claude", restarted, false).message).toBe("the program exited");
+    const next = chat({
+      items: [
+        ...items,
+        { kind: "user", key: "u2", text: "again", images: [], state: "taken", turnResult: {} },
+      ],
+    });
+    expect(chatInfoOf("claude", next, false).state).toBe("idle");
+  });
 });
 
 describe("chatEntriesOf", () => {

@@ -267,6 +267,15 @@ export class ChatHost extends ChatHostLaunch {
     if (event === "exit") {
       const key = `${workspaceId}:${tabId}`;
       if (!this.promptStarting.has(key)) void this.removePromptFile(key);
+      const { code, signal } = payload;
+      if (
+        payload.replay !== true &&
+        (typeof signal === "string" || (code !== 0 && code !== null))
+      ) {
+        log.warn(
+          `a chat program exited (tab=${key}, code=${String(code)}, signal=${String(signal)})`,
+        );
+      }
       this.options.onProgramExit?.(workspaceId, tabId);
       return;
     }
