@@ -106,7 +106,7 @@ describe("run log", () => {
     expect(String(warn.mock.calls[0]?.[0])).toBe(
       "The previous run ended without a quit line (started 1970-01-01T00:00:01.000Z, " +
         "version=1.0.0, last seen alive 1970-01-01T00:01:02.000Z after 61s, " +
-        "memory then: main 310 MB, all processes 2100 MB, system 512 of 32768 MB free, " +
+        "memory then: main 310 MB, app processes 2100 MB, system 512 of 32768 MB free, " +
         "it was quitting: Windows ended the session (close-app))",
     );
     expect(files.get("m")).toContain('"startedAt":100000');
@@ -137,5 +137,35 @@ describe("run log", () => {
     run.alive({ mainMb: 1, appMb: 1, freeMb: 1, totalMb: 1 });
     run.because("late");
     expect(files.has("m")).toBe(false);
+  });
+
+  test("a cut-short run tells what the workspace agents' process trees held", () => {
+    const { fs } = memoryFs();
+    const first = beginRun("m", "1.0.0", { warn: mock() }, () => 1000, fs);
+    first.alive({
+      mainMb: 300,
+      appMb: 1200,
+      freeMb: 900,
+      totalMb: 32000,
+      trees: {
+        count: 7,
+        mb: 9100,
+        top: ["chat claude a30623ec 4100 MB", "terminal 402952ec 900 MB"],
+      },
+    });
+    const warn = mock();
+    beginRun(
+      "m",
+      "1.0.0",
+      { warn },
+      () => 2000,
+      fs,
+      () => 500_000,
+    );
+    expect(String(warn.mock.calls[0]?.[0])).toContain(
+      "memory then: main 300 MB, app processes 1200 MB, 7 process trees under the workspace agents " +
+        "9100 MB (largest: chat claude a30623ec 4100 MB; terminal 402952ec 900 MB), " +
+        "system 900 of 32000 MB free",
+    );
   });
 });

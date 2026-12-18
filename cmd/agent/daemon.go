@@ -23,6 +23,7 @@ import (
 	agentgit "github.com/nexus-code/nexus-code/internal/git"
 	"github.com/nexus-code/nexus-code/internal/hookserver"
 	agentlsp "github.com/nexus-code/nexus-code/internal/lsp"
+	"github.com/nexus-code/nexus-code/internal/proctree"
 	"github.com/nexus-code/nexus-code/internal/proto"
 	agentpty "github.com/nexus-code/nexus-code/internal/pty"
 	agentsearch "github.com/nexus-code/nexus-code/internal/search"
@@ -168,6 +169,7 @@ func runDaemon(root string) {
 	agentchat.Register(d, chat)
 	agentsearch.Register(d, search)
 	sysstat.Register(d, sysstat.New())
+	proctree.Register(d, chat.ProcessRoots, pty.ProcessRoots, lsp.ProcessRoots)
 	if hooksrv != nil {
 		hookserver.Register(d, hooksrv)
 	}

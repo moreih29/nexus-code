@@ -139,6 +139,9 @@ class AgentPtyHostHandle extends AgentPtyHostEvents implements PtyHostHandle {
           log.warn(`pty.replay failed for ${workspaceId}:${tabId}: ${(err as Error).message}`);
         });
       }
+      log.info(
+        `a terminal started (tab=${key}, pid=${result.pid}${result.attached ? ", already running" : ""})`,
+      );
       return result.attached ? { pid: result.pid, attached: true } : { pid: result.pid };
     });
     void run.then(

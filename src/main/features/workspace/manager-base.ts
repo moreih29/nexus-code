@@ -49,6 +49,12 @@ import {
   type WriteShimFilesFn,
 } from "./manager-support";
 
+export interface LiveAgentChannel {
+  workspaceId: string;
+  where: "local" | "ssh";
+  channel: AgentChannel;
+}
+
 export abstract class WorkspaceManagerBase {
   protected readonly globalStorage: GlobalStorage;
 
@@ -287,6 +293,20 @@ export abstract class WorkspaceManagerBase {
   async tryGetAgentChannel(id: string): Promise<AgentChannel | null> {
     if (!this.contexts.has(id) || this.workspaceRemovals.has(id)) return null;
     return this.getAgentChannel(id);
+  }
+
+  liveAgentChannels(): LiveAgentChannel[] {
+    const live: LiveAgentChannel[] = [];
+    for (const [workspaceId, channel] of this.local.localChannels) {
+      live.push({ workspaceId, where: "local", channel });
+    }
+    for (const [workspaceId, channel] of this.remote.sshChannels) {
+      const status = this.connections.connectionStatuses.get(workspaceId);
+      if (status === "connected" || status === "unstable") {
+        live.push({ workspaceId, where: "ssh", channel });
+      }
+    }
+    return live;
   }
 
   async peekAgentChannel(id: string): Promise<AgentChannel | null> {

@@ -1,6 +1,7 @@
 import { isPrintRunReader } from "../../../shared/chat/print-run-reader";
 import { claudeTurnResult } from "../../../shared/claude/turn-result";
 import type { AgentChannel, ChannelLifecycleEvent } from "../../infra/agent/channel";
+import { resourceWatch } from "../../infra/resource-log";
 import { ChatHostLaunch } from "./host-launch";
 import {
   log,
@@ -253,6 +254,20 @@ export class ChatHost extends ChatHostLaunch {
     );
   }
 
+  private logExit(workspaceId: string, tabId: string, payload: Record<string, unknown>): void {
+    const { code, signal } = payload;
+    const tab = `${workspaceId}:${tabId}`;
+    if (typeof signal !== "string" && (code === 0 || code === null)) {
+      log.info(`a chat program exited (tab=${tab}, code=${String(code)})`);
+      return;
+    }
+    const held = resourceWatch.lastTreeMb(workspaceId, tabId);
+    const memory = held === undefined ? "" : `, last seen holding ${held} MB`;
+    log.warn(
+      `a chat program exited (tab=${tab}, code=${String(code)}, signal=${String(signal)}${memory})`,
+    );
+  }
+
   protected noteForStatus(event: string, payload: Record<string, unknown>): void {
     const workspaceId = payload.workspaceId as string;
     const tabId = typeof payload.tabId === "string" ? payload.tabId : null;
@@ -267,15 +282,7 @@ export class ChatHost extends ChatHostLaunch {
     if (event === "exit") {
       const key = `${workspaceId}:${tabId}`;
       if (!this.promptStarting.has(key)) void this.removePromptFile(key);
-      const { code, signal } = payload;
-      if (
-        payload.replay !== true &&
-        (typeof signal === "string" || (code !== 0 && code !== null))
-      ) {
-        log.warn(
-          `a chat program exited (tab=${key}, code=${String(code)}, signal=${String(signal)})`,
-        );
-      }
+      if (payload.replay !== true) this.logExit(workspaceId, tabId, payload);
       this.options.onProgramExit?.(workspaceId, tabId);
       return;
     }

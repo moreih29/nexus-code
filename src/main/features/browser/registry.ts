@@ -253,7 +253,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
     try {
       entry.win.contentView.removeChildView(entry.view);
     } catch (err) {
-      logger.warn(`[destroy] removeChildView failed for ${tabId}: ${(err as Error).message}`);
+      const gone = entry.win.isDestroyed();
+      logger[gone ? "debug" : "warn"](
+        `[destroy] removeChildView failed for ${tabId}: ${(err as Error).message}`,
+      );
     }
   }
 }

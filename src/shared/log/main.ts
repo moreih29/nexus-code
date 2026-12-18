@@ -1,7 +1,7 @@
 import { consoleSink, type LoggedMessage, type LogSink, loggedParts, loggerOver } from "./sink";
 import type { Logger, LogSource } from "./types";
 
-export const LOG_FILE_MAX_BYTES = 2 * 1024 * 1024;
+export const LOG_FILE_MAX_BYTES = 5 * 1024 * 1024;
 
 function configureFileTransport(
   log: { transports: { file: Record<string, unknown> } },
