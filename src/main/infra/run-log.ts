@@ -54,17 +54,23 @@ export function beginRun(
   logger: Pick<Logger, "warn">,
   now: () => number = Date.now,
   markerFs: MarkerFs = realMarkerFs,
-): { quit(logger: Pick<Logger, "info">, reason?: string): void } {
+): {
+  readonly cutShortSince: number | null;
+  quit(logger: Pick<Logger, "info">, reason?: string): void;
+} {
   const startedAt = now();
   const before = markerFs.read(markerFile);
+  let cutShortSince: number | null = null;
   if (before !== null) {
     let detail = "";
     try {
       const parsed = JSON.parse(before) as { startedAt?: unknown; version?: unknown };
       const started = typeof parsed.startedAt === "number" ? parsed.startedAt : null;
       const ranVersion = typeof parsed.version === "string" ? parsed.version.slice(0, 40) : "";
-      if (started !== null)
+      if (started !== null) {
+        cutShortSince = started;
         detail = ` (started ${new Date(started).toISOString()}, version=${ranVersion})`;
+      }
     } catch {}
     logger.warn(`The previous run ended without a quit line${detail}`);
   }
@@ -73,6 +79,7 @@ export function beginRun(
   } catch {}
   let quit = false;
   return {
+    cutShortSince,
     quit(out, reason) {
       if (quit) return;
       quit = true;

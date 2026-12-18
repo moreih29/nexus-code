@@ -213,6 +213,7 @@ mock.module("electron", () => ({
     quit: (): void => {},
   },
 
+  crashReporter: { start: (_options: unknown): void => {} },
   nativeImage: {},
   shell: {},
   systemPreferences: {},

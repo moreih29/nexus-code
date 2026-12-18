@@ -32,8 +32,9 @@ describe("run log", () => {
   test("a first run writes a marker and no warning", () => {
     const { files, fs } = memoryFs();
     const warn = mock();
-    beginRun("m", "1.0.0", { warn }, () => 1000, fs);
+    const run = beginRun("m", "1.0.0", { warn }, () => 1000, fs);
     expect(warn).not.toHaveBeenCalled();
+    expect(run.cutShortSince).toBeNull();
     expect(files.get("m")).toContain("1000");
   });
 
@@ -65,7 +66,8 @@ describe("run log", () => {
   test("a marker left behind is reported once, without the path", () => {
     const { files, fs } = memoryFs(JSON.stringify({ startedAt: 0, version: "0.9.0" }));
     const warn = mock();
-    beginRun("m", "1.0.0", { warn }, () => 5, fs);
+    const run = beginRun("m", "1.0.0", { warn }, () => 5, fs);
+    expect(run.cutShortSince).toBe(0);
     expect(warn).toHaveBeenCalledTimes(1);
     const line = String(warn.mock.calls[0]?.[0]);
     expect(line).toContain("ended without a quit line");
@@ -77,7 +79,8 @@ describe("run log", () => {
   test("an unreadable marker still counts as a cut-short run", () => {
     const { fs } = memoryFs("not json");
     const warn = mock();
-    beginRun("m", "1.0.0", { warn }, () => 5, fs);
+    const run = beginRun("m", "1.0.0", { warn }, () => 5, fs);
     expect(warn).toHaveBeenCalledTimes(1);
+    expect(run.cutShortSince).toBeNull();
   });
 });

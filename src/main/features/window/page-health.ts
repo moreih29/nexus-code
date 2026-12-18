@@ -1,7 +1,14 @@
-import type { App, BrowserWindow, MessageBoxOptions, RenderProcessGoneDetails } from "electron";
+import type {
+  App,
+  BrowserWindow,
+  MessageBoxOptions,
+  RenderProcessGoneDetails,
+  WebContents,
+} from "electron";
 import { createLogger } from "../../../shared/log/main";
 import { bugReportErrorCode } from "../../../shared/remote/bug-report";
 import { appErrors, type RecordError } from "../../infra/recent-errors";
+import { getAppWindows } from "./app-windows";
 
 const logger = createLogger("window");
 
@@ -157,13 +164,27 @@ function isHeapSize(value: unknown): value is HeapSize {
   return typeof used === "number" && typeof limit === "number" && limit > 0;
 }
 
-export function logChildProcessDeaths(app: Pick<App, "on">): void {
+function isAppWindowPage(contents: WebContents): boolean {
+  return getAppWindows().some((win) => !win.isDestroyed() && win.webContents === contents);
+}
+
+export function logChildProcessDeaths(
+  app: Pick<App, "on">,
+  isAppPage: (contents: WebContents) => boolean = isAppWindowPage,
+): void {
   app.on("child-process-gone", (_event, details) => {
     if (details.reason === "clean-exit") return;
     const name = details.name ?? details.serviceName ?? "";
     logger.warn(
       `a ${details.type} process died (reason=${details.reason}, exitCode=${details.exitCode}` +
         `${name ? `, name=${name}` : ""})`,
+    );
+  });
+  app.on("render-process-gone", (_event, contents, details) => {
+    if (details.reason === "clean-exit" || isAppPage(contents)) return;
+    logger.warn(
+      `a page process died (type=${contents.getType()}, reason=${details.reason}, ` +
+        `exitCode=${details.exitCode})`,
     );
   });
 }
