@@ -412,6 +412,7 @@
     "close_tab": "Close tab",
     "rename_tab": "Rename tab",
     "read_only_aria": "Read-only",
+    "file_deleted": "Deleted from disk",
     "new_file": "New File",
     "new_terminal": "New Terminal",
     "new_terminal_with": "New Terminal With",
