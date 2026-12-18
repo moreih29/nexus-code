@@ -24,6 +24,7 @@ import { DND_TAB_ITEM_ATTR } from "@/components/workspace/dnd/markers";
 import { shortcutFor } from "@/keybindings/shortcut-labels";
 import { cacheUriFor } from "@/services/editor/model/cache";
 import { isDirty, subscribeFileDirty } from "@/services/editor/model/dirty-tracker";
+import { isMissingOnDisk, subscribeMissingOnDisk } from "@/services/editor/model/missing-files";
 import { useDiffWorkingFile } from "@/services/editor/tabs";
 import { requestTabFocus } from "@/services/tab-focus";
 import { cn } from "@/utils/cn";
@@ -56,6 +57,17 @@ export function useTabDirty(tab: Tab): boolean {
     [cacheUri],
   );
   const getSnapshot = useCallback(() => (cacheUri ? isDirty(cacheUri) : false), [cacheUri]);
+  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+}
+
+export function useTabFileDeleted(tab: Tab): boolean {
+  const cacheUri =
+    tab.type === "editor" ? cacheUriFor(tab.props.workspaceId, tab.props.filePath) : null;
+  const subscribe = useCallback(
+    (cb: () => void) => (cacheUri ? subscribeMissingOnDisk(cacheUri, cb) : () => {}),
+    [cacheUri],
+  );
+  const getSnapshot = useCallback(() => (cacheUri ? isMissingOnDisk(cacheUri) : false), [cacheUri]);
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
@@ -188,9 +200,12 @@ const LocalTabItem = memo(function LocalTabItem({
     parentName && opener?.device
       ? `${remoteDisplayName(opener.device.name) || opener.device.id} · ${parentName}`
       : parentName;
+  const fileDeleted = useTabFileDeleted(tab);
   const title = parent
     ? `${displayTitle} · ${t("agentView.list.parent_hint", { name: parent })}`
-    : displayTitle;
+    : fileDeleted
+      ? `${displayTitle} · ${t("tabBar.file_deleted")}`
+      : displayTitle;
   const dirty = useTabDirty(tab);
   const terminalEnded = tab.type === "terminal" && Boolean(tab.props.dead);
 
@@ -280,7 +295,13 @@ const LocalTabItem = memo(function LocalTabItem({
         onClick={(e) => {
           if (e.detail <= 1 && !e.ctrlKey && !isEditing) requestTabFocus(tab.id);
         }}
-        aria-label={terminalEnded ? `${displayTitle}${t("tabBar.terminal_ended_aria")}` : undefined}
+        aria-label={
+          terminalEnded
+            ? `${displayTitle}${t("tabBar.terminal_ended_aria")}`
+            : fileDeleted
+              ? `${displayTitle}, ${t("tabBar.file_deleted")}`
+              : undefined
+        }
         className={cn(
           TAB_TRIGGER_CLASS,
           tab.isPreview && "data-[state=active]:after:opacity-60",
@@ -358,6 +379,7 @@ const LocalTabItem = memo(function LocalTabItem({
               "min-w-0 max-w-64 truncate",
               tab.isPreview && "italic",
               gitIgnored && "opacity-50",
+              fileDeleted && "line-through decoration-(--state-error-fg)",
             )}
             style={labelColor ? { color: labelColor } : undefined}
           >

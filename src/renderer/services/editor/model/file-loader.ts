@@ -122,7 +122,10 @@ export function subscribeFsChanged(
 
   return ipcListen("fs", "changed", (event) => {
     if (event.workspaceId !== input.workspaceId) return;
-    if (!event.changes.some((change) => change.relPath === relPath)) return;
+    const touches = (change: FsChangedEvent["changes"][number]) =>
+      change.relPath === relPath ||
+      (change.kind === "deleted" && relPath.startsWith(`${change.relPath}/`));
+    if (!event.changes.some(touches)) return;
     onChange({ event, relPath });
   });
 }

@@ -23,6 +23,7 @@ import {
   snapshot,
 } from "./entry";
 import { createExternalEntry } from "./load-external-entry";
+import { setMissingOnDisk } from "./missing-files";
 import type { ModelEntry, SharedModelState } from "./types";
 
 export { isMonacoReady, onMonacoReady } from "../runtime/monaco-singleton";
@@ -296,6 +297,7 @@ export function syncLoadedValueAfterSave(input: EditorInput, content: string): v
   if (!entry) return;
   entry.lastLoadedValue = content;
   entry.diskReadSeq = (entry.diskReadSeq ?? 0) + 1;
+  setMissingOnDisk(entry.cacheUri, false);
 }
 
 function entryUsesLspLanguage(entry: ModelEntry, languageId: string): boolean {
