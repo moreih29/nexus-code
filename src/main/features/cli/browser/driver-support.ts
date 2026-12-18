@@ -10,6 +10,7 @@ import type { SnapshotRef } from "./snapshot";
 export interface PageInfo {
   readonly url: string;
   readonly title: string;
+  readonly unsettled?: string;
   readonly download?: PageDownload;
 }
 
@@ -263,6 +264,8 @@ export function looksLikeText(bytes: Buffer): boolean {
 }
 
 export const ATTACH_ANSWER_MS = 2_000;
+export const ANSWER_MS = 30_000;
+export const CLEANUP_MS = 1_000;
 
 export const DRAG_START_PX = 8;
 export const DRAG_INTERCEPT_MS = 250;
@@ -299,6 +302,20 @@ export class DialogShown extends CliError {
   constructor(dialog: PageDialog) {
     super(dialogText(dialog));
   }
+}
+
+export class PageSilent extends CliError {
+  constructor(ms: number) {
+    super(
+      `the page did not answer in ${ms / 1000} s; it may be stuck in a script: close its tab and open the page again`,
+    );
+  }
+}
+
+export function unsettledText(dialog: PageDialog | undefined, loading: boolean): string | null {
+  if (dialog) return dialogText(dialog);
+  if (loading) return `The page was still loading after ${LOAD_MS / 1000} s.`;
+  return null;
 }
 
 export class PickControl {

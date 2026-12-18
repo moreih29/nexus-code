@@ -109,11 +109,15 @@ const browserOpen: CliCommand = {
       placement: placementFor(ctx, workspace, flags.background === true),
     });
     const page = await ctx.services.browser.settle(opened.tabId);
-    return output(`${loaded(page, opened.url)} in a new tab, ${shortId(opened.tabId)}.`, {
-      tabId: opened.tabId,
-      workspaceId: workspace.id,
-      url: page?.url ?? opened.url,
-    });
+    return output(
+      `${loaded(page, opened.url)} in a new tab, ${shortId(opened.tabId)}.${unsettledLine(page)}`,
+      {
+        tabId: opened.tabId,
+        workspaceId: workspace.id,
+        url: page?.url ?? opened.url,
+        ...unsettledField(page),
+      },
+    );
   },
 };
 
@@ -161,7 +165,16 @@ function loaded(page: PageInfo | null, asked: string): string {
     return `Downloading ${download.url} (${download.type}) to ${download.file} rather than showing it`;
   }
   if (!page.url) return `Nothing loaded from ${asked}`;
+  if (page.unsettled) return `Not done loading ${asked}; the tab is at ${page.url}`;
   return page.title ? `Loaded ${page.url} "${page.title}"` : `Loaded ${page.url}`;
+}
+
+function unsettledLine(page: PageInfo | null): string {
+  return page?.unsettled ? `\n${page.unsettled}` : "";
+}
+
+function unsettledField(page: PageInfo | null): { unsettled?: string } {
+  return page?.unsettled ? { unsettled: page.unsettled } : {};
 }
 
 const browserGoto: CliCommand = {
@@ -183,10 +196,11 @@ const browserGoto: CliCommand = {
       url: await forwardedUrl(ctx, workspace, url),
     });
     const page = await ctx.services.browser.settle(tab.id);
-    return output(`${loaded(page, went.url ?? url)} in ${shortId(tab.id)}.`, {
+    return output(`${loaded(page, went.url ?? url)} in ${shortId(tab.id)}.${unsettledLine(page)}`, {
       tabId: tab.id,
       workspaceId: workspace.id,
       url: page?.url ?? went.url,
+      ...unsettledField(page),
     });
   },
 };
@@ -208,11 +222,15 @@ function historyCommand(action: Exclude<CliBrowserAction, "goto">, summary: stri
       });
       const done = { back: "Went back", forward: "Went forward", reload: "Reloaded" }[action];
       const page = await ctx.services.browser.settle(tab.id);
-      return output(`${done} in ${shortId(tab.id)}${page ? `; at ${page.url}` : ""}.`, {
-        tabId: tab.id,
-        workspaceId: workspace.id,
-        ...(page ? { url: page.url } : {}),
-      });
+      return output(
+        `${done} in ${shortId(tab.id)}${page ? `; at ${page.url}` : ""}.${unsettledLine(page)}`,
+        {
+          tabId: tab.id,
+          workspaceId: workspace.id,
+          ...(page ? { url: page.url } : {}),
+          ...unsettledField(page),
+        },
+      );
     },
   };
 }
