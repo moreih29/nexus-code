@@ -19,6 +19,8 @@ import { shortId } from "../../../shared/util/short-id";
 import { tryGetMainT } from "../../i18n";
 import { register, validateArgs } from "../../infra/ipc-router/index";
 import { getBrowserRegistry, onBrowserTabCreated } from "../browser";
+import { AgentPages, setAgentPages } from "../browser/agent-pages";
+import { appWindowOf } from "../window/app-windows";
 import { ActivityTracker } from "./activity";
 import { CdpBrowserDriver } from "./browser/driver";
 import { formatPick, type PickedElement } from "./browser/pick";
@@ -123,6 +125,23 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       }
     );
   });
+  const agentBrowsers = new AgentPages(getBrowserRegistry, () => {
+    const contents = options.getWindow()?.webContents;
+    return contents ? appWindowOf(contents) : null;
+  });
+  setAgentPages(agentBrowsers);
+  const headlessBrowsers = () =>
+    agentBrowsers.list().map(({ id, workspaceId, owner, url, title }) => ({
+      id,
+      workspaceId,
+      ownerWorkspaceId: owner.workspaceId,
+      ownerTabId: owner.tabId,
+      url,
+      title,
+    }));
+  const stopTellingBrowsers = agentBrowsers.onChange(() =>
+    options.broadcast("cli", "headlessBrowsersChanged", { pages: headlessBrowsers() }),
+  );
   const stopWatchingBrowsers = onBrowserTabCreated((tabId, contents) =>
     browser.watch(tabId, contents),
   );
@@ -181,12 +200,13 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
           throw error;
         }
       },
+      headlessBrowsers: async () => ipcOk(headlessBrowsers()),
       cancelPick: async (args: unknown) => {
         browser.cancelPick(validateArgs(ipcContract.cli.call.cancelPick.args, args).tabId);
         return ipcOk(undefined);
       },
     },
-    listen: { uiRequest: {} },
+    listen: { uiRequest: {}, headlessBrowsersChanged: {} },
   });
 
   const pickPicture = async (tabId: string, picked: PickedElement): Promise<string | undefined> => {
@@ -323,6 +343,7 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     },
     browser,
+    agentBrowsers,
     notes: options.notes,
   };
 
@@ -408,6 +429,8 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       offCancel();
       for (const controller of running.values()) controller.abort();
       stopWatchingBrowsers();
+      stopTellingBrowsers();
+      setAgentPages(null);
       activity.dispose();
       claudeExit.dispose();
       waits.dispose();

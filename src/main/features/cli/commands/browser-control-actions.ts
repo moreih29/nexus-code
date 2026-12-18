@@ -9,7 +9,8 @@ import { cleanPicked, formatPick } from "../browser/pick";
 import { type CliContext, CliError, mayChange, resolveWorkspace } from "../context";
 import { callerPath } from "../paths";
 import { type CliCommand, output } from "../registry";
-import { resolveBrowser, TAB_FLAG } from "./browser";
+import { TAB_FLAG } from "./browser";
+import { resolveBrowser } from "./browser-tabs";
 import { WORKSPACE_FLAG } from "./flags";
 
 export const PAGE_FLAGS = { tab: TAB_FLAG, workspace: WORKSPACE_FLAG } as const;

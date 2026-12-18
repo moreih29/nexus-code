@@ -27,6 +27,7 @@ import type { WorkspaceLocation, WorkspaceMeta } from "../../../shared/types/wor
 import type { WorkspaceColor } from "../../../shared/types/workspace-color";
 import { shortId } from "../../../shared/util/short-id";
 import type { ProfileConnections } from "../agent-profiles/connection-save";
+import type { AgentPages } from "../browser/agent-pages";
 import type { ClaudeInstructionHook } from "../chat/instructions";
 import type { TabActivity } from "./activity";
 import type { BrowserDriver } from "./browser/driver";
@@ -162,6 +163,10 @@ export interface CliServices {
   readonly startedAgents: Pick<StartedAgents, "mark" | "since">;
   readonly clock: { now(): number; sleep(ms: number): Promise<void> };
   readonly browser: BrowserDriver;
+  readonly agentBrowsers?: Pick<
+    AgentPages,
+    "open" | "list" | "has" | "used" | "navigate" | "close"
+  >;
   readonly notes: CliNotes;
 }
 

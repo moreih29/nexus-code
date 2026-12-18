@@ -143,7 +143,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
           ? nextTerminalTitle(get().byWorkspace[workspaceId])
           : defaultTitle(args);
       const base = {
-        id: crypto.randomUUID(),
+        id: (args.type === "browser" && args.id) || crypto.randomUUID(),
         ...((args.type === "terminal" || args.type === "claude" || args.type === "codex") &&
         args.props.openedBy
           ? { openedAt: performance.timeOrigin + performance.now() }

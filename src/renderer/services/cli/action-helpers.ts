@@ -1,5 +1,5 @@
 import { type Tab, useTabsStore } from "@/state/stores/tabs";
-import { classifyUrl } from "../browser/url-classifier";
+import { classifyUrl } from "../../../shared/browser/url-classifier";
 import { UiRequestError } from "./handler";
 
 export function tabRecord(workspaceId: string, tabId: string): Tab {

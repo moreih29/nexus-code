@@ -1,8 +1,8 @@
-import type { BrowserWindow, WebContents } from "electron";
+import type { BrowserWindow, Session, WebContents } from "electron";
 import { WebContentsView } from "electron";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
 import { namePage } from "../window/page-health";
-import { showDialogsOverWindow } from "./dialogs";
+import { leaveDialogsToTheDriver, showDialogsOverWindow } from "./dialogs";
 import { installLocalFileReadGuard } from "./local-files";
 import { installAppScrollbarStyle } from "./page-style";
 import {
@@ -20,14 +20,35 @@ import {
 } from "./security";
 
 export class BrowserTabRegistry extends BrowserTabViews {
+  private readonly headlessPages = new WeakSet<WebContents>();
+  private readonly headlessSessions = new WeakSet<Session>();
+
+  isHeadless(tabId: string): boolean {
+    const entry = this.tabs.get(tabId);
+    return entry !== undefined && this.headlessPages.has(entry.view.webContents);
+  }
+
+  showInWindow(tabId: string, win: BrowserHostWindow): boolean {
+    const entry = this.tabs.get(tabId);
+    if (!entry || !this.headlessPages.has(entry.view.webContents)) return false;
+    this.headlessPages.delete(entry.view.webContents);
+    this.headlessSessions.delete(entry.view.webContents.session);
+    entry.win = win;
+    entry.windowId = win.webContents.id;
+    entry.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    entry.view.webContents.setBackgroundThrottling(true);
+    return true;
+  }
+
   create(args: {
     tabId: string;
     workspaceId: string;
     url: string;
     partition: string;
     win: BrowserHostWindow;
+    headless?: { width: number; height: number };
   }): void {
-    const { tabId, workspaceId, url, partition, win } = args;
+    const { tabId, workspaceId, url, partition, win, headless } = args;
 
     if (this.tabs.has(tabId)) {
       logger.warn(`[create] tabId ${tabId} already exists — destroying and recreating`);
@@ -56,14 +77,25 @@ export class BrowserTabRegistry extends BrowserTabViews {
     };
     this.tabs.set(tabId, entry);
     namePage(view.webContents, `browser tab ${workspaceId}:${tabId}`);
-    installPermissionHandler(view.webContents.session, this.permissionDeps, workspaceId);
+    const { session } = view.webContents;
+    if (headless) {
+      this.headlessPages.add(view.webContents);
+      if (!partition.startsWith("persist:")) this.headlessSessions.add(session);
+    }
+    installPermissionHandler(session, this.permissionDeps, workspaceId, (contents) =>
+      contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
+    );
     installLocalFileReadGuard(view.webContents);
     installNavigationGuards(view.webContents, undefined, (popup) =>
       this.popups.track(workspaceId, popup),
     );
     installAppScrollbarStyle(view.webContents);
-    showDialogsOverWindow(view.webContents, () => win as BrowserWindow);
-    view.webContents.setBackgroundThrottling(true);
+    showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
+    view.webContents.setBackgroundThrottling(!headless);
+    if (headless) {
+      view.setBounds({ x: 0, y: 0, ...headless });
+      leaveDialogsToTheDriver(view.webContents, () => this.headlessPages.has(view.webContents));
+    }
 
     view.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument, url }) => {
       if (!isMainFrame || isSameDocument) return;

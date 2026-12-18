@@ -42,6 +42,7 @@ import { MIME_TAB, type TabDragPayload } from "../../../types/workbench-dnd";
 import { TabProfileMark } from "../../agent-profiles/tab-profile";
 import { GoalTabBadge } from "../../chat/goal-bar";
 import { kindToColorVar } from "../../files/file-tree/git-decoration";
+import { HeadlessBrowsersBadge } from "./headless-browsers-badge";
 import { followRenameDraft, type RenameDraft } from "./rename-draft";
 import { ClaudeGlyph, PinIcon, TabIcon } from "./tab-icons";
 
@@ -401,6 +402,8 @@ const LocalTabItem = memo(function LocalTabItem({
         {(tab.type === "claude" || tab.type === "codex") && !isEditing && (
           <TabProfileMark agent={tab.type} profileId={tab.props.profileId} />
         )}
+        {(tab.type === "claude" || tab.type === "codex" || tab.type === "terminal") &&
+          !isEditing && <HeadlessBrowsersBadge workspaceId={workspaceId} tabId={tab.id} />}
         {dirty && (
           <span aria-hidden className="flex items-center justify-center size-2 shrink-0">
             <span className="size-2 rounded-full bg-[var(--tab-modified-dot)]" />

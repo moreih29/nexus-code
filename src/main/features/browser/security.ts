@@ -61,11 +61,12 @@ export function installPermissionHandler(
   session: import("electron").Session,
   deps?: PermissionHandlerDeps,
   workspaceId = "",
+  headless: (webContents: WebContents | null) => boolean = () => false,
 ): void {
   if (!deps) {
     const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
-    session.setPermissionRequestHandler((_webContents, permission, callback) => {
-      const allowed = ALLOWED_PERMISSIONS.has(permission);
+    session.setPermissionRequestHandler((webContents, permission, callback) => {
+      const allowed = !headless(webContents) && ALLOWED_PERMISSIONS.has(permission);
       if (!allowed) {
         logger.warn(`[permission] denied: ${permission}`);
       }
@@ -77,6 +78,7 @@ export function installPermissionHandler(
   const { getGlobalGrant, getRemembered, promptManager } = deps;
 
   session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    if (headless(webContents)) return false;
     const origin = safeGetOrigin(webContents, requestingOrigin, details);
     if (origin === null) return false;
 
@@ -88,6 +90,11 @@ export function installPermissionHandler(
   });
 
   session.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (headless(webContents)) {
+      logger.warn(`[permission] denied in a headless tab: ${permission}`);
+      callback(false);
+      return;
+    }
     const origin = safeGetOrigin(webContents, undefined, details);
     if (origin === null) {
       logger.warn(`[permission] denied: unparseable origin for ${permission}`);

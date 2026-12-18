@@ -413,6 +413,8 @@
     "rename_tab": "Rename tab",
     "read_only_aria": "Read-only",
     "file_deleted": "Deleted from disk",
+    "headless_browsers": "Headless browser tabs: {{count}}",
+    "show_headless_browser": "Show headless browser tab: {{title}}",
     "new_file": "New File",
     "new_terminal": "New Terminal",
     "new_terminal_with": "New Terminal With",

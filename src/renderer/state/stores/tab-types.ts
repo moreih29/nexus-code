@@ -149,7 +149,7 @@ export type CreateTabArgs =
   | { type: "git.commit"; props: GitCommitTabProps }
   | { type: "terminal"; props: TerminalTabProps }
   | { type: "untitled"; props: UntitledTabProps }
-  | { type: "browser"; props: BrowserTabProps }
+  | { type: "browser"; props: BrowserTabProps; id?: string }
   | { type: "note"; props: NoteTabProps }
   | { type: "claude"; props: ClaudeTabProps }
   | { type: "codex"; props: CodexTabProps };

@@ -413,6 +413,8 @@
     "rename_tab": "탭 이름 변경",
     "read_only_aria": "읽기 전용",
     "file_deleted": "디스크에서 삭제됨",
+    "headless_browsers": "헤드리스 브라우저 탭 {{count}}개",
+    "show_headless_browser": "헤드리스 브라우저 탭 보기: {{title}}",
     "new_file": "새 파일",
     "new_terminal": "새 터미널",
     "new_terminal_with": "다른 셸로 새 터미널",

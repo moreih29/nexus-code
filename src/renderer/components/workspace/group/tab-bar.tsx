@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/shallow";
 import {
   ContextMenuContent,
   ContextMenuItems,
@@ -7,13 +9,18 @@ import {
 } from "@/components/ui/context-menu";
 import { createPathActions } from "@/services/fs-mutations";
 import { toggleTabPin } from "@/state/operations";
+import { showHeadlessBrowser } from "@/state/operations/tabs";
+import { headlessBrowsersOf, useHeadlessBrowsersStore } from "@/state/stores/headless-browsers";
 import { useTabEditingStore } from "@/state/stores/tab-editing";
 import { type Tab, useTabsStore } from "@/state/stores/tabs";
 import { useWorkspace } from "@/state/stores/workspaces";
+import type { HeadlessBrowser } from "../../../../shared/cli/ui";
 import type { ShellChoice } from "../../../../shared/pty/shell";
 import { TabBar } from "../tabs/tab-bar";
 import { buildGroupTabBarMenuItems, type TabContextInfo } from "./tab-bar-menu";
 import { useGroupActions } from "./use-group-actions";
+
+const NO_PAGES: readonly HeadlessBrowser[] = [];
 
 interface GroupTabBarProps {
   workspaceId: string;
@@ -52,6 +59,13 @@ export function GroupTabBar({
 }: GroupTabBarProps) {
   const [contextTabId, setContextTabId] = useState<string | null>(null);
   const handleTabContextMenu = useCallback((tabId: string) => setContextTabId(tabId), []);
+
+  const { t } = useTranslation();
+  const headlessBrowsers = useHeadlessBrowsersStore(
+    useShallow((state) =>
+      contextTabId ? headlessBrowsersOf(state.pages, workspaceId, contextTabId) : NO_PAGES,
+    ),
+  );
 
   const renameHandoffInFlight = useRef(false);
 
@@ -107,6 +121,16 @@ export function GroupTabBar({
     revealInFinder: isRemote ? undefined : pathActions.revealInFinder,
     renameTab,
   });
+  if (headlessBrowsers.length > 0) {
+    menuItems.push({ kind: "separator" });
+    for (const page of headlessBrowsers) {
+      menuItems.push({
+        kind: "item",
+        label: t("tabBar.show_headless_browser", { title: page.title || page.url }),
+        onSelect: () => showHeadlessBrowser(page.workspaceId, page.id, page.url),
+      });
+    }
+  }
 
   return (
     <ContextMenuRoot onOpenChange={(open) => !open && setContextTabId(null)}>

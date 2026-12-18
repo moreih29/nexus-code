@@ -152,7 +152,7 @@ describe("changing another workspace", () => {
     chat instructions eeee --clear
     chat profiles rules set --agent codex --profile default | chat profiles rules remove
     open main.go | tab new-editor | tab encoding main.go --save-as utf8 | settings instructions set workspace --clear | layout focus 1 | view open-file main.go | diff main.go | show | port forward 3000 | port unforward 3000
-    agent stop 8f7b --tab codex | browser open localhost:3000 | browser goto localhost:3000/x
+    agent stop 8f7b --tab codex | browser open localhost:3000 | browser close | browser show | browser goto localhost:3000/x
     browser devtools | browser back | browser forward | browser reload | browser click e1 | browser hover e1
     browser drag e1 e2 | browser scroll down | browser fill e1 x | browser type x
     browser press Enter | browser upload e1 index.ts | browser eval 1 | browser permissions revoke media --site https://example.com

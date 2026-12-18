@@ -6,6 +6,7 @@ import { showToast } from "../../components/ui/toast";
 import { ipcCallResult, ipcListen } from "../../ipc/client";
 import type { CallArgs, ListenArg, ListenEvents } from "../../ipc/types";
 import { useBrowserRuntimeStore } from "../stores/browser-runtime";
+import { useHeadlessBrowsersStore } from "../stores/headless-browsers";
 import { useLayoutStore } from "../stores/layout/store";
 import type { BrowserTabProps } from "../stores/tabs";
 import { useTabsStore } from "../stores/tabs";
@@ -154,10 +155,24 @@ export function initBrowserRuntimeSubscriptions(): void {
   );
 
   activeUnsubs.push(
+    ipcListen("cli", "headlessBrowsersChanged", ({ pages }) => {
+      useHeadlessBrowsersStore.getState().setPages(pages);
+    }),
+  );
+  void loadHeadlessBrowsers();
+
+  activeUnsubs.push(
     ipcListen("browser", "downloaded", ({ file }) => {
       showToast({ kind: "info", message: i18next.t("common:browser.downloaded", { file }) });
     }),
   );
+}
+
+async function loadHeadlessBrowsers(): Promise<void> {
+  try {
+    const result = await ipcCallResult("cli", "headlessBrowsers", {});
+    if (result.ok) useHeadlessBrowsersStore.getState().setPages(result.value);
+  } catch {}
 }
 
 export function activateGroupForTab(tabId: string): void {

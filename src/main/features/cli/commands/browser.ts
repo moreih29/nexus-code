@@ -1,4 +1,5 @@
-import type { CliBrowserAction, CliTabInfo } from "../../../../shared/cli/ui";
+import { classifyUrl } from "../../../../shared/browser/url-classifier";
+import type { CliBrowserAction } from "../../../../shared/cli/ui";
 import { loopbackPort, portUrl } from "../../../../shared/pty/ports";
 import type { WorkspaceMeta } from "../../../../shared/types/workspace";
 import { shortId } from "../../../../shared/util/short-id";
@@ -10,7 +11,6 @@ import {
   mayChange,
   pick,
   placementFor,
-  resolveTab,
   resolveWorkspace,
 } from "../context";
 import { table } from "../format";
@@ -25,9 +25,19 @@ import {
   requirePeerCli,
   resolveDevice,
 } from "../remote";
+import { openerOf, senderOf } from "../sender";
+import {
+  browserTabs,
+  HEADLESS_FLAG,
+  isOwn,
+  navigateTab,
+  openerName,
+  refuseHeadless,
+  resolveBrowser,
+  SIGNED_IN_FLAG,
+} from "./browser-tabs";
 import { BACKGROUND_FLAG, WORKSPACE_FLAG } from "./flags";
 import { describePorts, forwardFailed, workspacePorts } from "./port";
-import { workspaceTabs } from "./terminal-support";
 
 const BARE_PATH_DETAILS =
   "A bare path such as /login is on the port the workspace's terminals listen on (nexus\n" +
@@ -37,31 +47,9 @@ const BARE_PATH_DETAILS =
 export const TAB_FLAG = {
   type: "string",
   value: "TAB",
-  description: "The browser tab; the workspace's only one, or the one shown, by default",
+  description:
+    "The browser tab; by default this session's headless one, else the workspace's only one or the one shown",
 } as const;
-
-async function browserTabs(ctx: CliContext, workspace: WorkspaceMeta): Promise<CliTabInfo[]> {
-  return (await workspaceTabs(ctx, workspace.id)).filter((t) => t.type === "browser");
-}
-
-export async function resolveBrowser(
-  ctx: CliContext,
-  workspace: WorkspaceMeta,
-  selector: string | undefined,
-): Promise<CliTabInfo> {
-  const tabs = await browserTabs(ctx, workspace);
-  if (selector !== undefined) {
-    return resolveTab(ctx, tabs, selector, `browser tab in ${workspace.name}`);
-  }
-  if (tabs.length === 0) {
-    throw new CliError(`${workspace.name} has no browser tab; open one with "nexus browser open"`);
-  }
-  if (tabs.length === 1) return tabs[0] as CliTabInfo;
-  const shown = tabs.filter((t) => t.shown);
-  if (shown.length === 1) return shown[0] as CliTabInfo;
-  const listed = tabs.map((t) => `${shortId(t.id)} ${t.url ?? t.title}`).join(", ");
-  throw new CliError(`${workspace.name} has several browser tabs; pick one with --tab: ${listed}`);
-}
 
 const browserList: CliCommand = {
   path: ["browser", "list"],
@@ -69,12 +57,22 @@ const browserList: CliCommand = {
   details:
     "In JSON, shown means selected in its tab group. visible means the native page view\n" +
     "is attached and visible in its app window. bounds gives the native view rectangle\n" +
-    "(x, y, width, height) in window coordinates, or null if there is no view.",
+    "(x, y, width, height) in window coordinates, or null if there is no view. A headless\n" +
+    "tab has no tab in the app; only the session that opened it drives it.",
   flags: { workspace: WORKSPACE_FLAG },
   async run(ctx, { flags }) {
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
     const tabs = await browserTabs(ctx, workspace);
-    const rows = tabs.map((t) => [shortId(t.id), t.title, t.url ?? "", t.shown ? "shown" : ""]);
+    const rows = tabs.map((t) => [
+      shortId(t.id),
+      t.title,
+      t.url ?? "",
+      t.headless
+        ? `headless, ${isOwn(ctx, t) ? "this session's" : `opened by ${openerName(t)}`}`
+        : t.shown
+          ? "shown"
+          : "",
+    ]);
     return output(
       tabs.length
         ? table(["ID", "TITLE", "URL", ""], rows)
@@ -84,6 +82,7 @@ const browserList: CliCommand = {
         title: t.title,
         url: t.url,
         shown: t.shown,
+        ...(t.headless ? { headless: true, own: isOwn(ctx, t), openedBy: t.openedBy } : {}),
         ...ctx.services.browser.viewState(t.id),
       })),
     );
@@ -96,13 +95,36 @@ const browserOpen: CliCommand = {
   args: "<url>",
   details:
     "Takes a URL or an address such as localhost:3000. The tab opens beside this terminal\n" +
-    `rather than over it. ${BARE_PATH_DETAILS}`,
-  flags: { workspace: WORKSPACE_FLAG, background: BACKGROUND_FLAG },
+    `rather than over it. ${BARE_PATH_DETAILS}\n` +
+    "--headless opens a tab that is not in the app's tab bar and shares no cookies or sign-in\n" +
+    "with other tabs. It is this session's: browser commands here use it without --tab, other\n" +
+    "sessions cannot drive it, and it closes with nexus browser close, when this session's tab\n" +
+    "closes, or after an hour unused. Use it for work the user need not watch.\n" +
+    "--signed-in lets a headless tab use the workspace's browser cookies and sign-in, which\n" +
+    "every tab of the workspace shares. nexus browser show puts a headless tab in the tab bar.",
+  flags: {
+    workspace: WORKSPACE_FLAG,
+    background: BACKGROUND_FLAG,
+    headless: HEADLESS_FLAG,
+    "signed-in": SIGNED_IN_FLAG,
+  },
   async run(ctx, { positionals, flags }) {
     const [given] = exactArgs(positionals, "url") as [string];
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
     const url = await urlFrom(ctx, workspace, given);
     await mayChange(ctx, workspace, { kind: "browserOpen", detail: url });
+    if (flags["signed-in"] === true && flags.headless !== true) {
+      throw new CliUsageError("--signed-in goes with --headless");
+    }
+    if (flags.headless === true) {
+      if (flags.background === true) throw new CliUsageError("--headless has no tab to place");
+      return openHeadless(
+        ctx,
+        workspace,
+        await forwardedUrl(ctx, workspace, url),
+        flags["signed-in"] === true,
+      );
+    }
     const opened = await ctx.services.ui("browser.open", {
       workspaceId: workspace.id,
       url: await forwardedUrl(ctx, workspace, url),
@@ -120,6 +142,43 @@ const browserOpen: CliCommand = {
     );
   },
 };
+
+async function openHeadless(
+  ctx: CliContext,
+  workspace: WorkspaceMeta,
+  url: string,
+  signedIn: boolean,
+) {
+  const pages = ctx.services.agentBrowsers;
+  if (!pages) throw new CliError("headless browser tabs are not available here");
+  const classified = classifyUrl(url);
+  if (classified.kind !== "navigate") {
+    throw new CliError(
+      classified.kind === "blocked"
+        ? (classified.error ?? `cannot open ${url}`)
+        : `not a URL: ${url}`,
+    );
+  }
+  const { workspaceId, tabId } = ctx.caller;
+  const opened = pages.open(
+    workspace.id,
+    { workspaceId, tabId },
+    classified.url,
+    openerOf(await senderOf(ctx)),
+    signedIn,
+  );
+  const page = await ctx.services.browser.settle(opened);
+  return output(
+    `${loaded(page, classified.url)} in a new headless tab, ${shortId(opened)}.${unsettledLine(page)}`,
+    {
+      tabId: opened,
+      workspaceId: workspace.id,
+      headless: true,
+      url: page?.url ?? classified.url,
+      ...unsettledField(page),
+    },
+  );
+}
 
 async function urlFrom(ctx: CliContext, workspace: WorkspaceMeta, given: string): Promise<string> {
   const url = given.trim();
@@ -189,12 +248,13 @@ const browserGoto: CliCommand = {
     const tab = await resolveBrowser(ctx, workspace, flags.tab as string | undefined);
     const url = await urlFrom(ctx, workspace, given);
     await mayChange(ctx, workspace, { kind: "browserNavigate", detail: tab.title });
-    const went = await ctx.services.ui("browser.navigate", {
-      workspaceId: workspace.id,
-      tabId: tab.id,
-      action: "goto",
-      url: await forwardedUrl(ctx, workspace, url),
-    });
+    const went = await navigateTab(
+      ctx,
+      workspace,
+      tab,
+      "goto",
+      await forwardedUrl(ctx, workspace, url),
+    );
     const page = await ctx.services.browser.settle(tab.id);
     return output(`${loaded(page, went.url ?? url)} in ${shortId(tab.id)}.${unsettledLine(page)}`, {
       tabId: tab.id,
@@ -215,11 +275,7 @@ function historyCommand(action: Exclude<CliBrowserAction, "goto">, summary: stri
       const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
       const tab = await resolveBrowser(ctx, workspace, flags.tab as string | undefined);
       await mayChange(ctx, workspace, { kind: "browserNavigate", detail: tab.title });
-      await ctx.services.ui("browser.navigate", {
-        workspaceId: workspace.id,
-        tabId: tab.id,
-        action,
-      });
+      await navigateTab(ctx, workspace, tab, action);
       const done = { back: "Went back", forward: "Went forward", reload: "Reloaded" }[action];
       const page = await ctx.services.browser.settle(tab.id);
       return output(
@@ -325,6 +381,55 @@ const browserPermissionsRevoke: CliCommand = {
   },
 };
 
+const browserClose: CliCommand = {
+  path: ["browser", "close"],
+  summary: "Close a browser tab",
+  flags: { tab: TAB_FLAG, workspace: WORKSPACE_FLAG },
+  async run(ctx, { positionals, flags }) {
+    exactArgs(positionals);
+    const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
+    const tab = await resolveBrowser(ctx, workspace, flags.tab as string | undefined);
+    await mayChange(ctx, workspace, { kind: "tabClose", detail: tab.title });
+    if (tab.headless) ctx.services.agentBrowsers?.close(tab.id);
+    else
+      await ctx.services.ui("tab.close", {
+        workspaceId: workspace.id,
+        tabId: tab.id,
+        force: false,
+      });
+    return output(`Closed ${tab.title} (${shortId(tab.id)}).`, {
+      tabId: tab.id,
+      workspaceId: workspace.id,
+    });
+  },
+};
+
+const browserShow: CliCommand = {
+  path: ["browser", "show"],
+  summary: "Put a headless browser tab in the tab bar",
+  details:
+    "The page stays as it is and becomes a tab like any other: the user sees it, and every\n" +
+    "session can drive it.",
+  flags: { tab: TAB_FLAG, workspace: WORKSPACE_FLAG, background: BACKGROUND_FLAG },
+  async run(ctx, { positionals, flags }) {
+    exactArgs(positionals);
+    const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
+    const tab = await resolveBrowser(ctx, workspace, flags.tab as string | undefined);
+    await mayChange(ctx, workspace, { kind: "browserOpen", detail: tab.url ?? tab.title });
+    if (!tab.headless) throw new CliError(`${shortId(tab.id)} is in the tab bar already`);
+    await ctx.services.ui("browser.showHeadless", {
+      workspaceId: workspace.id,
+      tabId: tab.id,
+      url: tab.url ?? "",
+      placement: placementFor(ctx, workspace, flags.background === true),
+    });
+    return output(`${tab.title} (${shortId(tab.id)}) is a tab in the app now.`, {
+      tabId: tab.id,
+      workspaceId: workspace.id,
+    });
+  },
+};
+
 const browserDevtools: CliCommand = {
   path: ["browser", "devtools"],
   summary: "Toggle a browser tab's developer tools",
@@ -361,6 +466,7 @@ const browserDevtools: CliCommand = {
     }
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
     const tab = await resolveBrowser(ctx, workspace, selector);
+    refuseHeadless(tab, "developer tools");
     const ref = { workspaceId: workspace.id, tabId: tab.id };
     await mayChange(ctx, workspace, {
       kind: "browserControl",
@@ -378,6 +484,8 @@ export const browserCommands: CliCommand[] = [
   browserPermissionsRevoke,
   browserDevtools,
   browserOpen,
+  browserClose,
+  browserShow,
   browserGoto,
   historyCommand("back", "Go back in a browser tab"),
   historyCommand("forward", "Go forward in a browser tab"),
