@@ -68,6 +68,7 @@ import { createSshChannel } from "./infra/agent/ssh/channel";
 import { createCachingAuthPromptHandler } from "./infra/agent/ssh/credential-cache";
 import { sweepStaleControlDirs } from "./infra/agent/ssh/master";
 import { ensureRemoteAgent } from "./infra/agent/ssh/ssh-bootstrap/index";
+import { noteCrashDumps, startCrashDumps } from "./infra/crash-dumps";
 import { installErrorSafetyNet } from "./infra/error-safety-net";
 import { startEventLoopMonitor } from "./infra/event-loop-monitor";
 import { broadcast, setupRouter } from "./infra/ipc-router/index";
@@ -125,6 +126,7 @@ app.on("second-instance", () => {
   else live.reopenAppWindow?.();
 });
 
+startCrashDumps();
 installErrorSafetyNet();
 logChildProcessDeaths(app);
 
@@ -324,6 +326,7 @@ live.updatesHandle = installUpdatesDomain({
 
 app.whenReady().then(async () => {
   live.currentRun = beginRun(path.join(userData, "running.json"), app.getVersion(), logger);
+  noteCrashDumps(app.getPath("crashDumps"), live.currentRun.cutShortSince, logger);
   live.stopLoopMonitor = startEventLoopMonitor(logger, { power: powerMonitor });
   logger.info(
     startLine({
