@@ -83,4 +83,59 @@ describe("run log", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(run.cutShortSince).toBeNull();
   });
+
+  test("a cut-short run tells when it was last alive, its memory and why it was quitting", () => {
+    const { files, fs } = memoryFs();
+    let t = 1000;
+    const first = beginRun("m", "1.0.0", { warn: mock() }, () => t, fs);
+    t = 61_000;
+    first.alive({ mainMb: 310.4, appMb: 2100, freeMb: 512, totalMb: 32768 });
+    t = 62_000;
+    first.because("Windows ended the session (close-app)");
+    first.because("received SIGTERM");
+    expect(first.ended).toBe(false);
+    const warn = mock();
+    beginRun(
+      "m",
+      "1.0.1",
+      { warn },
+      () => 100_000,
+      fs,
+      () => 500_000,
+    );
+    expect(String(warn.mock.calls[0]?.[0])).toBe(
+      "The previous run ended without a quit line (started 1970-01-01T00:00:01.000Z, " +
+        "version=1.0.0, last seen alive 1970-01-01T00:01:02.000Z after 61s, " +
+        "memory then: main 310 MB, all processes 2100 MB, system 512 of 32768 MB free, " +
+        "it was quitting: Windows ended the session (close-app))",
+    );
+    expect(files.get("m")).toContain('"startedAt":100000');
+  });
+
+  test("a cut-short run tells when the computer has restarted since", () => {
+    const { fs } = memoryFs(JSON.stringify({ startedAt: 1000, version: "1.0.0", aliveAt: 5000 }));
+    const warn = mock();
+    beginRun(
+      "m",
+      "1.0.0",
+      { warn },
+      () => 100_000,
+      fs,
+      () => 20_000,
+    );
+    expect(String(warn.mock.calls[0]?.[0])).toContain(", the computer has restarted since)");
+  });
+
+  test("the quit line gives the noted reason, and nothing is marked after it", () => {
+    const { files, fs } = memoryFs();
+    const run = beginRun("m", "1.0.0", { warn: mock() }, () => 1000, fs);
+    run.because("received SIGTERM");
+    const info = mock();
+    run.quit({ info });
+    expect(info.mock.calls[0]?.[0]).toBe("NexusCode quit: uptime=0s (received SIGTERM)");
+    expect(run.ended).toBe(true);
+    run.alive({ mainMb: 1, appMb: 1, freeMb: 1, totalMb: 1 });
+    run.because("late");
+    expect(files.has("m")).toBe(false);
+  });
 });

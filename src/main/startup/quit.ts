@@ -18,6 +18,7 @@ export function installQuitHandlers(ctx: MainContext): void {
   app.on("window-all-closed", () => {
     sshBrowseRegistry.closeAll();
     if (!isMac()) {
+      live.currentRun?.because("the last window closed");
       app.quit();
     }
   });

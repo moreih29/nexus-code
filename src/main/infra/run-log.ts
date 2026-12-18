@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import type { Logger } from "../../shared/log/types";
 
@@ -41,12 +42,74 @@ export const realMarkerFs: MarkerFs = {
   },
   write(file, text) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text);
+    const draft = `${file}.new`;
+    fs.writeFileSync(draft, text);
+    fs.renameSync(draft, file);
   },
   remove(file) {
     fs.rmSync(file, { force: true });
   },
 };
+
+export interface MemoryNote {
+  readonly mainMb: number;
+  readonly appMb: number;
+  readonly freeMb: number;
+  readonly totalMb: number;
+}
+
+const REASON_MAX = 120;
+
+function wholeNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? Math.round(value) : null;
+}
+
+function memoryText(value: unknown): string | null {
+  if (typeof value !== "object" || value === null) return null;
+  const note = value as Record<string, unknown>;
+  const [main, all, free, total] = [note.mainMb, note.appMb, note.freeMb, note.totalMb].map(
+    wholeNumber,
+  );
+  if (main === null || all === null || free === null || total === null) return null;
+  return `memory then: main ${main} MB, all processes ${all} MB, system ${free} of ${total} MB free`;
+}
+
+function previousRun(
+  marker: string,
+  bootedAt: number,
+): { startedAt: number; detail: string } | null {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(marker) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const startedAt = wholeNumber(parsed.startedAt);
+  if (startedAt === null) return null;
+  const version = typeof parsed.version === "string" ? parsed.version.slice(0, 40) : "";
+  const aliveAt = wholeNumber(parsed.aliveAt);
+  const parts = [`started ${new Date(startedAt).toISOString()}`, `version=${version}`];
+  if (aliveAt !== null) {
+    const seconds = Math.max(0, Math.round((aliveAt - startedAt) / 1000));
+    parts.push(`last seen alive ${new Date(aliveAt).toISOString()} after ${seconds}s`);
+  }
+  const memory = memoryText(parsed.memory);
+  if (memory) parts.push(memory);
+  if (typeof parsed.leaving === "string" && parsed.leaving !== "") {
+    parts.push(`it was quitting: ${parsed.leaving.slice(0, REASON_MAX)}`);
+  }
+  if (bootedAt > (aliveAt ?? startedAt)) parts.push("the computer has restarted since");
+  return { startedAt, detail: ` (${parts.join(", ")})` };
+}
+
+export interface Run {
+  readonly cutShortSince: number | null;
+  readonly ended: boolean;
+  alive(memory: MemoryNote): void;
+  because(reason: string): void;
+  quit(logger: Pick<Logger, "info">, reason?: string): void;
+}
 
 export function beginRun(
   markerFile: string,
@@ -54,36 +117,56 @@ export function beginRun(
   logger: Pick<Logger, "warn">,
   now: () => number = Date.now,
   markerFs: MarkerFs = realMarkerFs,
-): {
-  readonly cutShortSince: number | null;
-  quit(logger: Pick<Logger, "info">, reason?: string): void;
-} {
+  machineUpMs: () => number = () => os.uptime() * 1000,
+): Run {
   const startedAt = now();
   const before = markerFs.read(markerFile);
   let cutShortSince: number | null = null;
   if (before !== null) {
-    let detail = "";
-    try {
-      const parsed = JSON.parse(before) as { startedAt?: unknown; version?: unknown };
-      const started = typeof parsed.startedAt === "number" ? parsed.startedAt : null;
-      const ranVersion = typeof parsed.version === "string" ? parsed.version.slice(0, 40) : "";
-      if (started !== null) {
-        cutShortSince = started;
-        detail = ` (started ${new Date(started).toISOString()}, version=${ranVersion})`;
-      }
-    } catch {}
-    logger.warn(`The previous run ended without a quit line${detail}`);
+    const previous = previousRun(before, startedAt - machineUpMs());
+    if (previous) cutShortSince = previous.startedAt;
+    logger.warn(`The previous run ended without a quit line${previous?.detail ?? ""}`);
   }
-  try {
-    markerFs.write(markerFile, JSON.stringify({ startedAt, version }));
-  } catch {}
-  let quit = false;
+  let aliveAt: number | undefined;
+  let memory: MemoryNote | undefined;
+  let leaving: string | undefined;
+  let ended = false;
+  const mark = () => {
+    try {
+      markerFs.write(
+        markerFile,
+        JSON.stringify({
+          startedAt,
+          version,
+          ...(aliveAt === undefined ? {} : { aliveAt }),
+          ...(memory ? { memory } : {}),
+          ...(leaving === undefined ? {} : { leaving }),
+        }),
+      );
+    } catch {}
+  };
+  mark();
   return {
     cutShortSince,
+    get ended() {
+      return ended;
+    },
+    alive(note) {
+      if (ended) return;
+      aliveAt = now();
+      memory = note;
+      mark();
+    },
+    because(reason) {
+      if (ended || leaving !== undefined) return;
+      leaving = reason.slice(0, REASON_MAX);
+      aliveAt = now();
+      mark();
+    },
     quit(out, reason) {
-      if (quit) return;
-      quit = true;
-      out.info(quitLine(now() - startedAt, reason));
+      if (ended) return;
+      ended = true;
+      out.info(quitLine(now() - startedAt, reason ?? leaving));
       try {
         markerFs.remove(markerFile);
       } catch {}

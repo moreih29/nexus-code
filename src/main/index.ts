@@ -68,7 +68,7 @@ import { createSshChannel } from "./infra/agent/ssh/channel";
 import { createCachingAuthPromptHandler } from "./infra/agent/ssh/credential-cache";
 import { sweepStaleControlDirs } from "./infra/agent/ssh/master";
 import { ensureRemoteAgent } from "./infra/agent/ssh/ssh-bootstrap/index";
-import { noteCrashDumps, startCrashDumps } from "./infra/crash-dumps";
+import { startCrashDumps } from "./infra/crash-dumps";
 import { installErrorSafetyNet } from "./infra/error-safety-net";
 import { startEventLoopMonitor } from "./infra/event-loop-monitor";
 import { broadcast, setupRouter } from "./infra/ipc-router/index";
@@ -77,7 +77,7 @@ import { startDesktopNotifications } from "./infra/platform/desktop-notification
 import { keepLogsApart } from "./infra/platform/logs-dir";
 import { syncUserShellPath } from "./infra/platform/shell-path";
 import { hasUserData, userDataUnavailableText } from "./infra/platform/user-data-check";
-import { beginRun, startLine } from "./infra/run-log";
+import { startLine } from "./infra/run-log";
 import { GlobalStorage } from "./infra/storage/global-storage";
 import { StateService } from "./infra/storage/state-service";
 import { WorkspaceStorage } from "./infra/storage/workspace-storage";
@@ -89,6 +89,7 @@ import { cliFeatureOptions } from "./startup/cli";
 import type { MainContext } from "./startup/context";
 import { installQuitHandlers } from "./startup/quit";
 import { remoteChannelOptions } from "./startup/remote";
+import { startRunRecord } from "./startup/run-record";
 import {
   startBrowser,
   startGit,
@@ -325,8 +326,7 @@ live.updatesHandle = installUpdatesDomain({
 });
 
 app.whenReady().then(async () => {
-  live.currentRun = beginRun(path.join(userData, "running.json"), app.getVersion(), logger);
-  noteCrashDumps(app.getPath("crashDumps"), live.currentRun.cutShortSince, logger);
+  live.currentRun = startRunRecord(userData, logger);
   live.stopLoopMonitor = startEventLoopMonitor(logger, { power: powerMonitor });
   logger.info(
     startLine({
