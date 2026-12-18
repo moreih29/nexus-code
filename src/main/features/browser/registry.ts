@@ -103,6 +103,12 @@ export class BrowserTabRegistry extends BrowserTabViews {
         description: "ERR_RENDER_PROCESS_GONE",
       });
     });
+    const contentsId = view.webContents.id;
+    view.webContents.once("destroyed", () => {
+      if (this.tabs.get(tabId) !== entry) return;
+      this.release(tabId, entry, contentsId);
+      for (const listener of this.closedListeners) listener(tabId);
+    });
     for (const listener of this.createListeners) listener(tabId, view.webContents);
 
     view.webContents.on("will-navigate", (event, target) => {
@@ -133,6 +139,11 @@ export class BrowserTabRegistry extends BrowserTabViews {
   onRefused(listener: (tabId: string, url: string, error: Error) => void): () => void {
     this.refusedListeners.add(listener);
     return () => this.refusedListeners.delete(listener);
+  }
+
+  onClosed(listener: (tabId: string) => void): () => void {
+    this.closedListeners.add(listener);
+    return () => this.closedListeners.delete(listener);
   }
 
   onLoadFailure(listener: (tabId: string, failure: BrowserLoadFailure | null) => void): void {
@@ -215,20 +226,26 @@ export class BrowserTabRegistry extends BrowserTabViews {
       return;
     }
 
-    if (this.permissionDeps) {
-      const promptManager = this.permissionDeps.promptManager;
-      if (!entry.view.webContents.isDestroyed()) {
-        promptManager.disposeByWebContents(entry.view.webContents.id);
-      }
+    const contents = entry.view.webContents as WebContents | undefined;
+    this.release(tabId, entry, contents?.id);
+    if (contents && !contents.isDestroyed()) contents.close();
+    logger.debug(`[destroy] tab ${tabId} destroyed`);
+  }
+
+  protected release(tabId: string, entry: TabEntry, contentsId: number | undefined): void {
+    this.tabs.delete(tabId);
+    this.snapshotTabs.delete(tabId);
+    if (contentsId !== undefined) {
+      this.permissionDeps?.promptManager.disposeByWebContents(contentsId);
     }
 
-    if (entry.devtoolsView !== null) {
+    const devtools = entry.devtoolsView;
+    if (devtools !== null) {
       try {
-        entry.win.contentView.removeChildView(entry.devtoolsView);
+        entry.win.contentView.removeChildView(devtools);
       } catch {}
-      if (!entry.devtoolsView.webContents.isDestroyed()) {
-        entry.devtoolsView.webContents.close();
-      }
+      const devtoolsContents = devtools.webContents as WebContents | undefined;
+      if (devtoolsContents && !devtoolsContents.isDestroyed()) devtoolsContents.close();
       entry.devtoolsView = null;
       entry.devtoolsOpen = false;
     }
@@ -236,15 +253,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
     try {
       entry.win.contentView.removeChildView(entry.view);
     } catch (err) {
-      logger.warn(`[destroy] removeChildView failed for ${tabId}: ${(err as Error).message}`);
+      const gone = entry.win.isDestroyed();
+      logger[gone ? "debug" : "warn"](
+        `[destroy] removeChildView failed for ${tabId}: ${(err as Error).message}`,
+      );
     }
-
-    if (!entry.view.webContents.isDestroyed()) {
-      entry.view.webContents.close();
-    }
-
-    this.tabs.delete(tabId);
-    this.snapshotTabs.delete(tabId);
-    logger.debug(`[destroy] tab ${tabId} destroyed`);
   }
 }

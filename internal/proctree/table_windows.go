@@ -1,6 +1,6 @@
 //go:build windows
 
-package lsp
+package proctree
 
 import (
 	"unsafe"
@@ -23,19 +23,19 @@ type processMemoryCounters struct {
 	peakPagefileUsage          uintptr
 }
 
-func processTable() (map[int]processEntry, error) {
+func Table() (map[int]Entry, error) {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer windows.CloseHandle(snapshot)
 
-	table := map[int]processEntry{}
+	table := map[int]Entry{}
 	var entry windows.ProcessEntry32
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
 		pid := int(entry.ProcessID)
-		table[pid] = processEntry{ppid: int(entry.ParentProcessID), rss: workingSet(entry.ProcessID)}
+		table[pid] = Entry{PPID: int(entry.ParentProcessID), RSS: workingSet(entry.ProcessID)}
 	}
 	return table, nil
 }

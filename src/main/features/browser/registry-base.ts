@@ -30,6 +30,8 @@ export abstract class BrowserTabRegistryBase {
     (tabId: string, url: string, error: Error) => void
   >();
 
+  protected readonly closedListeners = new Set<(tabId: string) => void>();
+
   protected readonly loadFailureListeners = new Set<
     (tabId: string, failure: BrowserLoadFailure | null) => void
   >();

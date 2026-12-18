@@ -5,9 +5,11 @@ import type { PageDialog } from "./dialog";
 import { DrivenTabs, saveCommandDownload } from "./downloads";
 import {
   type ActionResult,
+  ANSWER_MS,
   ATTACH_ANSWER_MS,
   type BrowserPage,
   type BrowserViewState,
+  CLEANUP_MS,
   DialogShown,
   DRAW_MS,
   delay,
@@ -17,6 +19,7 @@ import {
   OBJECT_GROUP,
   type PageDownload,
   type PageMark,
+  PageSilent,
   type PickControl,
   type TabState,
   WAIT_POLL_MS,
@@ -139,12 +142,18 @@ export abstract class CdpDriverBase {
     return state;
   }
 
-  protected async send<T>(contents: WebContents, method: string, params: object = {}): Promise<T> {
+  protected async send<T>(
+    contents: WebContents,
+    method: string,
+    params: object = {},
+    ms: number = ANSWER_MS,
+  ): Promise<T> {
     await this.attach(contents);
     if (method !== "Page.handleJavaScriptDialog") this.noDialog(contents);
     const work = contents.debugger.sendCommand(method, params);
-    const settled = await this.unlessOpened(contents, work);
+    const settled = await this.unlessOpened(contents, work, ms);
     if ("done" in settled) return settled.done as T;
+    if ("silent" in settled) throw new PageSilent(ms);
     const dialog = this.dialogs.get(contents);
     if (!dialog) return (await work) as T;
     throw new DialogShown(dialog);
@@ -211,7 +220,8 @@ export abstract class CdpDriverBase {
   protected async unlessOpened<T>(
     contents: WebContents,
     work: Promise<T>,
-  ): Promise<{ done: T } | { opened: true }> {
+    ms: number,
+  ): Promise<{ done: T } | { opened: true } | { silent: true }> {
     work.catch(() => {});
     let waiters = this.opened.get(contents);
     if (!waiters) {
@@ -224,9 +234,14 @@ export abstract class CdpDriverBase {
       wake = () => resolve({ opened: true });
     });
     set.add(wake);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const silent = new Promise<{ silent: true }>((resolve) => {
+      timer = setTimeout(() => resolve({ silent: true }), ms);
+    });
     try {
-      return await Promise.race([work.then((done) => ({ done })), opened]);
+      return await Promise.race([work.then((done) => ({ done })), opened, silent]);
     } finally {
+      clearTimeout(timer);
       set.delete(wake);
     }
   }
@@ -251,9 +266,12 @@ export abstract class CdpDriverBase {
       };
     } finally {
       if (!this.dialogs.has(contents)) {
-        await this.send(contents, "Page.setInterceptFileChooserDialog", { enabled: false }).catch(
-          () => {},
-        );
+        await this.send(
+          contents,
+          "Page.setInterceptFileChooserDialog",
+          { enabled: false },
+          CLEANUP_MS,
+        ).catch(() => {});
       }
     }
     const result = await this.after(contents, text, before);
@@ -304,9 +322,12 @@ export abstract class CdpDriverBase {
     } finally {
       done();
       if (contents.debugger.isAttached()) {
-        await this.send(contents, "Runtime.releaseObjectGroup", {
-          objectGroup: OBJECT_GROUP,
-        }).catch(() => {});
+        await this.send(
+          contents,
+          "Runtime.releaseObjectGroup",
+          { objectGroup: OBJECT_GROUP },
+          CLEANUP_MS,
+        ).catch(() => {});
       }
     }
   }
@@ -352,24 +373,21 @@ export abstract class CdpDriverBase {
       }
     };
     keepDrawing().catch(() => {});
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () =>
-          reject(
-            new CliError(
-              `the page did not draw in ${DRAW_MS / 1000} s; show its tab with "nexus tab show" and try again`,
-            ),
-          ),
+    try {
+      const shot = await this.send<{ data: string }>(
+        contents,
+        "Page.captureScreenshot",
+        params,
         DRAW_MS,
       );
-    });
-    try {
-      const shot = this.send<{ data: string }>(contents, "Page.captureScreenshot", params);
-      return (await Promise.race([shot, timeout])).data;
+      return shot.data;
+    } catch (error) {
+      if (!(error instanceof PageSilent)) throw error;
+      throw new CliError(
+        `the page did not draw in ${DRAW_MS / 1000} s; show its tab with "nexus tab show" and try again`,
+      );
     } finally {
       drawing = false;
-      clearTimeout(timer);
     }
   }
 

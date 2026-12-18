@@ -158,3 +158,19 @@ export interface WorkspaceChatClose {
   readonly deadline: number;
   readonly expired: Promise<never>;
 }
+
+export function chatExitLine(
+  tab: string,
+  payload: Record<string, unknown>,
+  heldMb: number | undefined,
+): { text: string; abnormal: boolean } {
+  const signal = typeof payload.signal === "string" ? payload.signal : null;
+  const code = typeof payload.code === "number" ? payload.code | 0 : null;
+  if (!signal && (code === 0 || code === null)) {
+    return { text: `a chat program exited (tab=${tab}, code=${String(code)})`, abnormal: false };
+  }
+  const detail = [`tab=${tab}`, `code=${String(code)}`];
+  if (signal) detail.push(`signal=${signal}`);
+  if (heldMb !== undefined) detail.push(`last seen holding ${heldMb} MB`);
+  return { text: `a chat program exited (${detail.join(", ")})`, abnormal: true };
+}

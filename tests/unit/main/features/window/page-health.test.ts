@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { App, RenderProcessGoneDetails } from "electron";
+import type { App, RenderProcessGoneDetails, WebContents } from "electron";
 import {
   DEATH_WINDOW_MS,
   DEATHS_BEFORE_ASKING,
+  logChildProcessDeaths,
   logPageMemory,
   MEMORY_LOG_MS,
   type PageHealthDeps,
@@ -269,5 +270,42 @@ describe("reloadsPage", () => {
     expect(reloadsPage(0)).toBe(true);
     expect(reloadsPage(-1)).toBe(true);
     expect(reloadsPage(1)).toBe(false);
+  });
+});
+
+describe("logChildProcessDeaths", () => {
+  function fakeApp(appPage?: unknown) {
+    const handlers = new Map<string, Handler>();
+    const app = {
+      on: (event: string, handler: Handler) => {
+        handlers.set(event, handler);
+        return app;
+      },
+    };
+    logChildProcessDeaths(app as unknown as Pick<App, "on">, (contents: WebContents) =>
+      Object.is(contents, appPage),
+    );
+    return handlers;
+  }
+
+  test("logs a browser tab's page dying, but not the app window's, which logs its own", () => {
+    const tab = { getType: () => "window" };
+    const appPage = { getType: () => "window" };
+    const gone = fakeApp(appPage).get("render-process-gone");
+    gone?.({}, tab, { reason: "crashed", exitCode: 11 });
+    gone?.({}, appPage, { reason: "crashed", exitCode: 11 });
+    gone?.({}, tab, { reason: "clean-exit", exitCode: 0 });
+    expect(logged(mainWarnMock)).toEqual([
+      "a page process died (type=window, reason=crashed, exitCode=11)",
+    ]);
+  });
+
+  test("logs a helper process dying", () => {
+    const handlers = fakeApp();
+    handlers.get("child-process-gone")?.(
+      {},
+      { type: "GPU", reason: "oom", exitCode: 1, name: "GPU" },
+    );
+    expect(logged(mainWarnMock)).toEqual(["a GPU process died (reason=oom, exitCode=1, name=GPU)"]);
   });
 });

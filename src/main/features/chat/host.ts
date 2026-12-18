@@ -1,8 +1,10 @@
 import { isPrintRunReader } from "../../../shared/chat/print-run-reader";
 import { claudeTurnResult } from "../../../shared/claude/turn-result";
 import type { AgentChannel, ChannelLifecycleEvent } from "../../infra/agent/channel";
+import { resourceWatch } from "../../infra/resource-log";
 import { ChatHostLaunch } from "./host-launch";
 import {
+  chatExitLine,
   log,
   type Subscription,
   WORKSPACE_CHAT_CLOSE_MS,
@@ -67,6 +69,7 @@ export class ChatHost extends ChatHostLaunch {
       const kept = (await this.askAttachRoot(channel)) !== null;
       return channel.call("chat.close", { ...params, ...(kept ? { keepAttachments: true } : {}) });
     };
+    if (!isPrintRunReader(tabId)) log.info(`a chat tab was closed (tab=${key})`);
     const run = (async () => {
       try {
         return await (removal ? Promise.race([close(), removal.expired]) : close());
@@ -253,6 +256,16 @@ export class ChatHost extends ChatHostLaunch {
     );
   }
 
+  private logExit(workspaceId: string, tabId: string, payload: Record<string, unknown>): void {
+    const line = chatExitLine(
+      `${workspaceId}:${tabId}`,
+      payload,
+      resourceWatch.lastTreeMb(workspaceId, tabId),
+    );
+    if (line.abnormal) log.warn(line.text);
+    else log.info(line.text);
+  }
+
   protected noteForStatus(event: string, payload: Record<string, unknown>): void {
     const workspaceId = payload.workspaceId as string;
     const tabId = typeof payload.tabId === "string" ? payload.tabId : null;
@@ -267,6 +280,7 @@ export class ChatHost extends ChatHostLaunch {
     if (event === "exit") {
       const key = `${workspaceId}:${tabId}`;
       if (!this.promptStarting.has(key)) void this.removePromptFile(key);
+      if (payload.replay !== true) this.logExit(workspaceId, tabId, payload);
       this.options.onProgramExit?.(workspaceId, tabId);
       return;
     }

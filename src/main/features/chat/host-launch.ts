@@ -336,7 +336,11 @@ export abstract class ChatHostLaunch extends ChatHostTranscripts {
     );
     intent.starts.add(run);
     try {
-      return await run;
+      const started = await run;
+      log.info(
+        `a chat program started (tab=${key}, pid=${started.pid}${started.attached ? ", already running" : ""})`,
+      );
+      return started;
     } finally {
       intent.starts.delete(run);
     }

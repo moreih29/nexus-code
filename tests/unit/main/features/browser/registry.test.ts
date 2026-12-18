@@ -96,6 +96,9 @@ mock.module("electron", () => ({
 const { BrowserTabRegistry } = await import("../../../../../src/main/features/browser/registry");
 const { registerBrowserChannel } = await import("../../../../../src/main/features/browser/ipc");
 const { CdpBrowserDriver } = await import("../../../../../src/main/features/cli/browser/driver");
+const { unsettledText } = await import(
+  "../../../../../src/main/features/cli/browser/driver-support"
+);
 
 const tabId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const viewId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -554,6 +557,28 @@ describe("browser visibility IPC", () => {
     page.webContents.emit("did-navigate", {}, url, 200, "OK");
     expect(registry.get(tabId)?.loadFailure).toBeNull();
     expect(page.visible).toBe(true);
+  });
+
+  test("forgets a page that closed itself, closes its tab and still drives the others", async () => {
+    page.webContents.close();
+    expect(registry.get(tabId)).toBeUndefined();
+    expect(contentView.children).not.toContain(page);
+    expect(pair.sender.sent.at(-1)?.args).toEqual(["browser", "closed", { tabId, viewId }]);
+    const driver = browserDriver();
+    expect(driver.viewState(tabId)).toEqual({ visible: false, bounds: null });
+    await expect(driver.snapshot(tabId, { maxLines: 10 })).rejects.toThrow("has no page yet");
+    expect(() => registry.disposeWindow(pair.sender.id)).not.toThrow();
+
+    const reopened = crypto.randomUUID();
+    expect(await call("create", { ...createArgs, viewId: reopened })).toMatchObject({ ok: true });
+    expect(registry.get(tabId)?.view).not.toBe(page);
+  });
+
+  test("says what keeps a page from settling", () => {
+    const dialog = { type: "alert", message: "blocked", url: createArgs.url };
+    expect(unsettledText(dialog, true)).toContain('shows an alert dialog: "blocked"');
+    expect(unsettledText(undefined, true)).toBe("The page was still loading after 15 s.");
+    expect(unsettledText(undefined, false)).toBeNull();
   });
 
   test("retries the original SSH address after a forward or forwarded load fails", async () => {

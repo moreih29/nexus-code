@@ -55,6 +55,9 @@ export abstract class AgentPtyHostBase {
 
   protected async kill(workspaceId: string, tabId: string): Promise<undefined> {
     this.markUnwanted(workspaceId, tabId);
+    if (this.sessions.has(sessionKey(workspaceId, tabId))) {
+      log.info(`a terminal was closed (tab=${sessionKey(workspaceId, tabId)})`);
+    }
     this.deleteSession(workspaceId, tabId);
     await this.runTabOp(sessionKey(workspaceId, tabId), () =>
       this.sendKill(workspaceId, tabId, () => this.tryChannelForWorkspace(workspaceId)),
@@ -224,6 +227,7 @@ export abstract class AgentPtyHostBase {
   protected emitExit(workspaceId: string, tabId: string, code: number | null): void {
     const session = this.sessions.get(sessionKey(workspaceId, tabId));
     if (session) {
+      log.info(`a terminal ended (tab=${sessionKey(workspaceId, tabId)}, code=${String(code)})`);
       const tail = session.decoder.decode();
       if (tail.length > 0) {
         this.emit("data", { workspaceId, tabId, chunk: tail });

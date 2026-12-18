@@ -1,10 +1,10 @@
 //go:build darwin
 
-package lsp
+package proctree
 
 import "os/exec"
 
-func processTable() (map[int]processEntry, error) {
+func Table() (map[int]Entry, error) {
 	out, err := exec.Command("/bin/ps", "-A", "-o", "pid=,ppid=,rss=").Output()
 	if err != nil {
 		return nil, err

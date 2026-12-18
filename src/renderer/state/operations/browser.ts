@@ -10,6 +10,7 @@ import { useLayoutStore } from "../stores/layout/store";
 import type { BrowserTabProps } from "../stores/tabs";
 import { useTabsStore } from "../stores/tabs";
 import { showForwardFailure } from "./ports";
+import { closeTab } from "./tabs";
 
 const browserViews = new Map<string, { workspaceId: string; viewId: string }>();
 
@@ -101,6 +102,12 @@ export function initBrowserRuntimeSubscriptions(): void {
   activeUnsubs.push(
     listenToView("refused", ({ url, kind, message }, workspaceId) => {
       showForwardFailure(workspaceId, loopbackPort(url) ?? 0, kind, message);
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("closed", ({ tabId }, workspaceId) => {
+      closeTab(workspaceId, tabId);
     }),
   );
 

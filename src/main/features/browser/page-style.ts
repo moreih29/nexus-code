@@ -30,7 +30,7 @@ export function installAppScrollbarStyle(webContents: WebContents): void {
   const inject = (): void => {
     if (webContents.isDestroyed()) return;
     webContents.insertCSS(APP_SCROLLBAR_CSS).catch((err: Error) => {
-      logger.warn(`[insertCSS] failed: ${err.message}`);
+      logger.debug(`[insertCSS] failed: ${err.message}`);
     });
   };
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nexus-code/nexus-code/internal/dispatch"
+	"github.com/nexus-code/nexus-code/internal/proctree"
 	"github.com/nexus-code/nexus-code/internal/proto"
 )
 
@@ -169,6 +170,18 @@ func (s *Service) startServer(ctx context.Context, server *serverProcess) error 
 	return nil
 }
 
+func (s *Service) ProcessRoots() []proctree.Root {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	roots := make([]proctree.Root, 0, len(s.servers))
+	for _, server := range s.servers {
+		if pid := server.processID(); pid != 0 {
+			roots = append(roots, proctree.Root{Kind: "lsp", Name: server.id, PID: pid})
+		}
+	}
+	return roots
+}
+
 func (s *Service) Stats(_ context.Context, _ json.RawMessage) (any, error) {
 	s.mu.Lock()
 	servers := make([]*serverProcess, 0, len(s.servers))
@@ -177,7 +190,7 @@ func (s *Service) Stats(_ context.Context, _ json.RawMessage) (any, error) {
 	}
 	s.mu.Unlock()
 
-	table, err := processTable()
+	table, err := proctree.Table()
 	if err != nil {
 		return nil, proto.RequestFailed("lsp.stats failed: %s", proto.Reason(err))
 	}
@@ -185,7 +198,7 @@ func (s *Service) Stats(_ context.Context, _ json.RawMessage) (any, error) {
 	for _, server := range servers {
 		pids = append(pids, server.processID())
 	}
-	totals := treeRSS(table, pids)
+	totals := proctree.TreeRSS(table, pids)
 	result := StatsResult{Servers: make([]ServerStats, 0, len(servers))}
 	for _, server := range servers {
 		pid := server.processID()
