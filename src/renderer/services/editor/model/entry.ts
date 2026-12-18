@@ -28,6 +28,7 @@ import {
   subscribeGitStatusChanged,
   workspaceRootForInput,
 } from "./file-loader";
+import { setMissingOnDisk } from "./missing-files";
 import { readAndPlaceContent } from "./read-and-place-content";
 import type { ModelEntry, ModelEntryDeps, SharedModelState } from "./types";
 
@@ -56,6 +57,12 @@ const defaultModelEntryDeps: ModelEntryDeps = {
   requireMonaco: () => requireMonaco(),
   absolutePathToFileUri,
 };
+
+function noteReadFailure(entry: ModelEntry, error: unknown): FileErrorCode {
+  const code = errorCodeFromUnknown(error);
+  setMissingOnDisk(entry.cacheUri, code === "NOT_FOUND");
+  return code;
+}
 
 export function errorCodeFromUnknown(error: unknown): FileErrorCode {
   const message = error instanceof Error ? error.message : String(error);
@@ -218,7 +225,7 @@ async function loadEntry(entry: ModelEntry): Promise<void> {
     if (entry.disposed) return;
     entry.phase = "error";
     entry.model = null;
-    entry.errorCode = errorCodeFromUnknown(error);
+    entry.errorCode = noteReadFailure(entry, error);
     notifySubscribers(entry);
   }
 }
@@ -238,6 +245,7 @@ export async function reconcileExternalChange(entry: ModelEntry): Promise<void> 
     const result = await deps.readFileForModel(entry.input);
     if (entry.disposed) return;
     if (entry.diskReadSeq !== seq) return;
+    setMissingOnDisk(entry.cacheUri, false);
 
     if (hasUnsavedEdits()) {
       entry.phase = "ready";
@@ -259,9 +267,10 @@ export async function reconcileExternalChange(entry: ModelEntry): Promise<void> 
     applyDiskText(entry, model, result);
   } catch (error) {
     if (entry.disposed || entry.diskReadSeq !== seq) return;
+    const code = noteReadFailure(entry, error);
     if (hasUnsavedEdits()) return;
     entry.phase = "error";
-    entry.errorCode = errorCodeFromUnknown(error);
+    entry.errorCode = code;
     notifySubscribers(entry);
   }
 }
@@ -316,9 +325,10 @@ export async function reloadEntryFromDisk(
     return true;
   } catch (error) {
     if (!isCurrent()) return false;
+    const code = noteReadFailure(entry, error);
     if (!deps.getDirtyEntry(entry.cacheUri)?.isDirty) {
       entry.phase = "error";
-      entry.errorCode = errorCodeFromUnknown(error);
+      entry.errorCode = code;
       notifySubscribers(entry);
     }
     onReadFailure?.(error);
@@ -336,6 +346,7 @@ function applyDiskText(
   entry.phase = "ready";
   entry.errorCode = undefined;
   entry.diskDiverged = undefined;
+  setMissingOnDisk(entry.cacheUri, false);
   if (model.getValue() !== result.content) {
     model.setValue(result.content);
   }
@@ -366,6 +377,7 @@ async function notifyDidCloseAfterDidOpen(entry: ModelEntry): Promise<void> {
 export function cleanupEntry(entry: ModelEntry): void {
   if (entry.disposed) return;
   entry.disposed = true;
+  setMissingOnDisk(entry.cacheUri, false);
   const deps = depsFor(entry);
   entry.fsUnsubscribe?.();
   entry.gitUnsubscribe?.();

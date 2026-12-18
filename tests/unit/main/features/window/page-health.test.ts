@@ -6,6 +6,7 @@ import {
   logChildProcessDeaths,
   logPageMemory,
   MEMORY_LOG_MS,
+  namePage,
   type PageHealthDeps,
   type PageWindow,
   pageDiedQuestion,
@@ -297,6 +298,15 @@ describe("logChildProcessDeaths", () => {
     gone?.({}, tab, { reason: "clean-exit", exitCode: 0 });
     expect(logged(mainWarnMock)).toEqual([
       "a page process died (type=window, reason=crashed, exitCode=11)",
+    ]);
+  });
+
+  test("names the page when it was given a name", () => {
+    const tab = { getType: () => "window" };
+    namePage(tab, "browser tab ws:tab");
+    fakeApp().get("render-process-gone")?.({}, tab, { reason: "oom", exitCode: 9 });
+    expect(logged(mainWarnMock)).toEqual([
+      "a page process died (type=window, reason=oom, exitCode=9, page=browser tab ws:tab)",
     ]);
   });
 

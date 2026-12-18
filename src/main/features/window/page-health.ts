@@ -168,6 +168,12 @@ function isAppWindowPage(contents: WebContents): boolean {
   return getAppWindows().some((win) => !win.isDestroyed() && win.webContents === contents);
 }
 
+const pageNames = new WeakMap<object, string>();
+
+export function namePage(contents: object, name: string): void {
+  pageNames.set(contents, name);
+}
+
 export function logChildProcessDeaths(
   app: Pick<App, "on">,
   isAppPage: (contents: WebContents) => boolean = isAppWindowPage,
@@ -182,9 +188,10 @@ export function logChildProcessDeaths(
   });
   app.on("render-process-gone", (_event, contents, details) => {
     if (details.reason === "clean-exit" || isAppPage(contents)) return;
+    const name = pageNames.get(contents);
     logger.warn(
       `a page process died (type=${contents.getType()}, reason=${details.reason}, ` +
-        `exitCode=${details.exitCode})`,
+        `exitCode=${details.exitCode}${name ? `, page=${name}` : ""})`,
     );
   });
 }

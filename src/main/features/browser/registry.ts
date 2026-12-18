@@ -1,6 +1,7 @@
 import type { BrowserWindow, WebContents } from "electron";
 import { WebContentsView } from "electron";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
+import { namePage } from "../window/page-health";
 import { showDialogsOverWindow } from "./dialogs";
 import { installLocalFileReadGuard } from "./local-files";
 import { installAppScrollbarStyle } from "./page-style";
@@ -54,6 +55,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
       devtoolsOpen: false,
     };
     this.tabs.set(tabId, entry);
+    namePage(view.webContents, `browser tab ${workspaceId}:${tabId}`);
     installPermissionHandler(view.webContents.session, this.permissionDeps, workspaceId);
     installLocalFileReadGuard(view.webContents);
     installNavigationGuards(view.webContents, undefined, (popup) =>

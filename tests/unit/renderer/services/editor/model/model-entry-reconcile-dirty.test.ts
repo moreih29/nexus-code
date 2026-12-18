@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ModelEntryDeps } from "../../../../../../src/renderer/services/editor/model/entry";
+import { isMissingOnDisk } from "../../../../../../src/renderer/services/editor/model/missing-files";
 
 const { createEntry, snapshot } = await import(
   "../../../../../../src/renderer/services/editor/model/entry.ts?reconcile-dirty"
@@ -92,11 +93,13 @@ describe("reconcileExternalChange with unsaved edits", () => {
     await h.fireFsChanged();
     expect(snapshot(entry).phase).toBe("ready");
     expect(snapshot(entry).model?.getValue()).toBe("edited by user");
+    expect(isMissingOnDisk(entry.cacheUri)).toBe(true);
 
     h.setDisk({ content: "original" });
     await h.fireFsChanged();
     expect(snapshot(entry).phase).toBe("ready");
     expect(snapshot(entry).model?.getValue()).toBe("edited by user");
+    expect(isMissingOnDisk(entry.cacheUri)).toBe(false);
   });
 
   test("does not switch to the binary phase over unsaved edits", async () => {
@@ -119,5 +122,10 @@ describe("reconcileExternalChange with unsaved edits", () => {
     h.setDisk(null);
     await h.fireFsChanged();
     expect(snapshot(entry).phase).toBe("error");
+    expect(isMissingOnDisk(entry.cacheUri)).toBe(true);
+
+    h.setDisk({ content: "back" });
+    await h.fireFsChanged();
+    expect(isMissingOnDisk(entry.cacheUri)).toBe(false);
   });
 });
