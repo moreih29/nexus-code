@@ -17,13 +17,13 @@ import type { PortForwards } from "./features/pty/forwards";
 import type { PortWatcher } from "./features/pty/ports";
 import type { PtyHostHandle } from "./features/pty/types";
 import type { UpdatesDomainHandle } from "./features/updates";
-import type { beginRun } from "./infra/run-log";
+import type { Run } from "./infra/run-log";
 
 export interface Live {
   reopenAppWindow: (() => void) | null;
   quitStarted: boolean;
   quitReady: boolean;
-  currentRun: ReturnType<typeof beginRun> | null;
+  currentRun: Run | null;
   stopLoopMonitor: (() => void) | null;
   lspHost: LspHostHandle | null;
   agentPtyHost: PtyHostHandle | null;
