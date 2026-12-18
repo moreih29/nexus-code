@@ -354,6 +354,19 @@ export function openNewBrowserTab(workspaceId: string): Tab {
   return openBrowserTabAt(workspaceId, "");
 }
 
+export function headlessBrowserTab(workspaceId: string, id: string, url: string): CreateTabArgs {
+  return {
+    type: "browser",
+    id,
+    props: { initialUrl: url, lastUrl: url, partition: `persist:browser-${workspaceId}` },
+  };
+}
+
+export function showHeadlessBrowser(workspaceId: string, id: string, url: string): void {
+  if (useTabsStore.getState().byWorkspace[workspaceId]?.[id]) return;
+  openTabRecord(workspaceId, headlessBrowserTab(workspaceId, id, url));
+}
+
 export function openBrowserTabAt(workspaceId: string, url: string): Tab {
   return openTabRecord(workspaceId, {
     type: "browser",

@@ -36,3 +36,13 @@ export function showDialogsOverWindow(
     }
   });
 }
+
+export function leaveDialogsToTheDriver(contents: WebContents, whileHeadless: () => boolean): void {
+  const emitter: NodeJS.EventEmitter = contents;
+  const shows = emitter.listeners("-run-dialog") as Listener[];
+  emitter.removeAllListeners("-run-dialog");
+  emitter.on("-run-dialog", (...args: unknown[]) => {
+    if (whileHeadless()) return;
+    for (const show of shows) show.apply(contents, args);
+  });
+}

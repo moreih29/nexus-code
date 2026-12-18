@@ -120,6 +120,10 @@ export interface CliUiViewOps {
     args: { workspaceId: string; url: string; placement: CliPlacement };
     result: { tabId: string; url: string };
   };
+  "browser.showHeadless": {
+    args: { workspaceId: string; tabId: string; url: string; placement: CliPlacement };
+    result: Record<string, never>;
+  };
   "browser.navigate": {
     args: { workspaceId: string; tabId: string; action: CliBrowserAction; url?: string };
     result: { url?: string };

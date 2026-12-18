@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "bun:test";
-import { classifyUrl } from "../../../../../src/renderer/services/browser/url-classifier";
+import { classifyUrl } from "../../../../src/shared/browser/url-classifier";
 
 describe("classifyUrl — explicit scheme (navigate as-is)", () => {
   test.each([

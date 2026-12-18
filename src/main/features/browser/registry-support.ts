@@ -10,8 +10,8 @@ export type BrowserHostWindow = Pick<
 
 export interface TabEntry {
   view: WebContentsView;
-  readonly win: BrowserHostWindow;
-  readonly windowId: number;
+  win: BrowserHostWindow;
+  windowId: number;
   workspaceId: string;
   partition: string;
   loadFailure: BrowserLoadFailure | null;
