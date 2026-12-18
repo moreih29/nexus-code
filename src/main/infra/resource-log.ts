@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { MemoryNote } from "./run-log";
+import { counted, type MemoryNote } from "./run-log";
 
 export const RESOURCE_FILE_MAX_BYTES = 4 * 1024 * 1024;
 export const SUMMARY_EVERY = 10;
@@ -101,8 +101,8 @@ export function summaryLine(sample: ResourceSample): string {
   const top = note.trees?.top.length ? ` (largest: ${note.trees.top.join(", ")})` : "";
   return (
     `resources: main ${sample.mainMb} MB, app processes ${sample.appMb} MB, ` +
-    `${local.length} workspace agents ${agentMb} MB, ` +
-    `${note.trees?.count ?? 0} process trees under them ${note.trees?.mb ?? 0} MB${top}, ` +
+    `${counted(local.length, "workspace agent")} ${agentMb} MB, ` +
+    `${counted(note.trees?.count ?? 0, "process tree")} under them ${note.trees?.mb ?? 0} MB${top}, ` +
     `system ${sample.freeMb} of ${sample.totalMb} MB free`
   );
 }
