@@ -1,5 +1,6 @@
 import { TextDecoder } from "node:util";
 import type { AgentChannel } from "../../infra/agent/channel";
+import { closeAgentPagesOf } from "../browser/agent-pages";
 
 import {
   type AgentPtyHostOptions,
@@ -55,6 +56,7 @@ export abstract class AgentPtyHostBase {
 
   protected async kill(workspaceId: string, tabId: string): Promise<undefined> {
     this.markUnwanted(workspaceId, tabId);
+    closeAgentPagesOf(workspaceId, tabId);
     if (this.sessions.has(sessionKey(workspaceId, tabId))) {
       log.info(`a terminal was closed (tab=${sessionKey(workspaceId, tabId)})`);
     }
@@ -228,6 +230,7 @@ export abstract class AgentPtyHostBase {
     const session = this.sessions.get(sessionKey(workspaceId, tabId));
     if (session) {
       log.info(`a terminal ended (tab=${sessionKey(workspaceId, tabId)}, code=${String(code)})`);
+      closeAgentPagesOf(workspaceId, tabId);
       const tail = session.decoder.decode();
       if (tail.length > 0) {
         this.emit("data", { workspaceId, tabId, chunk: tail });

@@ -6,6 +6,7 @@ import type { CallContext } from "../../infra/ipc-router/router-state";
 import type { GlobalStorage } from "../../infra/storage/global-storage";
 import type { WorkspaceStorage } from "../../infra/storage/workspace-storage";
 import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
+import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
@@ -110,11 +111,13 @@ export function registerBrowserChannel(
           return ipcErr("conflict", "Browser tab is open in another window");
         }
         owners.delete(tabId);
-        if (registry.get(tabId)) registry.destroy({ tabId });
+        const shown = registry.showInWindow(tabId, win);
+        if (shown) agentPages()?.release(tabId);
+        else if (registry.get(tabId)) registry.destroy({ tabId });
         const owner = { viewId, sender: ctx.sender };
         owners.set(tabId, owner);
         try {
-          registry.create({ tabId, workspaceId, url, partition, win });
+          if (!shown) registry.create({ tabId, workspaceId, url, partition, win });
         } catch (error) {
           owners.delete(tabId);
           if (registry.get(tabId)) registry.destroy({ tabId });
@@ -180,6 +183,14 @@ export function registerBrowserChannel(
         installBrowserKeyInterceptor(wc, tabId, (command, t) =>
           runBrowserCommand(registry, command, t, () => emit("focusUrl", {})),
         );
+        if (shown) {
+          emit("navigated", {
+            url: wc.getURL(),
+            canGoBack: wc.navigationHistory.canGoBack(),
+            canGoForward: wc.navigationHistory.canGoForward(),
+          });
+          emit("titleUpdated", { title: wc.getTitle() });
+        }
 
         return ipcOk(undefined);
       },

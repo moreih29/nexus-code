@@ -21,7 +21,7 @@ import {
   SessionActivitySchema,
 } from "../claude/activity";
 import { StatusEntrySchema } from "../claude/status";
-import { CliUiRequestSchema, CliUiRespondArgsSchema } from "../cli/ui";
+import { CliUiRequestSchema, CliUiRespondArgsSchema, HeadlessBrowserSchema } from "../cli/ui";
 import { KeychainStatusSchema } from "../keychain";
 import { BrowserPermissionKindSchema } from "../security/browser-permissions";
 import { TabActivityEntrySchema, TerminalWaitSchema } from "../sessions/agent-state";
@@ -191,9 +191,11 @@ export const agentContracts = {
         z.union([z.object({ text: z.string() }), z.object({ cancelled: z.string() })]),
       ),
       cancelPick: call(z.object({ tabId: z.guid() }), z.void()),
+      headlessBrowsers: call(z.object({}), z.array(HeadlessBrowserSchema)),
     },
     listen: {
       uiRequest: listen(CliUiRequestSchema),
+      headlessBrowsersChanged: listen(z.object({ pages: z.array(HeadlessBrowserSchema) })),
     },
   },
 

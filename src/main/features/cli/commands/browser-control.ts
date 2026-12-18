@@ -26,6 +26,7 @@ import {
   picturePath,
   textOf,
 } from "./browser-control-actions";
+import { refuseHeadless } from "./browser-tabs";
 
 const browserScreenshot: CliCommand = {
   path: ["browser", "screenshot"],
@@ -228,6 +229,7 @@ const browserPick: CliCommand = {
         : parseDuration(flags.timeout as string, "timeout");
     if (timeoutMs > MAX_BROWSER_WAIT_MS) throw new CliUsageError("--timeout is at most 10m");
     const { workspace, tab } = await pageOf(ctx, flags, false);
+    refuseHeadless(tab, "page for the user to click in");
     await ctx.services.ui("tab.show", { workspaceId: workspace.id, tabId: tab.id });
     const result = await ctx.services.browser.pick(tab.id, {
       timeoutMs,

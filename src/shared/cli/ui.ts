@@ -85,6 +85,7 @@ export interface CliTabInfo {
   readonly dead?: boolean;
   readonly unstarted?: boolean;
   readonly openedBy?: TerminalOpener;
+  readonly headless?: boolean;
   readonly unsaved?: boolean;
   readonly pinned?: boolean;
 }
@@ -437,6 +438,16 @@ export type CliTaskStart = { readonly agent: ChatAgent } | { readonly command: s
 
 export interface CliUiOps extends CliUiViewOps, CliUiChatOps, CliUiAppOps {}
 export type CliUiOp = keyof CliUiOps;
+
+export const HeadlessBrowserSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  ownerWorkspaceId: z.string(),
+  ownerTabId: z.string(),
+  url: z.string(),
+  title: z.string(),
+});
+export type HeadlessBrowser = z.infer<typeof HeadlessBrowserSchema>;
 
 export const CliUiRequestSchema = z.object({
   requestId: z.string().min(1),

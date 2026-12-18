@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { classifyUrl } from "@/services/browser/url-classifier";
 import { cn } from "@/utils/cn";
 import { isImeComposing } from "@/utils/ime";
+import { classifyUrl } from "../../../../shared/browser/url-classifier";
 
 interface UrlBarProps {
   currentUrl: string;

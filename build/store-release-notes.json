@@ -1,5 +1,5 @@
 {
-  "version": "0.51.1",
-  "ko-kr": "• 열어 둔 파일이 앱 밖에서 삭제되면 에디터 탭 제목에 취소선으로 표시합니다.\n• 폴더를 삭제했을 때 그 안에서 열어 둔 파일의 탭에도 반영합니다.\n• 브라우저 탭의 페이지가 비정상 종료되면 어느 탭인지 로그에 남깁니다.",
-  "en-us": "• An editor tab's title is struck through when its file is deleted outside the app.\n• Deleting a folder now reaches the tabs of files opened from it.\n• The log names the browser tab whose page ended unexpectedly."
+  "version": "0.52.0",
+  "ko-kr": "• 에이전트가 탭 바에 보이지 않는 헤드리스 브라우저 탭을 열어 자기 것만 조작할 수 있습니다. 여러 에이전트가 같은 페이지를 건드리지 않습니다.\n• 헤드리스 탭을 연 대화나 터미널의 탭에 개수를 표시하고, 우클릭 메뉴에서 일반 탭으로 꺼내 볼 수 있습니다.\n• nexus browser close 와 nexus browser show 명령을 추가했습니다.",
+  "en-us": "• Agents can open headless browser tabs that stay out of the tab bar and that only the opening session drives, so agents no longer touch the same page.\n• The tab of the chat or terminal that opened them shows their count, and its context menu brings one into the tab bar.\n• Added the nexus browser close and nexus browser show commands."
 }

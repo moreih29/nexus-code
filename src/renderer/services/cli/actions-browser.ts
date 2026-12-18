@@ -1,4 +1,5 @@
 import { ipcCallResult, unwrapIpcResult } from "@/ipc/client";
+import { headlessBrowserTab } from "@/state/operations/tabs";
 import { useBrowserPermissionsStore } from "@/state/stores/browser-permissions";
 import { useBrowserRuntimeStore } from "@/state/stores/browser-runtime";
 import { useTabsStore } from "@/state/stores/tabs";
@@ -12,6 +13,7 @@ type BrowserOp =
   | "browser.permissions.revoke"
   | "browser.devtools"
   | "browser.open"
+  | "browser.showHeadless"
   | "browser.navigate";
 
 export const browserActionHandlers: { [K in BrowserOp]: CliUiHandler<K> } = {
@@ -79,6 +81,12 @@ export const browserActionHandlers: { [K in BrowserOp]: CliUiHandler<K> } = {
       placement,
     );
     return { tabId, url: target };
+  },
+
+  "browser.showHeadless": async ({ workspaceId, tabId, url, placement }) => {
+    if (useTabsStore.getState().byWorkspace[workspaceId]?.[tabId]) return {};
+    openTab(workspaceId, headlessBrowserTab(workspaceId, tabId, url), placement);
+    return {};
   },
 
   "browser.navigate": async ({ workspaceId, tabId, action, url }) => {

@@ -2,6 +2,7 @@ import { isPrintRunReader } from "../../../shared/chat/print-run-reader";
 import { claudeTurnResult } from "../../../shared/claude/turn-result";
 import type { AgentChannel, ChannelLifecycleEvent } from "../../infra/agent/channel";
 import { resourceWatch } from "../../infra/resource-log";
+import { closeAgentPagesOf } from "../browser/agent-pages";
 import { ChatHostLaunch } from "./host-launch";
 import {
   chatExitLine,
@@ -69,7 +70,10 @@ export class ChatHost extends ChatHostLaunch {
       const kept = (await this.askAttachRoot(channel)) !== null;
       return channel.call("chat.close", { ...params, ...(kept ? { keepAttachments: true } : {}) });
     };
-    if (!isPrintRunReader(tabId)) log.info(`a chat tab was closed (tab=${key})`);
+    if (!isPrintRunReader(tabId)) {
+      log.info(`a chat tab was closed (tab=${key})`);
+      closeAgentPagesOf(workspaceId, tabId);
+    }
     const run = (async () => {
       try {
         return await (removal ? Promise.race([close(), removal.expired]) : close());
