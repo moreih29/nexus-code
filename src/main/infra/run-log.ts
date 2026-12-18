@@ -56,6 +56,7 @@ export interface MemoryNote {
   readonly appMb: number;
   readonly freeMb: number;
   readonly totalMb: number;
+  readonly trees?: { readonly count: number; readonly mb: number; readonly top: readonly string[] };
 }
 
 const REASON_MAX = 120;
@@ -71,7 +72,25 @@ function memoryText(value: unknown): string | null {
     wholeNumber,
   );
   if (main === null || all === null || free === null || total === null) return null;
-  return `memory then: main ${main} MB, all processes ${all} MB, system ${free} of ${total} MB free`;
+  return (
+    `memory then: main ${main} MB, app processes ${all} MB, ` +
+    `${treesText(note.trees)}system ${free} of ${total} MB free`
+  );
+}
+
+function treesText(value: unknown): string {
+  if (typeof value !== "object" || value === null) return "";
+  const trees = value as Record<string, unknown>;
+  const count = wholeNumber(trees.count);
+  const mb = wholeNumber(trees.mb);
+  if (count === null || mb === null) return "";
+  const top = Array.isArray(trees.top)
+    ? trees.top.filter((item): item is string => typeof item === "string").slice(0, 3)
+    : [];
+  const largest = top.length
+    ? ` (largest: ${top.map((item) => item.slice(0, 60)).join("; ")})`
+    : "";
+  return `${count} process trees under the workspace agents ${mb} MB${largest}, `;
 }
 
 function previousRun(

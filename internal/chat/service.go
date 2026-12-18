@@ -21,6 +21,7 @@ import (
 
 	"github.com/nexus-code/nexus-code/internal/dispatch"
 	"github.com/nexus-code/nexus-code/internal/nodeshim"
+	"github.com/nexus-code/nexus-code/internal/proctree"
 	"github.com/nexus-code/nexus-code/internal/proto"
 	"github.com/nexus-code/nexus-code/internal/redact"
 )
@@ -36,6 +37,9 @@ type Service struct {
 	closed          bool
 	transcriptPages transcriptSnapshotCache
 	named           namedScans
+
+	rootsMu sync.Mutex
+	roots   map[tabKey]proctree.Root
 }
 
 type tabKey = proto.TabKey
@@ -92,7 +96,38 @@ type process struct {
 }
 
 func New() *Service {
-	return &Service{sessions: make(map[tabKey]*session), closedTabs: make(map[closedTabGeneration]struct{})}
+	return &Service{
+		sessions:   make(map[tabKey]*session),
+		closedTabs: make(map[closedTabGeneration]struct{}),
+		roots:      make(map[tabKey]proctree.Root),
+	}
+}
+
+func (s *Service) noteRoot(key tabKey, program string, pid int) {
+	name := strings.TrimSuffix(filepath.Base(program), filepath.Ext(program))
+	s.rootsMu.Lock()
+	defer s.rootsMu.Unlock()
+	s.roots[key] = proctree.Root{
+		Kind: "chat", Name: name, WorkspaceID: key.WorkspaceID, TabID: key.TabID, PID: pid,
+	}
+}
+
+func (s *Service) forgetRoot(key tabKey, pid int) {
+	s.rootsMu.Lock()
+	defer s.rootsMu.Unlock()
+	if s.roots[key].PID == pid {
+		delete(s.roots, key)
+	}
+}
+
+func (s *Service) ProcessRoots() []proctree.Root {
+	s.rootsMu.Lock()
+	defer s.rootsMu.Unlock()
+	roots := make([]proctree.Root, 0, len(s.roots))
+	for _, root := range s.roots {
+		roots = append(roots, root)
+	}
+	return roots
 }
 
 func Register(d *dispatch.Dispatcher, service *Service) {
@@ -262,6 +297,7 @@ func (s *Service) startSession(sess *session, p StartParams, env []string) (any,
 	canonicalCwd, _ := filepath.EvalSymlinks(p.Cwd)
 	proc.canonicalCwd = canonicalCwd
 	sess.proc = proc
+	s.noteRoot(sess.key, p.Program, cmd.Process.Pid)
 	if p.ResetLog {
 		sess.log.reset()
 	}
@@ -748,6 +784,7 @@ drain:
 	}
 	if sess.proc == proc {
 		sess.proc = nil
+		sess.service.forgetRoot(sess.key, proc.cmd.Process.Pid)
 	}
 	close(proc.done)
 	sess.mu.Unlock()

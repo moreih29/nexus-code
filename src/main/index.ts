@@ -326,7 +326,7 @@ live.updatesHandle = installUpdatesDomain({
 });
 
 app.whenReady().then(async () => {
-  live.currentRun = startRunRecord(userData, logger);
+  live.currentRun = startRunRecord(userData, logger, workspaceManager);
   live.stopLoopMonitor = startEventLoopMonitor(logger, { power: powerMonitor });
   logger.info(
     startLine({

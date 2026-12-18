@@ -18,6 +18,7 @@ import (
 	"github.com/nexus-code/nexus-code/internal/dispatch"
 	"github.com/nexus-code/nexus-code/internal/envmap"
 	"github.com/nexus-code/nexus-code/internal/ports"
+	"github.com/nexus-code/nexus-code/internal/proctree"
 	"github.com/nexus-code/nexus-code/internal/proto"
 )
 
@@ -114,6 +115,21 @@ func New() *Service {
 		startPTY:   startTerminal,
 		spawning:   make(map[tabKey]*pendingSpawn),
 	}
+}
+
+func (s *Service) ProcessRoots() []proctree.Root {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	roots := make([]proctree.Root, 0, len(s.sessions))
+	for key, session := range s.sessions {
+		if session.child == nil || session.child.Process == nil {
+			continue
+		}
+		roots = append(roots, proctree.Root{
+			Kind: "terminal", WorkspaceID: key.WorkspaceID, TabID: key.TabID, PID: session.child.Pid,
+		})
+	}
+	return roots
 }
 
 func Register(d *dispatch.Dispatcher, service *Service) {

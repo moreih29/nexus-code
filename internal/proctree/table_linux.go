@@ -1,19 +1,19 @@
 //go:build linux
 
-package lsp
+package proctree
 
 import (
 	"os"
 	"strconv"
 )
 
-func processTable() (map[int]processEntry, error) {
+func Table() (map[int]Entry, error) {
 	dirs, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil, err
 	}
 	pageSize := uint64(os.Getpagesize())
-	table := make(map[int]processEntry, len(dirs))
+	table := make(map[int]Entry, len(dirs))
 	for _, dir := range dirs {
 		pid, err := strconv.Atoi(dir.Name())
 		if err != nil {

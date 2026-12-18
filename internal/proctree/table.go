@@ -1,4 +1,4 @@
-package lsp
+package proctree
 
 import (
 	"strconv"
@@ -7,24 +7,37 @@ import (
 	hostproc "github.com/nexus-code/nexus-code/internal/process"
 )
 
-type processEntry struct {
-	ppid int
-	rss  uint64
+type Entry struct {
+	PPID int
+	RSS  uint64
 }
 
-func treeRSS(table map[int]processEntry, roots []int) map[int]uint64 {
+type Root struct {
+	Kind        string
+	Name        string
+	WorkspaceID string
+	TabID       string
+	PID         int
+}
+
+type Size struct {
+	RSS       uint64
+	Processes int
+}
+
+func TreeSizes(table map[int]Entry, roots []int) map[int]Size {
 	children := make(map[int][]int, len(table))
 	for pid, entry := range table {
-		if pid != entry.ppid {
-			children[entry.ppid] = append(children[entry.ppid], pid)
+		if pid != entry.PPID {
+			children[entry.PPID] = append(children[entry.PPID], pid)
 		}
 	}
-	totals := make(map[int]uint64, len(roots))
+	sizes := make(map[int]Size, len(roots))
 	for _, root := range roots {
 		if _, ok := table[root]; !ok {
 			continue
 		}
-		var total uint64
+		var size Size
 		seen := map[int]bool{}
 		stack := []int{root}
 		for len(stack) > 0 {
@@ -34,33 +47,43 @@ func treeRSS(table map[int]processEntry, roots []int) map[int]uint64 {
 				continue
 			}
 			seen[pid] = true
-			total += table[pid].rss
+			size.RSS += table[pid].RSS
+			size.Processes++
 			stack = append(stack, children[pid]...)
 		}
-		totals[root] = total
+		sizes[root] = size
+	}
+	return sizes
+}
+
+func TreeRSS(table map[int]Entry, roots []int) map[int]uint64 {
+	sizes := TreeSizes(table, roots)
+	totals := make(map[int]uint64, len(sizes))
+	for pid, size := range sizes {
+		totals[pid] = size.RSS
 	}
 	return totals
 }
 
-func parseProcStat(data []byte, pageSize uint64) (processEntry, bool) {
+func parseProcStat(data []byte, pageSize uint64) (Entry, bool) {
 	_, suffix := hostproc.SplitPIDStat(data)
 	fields := strings.Fields(string(suffix))
 	if len(fields) < 22 {
-		return processEntry{}, false
+		return Entry{}, false
 	}
 	ppid, err := strconv.Atoi(fields[1])
 	if err != nil {
-		return processEntry{}, false
+		return Entry{}, false
 	}
 	pages, err := strconv.ParseUint(fields[21], 10, 64)
 	if err != nil {
-		return processEntry{}, false
+		return Entry{}, false
 	}
-	return processEntry{ppid: ppid, rss: pages * pageSize}, true
+	return Entry{PPID: ppid, RSS: pages * pageSize}, true
 }
 
-func parsePSOutput(out []byte) map[int]processEntry {
-	table := map[int]processEntry{}
+func parsePSOutput(out []byte) map[int]Entry {
+	table := map[int]Entry{}
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) != 3 {
@@ -72,7 +95,7 @@ func parsePSOutput(out []byte) map[int]processEntry {
 		if err1 != nil || err2 != nil || err3 != nil {
 			continue
 		}
-		table[pid] = processEntry{ppid: ppid, rss: kib * 1024}
+		table[pid] = Entry{PPID: ppid, RSS: kib * 1024}
 	}
 	return table
 }

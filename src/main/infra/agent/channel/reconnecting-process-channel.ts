@@ -278,7 +278,7 @@ export function createReconnectingProcessChannel(
     const { wasReady, stderrTail } = attempt.pipe.notifyClose();
     const closeContext: ChannelCloseContext = { code, signal, stderrTail };
     const tail = safeText(stderrTail.trim(), CLOSE_LOG_STDERR_TAIL_CHARS);
-    getChannelLogger().warn(
+    getChannelLogger()[state === "disposed" && code === 0 ? "info" : "warn"](
       `[${label}] agent child closed (phase=${phase}, pid=${attempt.child.pid}, code=${code}, signal=${signal}, wasReady=${wasReady}, state=${state})${tail ? ` stderr=${tail}` : ""}`,
     );
 

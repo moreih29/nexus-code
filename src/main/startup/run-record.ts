@@ -4,11 +4,40 @@ import { app, powerMonitor } from "electron";
 import type { Logger } from "../../shared/log/types";
 import { machineHost } from "../features/system-stats/local";
 import { vmStatUsed } from "../features/system-stats/parse";
+import type { LiveAgentChannel } from "../features/workspace/manager-base";
 import { noteCrashDumps } from "../infra/crash-dumps";
+import {
+  type AgentNote,
+  appendResourceLine,
+  memoryNote,
+  type ResourceSample,
+  resourceWatch,
+  sampleLine,
+} from "../infra/resource-log";
 import { watchRunEnd, watchSessionEnd } from "../infra/run-end";
 import { beginRun, type Run } from "../infra/run-log";
 
 const MB = 1_048_576;
+const CENSUS_MS = 5_000;
+
+export interface LiveAgents {
+  liveAgentChannels(): LiveAgentChannel[];
+}
+
+interface Census {
+  agent: { pid: number; rssBytes: number; heapBytes: number; goroutines: number };
+  trees: Array<{
+    kind: string;
+    name?: string;
+    workspaceId?: string;
+    tabId?: string;
+    pid: number;
+    rssBytes: number;
+    processes: number;
+  }>;
+}
+
+const mb = (bytes: number): number => Math.round(bytes / MB);
 
 async function freeMemory(): Promise<number> {
   const vmStat = await machineHost.vmStat();
@@ -16,21 +45,65 @@ async function freeMemory(): Promise<number> {
   return used === null ? os.freemem() : Math.max(os.totalmem() - used, 0);
 }
 
-export function startRunRecord(userData: string, logger: Logger): Run {
+async function agentNotes(agents: LiveAgents): Promise<AgentNote[]> {
+  const asked = agents.liveAgentChannels().map(async ({ workspaceId, where, channel }) => {
+    try {
+      const census = await channel.call<Census>("process.census", {}, { timeoutMs: CENSUS_MS });
+      return [
+        {
+          workspaceId,
+          where,
+          pid: census.agent.pid,
+          mb: mb(census.agent.rssBytes),
+          heapMb: mb(census.agent.heapBytes),
+          goroutines: census.agent.goroutines,
+          trees: census.trees.map(({ rssBytes, ...tree }) => ({ ...tree, mb: mb(rssBytes) })),
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+  return (await Promise.all(asked)).flat();
+}
+
+async function takeSample(agents: LiveAgents): Promise<ResourceSample> {
+  const byType: Record<string, { count: number; mb: number }> = {};
+  let appKb = 0;
+  for (const metric of app.getAppMetrics()) {
+    const kb = metric.memory.workingSetSize;
+    appKb += kb;
+    const entry = byType[metric.type] ?? { count: 0, mb: 0 };
+    byType[metric.type] = { count: entry.count + 1, mb: entry.mb + Math.round(kb / 1024) };
+  }
+  const [free, notes] = await Promise.all([freeMemory(), agentNotes(agents)]);
+  return {
+    at: Date.now(),
+    mainMb: mb(process.memoryUsage.rss()),
+    appMb: Math.round(appKb / 1024),
+    appByType: byType,
+    freeMb: mb(free),
+    totalMb: mb(os.totalmem()),
+    agents: notes,
+  };
+}
+
+export function startRunRecord(userData: string, logger: Logger, agents: LiveAgents): Run {
   const run = beginRun(path.join(userData, "running.json"), app.getVersion(), logger);
   noteCrashDumps(app.getPath("crashDumps"), run.cutShortSince, logger);
+  const resourceFile = path.join(app.getPath("logs"), "resources.log");
   watchRunEnd({
     run,
     logger,
     quit: () => app.quit(),
-    memory: async () => ({
-      mainMb: Math.round(process.memoryUsage.rss() / MB),
-      appMb: Math.round(
-        app.getAppMetrics().reduce((sum, metric) => sum + metric.memory.workingSetSize, 0) / 1024,
-      ),
-      freeMb: Math.round((await freeMemory()) / MB),
-      totalMb: Math.round(os.totalmem() / MB),
-    }),
+    memory: async () => {
+      const sample = await takeSample(agents);
+      appendResourceLine(resourceFile, sampleLine(sample));
+      const { warnings, summary } = resourceWatch.note(sample);
+      for (const warning of warnings) logger.warn(warning);
+      if (summary) logger.info(summary);
+      return memoryNote(sample);
+    },
     platform: process.platform,
     signals: process,
     power: powerMonitor,
