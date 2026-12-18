@@ -22,6 +22,7 @@ import {
   type PageSnapshot,
   type RemoteObject,
   type TabState,
+  unsettledText,
   WAIT_POLL_MS,
 } from "./driver-support";
 import { type AxNode, buildSnapshot } from "./snapshot";
@@ -156,6 +157,8 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
     const download = started ? this.downloads.get(contents) : undefined;
     const lines = [text];
     if (navigated) lines.push(`Now at ${url}`);
+    const unsettled = this.unsettled(contents);
+    if (unsettled) lines.push(unsettled);
     if (download) {
       lines.push(`Downloading ${download.url} (${download.type}) to ${download.file}.`);
     }
@@ -178,6 +181,10 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
     ) {
       await delay(DOWNLOAD_POLL_MS);
     }
+  }
+
+  protected unsettled(contents: WebContents): string | null {
+    return unsettledText(this.dialogs.get(contents), contents.isLoading());
   }
 
   protected async settleOn(contents: WebContents): Promise<void> {
@@ -213,10 +220,12 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
     if (contents.isDestroyed()) return null;
     this.checkLoadFailure(tabId);
     const download = this.downloads.get(contents);
+    const unsettled = this.unsettled(contents);
     return {
       url: contents.getURL(),
       title: contents.getTitle(),
       ...(download ? { download } : {}),
+      ...(unsettled ? { unsettled } : {}),
     };
   }
 

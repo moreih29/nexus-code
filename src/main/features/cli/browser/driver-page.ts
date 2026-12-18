@@ -9,6 +9,7 @@ import { CdpDriverInput } from "./driver-input";
 import {
   type ActionResult,
   type BrowserWaitCondition,
+  CLEANUP_MS,
   CLEAR_FILES,
   DialogShown,
   delay,
@@ -16,6 +17,7 @@ import {
   type EvaluateResult,
   FILE_INPUT,
   looksLikeText,
+  PageSilent,
   type RequestDetails,
   type ResponseBody,
   WAIT_POLL_MS,
@@ -75,9 +77,12 @@ export abstract class CdpDriverPage extends CdpDriverInput {
         await this.send(contents, "Page.handleJavaScriptDialog", { accept });
         this.dialogs.delete(contents);
         contents.emit("-cancel-dialogs");
-        await this.send(contents, "Page.setInterceptFileChooserDialog", { enabled: false }).catch(
-          () => {},
-        );
+        await this.send(
+          contents,
+          "Page.setInterceptFileChooserDialog",
+          { enabled: false },
+          CLEANUP_MS,
+        ).catch(() => {});
         const answer = accept ? "OK" : "Cancel";
         return this.after(
           contents,
@@ -101,34 +106,30 @@ export abstract class CdpDriverPage extends CdpDriverInput {
 
   evaluate(tabId: string, expression: string): Promise<unknown> {
     return this.with(tabId, async (contents) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new CliError(`the script did not finish in ${EVALUATE_MS / 1000} s`)),
-          EVALUATE_MS,
+      const res = await this.send<EvaluateResult>(
+        contents,
+        "Runtime.evaluate",
+        {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+          userGesture: true,
+          replMode: true,
+        },
+        EVALUATE_MS,
+      ).catch((error: unknown) => {
+        if (!(error instanceof PageSilent)) throw error;
+        throw new CliError(
+          `the script did not finish in ${EVALUATE_MS / 1000} s; if it still runs, the page stays stuck until its tab is closed`,
         );
       });
-      try {
-        const res = await Promise.race([
-          this.send<EvaluateResult>(contents, "Runtime.evaluate", {
-            expression,
-            returnByValue: true,
-            awaitPromise: true,
-            userGesture: true,
-            replMode: true,
-          }),
-          timeout,
-        ]);
-        if (res.exceptionDetails) {
-          const details = res.exceptionDetails;
-          throw new CliError(`the page threw: ${details.exception?.description ?? details.text}`);
-        }
-        const { result } = res;
-        if (result.unserializableValue !== undefined) return result.unserializableValue;
-        return result.value;
-      } finally {
-        clearTimeout(timer);
+      if (res.exceptionDetails) {
+        const details = res.exceptionDetails;
+        throw new CliError(`the page threw: ${details.exception?.description ?? details.text}`);
       }
+      const { result } = res;
+      if (result.unserializableValue !== undefined) return result.unserializableValue;
+      return result.value;
     });
   }
 

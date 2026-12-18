@@ -86,6 +86,10 @@ export function registerBrowserChannel(
   registry.onLoadFailure((tabId, failure) => {
     sendViewEvent(tabId, "loadFailureChanged", { failure });
   });
+  registry.onClosed((tabId) => {
+    sendViewEvent(tabId, "closed", {});
+    owners.delete(tabId);
+  });
   registry.onRefused((tabId, url, error) => {
     const { kind, reason } = error as { kind?: unknown; reason?: unknown };
     sendViewEvent(tabId, "refused", {
@@ -272,6 +276,7 @@ export function registerBrowserChannel(
       loadingChanged: {},
       loadFailureChanged: {},
       refused: {},
+      closed: {},
       titleUpdated: {},
       snapshot: {},
       devtoolsToggled: {},

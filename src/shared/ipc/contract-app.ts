@@ -312,6 +312,7 @@ export const appContracts = {
           message: z.string(),
         }),
       ),
+      closed: listen(z.object({ tabId: z.guid(), viewId: z.guid() })),
       titleUpdated: listen(z.object({ tabId: z.guid(), viewId: z.guid(), title: z.string() })),
       faviconUpdated: listen(
         z.object({
