@@ -1,5 +1,5 @@
 {
-  "version": "0.51.0",
-  "ko-kr": "• 브라우저 탭의 페이지가 스스로 닫히거나 응답하지 않아도 브라우저 명령이 계속 동작합니다.\n• 대화 프로그램이 답변 도중 종료되면 해당 대화를 실패로 표시합니다.\n• 앱이 갑자기 종료된 경우 다음 실행 때 종료 시점과 당시 메모리 상태를 로그에 남깁니다.\n• 대화, 터미널, 언어 서버가 사용하는 메모리를 1분마다 이 컴퓨터의 로그에 기록합니다.\n• 충돌 기록을 이 컴퓨터에만 보관하며 외부로 보내지 않습니다.",
-  "en-us": "• Browser commands keep working after a page closes itself or stops answering.\n• A chat turn is marked as failed when its program exits mid-turn.\n• After a sudden exit, the next start logs when the app was last alive and the memory in use then.\n• Memory used by chats, terminals and language servers is logged every minute on this computer.\n• Crash dumps stay on this computer and are never sent anywhere."
+  "version": "0.51.1",
+  "ko-kr": "• 열어 둔 파일이 앱 밖에서 삭제되면 에디터 탭 제목에 취소선으로 표시합니다.\n• 폴더를 삭제했을 때 그 안에서 열어 둔 파일의 탭에도 반영합니다.\n• 브라우저 탭의 페이지가 비정상 종료되면 어느 탭인지 로그에 남깁니다.",
+  "en-us": "• An editor tab's title is struck through when its file is deleted outside the app.\n• Deleting a folder now reaches the tabs of files opened from it.\n• The log names the browser tab whose page ended unexpectedly."
 }
