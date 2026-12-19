@@ -104,7 +104,7 @@ describe("voice input's socket", () => {
     const { voice, socket } = setup({});
     const started = voice.start("ko");
     const s = await socket();
-    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&ticket=t-1");
+    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&ticket=t-1");
     s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
     const result = await started;
     expect(result).toMatchObject({ status: "ready", sampleRate: 16000, maxSeconds: 600 });
@@ -340,11 +340,11 @@ describe("voice input's socket", () => {
     const { voice, socket } = setup({ route });
     const first = voice.start("ko");
     const s = await socket();
-    expect(s.url).toBe("wss://proxy.example/voice?v=1&lang=ko&ticket=t-1");
+    expect(s.url).toBe("wss://proxy.example/voice?v=1&lang=ko&review=1&ticket=t-1");
     s.emit("error", new Error("ECONNREFUSED"));
     expect(await first).toMatchObject({ status: "failed", reason: "network" });
     voice.start("ko");
-    expect((await socket()).url).toBe("wss://nexus.example/voice?v=1&lang=ko&ticket=t-1");
+    expect((await socket()).url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&ticket=t-1");
   });
 
   test("one session at a time", async () => {
@@ -419,7 +419,7 @@ describe("a note's recording", () => {
     const { voice, events, socket } = setup({ purpose: "note" });
     const started = voice.start("ko");
     const s = await socket();
-    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&purpose=note&ticket=t-1");
+    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&purpose=note&ticket=t-1");
     s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 3600 });
     const result = await started;
     if (result.status !== "ready") throw new Error("not ready");
@@ -457,16 +457,14 @@ describe("a note's recording", () => {
 });
 
 describe("the terms voice input listens for", () => {
-  test("only recognized technical terms enter a ticket, deduplicated and capped", () => {
-    expect(ticketBody(["Mac Studio", " api-server ", "Jev", "jev", " soniox "])).toEqual({
-      voiceTerms: ["Jev", "Soniox"],
+  test("only plain dynamic terms enter a ticket, deduplicated and capped", () => {
+    expect(ticketBody(["/home/user", "api_key=secret", "Jev", "jev", " 루미벡타 "])).toEqual({
+      voiceTerms: ["Jev", "루미벡타"],
       voiceDecision2: true,
     });
-    expect(
-      ticketBody(
-        "Git GitHub Claude Codex Gemini Soniox OpenAI Jev Node.js React RPC MCP SDK".split(" "),
-      ).voiceTerms,
-    ).toHaveLength(12);
+    expect(ticketBody(Array.from({ length: 70 }, (_, i) => `term${i}`)).voiceTerms).toHaveLength(
+      60,
+    );
   });
 
   for (const purpose of ["dictation", "note"] as const) {
@@ -479,7 +477,7 @@ describe("the terms voice input listens for", () => {
           return { ticket: "t" };
         },
       });
-      const started = voice.start("ko", purpose === "note" ? ["Jev"] : []);
+      const started = voice.start("ko", []);
       (await socket()).say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
       expect((await started).status).toBe("ready");
       expect(bodies).toEqual([{ voiceDecision2: true }]);
@@ -553,9 +551,9 @@ test("dictation requests review and carries temporary hints only in the ticket b
       return { ticket: "t" };
     },
   });
-  const started = voice.start("ko", ["Jev", "soniox"]);
+  const started = voice.start("ko", ["Jev", "루미벡타"]);
   const s = await socket();
-  expect(bodies).toEqual([{ voiceTerms: ["Jev", "Soniox"], voiceDecision2: true }]);
+  expect(bodies).toEqual([{ voiceTerms: ["Jev", "루미벡타"], voiceDecision2: true }]);
   expect(s.url).not.toContain("Jev");
   s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
   expect((await started).status).toBe("ready");
@@ -595,4 +593,18 @@ test("cancelling during the socket handshake permits immediate restart", async (
   second.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
   expect(await next).toMatchObject({ status: "ready", id: "second" });
   voice.cancel();
+});
+
+test("sending during draft review expedites only the matching voice session", async () => {
+  const { voice, socket } = setup({});
+  const started = voice.start("ko");
+  const s = await socket();
+  s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 60 });
+  const r = await started;
+  if (r.status !== "ready") throw new Error("not ready");
+  voice.stop(r.id);
+  voice.stop("different", true);
+  voice.stop(r.id, true);
+  expect(s.sent).toEqual(['{"t":"end"}', '{"t":"end","send":true}']);
+  s.close(1000);
 });

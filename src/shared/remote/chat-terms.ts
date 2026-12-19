@@ -1,16 +1,22 @@
-export const vocabulary = new Map(
-  "NexusCode Codex Claude Gemini OpenRouter Soniox Jev Qwen Grok DeepSeek Whisper AssemblyAI TypeSafe OpenAI Anthropic ChatGPT GraphQL gRPC WebSocket WebRTC OAuth PKCE JWT CORS HTTP HTTPS JSON YAML HTML CSS SQL REST SDK CLI API RPC MCP LLM GPU CPU RAM DNS CDN TLS SSH SQLite PostgreSQL MySQL Redis MongoDB DynamoDB Cloudflare Wrangler Supabase Firebase GitHub GitLab Docker Kubernetes Linux Windows Android macOS iOS Swift SwiftUI Kotlin TypeScript JavaScript Python Rust Java React Expo Node.js Next.js Bun Vite Vitest Jest Tailwind Prisma Xcode TestFlight AppStore Hermes Gradle Flutter Dart Zigbee WebGL Markdown Mermaid Playwright Chromium Safari WebKit Electron Tauri Vercel Sentry Postgres Figma Nginx Caddy FastAPI Fastlane Vue Svelte Slack Dockerfile Git npm pnpm Homebrew VSCode JSONL WAV PCM STT TTS"
-    .split(" ")
-    .concat([
-      "React Native",
-      "Visual Studio Code",
-      "VS Code",
-      "TypeSafe Jev",
-      "Gemini Decision 2",
-      "DeepSeek Flash",
-      "Jev 1.16",
-    ])
-    .map((term) => [term.toLowerCase(), term]),
-);
-
-export const MAX_CHAT_TERMS = 12;
+export const MAX_CHAT_TERMS = 60;
+export function voiceWords(text: string): string[] {
+  const words: string[] = [];
+  const prose = text.replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, " ").replace(/`[^`\n]*(?:`|$)/gm, " ");
+  for (const line of prose.split("\n")) {
+    if (
+      /[/\\@_=<>]|\b(?:bearer|password|secret|token|api[ -]?key|authorization|private[ -]?key)\b|비밀|인증|연락처|전화번호|이메일|토큰|\d{3}|[\p{L}\d]{32}/iu.test(
+        line,
+      ) ||
+      /^\s*[A-Z][a-z]+[A-Z][a-z]+ [A-Z][a-z]+\s*$/.test(line)
+    )
+      continue;
+    for (const m of line.matchAll(/[\p{L}][\p{L}\p{N}]*(?:[.-][\p{L}\p{N}]+)*/gu)) {
+      const token = m[0].replace(
+        /([a-zA-Z0-9])(?:에서는|으로는|에서도|으로|에서|에게|까지|처럼|하고|이나|이랑|에는|부터|보다|은|는|이|가|을|를|로|의|에|와|과|도|만|랑|나)$/u,
+        "$1",
+      );
+      if (token.length > 1 && token.length <= 32) words.push(token);
+    }
+  }
+  return words;
+}

@@ -210,10 +210,33 @@ export function accountCalls({
       const { allow } = validateArgs(c.pairAnswer.args, args);
       return ipcOk(await pairing.answer(allow));
     },
+    voiceHints: async (args: unknown) => {
+      const words = validateArgs(c.voiceHints.args, args);
+      return ask(async () => {
+        const response = (await account.request("POST", "/voice/hints", words)) as {
+          terms?: unknown;
+        };
+        return Array.isArray(response?.terms)
+          ? response.terms
+              .filter(
+                (term): term is string =>
+                  typeof term === "string" && words.some((word) => word.includes(term)),
+              )
+              .slice(0, 60)
+          : [];
+      });
+    },
     voiceStart: async (args: unknown) => {
-      const { language, purpose, chatTerms, startId } = validateArgs(c.voiceStart.args, args);
+      const { language, purpose, chatTerms, noteTerms, startId } = validateArgs(
+        c.voiceStart.args,
+        args,
+      );
       return ipcOk(
-        await (purpose === "note" ? noteVoice : voice).start(language, chatTerms, startId),
+        await (purpose === "note" ? noteVoice : voice).start(
+          language,
+          purpose === "note" ? noteTerms : chatTerms,
+          startId,
+        ),
       );
     },
     voiceAudio: async (args: unknown) => {
@@ -222,8 +245,8 @@ export function accountCalls({
       return ipcOk(undefined);
     },
     voiceStop: async (args: unknown) => {
-      const { id } = validateArgs(c.voiceStop.args, args);
-      sessionOf(id).stop(id);
+      const { id, send } = validateArgs(c.voiceStop.args, args);
+      sessionOf(id).stop(id, send);
       return ipcOk(undefined);
     },
     voiceCancel: async (args: unknown) => {

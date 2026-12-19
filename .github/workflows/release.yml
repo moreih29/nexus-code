@@ -69,6 +69,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -128,6 +130,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Install JS dependencies
         # Runs electron-rebuild -f -w node-pty,better-sqlite3 in postinstall.
@@ -289,6 +293,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -341,6 +347,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
@@ -403,6 +411,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Download the Store package
         uses: actions/download-artifact@v8

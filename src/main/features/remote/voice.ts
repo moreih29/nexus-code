@@ -12,7 +12,7 @@ import {
   VoiceUsageSchema,
 } from "../../../../packages/remote-protocol/src/voice";
 import { bugReportErrorCode } from "../../../shared/remote/bug-report";
-import { MAX_CHAT_TERMS, vocabulary } from "../../../shared/remote/chat-terms";
+import { MAX_CHAT_TERMS, voiceWords } from "../../../shared/remote/chat-terms";
 import {
   type SetVoiceTermsArgs,
   VOICE_CLOSE_SIGNED_OUT,
@@ -86,13 +86,14 @@ export function refusalOf(status: number | undefined, code: string | undefined):
 }
 
 export function ticketBody(terms: readonly string[]) {
-  const hints = new Set<string>();
+  const hints = new Map<string, string>();
   for (const raw of terms) {
-    const term = vocabulary.get(raw.trim().toLowerCase());
-    if (term) hints.add(term);
+    const term = raw.trim();
+    if (voiceWords(term).join(" ") === term && term && !hints.has(term.toLowerCase()))
+      hints.set(term.toLowerCase(), term);
     if (hints.size === MAX_CHAT_TERMS) break;
   }
-  return { voiceDecision2: true, ...(hints.size ? { voiceTerms: [...hints] } : {}) };
+  return { voiceDecision2: true, ...(hints.size ? { voiceTerms: [...hints.values()] } : {}) };
 }
 
 function failed(reason: VoiceFailure, message: string): VoiceStartResult {
@@ -147,7 +148,7 @@ export class VoiceSessions {
       const info = await account.info();
       signal.throwIfAborted();
       if (!info.voice) return failed("unavailable", "the server has no voice input");
-      const body = ticketBody(this.deps.purpose === "note" ? [] : terms);
+      const body = ticketBody(terms);
       if (this.retryAfter.remaining() > 0) return this.rateLimited();
       ticket = await askTicket(account, body, signal);
       signal.throwIfAborted();
@@ -171,6 +172,7 @@ export class VoiceSessions {
     url.search = new URLSearchParams({
       v: String(VOICE_VERSION),
       lang: language,
+      review: "1",
       ...(this.deps.purpose === "note" ? { purpose: "note" } : {}),
       ticket,
     }).toString();
@@ -305,10 +307,12 @@ export class VoiceSessions {
     open.socket.send(audio);
   }
 
-  stop(id: string): void {
+  stop(id: string, send = false): void {
     const open = this.open;
-    if (!open || open.id !== id || open.endTimer) return;
-    if (open.socket.readyState === WebSocket.OPEN) open.socket.send(JSON.stringify({ t: "end" }));
+    if (!open || open.id !== id || (open.endTimer && !send)) return;
+    if (open.socket.readyState === WebSocket.OPEN)
+      open.socket.send(JSON.stringify({ t: "end", ...(send ? { send: true } : {}) }));
+    if (open.endTimer) return;
     open.endTimer = setTimeout(() => open.socket.close(1000), END_TIMEOUT_MS);
   }
 
