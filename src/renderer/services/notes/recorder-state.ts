@@ -98,6 +98,7 @@ export interface StartingVoice {
 }
 
 export interface Active {
+  hints?: string[];
   workspaceId: string;
   noteId: string;
   recordingId: string;

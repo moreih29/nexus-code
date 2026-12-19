@@ -33,6 +33,7 @@ import {
 } from "./recorder-state";
 import { summarizeIfSettled } from "./second-pass";
 import { flushTranscript, loadTranscript, updateRecording, updateTranscript } from "./transcripts";
+import { prepareNoteHints } from "./voice-hints";
 import { clearVoiceSuggestions, refreshVoiceSuggestions } from "./voice-memory";
 import { VOICE_PRINT_RATE, VoiceTracker, voicePrintAvailable } from "./voice-print";
 
@@ -104,6 +105,7 @@ export async function startRecording(
     reconnect: null,
   };
   live.active = mine;
+  void prepareNoteHints(mine, options.memo === true);
   set({ ...IDLE, phase: "starting", workspaceId, noteId, recordingId });
   await loadTranscript(workspaceId, noteId);
   if (live.active !== mine) return;
@@ -191,6 +193,7 @@ async function startVoiceTake(
   const started = await ipcCallResult("remote", "voiceStart", {
     language: a.language,
     purpose: "note",
+    ...(a.hints?.length ? { noteTerms: a.hints } : {}),
     startId: starting.startId,
   });
   if (live.active !== a) {

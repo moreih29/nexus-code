@@ -127,7 +127,7 @@ export const Composer = memo(function Composer({
     hasText &&
     !sending &&
     !readingAttachments &&
-    (dictation.phase === "idle" || dictation.phase === "listening");
+    dictation.phase !== "starting";
   const listening = dictation.phase === "starting" || dictation.phase === "listening";
   const hint = placeholder ?? composerHint(t, running, program);
   const held = running && model.items.some(isWaiting);
@@ -211,7 +211,7 @@ export const Composer = memo(function Composer({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-    if (dictation.active) {
+    if (dictation.active && dictation.phase !== "stopping") {
       if (e.key === "Escape" || e.key === "Enter") {
         e.preventDefault();
         dictation.toggle();
@@ -368,6 +368,7 @@ export const Composer = memo(function Composer({
               ref={areaRef}
               value={text}
               onChange={(e) => {
+                if (dictation.phase === "stopping") dictation.edited?.();
                 const at = e.target.selectionStart;
                 typedRef.current = followTyped(text, e.target.value, at, typedRef.current);
                 setText(e.target.value);
@@ -385,7 +386,7 @@ export const Composer = memo(function Composer({
               onBlur={() => setFocused(false)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
-              readOnly={dictation.active}
+              readOnly={dictation.active && dictation.phase !== "stopping"}
               rows={2}
               placeholder={listening ? t("voice.listeningPlaceholder") : hint}
               aria-label={t("chat.composer.aria", agent)}

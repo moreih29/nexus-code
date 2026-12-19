@@ -314,10 +314,14 @@ async function startDictation(
   });
 }
 
-export function stopDictation(): void {
+export function stopDictation(send = false): void {
   const current = session;
   if (!current) return;
-  if (useDictationStore.getState().phase === "stopping") return;
+  if (useDictationStore.getState().phase === "stopping") {
+    if (send && current.id)
+      void ipcCallResult("remote", "voiceStop", { id: current.id, send: true });
+    return;
+  }
   if (!current.id || !current.capture) {
     cancelDictation(current.owner);
     return;
@@ -328,7 +332,7 @@ export function stopDictation(): void {
   current.releaseStream = undefined;
   clearInterval(current.levelTimer);
   useDictationStore.setState({ phase: "stopping", level: 0 });
-  void ipcCallResult("remote", "voiceStop", { id: current.id });
+  void ipcCallResult("remote", "voiceStop", { id: current.id, ...(send ? { send: true } : {}) });
   current.stopTimer = setTimeout(() => {
     if (session === current) {
       if (current.id) void ipcCallResult("remote", "voiceCancel", { id: current.id });
