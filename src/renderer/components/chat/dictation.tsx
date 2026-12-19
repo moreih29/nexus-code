@@ -1,7 +1,8 @@
 import { LoaderCircle, Mic, Square } from "lucide-react";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { COMMANDS } from "../../../shared/keybindings/commands";
+import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { shortcutFor } from "../../keybindings/shortcut-labels";
 import type { ChatItem } from "../../services/chat/model";
 import { useVoiceAvailability, voiceLanguage } from "../../services/voice/availability";
@@ -28,6 +29,7 @@ export interface ComposerDictation {
   active: boolean;
   phase: DictationPhase;
   partial: { start: number; end: number } | null;
+  edited?(): void;
   toggle(): void;
   finish(then: (text: string) => void): void;
   onFocus(): void;
@@ -59,6 +61,40 @@ export function useComposerDictation({
   const active = phase !== "idle";
   const then = useRef<((text: string) => void) | null>(null);
 
+  const used = useRef(false);
+  const cache = useRef<{ key: string; terms: string[] } | null>(null);
+  const prepare = useCallback((entries: readonly ChatItem[]) => {
+    const words = chatTerms(entries);
+    const key = JSON.stringify(words);
+    if (cache.current?.key === key) return cache.current.terms;
+    const entry = { key, terms: words.slice(0, 12) };
+    cache.current = entry;
+    if (words.length)
+      void ipcCallResult("remote", "voiceHints", words)
+        .then((answer) => {
+          if (answer.ok && cache.current === entry)
+            entry.terms.splice(0, entry.terms.length, ...answer.value);
+        })
+        .catch(() => {
+          if (cache.current === entry) cache.current = null;
+        });
+    return entry.terms;
+  }, []);
+  useEffect(
+    () =>
+      ipcListen("remote", "accountChanged", () => {
+        used.current = false;
+        cache.current = null;
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!items || !used.current || active) return;
+    const timer = setTimeout(() => {
+      if (used.current) prepare(items);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [items, active, prepare]);
   const toggle = () => {
     if (disabled && !active) return;
     if (!active) {
@@ -67,7 +103,8 @@ export function useComposerDictation({
       const caret = area ? area.selectionEnd : latest.current.text.length;
       place.current = placeOf(latest.current.text, caret);
     }
-    void toggleDictation(owner, voiceLanguage(), !active && items ? chatTerms(items) : undefined);
+    if (!active) used.current = true;
+    void toggleDictation(owner, voiceLanguage(), !active && items ? prepare(items) : undefined);
   };
   const finish = (next: (text: string) => void) => {
     if (phase === "idle") {
@@ -80,7 +117,7 @@ export function useComposerDictation({
       return;
     }
     then.current = next;
-    if (phase === "listening") stopDictation();
+    if (phase === "listening" || phase === "stopping") stopDictation(true);
   };
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
@@ -120,7 +157,12 @@ export function useComposerDictation({
     owner,
     active,
     phase,
-    partial: active ? partial : null,
+    partial: active && phase !== "stopping" ? partial : null,
+    edited: () => {
+      then.current = null;
+      place.current = null;
+      cancelDictation(owner);
+    },
     toggle,
     finish,
     onFocus: () => focusedDictationTarget(owner),

@@ -69,6 +69,7 @@ export const VoiceStartArgsSchema = z.object({
   language: VoiceLanguageSchema,
   purpose: VoicePurposeSchema.optional(),
   startId: z.uuid().optional(),
+  noteTerms: z.array(VoiceTermSchema).max(MAX_CHAT_TERMS).optional(),
   chatTerms: z.array(VoiceTermSchema).max(MAX_CHAT_TERMS).optional(),
 });
 

@@ -27,8 +27,8 @@ NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 
 - **계정 비밀번호와 종단간 암호화**: 계정 비밀번호는 서버로 보내지 않습니다. 기기들이 함께 쓰는 계정 키는 기기에서 계정 비밀번호로 잠근 뒤 서버에 맡기며, 서버는 이를 열 수 없습니다.
 - **원격**: 기기 사이에 오가는 내용(에이전트 세션, 터미널 화면, 파일, 사진)은 종단간 암호화되어 서버를 거쳐 전달됩니다. 서버는 어느 기기에서 어느 기기로 가는지와 크기, 시각만 알 수 있고, 내용을 열거나 저장하지 않습니다.
 - **음성 입력**: 말하는 동안 소리를 서버를 거쳐 음성 인식 서비스 Soniox로 보내 실시간으로 받아씁니다. 서버는 소리와 받아쓴 글을 저장하지 않습니다. 음성 입력에 쓴 시간은 기록합니다. 사용자가 등록한 **음성 인식 단어**는 계정을 지울 때까지 서버에 저장합니다. 받아쓸 때 이 단어 목록도 소리와 함께 Soniox에 보냅니다.
-- **대화 용어** — 채팅에서 받아쓰기를 시작하면 기기에서 최근 AI 답변 6개를 살펴보고 미리 정한 기술 용어 중 최대 12개를 골라 서버를 통해 Soniox에 보냅니다. 답변 본문과 기기·워크스페이스 이름 목록은 보내지 않습니다. 노트 녹음에는 대화 용어를 사용하지 않습니다.
-- **음성 재판정** — 서버가 이 기능을 지원하면 받아쓰기와 노트 녹음 중 일부 용어의 발음을 확인하기 위해 해당 음성 구간(최대 3초)과 후보 용어를 OpenRouter를 통해 Google Gemini에 보냅니다. 서버는 데이터 수집을 거부하고 요청 내용을 보관하지 않는 경로만 요청합니다.
+- **음성 인식 용어** — 받아쓰기를 사용한 대화에서 기기가 최근 AI 답변 6개에서 단어 후보를 추립니다. 답변이 바뀌면 후보를 갱신할 수 있습니다. 노트는 해당 제목과 메모 포함을 선택한 경우의 메모에서 후보를 추립니다. 후보에는 이름이 포함될 수 있습니다. 컴퓨터 및 워크스페이스 이름 목록은 사용하지 않습니다. 서버를 통해 후보를 OpenRouter의 DeepSeek 모델 제공자에게 보내 용어를 선별하고 선택한 용어를 Soniox에 보냅니다. 선별 중에는 기기에서 추린 단어를 사용할 수 있습니다.
+- **음성 재판정** — 서버가 지원하면 발화의 전사문과 용어를 OpenRouter를 통해 DeepSeek 모델 제공자에게 보내 교정 후보를 찾습니다. 최대 3초의 해당 음성 구간과 후보 표현은 OpenRouter를 통해 Google Gemini로 보내 발음을 비교합니다. 두 모델 모두 요청 내용 미보관 경로만 요청하고 데이터 수집을 거부합니다.
 - **회의 요약 및 질문** — 데스크톱 앱에서 요약을 실행하거나 회의에 질문하면 선택한 Claude 프로필을 통해 노트 제목과 해당 회의의 녹취록, 질문이 있는 경우 질문 내용을 보냅니다. 직접 작성한 메모는 포함을 선택할 때만 보냅니다. 이 요청은 NexusCode 서버를 거치지 않습니다.
 - **노트 녹음**: 녹음하는 동안의 소리는 음성 입력처럼 Soniox로 보내 실시간으로 받아쓰고, 목소리를 구별해 말한 사람별로 나눕니다(누구인지 알아내지는 않습니다). 앱도 컴퓨터에서 목소리를 소리로 구별합니다. 줄마다 목소리 특징(성문)을 컴퓨터 안에서 계산하며, 이 값은 컴퓨터 밖으로 나가지 않고 녹음하는 동안 메모리에만 두며 저장하지 않습니다. 현재 데스크톱 앱은 녹음 종료 후 전체 파일을 다시 보내지 않습니다. 이전 버전에서 이미 보낸 파일은 기존 절차에 따라 처리됩니다. 이 파일은 녹취록이 나오면 바로 지우고, 녹취록은 앱이 가져가면 지우며, 늦어도 파일을 보내고 하루 안에 모두 지웁니다. 서버는 그동안 녹음 길이와 처리 상태만 보관합니다.
 - **사용량**: 음성 입력과 노트 녹음에 쓴 시간을 달마다 기록합니다.
@@ -66,7 +66,7 @@ Soniox는 받은 소리와 글을 모델 학습에 쓰지 않습니다.
 | Amazon Web Services, Inc. | 연결 중계 | 대한민국(서울) | 위 계정 정보와 음성(전달만) | 저장하지 않음 |
 | Cloudflare, Inc. | 서버와 데이터베이스 운영 | 미국 등 Cloudflare의 데이터 센터 | 위 계정 정보, 원격의 암호화된 내용(전달만) | 계정을 지울 때까지(가입 요청, 버그 신고, 관리 기록은 위에 적은 기간) |
 | Soniox | 음성 인식 | 미국 | 음성 입력과 노트 녹음의 소리, 노트 녹음 파일, 음성 인식 단어 | 실시간 소리는 받아쓰는 동안, 녹음 파일과 그 녹취록은 최대 하루 |
-| OpenRouter, Google Gemini | 음성 재판정 | 미국 등 | 해당 음성 구간 및 후보 용어 | 요청 내용 미보관 경로만 사용 |
+| OpenRouter, DeepSeek 모델 제공자, Google Gemini | 용어 추출 및 음성 재판정 | 미국 등 | 단어 후보, 발화 전사문, 해당 음성 구간 및 후보 표현 | 요청 내용 미보관 경로만 사용 |
 | Google, GitHub | 로그인 | 미국 | 사용자가 그 서비스에서 직접 로그인합니다 | 각 서비스의 방침에 따름 |
 | Apple Inc. | 로그인, 푸시 알림 전달 | 미국 등 | Apple에서 직접 로그인(계정을 지울 때 Apple에 토큰 폐기 요청) · 휴대폰의 푸시 토큰, 정해진 알림 문구와 종류 | 로그인은 Apple의 방침에 따름 · 푸시는 전달 대기 중 임시 보관(최대 15분으로 설정) |
 
@@ -117,8 +117,8 @@ What the server handles when you sign in and use account features.
 - **Account password and end-to-end encryption**: your account password is never sent to the server. The account key your devices share is locked with it on your device before the server keeps it, and the server cannot open it.
 - **Remote**: what passes between your devices (agent sessions, terminal screens, files, photos) is end-to-end encrypted and relayed by the server. The server can tell only which device it goes from and to, its size and its time; it cannot read it and does not store it.
 - **Voice input**: while you speak, the sound goes through the server to the speech-to-text service Soniox, which transcribes it as you speak. The server does not store the sound or the transcript. It records how long you used voice input. The server keeps the **speech recognition words** you add until you delete your account. It sends the list to Soniox along with the audio for transcription.
-- **Chat terms** — When you start dictation in a chat, your device selects up to 12 terms from a fixed vocabulary found in the last six AI replies. It sends those terms through the server to Soniox. It does not send the replies or lists of device and workspace names. Note recording does not use chat terms.
-- **Audio review** — When supported by the server, dictation and note recording may send audio clips of up to three seconds and candidate terms to Google Gemini through OpenRouter to check specific pronunciations. The server requests routes with zero data retention and disallows data collection.
+- **Speech hints** — In chats where you use dictation, the device selects candidate words from the last six AI replies and may refresh them when replies change. For notes it uses the note title and, if you choose to include it, the memo. Candidates may include names. Lists of computer and workspace names are excluded. The server sends candidates to a provider of the DeepSeek model via OpenRouter for selection. Soniox receives the selected terms or locally selected words while selection is pending.
+- **Audio review** — When supported, the server sends utterance transcripts and terms via OpenRouter to a DeepSeek model provider to identify possible corrections. It sends audio clips of up to three seconds and candidate expressions to Google Gemini via OpenRouter to compare pronunciations. Both requests require zero data retention and disallow data collection.
 - **Meeting summaries and questions** — When you run a summary or ask a meeting question, the desktop app sends the note title, the relevant transcript and any question through your selected Claude profile. It includes your written notes only when selected. These requests bypass the NexusCode server.
 - **Note recording**: while you record, the sound goes to Soniox and is transcribed as voice input is, with voices told apart so the text is split by speaker (it does not identify anyone). The app also tells the voices apart on your computer by how they sound: it works out a voice print of each line there, which never leaves the computer, is kept in memory only while you record, and is not saved. The current desktop app does not upload the entire recording again after recording stops. Files already sent by older versions finish processing as before. The file is deleted as soon as its text is ready, the text once the app has it, and both within a day of the file being sent at the latest. Until then the server keeps only the recording's length and how far its transcription is.
 - **Usage**: the time you used voice input and note recording is recorded each month.
@@ -156,7 +156,7 @@ The relay decrypts the TLS connection and can see the same information as the Cl
 | Amazon Web Services, Inc. | Connection relay | Republic of Korea (Seoul) | The account information and voice data above (relayed only) | Not stored |
 | Cloudflare, Inc. | Runs the server and its database | Cloudflare data centers, including in the US | The account information above, and remote's encrypted content (relayed only) | Until you delete your account (sign-up requests, bug reports and the admin log: as above) |
 | Soniox | Speech-to-text | United States | The sound of voice input and note recording, note recordings' files, and speech recognition words | Live audio for the duration of transcription. Files and their text for up to a day. |
-| OpenRouter, Google Gemini | Audio review | United States and elsewhere | Short audio clips and candidate terms | Zero data retention routes only |
+| OpenRouter, DeepSeek model providers, Google Gemini | Term extraction and audio review | United States and elsewhere | Candidate words, utterance transcripts, short audio clips and proposed corrections | Zero data retention routes only |
 | Google, GitHub | Sign-in | United States | You sign in at their service directly | As their policies say |
 | Apple Inc. | Sign-in, push notification delivery | United States and elsewhere | Direct sign-in at Apple (the server asks Apple to revoke the token on account deletion) · Phone push token, fixed notification text and kind | Sign-in follows Apple's policy · Push notifications are held for delivery (delivery window set to at most 15 minutes) |
 
