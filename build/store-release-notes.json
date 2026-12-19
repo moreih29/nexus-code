@@ -1,5 +1,5 @@
 {
-  "version": "0.52.0",
-  "ko-kr": "• 에이전트가 탭 바에 보이지 않는 헤드리스 브라우저 탭을 열어 자기 것만 조작할 수 있습니다. 여러 에이전트가 같은 페이지를 건드리지 않습니다.\n• 헤드리스 탭을 연 대화나 터미널의 탭에 개수를 표시하고, 우클릭 메뉴에서 일반 탭으로 꺼내 볼 수 있습니다.\n• nexus browser close 와 nexus browser show 명령을 추가했습니다.",
-  "en-us": "• Agents can open headless browser tabs that stay out of the tab bar and that only the opening session drives, so agents no longer touch the same page.\n• The tab of the chat or terminal that opened them shows their count, and its context menu brings one into the tab bar.\n• Added the nexus browser close and nexus browser show commands."
+  "version": "0.53.0",
+  "ko-kr": "• 받아쓰기에서 최근 AI 답변을 바탕으로 용어를 선별합니다. 노트 녹음에는 제목과 포함을 선택한 메모를 활용합니다.\n• 음성 재판정 중 전송을 누르면 대기 시간을 줄입니다.\n• 받아쓰기를 멈춘 뒤 직접 수정한 내용은 뒤늦게 도착한 인식 결과로 덮어쓰지 않습니다.",
+  "en-us": "• Dictation selects terms from recent AI replies. Note recordings use the title and optionally your memo.\n• Sending a message during speech review shortens the wait.\n• Late recognition results no longer overwrite edits made after stopping dictation."
 }
