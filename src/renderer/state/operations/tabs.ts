@@ -368,9 +368,10 @@ export function showHeadlessBrowser(workspaceId: string, id: string, url: string
   openTabRecord(workspaceId, headlessBrowserTab(workspaceId, id, url));
 }
 
-export function openBrowserTabAt(workspaceId: string, url: string): Tab {
+export function openBrowserTabAt(workspaceId: string, url: string, id?: string): Tab {
   return openTabRecord(workspaceId, {
     type: "browser",
+    ...(id ? { id } : {}),
     props: {
       initialUrl: url,
       lastUrl: url,

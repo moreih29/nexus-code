@@ -142,6 +142,17 @@ function disposePromptsWithPage(
 
 const ABOUT_BLANK = "about:blank";
 
+const CHILD_PAGE_PREFERENCES = {
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  webSecurity: true,
+} as const;
+
+export function opensInTab(disposition: string): boolean {
+  return disposition === "foreground-tab" || disposition === "background-tab";
+}
+
 export const POPUP_ACTIVATION_MS = 5_000;
 
 export function installNavigationGuards(
@@ -150,6 +161,7 @@ export function installNavigationGuards(
   onPopup?: (popup: import("electron").BrowserWindow) => void,
   popup = false,
   unseen: () => boolean = () => false,
+  asTab?: (url: string) => ((contents: WebContents) => void) | null,
 ): void {
   const allowed = popup ? isPopupNavigationAllowed : isNavigationSchemeAllowed;
   excludeFromBroadcast(webContents);
@@ -191,22 +203,29 @@ export function installNavigationGuards(
 
   const activation = new UserActivation(Date.now, POPUP_ACTIVATION_MS);
   watchActivation(webContents, activation);
-  webContents.setWindowOpenHandler(({ url }) => {
+  webContents.setWindowOpenHandler(({ url, disposition }) => {
     if (isPopupNavigationAllowed(url) && !activation.take()) {
       logger.warn("[window-open] blocked without user input");
       return { action: "deny" };
+    }
+    const adopt = opensInTab(disposition) && isPopupNavigationAllowed(url) ? asTab?.(url) : null;
+    if (adopt) {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: { webPreferences: CHILD_PAGE_PREFERENCES },
+        createWindow: (options) => {
+          const { webContents: page } = options as { webContents: WebContents };
+          adopt(page);
+          return page;
+        },
+      };
     }
     if (isPopupNavigationAllowed(url)) {
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
           ...(unseen() ? { show: false } : {}),
-          webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            webSecurity: true,
-          },
+          webPreferences: CHILD_PAGE_PREFERENCES,
         },
       };
     }

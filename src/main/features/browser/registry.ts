@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { BrowserWindow, Session, WebContents } from "electron";
 import { BaseWindow, WebContentsView } from "electron";
 import { sharedBrowserPartition } from "../../../shared/browser/partition";
@@ -21,6 +22,8 @@ import {
   installPermissionHandler,
 } from "./security";
 
+const UNCLAIMED_TAB_MS = 15_000;
+
 export class BrowserTabRegistry extends BrowserTabViews {
   private readonly headlessPages = new WeakSet<WebContents>();
   private readonly headlessSessions = new WeakSet<Session>();
@@ -28,6 +31,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
   private readonly unseenHosts = new Map<string, BaseWindow>();
 
   private readonly unseenPopups = new Map<string, Set<BrowserWindow>>();
+  private readonly unclaimed = new Set<string>();
+  private readonly openedListeners = new Set<
+    (openerTabId: string, tabId: string, url: string) => void
+  >();
 
   private keepPopupUnseen(tabId: string, popup: BrowserWindow): void {
     const popups = this.unseenPopups.get(tabId) ?? new Set<BrowserWindow>();
@@ -61,6 +68,11 @@ export class BrowserTabRegistry extends BrowserTabViews {
 
   showInWindow(tabId: string, win: BrowserHostWindow): boolean {
     const entry = this.tabs.get(tabId);
+    if (entry && this.unclaimed.delete(tabId)) {
+      entry.win = win;
+      entry.windowId = win.webContents.id;
+      return true;
+    }
     if (!entry || !this.headlessPages.has(entry.view.webContents)) return false;
     this.headlessPages.delete(entry.view.webContents);
     this.headlessSessions.delete(entry.view.webContents.session);
@@ -99,8 +111,9 @@ export class BrowserTabRegistry extends BrowserTabViews {
     partition: string;
     win: BrowserHostWindow;
     headless?: { width: number; height: number };
+    adopt?: WebContents;
   }): void {
-    const { tabId, workspaceId, url, win, headless } = args;
+    const { tabId, workspaceId, url, win, headless, adopt } = args;
     const partition = sharedBrowserPartition(args.partition);
 
     if (this.tabs.has(tabId)) {
@@ -109,7 +122,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
     }
 
     const webPreferences = buildBrowserTabWebPreferences(partition);
-    const view = new WebContentsView({ webPreferences });
+    const view = new WebContentsView(adopt ? { webContents: adopt } : { webPreferences });
 
     const entry: TabEntry = {
       view,
@@ -154,6 +167,12 @@ export class BrowserTabRegistry extends BrowserTabViews {
       },
       false,
       () => this.headlessPages.has(view.webContents),
+      (target) => {
+        if (this.headlessPages.has(view.webContents) || this.openedListeners.size === 0) {
+          return null;
+        }
+        return (page) => this.adopt(tabId, entry, page, target);
+      },
     );
     installAppScrollbarStyle(view.webContents);
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
@@ -248,9 +267,31 @@ export class BrowserTabRegistry extends BrowserTabViews {
       this.load(tabId, entry, target, "will-navigate");
     });
 
-    this.load(tabId, entry, url, "create");
+    if (!adopt) this.load(tabId, entry, url, "create");
 
     logger.debug(`[create] tab ${tabId} created (partition=${partition})`);
+  }
+
+  private adopt(openerTabId: string, opener: TabEntry, page: WebContents, url: string): void {
+    const tabId = randomUUID();
+    this.create({
+      tabId,
+      workspaceId: opener.workspaceId,
+      url,
+      partition: opener.partition,
+      win: opener.win,
+      adopt: page,
+    });
+    this.unclaimed.add(tabId);
+    setTimeout(() => {
+      if (this.unclaimed.delete(tabId)) this.destroy({ tabId });
+    }, UNCLAIMED_TAB_MS).unref();
+    for (const listener of this.openedListeners) listener(openerTabId, tabId, url);
+  }
+
+  onOpened(listener: (openerTabId: string, tabId: string, url: string) => void): () => void {
+    this.openedListeners.add(listener);
+    return () => this.openedListeners.delete(listener);
   }
 
   onCreate(listener: (tabId: string, contents: WebContents) => void): () => void {
