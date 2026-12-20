@@ -82,6 +82,18 @@ export function remoteChannelOptions({
         return live.notesFeature.attachPhoto(workspaceId, noteId, bytes, ext, name);
       },
       recording: () => live.notesFeature?.recording(),
+      create: async (workspaceId, title) => {
+        if (!live.notesFeature) throw new Error("notes are not ready");
+        return live.notesFeature.create(workspaceId, title);
+      },
+      addRecording: async (workspaceId, noteId, recording) => {
+        if (!live.notesFeature) throw new Error("notes are not ready");
+        await live.notesFeature.addRecording(workspaceId, noteId, recording);
+      },
+      hasRecording: async (workspaceId, noteId, recordingId) => {
+        if (!live.notesFeature) throw new Error("notes are not ready");
+        return live.notesFeature.hasRecording(workspaceId, noteId, recordingId);
+      },
     },
   };
 }

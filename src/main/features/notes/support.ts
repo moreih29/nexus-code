@@ -3,6 +3,7 @@ import { ipcErr } from "../../../shared/ipc/result";
 import type { LineReport } from "../../../shared/notes/line-report";
 import type { NoteConversation } from "../../../shared/notes/links";
 import type { DocNode } from "../../../shared/notes/markdown";
+import type { TranscriptRecording } from "../../../shared/notes/transcript";
 import type { NoteAsset, NoteContent, NoteLocation } from "../../../shared/notes/types";
 import type { NoteChanged } from "../../../shared/types/notes";
 import {
@@ -96,6 +97,8 @@ export interface NotesFeature {
   dispose(): void;
   waitForWrites(): Promise<void>;
   create(workspaceId: string, title: string): Promise<NoteContent>;
+  addRecording(workspaceId: string, noteId: string, recording: TranscriptRecording): Promise<void>;
+  hasRecording(workspaceId: string, noteId: string, recordingId: string): Promise<boolean>;
   append(workspaceId: string, noteId: string, blocks: DocNode[], under?: string): Promise<void>;
   reportLine(tab: NoteConversation, noteId: string, report: LineReport): Promise<boolean>;
   addAsset(

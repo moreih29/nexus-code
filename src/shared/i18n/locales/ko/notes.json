@@ -416,6 +416,7 @@
     "play": "구간 재생",
     "seek": "재생 위치",
     "noAudio": "원음 없음",
+    "recordedElsewhere": "다른 기기에서 녹음",
     "delete": "녹음 파일만 삭제",
     "deleteHint": "녹음 {{size}} 삭제 후 원음 재생 및 화자 재분류 불가. 녹취록, 메모, 요약 및 작업 연결 유지.",
     "options": "이번 회의 설정",
