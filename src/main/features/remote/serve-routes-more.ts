@@ -86,6 +86,7 @@ export async function routeMore(route: Route) {
     uploads,
     fileWrites,
     photoQuota,
+    noteIntake,
     searching,
     by,
     checkCurrent,
@@ -93,6 +94,8 @@ export async function routeMore(route: Route) {
   } = route;
   switch (request.method) {
     case "notes.list":
+    case "notes.create":
+    case "notes.recording.add":
     case "notes.attach": {
       const notes = watches.notes;
       if (!notes) {
@@ -104,6 +107,17 @@ export async function routeMore(route: Route) {
       }
       if (request.method === "notes.list") {
         return listNotes(notes, request.params as RpcParams<"notes.list">);
+      }
+      if (request.method === "notes.create") {
+        return noteIntake.create(notes, from, request.params as RpcParams<"notes.create">);
+      }
+      if (request.method === "notes.recording.add") {
+        return noteIntake.addRecording(
+          notes,
+          from,
+          watches.deviceName?.(from),
+          request.params as RpcParams<"notes.recording.add">,
+        );
       }
       photoQuota.take(from);
       return attachToNote(notes, request.params as RpcParams<"notes.attach">);

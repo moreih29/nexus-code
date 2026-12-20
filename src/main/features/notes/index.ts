@@ -21,6 +21,8 @@ export function registerNotesChannel(opts: NotesChannelOptions): NotesFeature {
     recording,
     attachPhoto,
     create,
+    addRecording,
+    hasRecording,
     append,
     summary,
     reportLine,
@@ -45,6 +47,8 @@ export function registerNotesChannel(opts: NotesChannelOptions): NotesFeature {
     locationOf,
     changed,
     attachPhoto,
+    addRecording,
+    hasRecording,
     recording,
     forgetWorkspace,
     waitForWrites: async () => {

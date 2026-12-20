@@ -366,4 +366,20 @@ export const MAX_LISTED_NOTES = 50;
 
 export const MAX_TRANSCRIPT_LINES = 1000;
 
+export const MAX_RECORDING_PART_LINES = 2000;
+
+export const MAX_RECORDING_LINES = 100_000;
+
+export const MAX_RECORDING_LINE_TEXT = 4000;
+
+export const RecordingIdSchema = z.string().regex(/^r[0-9a-z]{6,12}[0-9a-f]{4}$/);
+
+export const RecordingLineSchema = z.object({
+  speaker: z.string().min(1).max(40),
+  startMs: NonnegativeNumberSchema,
+  endMs: NonnegativeNumberSchema,
+  text: z.string().max(MAX_RECORDING_LINE_TEXT),
+});
+export type RecordingLine = z.infer<typeof RecordingLineSchema>;
+
 export const MAX_NOTE_MARKDOWN_PAGE = 262_144;

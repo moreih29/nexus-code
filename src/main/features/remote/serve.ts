@@ -17,6 +17,7 @@ import { type AgentRequest, lifetimeOf, relaySenderOf } from "./agent-gate";
 import { Attachments } from "./attachments";
 import { isFileTransferMethod } from "./file-io";
 import { FileWrites } from "./file-writes";
+import { NoteIntake } from "./note-intake";
 import { PhotoQuota } from "./notes";
 import { RpcFailure } from "./room";
 import { route } from "./serve-routes";
@@ -155,6 +156,7 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
   const uploads = watches.uploads ?? new Uploads(attachments);
   const fileWrites = watches.fileWrites ?? new FileWrites();
   const photoQuota = watches.photoQuota ?? new PhotoQuota();
+  const noteIntake = new NoteIntake();
   const searching = new Map<string, number>();
   async function dispatch(services: CliServices, request: RemoteServeRequest) {
     const { from, method } = request;
@@ -264,6 +266,7 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
       uploads,
       fileWrites,
       photoQuota,
+      noteIntake,
       searching,
       by,
       checkCurrent,
