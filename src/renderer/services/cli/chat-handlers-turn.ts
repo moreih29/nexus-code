@@ -95,7 +95,7 @@ export const turnHandlers = {
   "chat.export": async ({ workspaceId, tabId }) => {
     const { agent } = await openedTab(workspaceId, tabId, true);
     const target = agentTabController(workspaceId, tabId);
-    if (target?.agent === "codex") await target.controller.loadWholeHistory();
+    await target?.controller.loadWholeHistory();
     const { items, tools } = conversationOf(sourceOf(workspaceId, tabId, agent));
     const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
     const cwd = tab?.type === "claude" || tab?.type === "codex" ? tab.props.cwd : "";

@@ -113,7 +113,16 @@ export async function runAppCommand(
       copyAnswer(ctx.items, command.args);
       return;
     case "export":
-      await exportConversation(ctx, command.args, "Claude");
+      await controller.loadWholeHistory();
+      await exportConversation(
+        {
+          ...ctx,
+          items: [...(controller.state.history?.items ?? []), ...controller.state.model.items],
+          tools: { ...controller.state.history?.tools, ...controller.state.model.tools },
+        },
+        command.args,
+        "Claude",
+      );
       return;
     case "diff":
       showChanges(ctx.workspaceId);

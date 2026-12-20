@@ -309,6 +309,14 @@ export abstract class ChatControllerTranscript extends ChatControllerBase {
     }
   }
 
+  async loadWholeHistory(): Promise<void> {
+    while (this.transcriptPages?.hasEarlier) {
+      const before = this.transcriptPages;
+      await this.loadEarlier();
+      if (this.transcriptPages === before) return;
+    }
+  }
+
   protected publishTranscript(
     source: TranscriptSource,
     projected: ChatModel,
