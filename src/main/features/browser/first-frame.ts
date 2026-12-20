@@ -8,6 +8,7 @@ export function drawEachPageUnseen(
   contents: WebContents,
   unseen: () => boolean,
   surface: () => void,
+  surfaceAt: "did-navigate" | "dom-ready",
 ): void {
   let surfaced = false;
   const draw = () => {
@@ -20,7 +21,7 @@ export function drawEachPageUnseen(
       setTimeout(draw, PRESENTED_AFTER_MS);
     });
   }
-  contents.on("dom-ready", () => {
+  contents.on(surfaceAt as "dom-ready", () => {
     if (surfaced || contents.isDestroyed() || !unseen()) return;
     surfaced = true;
     surface();

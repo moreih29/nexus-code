@@ -185,6 +185,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
           view.setBounds({ ...bounds, width: bounds.width - 1 });
           view.setBounds(bounds);
         },
+        process.platform === "darwin" ? "dom-ready" : "did-navigate",
       );
     }
 
