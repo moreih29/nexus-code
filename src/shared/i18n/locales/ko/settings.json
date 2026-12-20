@@ -149,7 +149,7 @@
     "blocked": "Chrome 폴더 접근 권한 없음 · 시스템 설정의 개인정보 보호 및 보안에서 허용 필요",
     "sync": "Chrome과 자동 동기화",
     "syncDescription": "Chrome에서 바뀐 북마크와 방문 기록을 자동 반영 · 가져온 북마크를 여기서 바꾸면 다음 동기화 때 Chrome 상태로 복원",
-    "signInsInto": "받을 프로필",
+    "signInsInto": "가져온 항목을 저장할 프로필",
     "passwordsLabel": "비밀번호",
     "passwordsDescription": "Chrome에 저장한 비밀번호를 가져와 로그인 입력란에 사용 · macOS 키체인 허용 필요",
     "passwordsAction": "비밀번호 가져오기",
