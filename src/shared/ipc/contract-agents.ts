@@ -192,6 +192,7 @@ export const agentContracts = {
           url: z.string().max(BROWSER_BOOKMARK_URL_MAX),
           title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX),
           on: z.boolean(),
+          icon: z.string().max(BROWSER_BOOKMARK_URL_MAX).optional(),
         }),
         z.void(),
       ),

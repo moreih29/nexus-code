@@ -25,6 +25,7 @@ export interface BrowserBookmark {
   id: string;
   title: string;
   url?: string;
+  icon?: string;
   children?: BrowserBookmark[];
 }
 
@@ -33,12 +34,20 @@ export const BrowserBookmarkSchema: z.ZodType<BrowserBookmark> = z.lazy(() =>
     id: z.string(),
     title: z.string(),
     url: z.string().optional(),
+    icon: z.string().optional(),
     children: z.array(BrowserBookmarkSchema).optional(),
   }),
 );
 
 export const BROWSER_BOOKMARK_URL_MAX = 2000;
 export const BROWSER_BOOKMARK_TITLE_MAX = 300;
+export const BROWSER_BOOKMARK_ICON_MAX = 24_000;
+
+export function isBookmarkIcon(icon: unknown): icon is string {
+  if (typeof icon !== "string" || icon.length > BROWSER_BOOKMARK_ICON_MAX) return false;
+  if (icon.startsWith("data:image/png;base64,")) return true;
+  return icon.length <= BROWSER_BOOKMARK_URL_MAX && /^https?:\/\//i.test(icon);
+}
 
 export const ChromeSignInsSchema = z.object({
   cookies: z.number().int().nonnegative(),

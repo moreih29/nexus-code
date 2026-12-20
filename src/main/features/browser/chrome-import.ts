@@ -130,7 +130,7 @@ export function countBookmarkDrafts(drafts: readonly BookmarkDraft[]): number {
   return total;
 }
 
-const DB_COPY = /^chrome-(history|cookies)-\d+-\d+\.db$/;
+const DB_COPY = /^chrome-(history|cookies|favicons)-\d+-\d+\.db$/;
 
 function removeCopy(file: string): void {
   try {
@@ -140,7 +140,7 @@ function removeCopy(file: string): void {
 
 export function readChromeDb<T>(
   source: string,
-  kind: "history" | "cookies",
+  kind: "history" | "cookies" | "favicons",
   scratchDir: string,
   open: OpenHistoryDb,
   read: (db: HistoryDb) => T,
@@ -194,6 +194,61 @@ export function readChromeHistory(
   });
 }
 
+const ICON_SIZE_WANTED = 32;
+const ICON_BYTES_MAX = 16_000;
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+
+export function readChromeFavicons(
+  profileDir: string,
+  scratchDir: string,
+  open: OpenHistoryDb,
+  wanted: ReadonlySet<string>,
+): Map<string, string> {
+  const source = path.join(profileDir, "Favicons");
+  const icons = new Map<string, string>();
+  if (wanted.size === 0 || !fs.existsSync(source)) return icons;
+  const rows = readChromeDb(source, "favicons", scratchDir, open, (db) =>
+    db
+      .prepare(
+        `SELECT m.page_url AS url, b.image_data AS data, b.width AS width
+         FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id = m.icon_id
+         WHERE b.width BETWEEN 16 AND 64 AND b.image_data IS NOT NULL`,
+      )
+      .all(),
+  ) as { url: unknown; data: unknown; width: unknown }[];
+  const distance = new Map<string, number>();
+  for (const row of rows) {
+    if (typeof row.url !== "string" || !wanted.has(row.url)) continue;
+    if (!(row.data instanceof Uint8Array)) continue;
+    const data = Buffer.from(row.data);
+    if (data.length > ICON_BYTES_MAX || !data.subarray(0, 4).equals(PNG_MAGIC)) continue;
+    const off = Math.abs(Number(row.width) - ICON_SIZE_WANTED);
+    if (off >= (distance.get(row.url) ?? Number.POSITIVE_INFINITY)) continue;
+    distance.set(row.url, off);
+    icons.set(row.url, `data:image/png;base64,${data.toString("base64")}`);
+  }
+  return icons;
+}
+
+function draftUrls(drafts: readonly BookmarkDraft[], into: Set<string>): Set<string> {
+  for (const draft of drafts) {
+    if (draft.url !== undefined) into.add(draft.url);
+    if (draft.children) draftUrls(draft.children, into);
+  }
+  return into;
+}
+
+function withIcons(
+  drafts: readonly BookmarkDraft[],
+  icons: ReadonlyMap<string, string>,
+): BookmarkDraft[] {
+  return drafts.map((draft) => {
+    if (draft.children) return { ...draft, children: withIcons(draft.children, icons) };
+    const icon = draft.url === undefined ? undefined : icons.get(draft.url);
+    return icon ? { ...draft, icon } : draft;
+  });
+}
+
 export interface ChromeProfilePlaces {
   readonly visits: StoredPlace[];
   readonly bookmarks: BookmarkDraft[];
@@ -210,8 +265,13 @@ export function readChromeProfile(
   open: OpenHistoryDb,
 ): ChromeProfilePlaces {
   const profileDir = chromeProfileDir(dataDir, profileId);
+  const bookmarks = readChromeBookmarks(profileDir);
+  let icons = new Map<string, string>();
+  try {
+    icons = readChromeFavicons(profileDir, scratchDir, open, draftUrls(bookmarks, new Set()));
+  } catch {}
   return {
     visits: readChromeHistory(profileDir, scratchDir, open),
-    bookmarks: readChromeBookmarks(profileDir),
+    bookmarks: withIcons(bookmarks, icons),
   };
 }

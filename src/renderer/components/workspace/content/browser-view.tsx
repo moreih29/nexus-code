@@ -225,6 +225,7 @@ export function BrowserTabView({
         <UrlBar
           currentUrl={loadFailure?.url ?? currentUrl}
           title={runtime?.title ?? ""}
+          faviconUrl={runtime?.faviconUrl ?? null}
           isLoading={isLoading}
           onNavigate={handleNavigate}
           autoFocus={showEmptyState}

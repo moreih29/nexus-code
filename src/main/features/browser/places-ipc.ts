@@ -52,6 +52,10 @@ export function noteBrowserTitle(url: string, title: string): void {
   recorder?.retitle(url, title);
 }
 
+export function noteBrowserIcon(url: string, icon: string | undefined): void {
+  if (icon && recorder?.learnIcon(url, icon)) broadcast("browserPlaces", "bookmarksChanged", {});
+}
+
 export function flushBrowserPlaces(): void {
   recorder?.flush();
 }
@@ -102,8 +106,8 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
       },
       bookmarks: () => ipcOk(places.bookmarks()),
       setBookmarked: (args: unknown) => {
-        const { url, title, on } = validateArgs(c.setBookmarked.args, args);
-        if (places.setBookmarked(url, title, on)) bookmarksChanged();
+        const { url, title, on, icon } = validateArgs(c.setBookmarked.args, args);
+        if (places.setBookmarked(url, title, on, icon)) bookmarksChanged();
         return ipcOk(undefined);
       },
       removeBookmark: (args: unknown) => {
