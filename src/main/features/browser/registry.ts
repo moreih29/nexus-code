@@ -176,8 +176,14 @@ export class BrowserTabRegistry extends BrowserTabViews {
         () => this.headlessPages.has(view.webContents),
         () => {
           if (host.isDestroyed()) return;
-          host.contentView.removeChildView(view);
-          host.contentView.addChildView(view);
+          if (process.platform === "darwin") {
+            host.contentView.removeChildView(view);
+            host.contentView.addChildView(view);
+            return;
+          }
+          const bounds = view.getBounds();
+          view.setBounds({ ...bounds, width: bounds.width - 1 });
+          view.setBounds(bounds);
         },
       );
     }
