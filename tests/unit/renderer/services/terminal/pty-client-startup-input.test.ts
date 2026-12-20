@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, jest, mock } from "bun:tes
 
 const writes: string[] = [];
 let spawnGate: Promise<void> | null = null;
+let shellPath = "/bin/zsh";
 const listeners = new Map<string, (args: Record<string, unknown>) => void>();
 
 mock.module("../../../../../src/renderer/ipc/client", () => ({
   ipcCallResult: mock(async (_channel: string, method: string, args: { data?: string }) => {
     if (method === "write") writes.push(args.data ?? "");
     if (method === "spawn" && spawnGate) await spawnGate;
-    const value = method === "spawn" ? { pid: 1, shellPath: "/bin/zsh" } : undefined;
+    const value = method === "spawn" ? { pid: 1, shellPath } : undefined;
     return { ok: true as const, value };
   }),
   ipcListen: (
@@ -22,8 +23,13 @@ mock.module("../../../../../src/renderer/ipc/client", () => ({
   unwrapIpcResult: (result: { value: unknown }) => result.value,
 }));
 
-const { createPtyClient, queueStartupInput, STARTUP_INPUT_MAX_WAIT_MS, STARTUP_INPUT_QUIET_MS } =
-  await import("../../../../../src/renderer/services/terminal/pty-client");
+const {
+  createPtyClient,
+  queueStartupInput,
+  STARTUP_INPUT_MAX_WAIT_MS,
+  STARTUP_INPUT_PROMPT_WAIT_MS,
+  STARTUP_INPUT_QUIET_MS,
+} = await import("../../../../../src/renderer/services/terminal/pty-client");
 const { quoteShellArgument } = await import(
   "../../../../../src/renderer/services/terminal/shell-quote"
 );
@@ -32,7 +38,7 @@ let tab = 0;
 let tabId = "";
 
 function emit(event: "data" | "exit", args: Record<string, unknown> = {}): void {
-  listeners.get(event)?.({ workspaceId: "ws", tabId, chunk: "% ", code: 0, ...args });
+  listeners.get(event)?.({ workspaceId: "ws", tabId, chunk: "\x1b[?2004h% ", code: 0, ...args });
 }
 
 function client() {
@@ -42,6 +48,7 @@ function client() {
 beforeEach(() => {
   jest.useFakeTimers();
   writes.length = 0;
+  shellPath = "/bin/zsh";
   tabId = `tab-${++tab}`;
   queueStartupInput("ws", tabId, (shellPath) => `claude ${shellPath}\r`);
 });
@@ -89,10 +96,46 @@ describe("queueStartupInput", () => {
   });
 
   it("stops waiting for a shell that keeps printing or never does", async () => {
+    shellPath = "/bin/bash";
     const pty = client();
     await pty.spawn({ cols: 80, rows: 24 });
 
     jest.advanceTimersByTime(STARTUP_INPUT_MAX_WAIT_MS - 1);
+    expect(writes).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(writes).toEqual(["claude /bin/bash\r"]);
+    pty.dispose();
+  });
+
+  it("a shell without a line editor signal gets the input once it is quiet", async () => {
+    shellPath = "/bin/bash";
+    const pty = client();
+    await pty.spawn({ cols: 80, rows: 24 });
+    emit("data", { chunk: "$ " });
+    jest.advanceTimersByTime(STARTUP_INPUT_QUIET_MS);
+    expect(writes).toEqual(["claude /bin/bash\r"]);
+    pty.dispose();
+  });
+
+  it("does not type into a question asked while the shell starts", async () => {
+    const pty = client();
+    await pty.spawn({ cols: 80, rows: 24 });
+    emit("data", { chunk: "Would you like to update? [Y/n] " });
+    jest.advanceTimersByTime(STARTUP_INPUT_MAX_WAIT_MS);
+    expect(writes).toEqual([]);
+
+    emit("data", { chunk: "\r\n\x1b[?20" });
+    emit("data", { chunk: "04h% " });
+    jest.advanceTimersByTime(STARTUP_INPUT_QUIET_MS);
+    expect(writes).toEqual(["claude /bin/zsh\r"]);
+    pty.dispose();
+  });
+
+  it("types anyway when the line editor never shows", async () => {
+    const pty = client();
+    await pty.spawn({ cols: 80, rows: 24 });
+    emit("data", { chunk: "% " });
+    jest.advanceTimersByTime(STARTUP_INPUT_PROMPT_WAIT_MS - 1);
     expect(writes).toEqual([]);
     jest.advanceTimersByTime(1);
     expect(writes).toEqual(["claude /bin/zsh\r"]);
@@ -104,7 +147,7 @@ describe("queueStartupInput", () => {
     await pty.spawn({ cols: 80, rows: 24 });
     emit("exit");
 
-    jest.advanceTimersByTime(STARTUP_INPUT_MAX_WAIT_MS);
+    jest.advanceTimersByTime(STARTUP_INPUT_PROMPT_WAIT_MS);
     expect(writes).toEqual([]);
     pty.dispose();
   });
