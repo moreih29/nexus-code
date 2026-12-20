@@ -67,6 +67,12 @@ export function registerBrowserCommands(): Array<() => void> {
       }),
     ),
     registerCommand(
+      COMMANDS.browserHistory,
+      withActiveBrowserTab((tabId) => {
+        useBrowserRuntimeStore.getState().requestHistory(tabId);
+      }),
+    ),
+    registerCommand(
       COMMANDS.browserPrint,
       withActiveBrowserTab((tabId) => {
         void ipcCallResult("browser", "print", { tabId });

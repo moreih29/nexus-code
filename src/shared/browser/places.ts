@@ -10,6 +10,15 @@ export const BrowserPlaceSchema = z.object({
 });
 export type BrowserPlace = z.infer<typeof BrowserPlaceSchema>;
 
+export const BROWSER_HISTORY_MAX = 300;
+
+export const BrowserVisitSchema = z.object({
+  url: z.string(),
+  title: z.string(),
+  visitedAt: z.number(),
+});
+export type BrowserVisit = z.infer<typeof BrowserVisitSchema>;
+
 export const BrowserPlaceCountsSchema = z.object({
   bookmarks: z.number().int().nonnegative(),
   visits: z.number().int().nonnegative(),

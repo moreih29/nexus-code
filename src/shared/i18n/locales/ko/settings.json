@@ -847,7 +847,8 @@
         "zoomIn": "확대 (브라우저)",
         "zoomOut": "축소 (브라우저)",
         "zoomReset": "실제 크기 (브라우저)",
-        "print": "인쇄 (브라우저)"
+        "print": "인쇄 (브라우저)",
+        "history": "방문 기록 (브라우저)"
       },
       "updates": {
         "releaseNotes": "릴리스 노트 보기"
