@@ -100,8 +100,8 @@ const browserOpen: CliCommand = {
     "with other tabs. It is this session's: browser commands here use it without --tab, other\n" +
     "sessions cannot drive it, and it closes with nexus browser close, when this session's tab\n" +
     "closes, or after an hour unused. Use it for work the user need not watch.\n" +
-    "--signed-in lets a headless tab use the workspace's browser cookies and sign-in, which\n" +
-    "every tab of the workspace shares. nexus browser show puts a headless tab in the tab bar.",
+    "--signed-in lets a headless tab use the app browser's cookies and sign-in, which every\n" +
+    "browser tab in every workspace shares. nexus browser show puts a headless tab in the tab bar.",
   flags: {
     workspace: WORKSPACE_FLAG,
     background: BACKGROUND_FLAG,

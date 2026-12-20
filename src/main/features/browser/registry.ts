@@ -1,5 +1,6 @@
 import type { BrowserWindow, Session, WebContents } from "electron";
 import { WebContentsView } from "electron";
+import { sharedBrowserPartition } from "../../../shared/browser/partition";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
 import { namePage } from "../window/page-health";
 import { leaveDialogsToTheDriver, showDialogsOverWindow } from "./dialogs";
@@ -22,6 +23,7 @@ import {
 export class BrowserTabRegistry extends BrowserTabViews {
   private readonly headlessPages = new WeakSet<WebContents>();
   private readonly headlessSessions = new WeakSet<Session>();
+  private readonly pageWorkspaces = new WeakMap<WebContents, string>();
 
   isHeadless(tabId: string): boolean {
     const entry = this.tabs.get(tabId);
@@ -48,7 +50,8 @@ export class BrowserTabRegistry extends BrowserTabViews {
     win: BrowserHostWindow;
     headless?: { width: number; height: number };
   }): void {
-    const { tabId, workspaceId, url, partition, win, headless } = args;
+    const { tabId, workspaceId, url, win, headless } = args;
+    const partition = sharedBrowserPartition(args.partition);
 
     if (this.tabs.has(tabId)) {
       logger.warn(`[create] tabId ${tabId} already exists — destroying and recreating`);
@@ -82,13 +85,19 @@ export class BrowserTabRegistry extends BrowserTabViews {
       this.headlessPages.add(view.webContents);
       if (!partition.startsWith("persist:")) this.headlessSessions.add(session);
     }
-    installPermissionHandler(session, this.permissionDeps, workspaceId, (contents) =>
-      contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
+    this.pageWorkspaces.set(view.webContents, workspaceId);
+    installPermissionHandler(
+      session,
+      this.permissionDeps,
+      (contents) => this.pageWorkspaces.get(contents) ?? workspaceId,
+      (contents) =>
+        contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
     );
     installLocalFileReadGuard(view.webContents);
-    installNavigationGuards(view.webContents, undefined, (popup) =>
-      this.popups.track(workspaceId, popup),
-    );
+    installNavigationGuards(view.webContents, undefined, (popup) => {
+      this.pageWorkspaces.set(popup.webContents, workspaceId);
+      this.popups.track(workspaceId, popup);
+    });
     installAppScrollbarStyle(view.webContents);
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
     view.webContents.setBackgroundThrottling(!headless);
