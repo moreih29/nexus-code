@@ -1609,7 +1609,7 @@
     "rename": "Rename",
     "delete": "Delete",
     "deleteTitle": "Delete profile",
-    "deleteDescription": "This profile's sign-ins, site data, bookmarks, history and saved passwords are deleted and its open tabs are closed."
+    "deleteDescription": "This profile's sign-ins, site data, bookmarks, history, download list, site permissions and saved passwords are deleted and its open tabs are closed."
   },
   "browserPasswords": {
     "heading": "Saved passwords",

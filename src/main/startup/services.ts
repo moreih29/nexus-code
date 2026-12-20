@@ -30,6 +30,7 @@ import {
   openWithBetterSqlite,
   registerBrowserPlacesChannel,
 } from "../features/browser/places-ipc";
+import { noteRemovedProfile, removeProfileFolders } from "../features/browser/profile-folders";
 import { registerBrowserProfilesChannel } from "../features/browser/profiles-ipc";
 import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
 import { reportWatchFailure } from "../features/fs/bridge/watch-failure-log";
@@ -231,6 +232,10 @@ export function startBrowser(ctx: MainContext): void {
     signIns: (partition) => session.fromPartition(partition).cookies,
   });
   const keychain = live.keychain;
+  removeProfileFolders(
+    app.getPath("userData"),
+    (stateService.getState().browserProfiles ?? []).map((profile) => profile.id),
+  );
   const box = keychain?.box?.available ? keychain.box : null;
   const userData = app.getPath("userData");
   const passwords = new PasswordVault(
@@ -263,6 +268,7 @@ export function startBrowser(ctx: MainContext): void {
   registerBrowserProfilesChannel(
     (partition) => session.fromPartition(partition),
     (profile) => {
+      noteRemovedProfile(userData, profile);
       forgetBrowserPlaces(profile);
       if (passwords.available && live.keychain?.isOpen()) {
         void passwords.removeProfile(profile).catch(() => {});
