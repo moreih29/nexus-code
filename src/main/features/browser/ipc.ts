@@ -9,6 +9,7 @@ import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
 import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
+import { findInPage, printPage, zoomDirectionOf, zoomPage, zoomPercent } from "./page-tools";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
 import { noteBrowserIcon, noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
 import { browserRecordings } from "./recordings";
@@ -32,8 +33,9 @@ function runBrowserCommand(
   registry: BrowserTabRegistry,
   command: string,
   tabId: string,
-  focusUrl: () => void,
+  emit: (event: string, value: Record<string, unknown>) => void,
 ): void {
+  const page = registry.get(tabId)?.view.webContents;
   switch (command) {
     case COMMANDS.browserReload:
       registry.reload({ tabId });
@@ -48,7 +50,17 @@ function runBrowserCommand(
       registry.goForward({ tabId });
       break;
     case COMMANDS.browserFocusUrl:
-      focusUrl();
+      emit("focusUrl", {});
+      break;
+    case COMMANDS.browserPrint:
+      if (page) printPage(page);
+      break;
+    case COMMANDS.browserZoomIn:
+    case COMMANDS.browserZoomOut:
+    case COMMANDS.browserZoomReset:
+      if (page) {
+        emit("zoomChanged", { percent: zoomPage(page, zoomDirectionOf(command) ?? "reset") });
+      }
       break;
     default: {
       const win = getActiveAppWindow();
@@ -150,6 +162,13 @@ export function registerBrowserChannel(
             canGoBack: wc.navigationHistory.canGoBack(),
             canGoForward: wc.navigationHistory.canGoForward(),
           });
+          emit("zoomChanged", { percent: zoomPercent(wc) });
+        });
+        wc.on("zoom-changed", (_event, direction) => {
+          emit("zoomChanged", { percent: zoomPage(wc, direction) });
+        });
+        wc.on("found-in-page", (_event, result) => {
+          emit("found", { matches: result.matches, active: result.activeMatchOrdinal });
         });
 
         wc.on("did-navigate-in-page", (_event, navUrl, isMainFrame) => {
@@ -186,7 +205,7 @@ export function registerBrowserChannel(
         });
 
         installBrowserKeyInterceptor(wc, tabId, (command, t) =>
-          runBrowserCommand(registry, command, t, () => emit("focusUrl", {})),
+          runBrowserCommand(registry, command, t, emit),
         );
         if (shown) {
           emit("navigated", {
@@ -250,6 +269,27 @@ export function registerBrowserChannel(
         return ipcOk(undefined);
       },
 
+      find: (args: unknown, ctx) => {
+        const { tabId, text, forward, next } = validateArgs(c.find.args, args);
+        const page = ownsView(tabId, ctx) ? registry.get(tabId)?.view.webContents : undefined;
+        if (page) findInPage(page, text, forward, next);
+        return ipcOk(undefined);
+      },
+
+      zoom: (args: unknown, ctx) => {
+        const { tabId, direction } = validateArgs(c.zoom.args, args);
+        const page = ownsView(tabId, ctx) ? registry.get(tabId)?.view.webContents : undefined;
+        if (page) sendViewEvent(tabId, "zoomChanged", { percent: zoomPage(page, direction) });
+        return ipcOk(undefined);
+      },
+
+      print: (args: unknown, ctx) => {
+        const { tabId } = validateArgs(c.print.args, args);
+        const page = ownsView(tabId, ctx) ? registry.get(tabId)?.view.webContents : undefined;
+        if (page) printPage(page);
+        return ipcOk(undefined);
+      },
+
       openDevTools: (args: unknown, ctx) => {
         const { tabId } = validateArgs(c.openDevTools.args, args);
         if (!ownsView(tabId, ctx)) return ipcOk(undefined);
@@ -310,6 +350,8 @@ export function registerBrowserChannel(
       devtoolsToggled: {},
       faviconUpdated: {},
       focused: {},
+      found: {},
+      zoomChanged: {},
       downloaded: {},
     },
   });

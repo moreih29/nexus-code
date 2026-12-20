@@ -149,6 +149,18 @@ export function initBrowserRuntimeSubscriptions(): void {
   );
 
   activeUnsubs.push(
+    listenToView("found", ({ tabId, matches, active }) => {
+      useBrowserRuntimeStore.getState().setRuntime(tabId, { found: { matches, active } });
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("zoomChanged", ({ tabId, percent }) => {
+      useBrowserRuntimeStore.getState().setRuntime(tabId, { zoomPercent: percent });
+    }),
+  );
+
+  activeUnsubs.push(
     listenToView("focusUrl", ({ tabId }) => {
       useBrowserRuntimeStore.getState().requestUrlFocus(tabId);
     }),

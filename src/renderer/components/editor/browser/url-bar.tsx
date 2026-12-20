@@ -27,6 +27,8 @@ interface UrlBarProps {
   onNavigate: (url: string) => void;
   autoFocus?: boolean;
   focusToken?: number;
+  zoomPercent?: number;
+  onZoomReset?: () => void;
   className?: string;
 }
 
@@ -38,6 +40,8 @@ export function UrlBar({
   onNavigate,
   autoFocus = false,
   focusToken = 0,
+  zoomPercent = 100,
+  onZoomReset,
   className,
 }: UrlBarProps) {
   const { t } = useTranslation();
@@ -193,6 +197,23 @@ export function UrlBar({
                 "selection:bg-[var(--selection-bg,rgba(99,179,237,0.3))]",
               )}
             />
+            {zoomPercent !== 100 && (
+              <button
+                type="button"
+                aria-label={t("browser.zoom_reset", { percent: zoomPercent })}
+                {...tooltipProps(t("browser.zoom_reset", { percent: zoomPercent }))}
+                data-testid="browser-zoom-badge"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={onZoomReset}
+                className={cn(
+                  "ml-1 flex h-5 shrink-0 items-center rounded-(--radius-control) px-1",
+                  "text-app-label tabular-nums text-muted-foreground transition-colors",
+                  "hover:bg-[var(--state-hover-bg)] hover:text-foreground",
+                )}
+              >
+                {zoomPercent}%
+              </button>
+            )}
             {canBookmark && (
               <button
                 type="button"

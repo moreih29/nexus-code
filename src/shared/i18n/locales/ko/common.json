@@ -413,7 +413,8 @@
     "bookmarks_bar": "북마크 바",
     "bookmarks_more": "북마크 더 보기",
     "bookmark_folder_empty": "비어 있음",
-    "bookmark_delete": "삭제"
+    "bookmark_delete": "삭제",
+    "zoom_reset": "확대/축소 초기화 ({{percent}}%)"
   },
   "tabBar": {
     "open_tabs": "열린 탭",
