@@ -61,6 +61,11 @@ export class BrowserTabRegistry extends BrowserTabViews {
     host.destroy();
   }
 
+  certificateAsk(contents: WebContents): "ask" | "none" | "default" {
+    if (this.headlessPages.has(contents)) return "none";
+    return this.pageWorkspaces.has(contents) ? "ask" : "default";
+  }
+
   isHeadless(tabId: string): boolean {
     const entry = this.tabs.get(tabId);
     return entry !== undefined && this.headlessPages.has(entry.view.webContents);

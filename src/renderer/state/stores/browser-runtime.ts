@@ -15,6 +15,7 @@ export interface BrowserRuntimeState {
   findToken: number;
   found: { matches: number; active: number } | null;
   zoomPercent: number;
+  login: ListenArg<"browser", "loginRequested">["request"];
 }
 
 type BrowserRuntimeMap = Map<string, BrowserRuntimeState>;
@@ -33,6 +34,7 @@ const DEFAULT_RUNTIME: BrowserRuntimeState = {
   findToken: 0,
   found: null,
   zoomPercent: 100,
+  login: null,
 };
 
 interface BrowserRuntimeStore {

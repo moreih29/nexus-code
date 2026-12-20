@@ -414,7 +414,12 @@
     "bookmarks_more": "More bookmarks",
     "bookmark_folder_empty": "Empty",
     "bookmark_delete": "Delete",
-    "zoom_reset": "Reset zoom ({{percent}}%)"
+    "zoom_reset": "Reset zoom ({{percent}}%)",
+    "login_title": "Sign in to {{host}}",
+    "login_proxy_title": "Sign in to the proxy {{host}}",
+    "login_username": "Username",
+    "login_password": "Password",
+    "login_submit": "Sign in"
   },
   "tabBar": {
     "open_tabs": "Open tabs",

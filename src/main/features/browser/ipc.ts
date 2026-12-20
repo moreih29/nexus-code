@@ -9,6 +9,7 @@ import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
 import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
+import { installPageLogin, PageLogins } from "./page-logins";
 import { installPageMenu } from "./page-menu";
 import { findInPage, printPage, zoomDirectionOf, zoomPage, zoomPercent } from "./page-tools";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
@@ -114,6 +115,7 @@ export function registerBrowserChannel(
       message: typeof reason === "string" ? reason : error.message,
     });
   });
+  const logins = new PageLogins();
   registry.onOpened((openerTabId, tabId, url) => {
     sendViewEvent(openerTabId, "openTab", { url, page: tabId });
   });
@@ -211,6 +213,7 @@ export function registerBrowserChannel(
         installBrowserKeyInterceptor(wc, tabId, (command, t) =>
           runBrowserCommand(registry, command, t, emit),
         );
+        installPageLogin(wc, tabId, logins, () => owners.get(tabId) === owner, emit);
         installPageMenu(wc, {
           openTab: (target) => emit("openTab", { url: target }),
           back: () => registry.goBack({ tabId }),
@@ -308,6 +311,17 @@ export function registerBrowserChannel(
         return ipcOk(undefined);
       },
 
+      answerLogin: (args: unknown, ctx) => {
+        const { tabId, id, username, password } = validateArgs(c.answerLogin.args, args);
+        if (!ownsView(tabId, ctx)) return ipcOk(undefined);
+        logins.answer(
+          tabId,
+          id,
+          username === undefined ? null : { username, password: password ?? "" },
+        );
+        return ipcOk(undefined);
+      },
+
       openDevTools: (args: unknown, ctx) => {
         const { tabId } = validateArgs(c.openDevTools.args, args);
         if (!ownsView(tabId, ctx)) return ipcOk(undefined);
@@ -371,6 +385,7 @@ export function registerBrowserChannel(
       found: {},
       zoomChanged: {},
       openTab: {},
+      loginRequested: {},
       downloaded: {},
     },
   });
