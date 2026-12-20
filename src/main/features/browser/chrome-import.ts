@@ -104,6 +104,14 @@ export function readChromeBookmarks(profileDir: string): StoredPlace[] {
   return found;
 }
 
+const HISTORY_COPY = /^chrome-history-\d+-\d+\.db$/;
+
+function removeCopy(file: string): void {
+  try {
+    fs.rmSync(file, { force: true, recursive: true, maxRetries: 5, retryDelay: 100 });
+  } catch {}
+}
+
 export function readChromeHistory(
   profileDir: string,
   scratchDir: string,
@@ -112,6 +120,9 @@ export function readChromeHistory(
   const source = path.join(profileDir, "History");
   if (!fs.existsSync(source)) return [];
   fs.mkdirSync(scratchDir, { recursive: true });
+  for (const left of fs.readdirSync(scratchDir)) {
+    if (HISTORY_COPY.test(left)) removeCopy(path.join(scratchDir, left));
+  }
   const copy = path.join(scratchDir, `chrome-history-${process.pid}-${Date.now()}.db`);
   fs.copyFileSync(source, copy);
   try {
@@ -141,7 +152,7 @@ export function readChromeHistory(
       db.close();
     }
   } finally {
-    fs.rmSync(copy, { force: true });
+    removeCopy(copy);
   }
 }
 

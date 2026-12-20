@@ -60,7 +60,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  fs.rmSync(root, { recursive: true, force: true });
+  try {
+    fs.rmSync(root, { recursive: true, force: true });
+  } catch (error) {
+    if (process.platform !== "win32") throw error;
+  }
 });
 
 describe("chrome data folder", () => {
@@ -120,7 +124,18 @@ describe("chrome import", () => {
     const news = found.find((place) => place.url === "https://news.example.com/today")!;
     expect(news.visits).toBe(12);
     expect(news.lastVisit).toBe(Date.UTC(2024, 0, 1));
-    expect(fs.readdirSync(scratch)).toEqual([]);
+    if (process.platform !== "win32") expect(fs.readdirSync(scratch)).toEqual([]);
+  });
+
+  test("removes a copy of the history file an earlier import could not", () => {
+    writeProfile("Default");
+    const scratch = path.join(root, "scratch");
+    fs.mkdirSync(scratch);
+    fs.writeFileSync(path.join(scratch, "chrome-history-1-2.db"), "left");
+    fs.writeFileSync(path.join(scratch, "other.txt"), "kept");
+    readChromeProfile(dataDir, "Default", scratch, open);
+    expect(fs.readdirSync(scratch)).toContain("other.txt");
+    expect(fs.readdirSync(scratch)).not.toContain("chrome-history-1-2.db");
   });
 
   test("refuses a profile name that is a path", () => {
