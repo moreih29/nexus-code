@@ -117,7 +117,11 @@ export function readChromeBookmarks(profileDir: string): BookmarkDraft[] {
     if (key === "bookmark_bar" || !root || typeof root !== "object") continue;
     const children = bookmarkDrafts(root.children, 1);
     if (children.length === 0) continue;
-    drafts.push({ title: typeof root.name === "string" ? root.name : key, children });
+    drafts.push({
+      title: typeof root.name === "string" ? root.name : key,
+      offBar: true,
+      children,
+    });
   }
   return drafts;
 }

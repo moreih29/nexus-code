@@ -21,11 +21,13 @@ export interface BookmarkDraft {
   readonly title: string;
   readonly url?: string;
   readonly icon?: string;
+  readonly offBar?: boolean;
   readonly children?: readonly BookmarkDraft[];
 }
 
 interface StoredBookmark extends BrowserBookmark {
   imported?: boolean;
+  offBar?: boolean;
   children?: StoredBookmark[];
 }
 
@@ -144,6 +146,7 @@ export class BrowserPlaces {
         (node, raw) => {
           if (typeof raw.id === "string" && raw.id) node.id = raw.id;
           if (raw.imported === true) node.imported = true;
+          if (raw.offBar === true) node.offBar = true;
         },
       );
       for (const place of stored.places ?? []) {
@@ -218,9 +221,13 @@ export class BrowserPlaces {
     }
   }
 
+  private onBar(): StoredBookmark[] {
+    return this.tree.filter((node) => node.offBar !== true);
+  }
+
   bookmarks(): BrowserBookmark[] {
     this.all();
-    return shownBookmarks(this.tree);
+    return shownBookmarks(this.onBar());
   }
 
   importBookmarks(drafts: readonly BookmarkDraft[]): void {
@@ -228,8 +235,9 @@ export class BrowserPlaces {
     const kept = withoutBookmarks(this.tree, (node) => node.imported === true);
     const budget = { left: Math.max(0, BOOKMARK_NODES_MAX - countBookmarks(kept)) };
     const marked = bookmarkedUrls(kept);
-    const added = storedBookmarks(drafts, budget, 0, (node) => {
+    const added = storedBookmarks(drafts, budget, 0, (node, draft) => {
       node.imported = true;
+      if (draft.offBar === true) node.offBar = true;
     });
     this.tree = [
       ...kept,
@@ -263,7 +271,7 @@ export class BrowserPlaces {
   setBookmarked(url: string, title: string, on: boolean, icon?: string): boolean {
     if (!isKeepablePlaceUrl(url)) return false;
     this.all();
-    const marked = bookmarkedUrls(this.tree).has(url);
+    const marked = bookmarkedUrls(on ? this.onBar() : this.tree).has(url);
     if (on === marked) return false;
     this.tree = on
       ? [
