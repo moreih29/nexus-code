@@ -28,6 +28,7 @@ import { ipcCallResult } from "../../../ipc/client";
 import { permissionLabelKey } from "../../../services/browser/permission-label";
 import { useActiveStore } from "../../../state/stores/active";
 import { useBrowserPermissionsStore } from "../../../state/stores/browser-permissions";
+import { useBrowserProfilesStore } from "../../../state/stores/browser-profiles";
 import { useWorkspacesStore } from "../../../state/stores/workspaces";
 import { showConfirmDialog } from "../../ui/confirm-dialog";
 import { Skeleton, SkeletonLine } from "../../ui/skeleton";
@@ -79,6 +80,7 @@ interface RememberedEntry {
   origin: string;
   permission: BrowserPermissionKind;
   decision: "allow" | "block";
+  profile: string;
 }
 
 type ScopeTab = "current" | "all";
@@ -143,6 +145,7 @@ export function BrowserPermissionsPanel() {
         workspaceId: entry.workspaceId,
         origin: entry.origin,
         permission: entry.permission,
+        profile: entry.profile,
       });
       if (!revokeResult.ok) {
         log.warn(`revoke failed: ${revokeResult.message}`);
@@ -272,7 +275,7 @@ export function BrowserPermissionsPanel() {
                   <div className="flex flex-col gap-1">
                     {group.entries.map((entry) => (
                       <SiteEntryRow
-                        key={`${entry.workspaceId}:${entry.origin}:${entry.permission}`}
+                        key={`${entry.workspaceId}:${entry.profile}:${entry.origin}:${entry.permission}`}
                         entry={entry}
                         grants={grants}
                         onRevoke={handleRevoke}
@@ -334,6 +337,9 @@ interface SiteEntryRowProps {
 function SiteEntryRow({ entry, grants, onRevoke }: SiteEntryRowProps) {
   const { t } = useTranslation("settings");
   const isGloballyEnabled = grants[entry.permission] === true;
+  const profileName = useBrowserProfilesStore(
+    (state) => state.profiles.find((known) => known.id === entry.profile)?.name ?? null,
+  );
 
   return (
     <div
@@ -363,6 +369,9 @@ function SiteEntryRow({ entry, grants, onRevoke }: SiteEntryRowProps) {
           >
             {t(permissionLabelKey(entry.permission))}
           </span>
+          {profileName && (
+            <span className="text-app-ui-sm text-muted-foreground">{profileName}</span>
+          )}
           {isGloballyEnabled && (
             <span className="text-app-ui-sm text-muted-foreground">
               {t("browserPermissions.allowedGlobally")}

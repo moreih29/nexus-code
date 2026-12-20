@@ -4,6 +4,7 @@ type SetRememberedFn = (
   origin: string,
   permission: string,
   decision: "allow" | "block",
+  profile: string,
 ) => void;
 type GenerateIdFn = () => string;
 
@@ -23,6 +24,7 @@ interface PendingEntry {
   readonly workspaceId: string;
   readonly origin: string;
   readonly permission: string;
+  readonly profile: string;
   readonly waiters: Waiter[];
 }
 
@@ -47,10 +49,12 @@ export class BrowserPermissionPromptManager {
       permission: string;
       webContentsId: number;
       decision: "allow" | "block" | "ask";
+      profile?: string;
     },
     callback: (allow: boolean) => void,
   ): void {
     const { workspaceId, origin, permission, webContentsId, decision } = input;
+    const profile = input.profile ?? "";
 
     if (decision === "allow") {
       callback(true);
@@ -61,7 +65,7 @@ export class BrowserPermissionPromptManager {
       return;
     }
 
-    const key = `${workspaceId}::${origin}::${permission}`;
+    const key = `${workspaceId}::${profile}::${origin}::${permission}`;
     const existing = this.pendingByKey.get(key);
 
     if (existing) {
@@ -75,6 +79,7 @@ export class BrowserPermissionPromptManager {
       workspaceId,
       origin,
       permission,
+      profile,
       waiters: [{ callback, webContentsId }],
     };
     this.pendingByKey.set(key, entry);
@@ -99,7 +104,13 @@ export class BrowserPermissionPromptManager {
     this.keyByPromptId.delete(promptId);
 
     if (remember) {
-      this.setRemembered(entry.workspaceId, entry.origin, entry.permission, decision);
+      this.setRemembered(
+        entry.workspaceId,
+        entry.origin,
+        entry.permission,
+        decision,
+        entry.profile,
+      );
       this.rememberedChanged(entry.workspaceId);
     }
 

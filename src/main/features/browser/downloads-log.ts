@@ -34,7 +34,7 @@ export class DownloadLog {
     return this.entries.find((entry) => entry.id === id)?.path ?? null;
   }
 
-  add(item: Item): void {
+  add(item: Item, partition: string): void {
     const file = item.getSavePath();
     const entry: Entry = {
       id: `download-${++this.next}`,
@@ -42,6 +42,7 @@ export class DownloadLog {
       item,
       download: {
         id: `download-${this.next}`,
+        partition,
         file: path.basename(file),
         received: item.getReceivedBytes(),
         total: item.getTotalBytes(),
@@ -75,8 +76,10 @@ export class DownloadLog {
     this.entries.find((entry) => entry.id === id)?.item?.cancel();
   }
 
-  clear(): void {
-    this.entries = this.entries.filter((entry) => entry.item !== null);
+  clear(partition: string): void {
+    this.entries = this.entries.filter(
+      (entry) => entry.item !== null || entry.download.partition !== partition,
+    );
     this.now();
   }
 

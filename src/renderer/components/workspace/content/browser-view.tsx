@@ -18,7 +18,11 @@ import { mountBrowserView, resolveInitialBrowserUrl } from "@/state/operations/b
 import { useBrowserProfileName } from "@/state/stores/browser-profiles";
 import { useBrowserRuntimeStore } from "@/state/stores/browser-runtime";
 import { cn } from "@/utils/cn";
-import { isPrivateBrowserPartition } from "../../../../shared/browser/partition";
+import {
+  isPrivateBrowserPartition,
+  sharedBrowserPartition,
+} from "../../../../shared/browser/partition";
+import { profileIdOf } from "../../../../shared/browser/profiles";
 
 interface BrowserTabViewProps {
   tabId: string;
@@ -82,6 +86,7 @@ export function BrowserTabView({
   const findToken = runtime?.findToken ?? 0;
   const zoomPercent = runtime?.zoomPercent ?? 100;
   const profileName = useBrowserProfileName(partition);
+  const profile = profileIdOf(partition);
   const [closedFindToken, setClosedFindToken] = useState(0);
   const findOpen = findToken !== closedFindToken;
 
@@ -243,14 +248,19 @@ export function BrowserTabView({
           focusToken={urlFocusToken}
           isPrivate={isPrivateBrowserPartition(partition)}
           profileName={profileName}
+          profile={profile}
           zoomPercent={zoomPercent}
           onZoomReset={() => {
             void ipcCallResult("browser", "zoom", { tabId, direction: "reset" });
           }}
           className="min-w-0 flex-1"
         />
-        <HistoryButton openToken={runtime?.historyToken ?? 0} onNavigate={handleNavigate} />
-        <DownloadsButton />
+        <HistoryButton
+          openToken={runtime?.historyToken ?? 0}
+          profile={profile}
+          onNavigate={handleNavigate}
+        />
+        <DownloadsButton partition={sharedBrowserPartition(partition)} />
         <PickButton tabId={tabId} workspaceId={workspaceId} />
         <IconButton
           label={i18next.t("browser.toggle_devtools")}
@@ -267,7 +277,7 @@ export function BrowserTabView({
           <Wrench aria-hidden="true" />
         </IconButton>
       </div>
-      <BookmarkBar onNavigate={handleNavigate} />
+      <BookmarkBar profile={profile} onNavigate={handleNavigate} />
       {runtime?.login && <BrowserLoginBar tabId={tabId} request={runtime.login} />}
       {findOpen && (
         <BrowserFindBar

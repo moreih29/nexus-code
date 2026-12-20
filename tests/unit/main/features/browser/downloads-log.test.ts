@@ -28,8 +28,8 @@ function logOf(max?: number) {
   return { log, seen };
 }
 
-function add(log: DownloadLog, item: FakeItem): void {
-  log.add(item as unknown as Parameters<DownloadLog["add"]>[0]);
+function add(log: DownloadLog, item: FakeItem, partition = "persist:browser"): void {
+  log.add(item as unknown as Parameters<DownloadLog["add"]>[0], partition);
 }
 
 describe("DownloadLog", () => {
@@ -87,8 +87,24 @@ describe("DownloadLog", () => {
     add(log, done);
     add(log, new FakeItem("/tmp/running.zip"));
     done.emit("done", {}, "completed");
-    log.clear();
+    log.clear("persist:browser");
     expect(log.list().map((download) => download.file)).toEqual(["running.zip"]);
+  });
+
+  test("clearing one profile leaves the other profiles' downloads", () => {
+    const { log } = logOf();
+    const mine = new FakeItem("/tmp/mine.zip");
+    const theirs = new FakeItem("/tmp/theirs.zip");
+    add(log, mine);
+    add(log, theirs, "persist:profile-work0001");
+    mine.emit("done", {}, "completed");
+    theirs.emit("done", {}, "completed");
+    expect(log.list().map((download) => download.partition)).toEqual([
+      "persist:profile-work0001",
+      "persist:browser",
+    ]);
+    log.clear("persist:browser");
+    expect(log.list().map((download) => download.file)).toEqual(["theirs.zip"]);
   });
 
   test("keeps no more than the limit", () => {

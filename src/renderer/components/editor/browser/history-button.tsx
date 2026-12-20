@@ -11,6 +11,7 @@ const SEARCH_AFTER_MS = 120;
 
 interface HistoryButtonProps {
   openToken: number;
+  profile: string | null;
   onNavigate: (url: string) => void;
 }
 
@@ -41,7 +42,7 @@ export function visitsByDay(visits: readonly BrowserVisit[], language: string): 
   return days;
 }
 
-export function HistoryButton({ openToken, onNavigate }: HistoryButtonProps) {
+export function HistoryButton({ openToken, profile, onNavigate }: HistoryButtonProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [seenToken, setSeenToken] = useState(openToken);
@@ -53,10 +54,14 @@ export function HistoryButton({ openToken, onNavigate }: HistoryButtonProps) {
     setOpen(true);
   }
 
-  const load = useCallback(async (text: string) => {
-    const result = await ipcCallResult("browserPlaces", "history", { query: text });
-    if (result.ok) setVisits(result.value);
-  }, []);
+  const scope = useMemo(() => (profile ? { profile } : {}), [profile]);
+  const load = useCallback(
+    async (text: string) => {
+      const result = await ipcCallResult("browserPlaces", "history", { query: text, ...scope });
+      if (result.ok) setVisits(result.value);
+    },
+    [scope],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -71,7 +76,7 @@ export function HistoryButton({ openToken, onNavigate }: HistoryButtonProps) {
   );
 
   const clear = async (since: number) => {
-    await ipcCallResult("browserPlaces", "clearVisits", { since });
+    await ipcCallResult("browserPlaces", "clearVisits", { since, ...scope });
     await load(query);
   };
 
@@ -147,7 +152,10 @@ export function HistoryButton({ openToken, onNavigate }: HistoryButtonProps) {
                     className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                     onClick={() => {
                       setVisits((shown) => shown.filter((other) => other.url !== visit.url));
-                      void ipcCallResult("browserPlaces", "removeVisit", { url: visit.url });
+                      void ipcCallResult("browserPlaces", "removeVisit", {
+                        url: visit.url,
+                        ...scope,
+                      });
                     }}
                   >
                     <X className="size-4" aria-hidden="true" />

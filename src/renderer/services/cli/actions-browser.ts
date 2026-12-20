@@ -25,7 +25,9 @@ export const browserActionHandlers: { [K in BrowserOp]: CliUiHandler<K> } = {
     global: useBrowserPermissionsStore.getState().grants,
     sites: unwrapIpcResult(
       await ipcCallResult("browserPermission", "listRemembered", { workspaceId }),
-    ).map(({ origin, permission, decision }) => ({ origin, permission, decision })),
+    )
+      .filter((entry) => entry.profile === "")
+      .map(({ origin, permission, decision }) => ({ origin, permission, decision })),
   }),
   "browser.permissions.revoke": async (target) => {
     if (target.scope === "global") {
@@ -45,7 +47,9 @@ export const browserActionHandlers: { [K in BrowserOp]: CliUiHandler<K> } = {
     const { workspaceId, origin, permission } = target;
     const remembered = unwrapIpcResult(
       await ipcCallResult("browserPermission", "listRemembered", { workspaceId }),
-    ).find((entry) => entry.origin === origin && entry.permission === permission);
+    ).find(
+      (entry) => entry.profile === "" && entry.origin === origin && entry.permission === permission,
+    );
     if (!remembered)
       throw new UiRequestError(
         `no remembered ${permission} decision for ${origin}; nexus browser permissions lists them`,

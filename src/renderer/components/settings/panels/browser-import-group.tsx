@@ -26,10 +26,15 @@ export function BrowserImportGroup() {
   const barHidden = useBookmarkBarStore((state) => state.hidden);
   const setBarHidden = useBookmarkBarStore((state) => state.setHidden);
 
+  const targetId = target?.id;
   const refreshCounts = useCallback(async () => {
-    const result = await ipcCallResult("browserPlaces", "counts", undefined);
+    const result = await ipcCallResult(
+      "browserPlaces",
+      "counts",
+      targetId ? { profile: targetId } : {},
+    );
     if (result.ok) setCounts(result.value);
-  }, []);
+  }, [targetId]);
 
   useEffect(() => {
     let live = true;
@@ -54,7 +59,10 @@ export function BrowserImportGroup() {
   const importChosen = async () => {
     if (!profile || busy) return;
     setBusy(true);
-    const result = await ipcCallResult("browserPlaces", "importChrome", { profile });
+    const result = await ipcCallResult("browserPlaces", "importChrome", {
+      profile,
+      ...(target ? { into: target.id } : {}),
+    });
     setBusy(false);
     if (!result.ok) {
       showToast({ kind: "error", message: t("browserImport.failed") });
@@ -84,7 +92,11 @@ export function BrowserImportGroup() {
   };
 
   const clear = async () => {
-    const result = await ipcCallResult("browserPlaces", "clear", undefined);
+    const result = await ipcCallResult(
+      "browserPlaces",
+      "clear",
+      target ? { profile: target.id } : {},
+    );
     if (result.ok) setCounts({ bookmarks: 0, visits: 0 });
   };
 
@@ -108,6 +120,26 @@ export function BrowserImportGroup() {
           <p className="text-app-ui-sm text-muted-foreground">
             {t(blocked ? "browserImport.blocked" : "browserImport.notFound")}
           </p>
+        )}
+        {ownProfiles.length > 0 && profiles !== null && profiles.length > 0 && (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-app-ui-sm text-foreground">{t("browserImport.signInsInto")}</span>
+            <div className="w-40 shrink-0">
+              <Select value={target?.id ?? DEFAULT_TARGET} onValueChange={setInto}>
+                <SelectTrigger ariaLabel={t("browserImport.signInsInto")}>
+                  <SelectValue>{target?.name ?? t("browserProfiles.default")}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_TARGET}>{t("browserProfiles.default")}</SelectItem>
+                  {ownProfiles.map((known) => (
+                    <SelectItem key={known.id} value={known.id}>
+                      {known.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         )}
         {profiles !== null && profiles.length > 0 && (
           <div className="flex items-center gap-2">
@@ -146,23 +178,6 @@ export function BrowserImportGroup() {
                 {t("browserImport.signInsDescription")}
               </div>
             </div>
-            {ownProfiles.length > 0 && (
-              <div className="w-40 shrink-0">
-                <Select value={target?.id ?? DEFAULT_TARGET} onValueChange={setInto}>
-                  <SelectTrigger ariaLabel={t("browserImport.signInsInto")}>
-                    <SelectValue>{target?.name ?? t("browserProfiles.default")}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT_TARGET}>{t("browserProfiles.default")}</SelectItem>
-                    {ownProfiles.map((known) => (
-                      <SelectItem key={known.id} value={known.id}>
-                        {known.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
             <Button
               variant="outline"
               size="sm"

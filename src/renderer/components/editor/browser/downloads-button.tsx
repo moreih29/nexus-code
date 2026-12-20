@@ -1,5 +1,5 @@
 import { Download, FolderOpen, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover } from "@/components/ui/popover";
@@ -77,9 +77,13 @@ function DownloadRow({ download }: { download: BrowserDownload }) {
   );
 }
 
-export function DownloadsButton() {
+export function DownloadsButton({ partition }: { partition: string }) {
   const { t } = useTranslation();
-  const downloads = useBrowserDownloads();
+  const every = useBrowserDownloads();
+  const downloads = useMemo(
+    () => every.filter((download) => download.partition === partition),
+    [every, partition],
+  );
   const [open, setOpen] = useState(false);
   if (downloads.length === 0) return null;
   const running = downloads.some((download) => download.state === "progressing");
@@ -117,7 +121,7 @@ export function DownloadsButton() {
       {finished && (
         <button
           type="button"
-          onClick={() => void ipcCallResult("browserDownloads", "clear", undefined)}
+          onClick={() => void ipcCallResult("browserDownloads", "clear", { partition })}
           className="mt-1 w-full rounded-(--radius-control) px-2 py-1 text-left text-muted-foreground hover:bg-[var(--state-hover-bg)] hover:text-foreground"
         >
           {t("browser.downloads_clear")}
