@@ -734,6 +734,8 @@ describe("browser tabs in two windows", () => {
   });
 
   test("each page of a headless tab is made to draw, and the first gets a surface", () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
     const registry = new BrowserTabRegistry();
     const first = hostWindow(nextContentsId++);
     registry.create({
@@ -766,6 +768,37 @@ describe("browser tabs in two windows", () => {
       unseen.webContents.emit("did-finish-load");
       expect(unseen.webContents.capturePage).not.toHaveBeenCalled();
     } finally {
+      Object.defineProperty(process, "platform", platform);
+      registry.disposeAll();
+    }
+  });
+
+  test("off macOS the first page of a headless tab gets its surface from a change of width", () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    const registry = new BrowserTabRegistry();
+    const first = hostWindow(nextContentsId++);
+    registry.create({
+      ...createArgs,
+      tabId: "unseen",
+      win: first.win,
+      headless: { width: 1280, height: 800 },
+    });
+    const unseen = registry.get("unseen")!.view as unknown as FakeWebContentsView;
+    const host = FakeBaseWindow.made.at(-1)!;
+    try {
+      host.contentView.addChildView.mockClear();
+      unseen.placed.length = 0;
+      unseen.webContents.emit("dom-ready");
+      expect(host.contentView.addChildView).not.toHaveBeenCalled();
+      expect(unseen.placed).toEqual([
+        { x: 0, y: 0, width: 1279, height: 800 },
+        { x: 0, y: 0, width: 1280, height: 800 },
+      ]);
+      unseen.webContents.emit("dom-ready");
+      expect(unseen.placed).toHaveLength(2);
+    } finally {
+      Object.defineProperty(process, "platform", platform);
       registry.disposeAll();
     }
   });
