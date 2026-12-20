@@ -862,7 +862,7 @@ test("a failed Codex /new keeps the source history, queue, and saved thread", as
 test.each([
   ["0.170.0", true, true],
   ["0.170.0", true, false],
-  ["0.166.0", false, false],
+  ["0.166.0", true, true],
   [null, false, false],
 ] as const)("Codex %s keeps saved turn status with paged history=%s and summary=%s", async (version, supported, summarySupported) => {
   installedVersion = version;
@@ -1024,19 +1024,6 @@ test("a thread no page of which can be read still opens, marked as cut", async (
     [1, "full"],
     [1, "summary"],
   ]);
-});
-
-test("a Codex before paged history still resumes with its turns", async () => {
-  const c = tab((message) =>
-    message.method === "initialize" ? { userAgent: "nexus-code/0.169.0 (test)" } : undefined,
-  );
-  await c.prepareSend();
-  expect(sent.find((m) => m.method === "thread/resume")?.params).toEqual({
-    threadId: "t1",
-    cwd: "/p",
-    excludeTurns: false,
-  });
-  expect(order()).not.toContain("thread/turns/list");
 });
 
 test("a tab whose log was cut reads its newest turns again from Codex", async () => {

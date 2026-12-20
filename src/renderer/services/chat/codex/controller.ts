@@ -127,10 +127,9 @@ export class CodexController extends CodexControllerSettings {
     if (this.subagentReadDelay(id) > 0) return Promise.resolve();
     const parent = this.model.threadId;
     this.readAgentAt.set(id, Date.now());
-    const paged = this.historyPaged();
-    const read = this.request("thread/read", { threadId: id, includeTurns: !paged })
+    const read = this.request("thread/read", { threadId: id, includeTurns: false })
       .then(async (result) => {
-        if (paged) await this.readSubagentTurns(id);
+        await this.readSubagentTurns(id);
         return result;
       })
       .then((result) => {

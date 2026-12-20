@@ -1,11 +1,6 @@
 import { CodexControllerBase } from "./controller-base";
 import { log, RESUME_TIMEOUT_MS } from "./controller-support";
-import {
-  appendCodexForkPage,
-  codexHistoryAvailable,
-  codexServerVersion,
-  emptyCodexForkPages,
-} from "./history";
+import { appendCodexForkPage, emptyCodexForkPages } from "./history";
 import {
   HISTORY_PAGE_TURNS,
   requestTurnsPage,
@@ -15,11 +10,6 @@ import {
 
 export abstract class CodexControllerHistory extends CodexControllerBase {
   private historyPageSize: TurnPageSize = { limit: HISTORY_PAGE_TURNS, itemsView: "full" };
-
-  protected historyPaged(): boolean {
-    this.flushNow();
-    return codexHistoryAvailable(codexServerVersion(this.model, this.state.version));
-  }
 
   private async readHistoryPage(threadId: string, cursor?: string): Promise<void> {
     const { size } = await requestTurnsPage(

@@ -11,11 +11,12 @@ import type { ChatLine } from "../model";
 import type { ListedSession } from "../sessions";
 import type { ChatTabState } from "../store";
 import { compareVersions } from "../versions";
+import { CODEX_HISTORY_VERSION } from "./history";
 import type { CodexMode, CodexModel } from "./model";
 
 export const log = createLogger("codex");
 
-export const MIN_CODEX_VERSION = "0.166.0";
+export const MIN_CODEX_VERSION = CODEX_HISTORY_VERSION;
 
 export const REQUEST_TIMEOUT_MS = 30_000;
 export const RESUME_TIMEOUT_MS = 180_000;
