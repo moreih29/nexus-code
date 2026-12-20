@@ -10,6 +10,7 @@ import { HistoryButton } from "@/components/editor/browser/history-button";
 import { BrowserLoadError } from "@/components/editor/browser/load-error";
 import { BrowserLoginBar } from "@/components/editor/browser/login-bar";
 import { NavControls } from "@/components/editor/browser/nav-controls";
+import { PasswordsButton } from "@/components/editor/browser/passwords-button";
 import { PickButton } from "@/components/editor/browser/pick-button";
 import { UrlBar } from "@/components/editor/browser/url-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -260,6 +261,7 @@ export function BrowserTabView({
           profile={profile}
           onNavigate={handleNavigate}
         />
+        {!isPrivateBrowserPartition(partition) && <PasswordsButton tabId={tabId} />}
         <DownloadsButton partition={sharedBrowserPartition(partition)} />
         <PickButton tabId={tabId} workspaceId={workspaceId} />
         <IconButton

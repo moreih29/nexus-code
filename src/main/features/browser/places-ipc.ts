@@ -30,7 +30,7 @@ import { PlacesBook } from "./places-book";
 
 const c = ipcContract.browserPlaces.call;
 
-const openWithBetterSqlite: OpenHistoryDb = (file) => {
+export const openWithBetterSqlite: OpenHistoryDb = (file) => {
   const BetterSQLite = require("better-sqlite3");
   return new BetterSQLite(file, { readonly: true, fileMustExist: true });
 };

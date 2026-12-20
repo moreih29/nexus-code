@@ -134,7 +134,7 @@ export function countBookmarkDrafts(drafts: readonly BookmarkDraft[]): number {
   return total;
 }
 
-const DB_COPY = /^chrome-(history|cookies|favicons)-\d+-\d+\.db$/;
+const DB_COPY = /^chrome-(history|cookies|favicons|logins)-\d+-\d+\.db$/;
 
 function removeCopy(file: string): void {
   try {
@@ -144,7 +144,7 @@ function removeCopy(file: string): void {
 
 export function readChromeDb<T>(
   source: string,
-  kind: "history" | "cookies" | "favicons",
+  kind: "history" | "cookies" | "favicons" | "logins",
   scratchDir: string,
   open: OpenHistoryDb,
   read: (db: HistoryDb) => T,

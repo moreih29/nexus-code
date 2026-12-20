@@ -141,7 +141,7 @@
     "done": "Imported {{bookmarks}} bookmarks and {{visits}} history entries.",
     "failed": "Could not import from Chrome.",
     "signInsLabel": "Sign-ins",
-    "signInsDescription": "Stay signed in to the sites Chrome is signed in to · Needs macOS Keychain access · Passwords are not imported",
+    "signInsDescription": "Stay signed in to the sites Chrome is signed in to · Needs macOS Keychain access",
     "signInsAction": "Import sign-ins",
     "signInsDone": "Imported sign-ins for {{sites}} sites.",
     "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
@@ -149,7 +149,14 @@
     "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security",
     "sync": "Keep in sync with Chrome",
     "syncDescription": "Bookmark and history changes in Chrome are applied automatically · Changes made here to imported bookmarks are replaced by Chrome's at the next sync",
-    "signInsInto": "Profile to import into"
+    "signInsInto": "Profile to import into",
+    "passwordsLabel": "Passwords",
+    "passwordsDescription": "Bring passwords saved in Chrome to use in sign-in fields · Needs macOS Keychain access",
+    "passwordsAction": "Import passwords",
+    "passwordsDone": "Imported {{logins}} passwords.",
+    "passwordsDenied": "Keychain access was not allowed, so passwords were not imported.",
+    "passwordsNone": "No passwords saved in Chrome were found.",
+    "passwordsFailed": "Could not import passwords from Chrome."
   },
   "permissionPrompt": {
     "srTitle": "Browser permission request",
@@ -1595,13 +1602,20 @@
   },
   "browserProfiles": {
     "heading": "Profiles",
-    "description": "Each profile keeps its own sign-ins, site data, bookmarks, history, downloads and site permissions",
+    "description": "Each profile keeps its own sign-ins, site data, bookmarks, history, downloads, site permissions and passwords",
     "default": "Default",
     "add": "Add profile",
     "name": "Name",
     "rename": "Rename",
     "delete": "Delete",
     "deleteTitle": "Delete profile",
-    "deleteDescription": "This profile's sign-ins, site data, bookmarks and history are deleted and its open tabs are closed."
+    "deleteDescription": "This profile's sign-ins, site data, bookmarks, history and saved passwords are deleted and its open tabs are closed."
+  },
+  "browserPasswords": {
+    "heading": "Saved passwords",
+    "description": "Kept encrypted on this computer only · save and fill with the key button in the toolbar · not used in private tabs or pages an agent opens",
+    "empty": "No saved passwords",
+    "noUsername": "No username",
+    "remove": "Delete password"
   }
 }

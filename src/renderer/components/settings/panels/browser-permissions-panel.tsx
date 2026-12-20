@@ -36,6 +36,7 @@ import { Switch } from "../../ui/switch";
 import { SettingsGroup, SettingsPage } from "../section";
 import { SegmentedControl } from "../segmented-control";
 import { BrowserImportGroup } from "./browser-import-group";
+import { BrowserPasswordsGroup } from "./browser-passwords-group";
 import { BrowserProfilesGroup } from "./browser-profiles-group";
 
 const log = createLogger("browser-permissions");
@@ -291,6 +292,7 @@ export function BrowserPermissionsPanel() {
 
       <BrowserProfilesGroup />
       <BrowserImportGroup />
+      <BrowserPasswordsGroup />
     </SettingsPage>
   );
 }
