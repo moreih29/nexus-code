@@ -129,6 +129,18 @@
     },
     "advancedCount": "Advanced ({{count}})"
   },
+  "browserImport": {
+    "heading": "Import from Chrome",
+    "description": "Bookmarks and history as address bar suggestions · Sign-ins and passwords are not imported",
+    "profileLabel": "Chrome profile",
+    "action": "Import",
+    "importing": "Importing…",
+    "notFound": "Chrome not found on this computer",
+    "stored": "{{bookmarks}} bookmarks · {{visits}} history entries",
+    "clear": "Remove imported",
+    "done": "Imported {{bookmarks}} bookmarks and {{visits}} history entries.",
+    "failed": "Could not import from Chrome."
+  },
   "permissionPrompt": {
     "srTitle": "Browser permission request",
     "requesting": "is requesting access to",

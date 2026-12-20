@@ -404,7 +404,10 @@
     "pick_send_to": "Send the element to",
     "pick_no_agent": "No agent terminal here. Copied element details to the clipboard.",
     "pick_terminal_closed": "That terminal has not opened. The element was copied to the clipboard.",
-    "downloaded": "Downloaded {{file}}"
+    "downloaded": "Downloaded {{file}}",
+    "suggestions_aria": "Suggestions",
+    "suggestion_bookmark": "Bookmark",
+    "suggestion_visit": "Visited"
   },
   "tabBar": {
     "open_tabs": "Open tabs",

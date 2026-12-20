@@ -1,8 +1,15 @@
+import { Clock, Star } from "lucide-react";
+import { Popover as RadixPopover } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { POPOVER_CLASS } from "@/components/ui/popover";
+import { ipcCallResult } from "@/ipc/client";
 import { cn } from "@/utils/cn";
 import { isImeComposing } from "@/utils/ime";
+import { BROWSER_PLACE_QUERY_MAX, type BrowserPlace } from "../../../../shared/browser/places";
 import { classifyUrl } from "../../../../shared/browser/url-classifier";
+
+const SUGGEST_AFTER_MS = 80;
 
 interface UrlBarProps {
   currentUrl: string;
@@ -26,6 +33,37 @@ export function UrlBar({
   const [localValue, setLocalValue] = useState(currentUrl);
   const [isFocused, setIsFocused] = useState(false);
   const [blockedError, setBlockedError] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<BrowserPlace[]>([]);
+  const [chosen, setChosen] = useState(-1);
+
+  useEffect(() => {
+    const query = typed?.trim() ?? "";
+    if (!query || query.length > BROWSER_PLACE_QUERY_MAX) {
+      setSuggestions([]);
+      setChosen(-1);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      void ipcCallResult("browserPlaces", "search", { query }).then((result) => {
+        if (!live) return;
+        setSuggestions(result.ok ? result.value : []);
+        setChosen(-1);
+      });
+    }, SUGGEST_AFTER_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [typed]);
+
+  function go(url: string) {
+    setTyped(null);
+    setBlockedError(null);
+    onNavigate(url);
+    inputRef.current?.blur();
+  }
 
   useEffect(() => {
     if (!isFocused) {
@@ -51,29 +89,45 @@ export function UrlBar({
     setIsFocused(false);
     setLocalValue(currentUrl);
     setBlockedError(null);
+    setTyped(null);
   }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     setLocalValue(e.target.value);
+    setTyped(e.target.value);
     setBlockedError(null);
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (isImeComposing(e)) return;
+    if (suggestions.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      const next = chosen + step;
+      setChosen(next < -1 ? suggestions.length - 1 : next >= suggestions.length ? -1 : next);
+      return;
+    }
     if (e.key === "Enter") {
       e.preventDefault();
+      const picked = suggestions[chosen];
+      if (picked) {
+        go(picked.url);
+        return;
+      }
       const result = classifyUrl(localValue);
       if (result.kind === "blocked") {
         setBlockedError(result.error ?? t("browser.url_blocked_default"));
         return;
       }
-      setBlockedError(null);
-      onNavigate(result.url);
-      inputRef.current?.blur();
+      go(result.url);
       return;
     }
     if (e.key === "Escape") {
       e.preventDefault();
+      if (suggestions.length > 0) {
+        setTyped(null);
+        return;
+      }
       setLocalValue(currentUrl);
       setBlockedError(null);
       inputRef.current?.blur();
@@ -82,43 +136,98 @@ export function UrlBar({
 
   return (
     <div className={cn("flex flex-col flex-1 min-w-0", className)}>
-      <div
-        className={cn(
-          "flex items-center flex-1 rounded-(--radius-control)",
-          "bg-[var(--surface-island-bg,hsl(var(--background)))]",
-          "border border-[var(--surface-island-border)]",
-          "px-2 h-7",
-          "transition-colors",
-          isFocused && "ring-[3px] ring-ring/50 border-ring",
-          isLoading &&
-            !isFocused &&
-            "border-[var(--state-loading-indicator,var(--surface-island-border))]",
-          blockedError && "border-destructive ring-destructive/20 ring-[3px]",
-        )}
-      >
-        <input
-          ref={inputRef}
-          type="text"
-          spellCheck={false}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          aria-label={t("browser.url_aria")}
-          placeholder={t("browser.url_placeholder")}
-          value={localValue}
-          // biome-ignore lint/a11y/noAutofocus: new browser tabs auto-focus the URL bar so the user can type immediately
-          autoFocus={autoFocus}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-          className={cn(
-            "flex-1 min-w-0 bg-transparent outline-none",
-            "text-app-ui-sm text-foreground placeholder:text-muted-foreground",
-            "selection:bg-[var(--selection-bg,rgba(99,179,237,0.3))]",
-          )}
-        />
-      </div>
+      <RadixPopover.Root open={isFocused && suggestions.length > 0}>
+        <RadixPopover.Anchor asChild>
+          <div
+            className={cn(
+              "flex items-center flex-1 rounded-(--radius-control)",
+              "bg-[var(--surface-island-bg,hsl(var(--background)))]",
+              "border border-[var(--surface-island-border)]",
+              "px-2 h-7",
+              "transition-colors",
+              isFocused && "ring-[3px] ring-ring/50 border-ring",
+              isLoading &&
+                !isFocused &&
+                "border-[var(--state-loading-indicator,var(--surface-island-border))]",
+              blockedError && "border-destructive ring-destructive/20 ring-[3px]",
+            )}
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              spellCheck={false}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              aria-label={t("browser.url_aria")}
+              placeholder={t("browser.url_placeholder")}
+              value={localValue}
+              // biome-ignore lint/a11y/noAutofocus: new browser tabs auto-focus the URL bar so the user can type immediately
+              autoFocus={autoFocus}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              onChange={handleChange}
+              onKeyDown={handleKeyDown}
+              className={cn(
+                "flex-1 min-w-0 bg-transparent outline-none",
+                "text-app-ui-sm text-foreground placeholder:text-muted-foreground",
+                "selection:bg-[var(--selection-bg,rgba(99,179,237,0.3))]",
+              )}
+            />
+          </div>
+        </RadixPopover.Anchor>
+        <RadixPopover.Portal>
+          <RadixPopover.Content
+            side="bottom"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            className={cn(POPOVER_CLASS, "w-(--radix-popover-trigger-width)")}
+          >
+            <div role="listbox" aria-label={t("browser.suggestions_aria")}>
+              {suggestions.map((place, index) => (
+                <div
+                  key={place.url}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={index === chosen}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    go(place.url);
+                  }}
+                  onMouseEnter={() => setChosen(index)}
+                  className={cn(
+                    "flex cursor-default items-center gap-2 rounded-(--radius-control) px-2 py-1",
+                    index === chosen && "bg-[var(--state-hover-bg)]",
+                  )}
+                >
+                  {place.kind === "bookmark" ? (
+                    <Star
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-label={t("browser.suggestion_bookmark")}
+                    />
+                  ) : (
+                    <Clock
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-label={t("browser.suggestion_visit")}
+                    />
+                  )}
+                  <span className="min-w-0 shrink truncate text-foreground">
+                    {place.title || place.url}
+                  </span>
+                  {place.title && (
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {place.url}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </RadixPopover.Content>
+        </RadixPopover.Portal>
+      </RadixPopover.Root>
       {blockedError && (
         <p className="mt-0.5 text-app-label text-destructive px-1" role="alert">
           {blockedError}

@@ -14,6 +14,13 @@ import {
 } from "../agent-profiles/connection";
 import { AgentProfileSchema, AgentProfilesSchema } from "../agent-profiles/profiles";
 import { AgentProfileStatusSchema } from "../agent-profiles/status";
+import {
+  BROWSER_PLACE_QUERY_MAX,
+  BrowserPlaceCountsSchema,
+  BrowserPlaceSchema,
+  ChromeProfileIdSchema,
+  ChromeProfileSchema,
+} from "../browser/places";
 import { InstructionTextSchema } from "../chat/instructions";
 import {
   ACTIVITY_TEXT_MAX_CHARS,
@@ -162,6 +169,20 @@ export const agentContracts = {
       dismissed: listen(z.object({ promptId: z.string() })),
       rememberedChanged: listen(z.object({ workspaceId: z.string() })),
     },
+  },
+
+  browserPlaces: {
+    call: {
+      search: call(
+        z.object({ query: z.string().max(BROWSER_PLACE_QUERY_MAX) }),
+        z.array(BrowserPlaceSchema),
+      ),
+      counts: call(z.void(), BrowserPlaceCountsSchema),
+      clear: call(z.void(), z.void()),
+      chromeProfiles: call(z.void(), z.array(ChromeProfileSchema)),
+      importChrome: call(z.object({ profile: ChromeProfileIdSchema }), BrowserPlaceCountsSchema),
+    },
+    listen: {},
   },
 
   cli: {

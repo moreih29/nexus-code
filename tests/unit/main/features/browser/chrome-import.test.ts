@@ -1,0 +1,181 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  chromeDataDir,
+  listChromeProfiles,
+  type OpenHistoryDb,
+  readChromeProfile,
+} from "../../../../../src/main/features/browser/chrome-import";
+import { BrowserPlaces } from "../../../../../src/main/features/browser/places";
+
+const open: OpenHistoryDb = (file) => new Database(file, { readonly: true });
+const CHROME_2024 = (Date.UTC(2024, 0, 1) + 11_644_473_600_000) * 1000;
+
+let root: string;
+let dataDir: string;
+
+function writeProfile(id: string, withHistory = true): void {
+  const dir = path.join(dataDir, id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "Bookmarks"),
+    JSON.stringify({
+      roots: {
+        bookmark_bar: {
+          type: "folder",
+          children: [
+            { type: "url", name: "Docs", url: "https://docs.example.com/start" },
+            { type: "url", name: "Script", url: "javascript:alert(1)" },
+            {
+              type: "folder",
+              children: [{ type: "url", name: "Deep", url: "https://deep.example.com/" }],
+            },
+          ],
+        },
+      },
+    }),
+  );
+  if (!withHistory) return;
+  const db = new Database(path.join(dir, "History"));
+  db.exec(
+    "CREATE TABLE urls(id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, typed_count INTEGER, last_visit_time INTEGER, hidden INTEGER)",
+  );
+  const add = db.prepare(
+    "INSERT INTO urls(url, title, visit_count, typed_count, last_visit_time, hidden) VALUES (?, ?, ?, 0, ?, ?)",
+  );
+  add.run("https://news.example.com/today", "News", 12, CHROME_2024, 0);
+  add.run("https://docs.example.com/start", "Docs start", 3, CHROME_2024, 0);
+  add.run("https://hidden.example.com/", "Hidden", 1, CHROME_2024, 1);
+  add.run("chrome://settings/", "Settings", 9, CHROME_2024, 0);
+  db.close();
+}
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-import-"));
+  dataDir = path.join(root, "Chrome");
+  fs.mkdirSync(dataDir, { recursive: true });
+});
+
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe("chrome data folder", () => {
+  test("is where Chrome keeps it on each system", () => {
+    expect(chromeDataDir("darwin", {}, "/Users/u")).toBe(
+      path.join("/Users/u", "Library", "Application Support", "Google", "Chrome"),
+    );
+    expect(chromeDataDir("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\u")).toBe(
+      path.join("C:\\L", "Google", "Chrome", "User Data"),
+    );
+    expect(chromeDataDir("win32", {}, "C:\\u")).toBeNull();
+    expect(chromeDataDir("darwin", { NEXUS_CHROME_DATA_DIR: "/elsewhere" }, "/Users/u")).toBe(
+      "/elsewhere",
+    );
+    expect(chromeDataDir("linux", {}, "/home/u")).toBe(
+      path.join("/home/u", ".config", "google-chrome"),
+    );
+  });
+});
+
+describe("chrome profiles", () => {
+  test("lists profile folders that hold bookmarks or history, by the name Chrome shows", () => {
+    writeProfile("Default");
+    writeProfile("Profile 2", false);
+    fs.mkdirSync(path.join(dataDir, "Profile 3"));
+    fs.mkdirSync(path.join(dataDir, "System Profile"));
+    fs.writeFileSync(path.join(dataDir, "System Profile", "Bookmarks"), "{}");
+    fs.writeFileSync(
+      path.join(dataDir, "Local State"),
+      JSON.stringify({ profile: { info_cache: { "Profile 2": { name: "Work" } } } }),
+    );
+    expect(listChromeProfiles(dataDir)).toEqual([
+      { id: "Default", name: "Default" },
+      { id: "Profile 2", name: "Work" },
+    ]);
+  });
+
+  test("is empty without Chrome", () => {
+    expect(listChromeProfiles(path.join(root, "none"))).toEqual([]);
+    expect(listChromeProfiles(null)).toEqual([]);
+  });
+});
+
+describe("chrome import", () => {
+  test("reads web bookmarks and shown history, and leaves no copy of the history file", () => {
+    writeProfile("Default");
+    const scratch = path.join(root, "scratch");
+    const found = readChromeProfile(dataDir, "Default", scratch, open);
+    expect(found.map((place) => [place.kind, place.url]).sort()).toEqual(
+      [
+        ["bookmark", "https://deep.example.com/"],
+        ["bookmark", "https://docs.example.com/start"],
+        ["visit", "https://docs.example.com/start"],
+        ["visit", "https://news.example.com/today"],
+      ].sort(),
+    );
+    const news = found.find((place) => place.url === "https://news.example.com/today")!;
+    expect(news.visits).toBe(12);
+    expect(news.lastVisit).toBe(Date.UTC(2024, 0, 1));
+    expect(fs.readdirSync(scratch)).toEqual([]);
+  });
+
+  test("refuses a profile name that is a path", () => {
+    expect(() => readChromeProfile(dataDir, "../Default", root, open)).toThrow();
+  });
+
+  test("a profile with bookmarks only imports those", () => {
+    writeProfile("Profile 2", false);
+    expect(readChromeProfile(dataDir, "Profile 2", root, open)).toHaveLength(2);
+  });
+});
+
+describe("browser places", () => {
+  test("keeps what was imported, a bookmark over a visit, across restarts", () => {
+    writeProfile("Default");
+    const file = path.join(root, "store", "places.json");
+    const places = new BrowserPlaces(file);
+    expect(places.add(readChromeProfile(dataDir, "Default", root, open))).toEqual({
+      bookmarks: 2,
+      visits: 2,
+    });
+    expect(places.counts()).toEqual({ bookmarks: 2, visits: 1 });
+    const again = new BrowserPlaces(file);
+    expect(again.counts()).toEqual({ bookmarks: 2, visits: 1 });
+    expect(again.search("docs")[0]).toEqual({
+      url: "https://docs.example.com/start",
+      title: "Docs",
+      kind: "bookmark",
+    });
+    again.clear();
+    expect(new BrowserPlaces(file).counts()).toEqual({ bookmarks: 0, visits: 0 });
+  });
+
+  test("suggests by address or title, every word needed, address starts first", () => {
+    const places = new BrowserPlaces(path.join(root, "places.json"));
+    const now = Date.UTC(2024, 0, 2);
+    places.add([
+      { url: "https://example.com/news", title: "Daily", kind: "visit", visits: 2, lastVisit: now },
+      { url: "https://news.example.com/", title: "News", kind: "visit", visits: 2, lastVisit: now },
+      {
+        url: "https://other.example.com/",
+        title: "Other",
+        kind: "visit",
+        visits: 50,
+        lastVisit: now,
+      },
+    ]);
+    expect(places.search("news", now).map((place) => place.url)).toEqual([
+      "https://news.example.com/",
+      "https://example.com/news",
+    ]);
+    expect(places.search("example daily", now).map((place) => place.url)).toEqual([
+      "https://example.com/news",
+    ]);
+    expect(places.search("   ", now)).toEqual([]);
+    expect(places.search("nothing", now)).toEqual([]);
+  });
+});
