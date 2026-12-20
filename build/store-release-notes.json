@@ -1,5 +1,5 @@
 {
-  "version": "0.54.1",
-  "ko-kr": "• 휴대폰에서 만든 노트와 휴대폰에서 녹음한 녹취록을 컴퓨터의 노트로 받습니다.\n• 긴 Codex 대화는 최신 메시지부터 표시하고 이전 메시지를 이어서 읽습니다.\n• 기록이 큰 Codex 대화의 탭이 다시 시작한 뒤 열리지 않는 문제를 수정했습니다.",
-  "en-us": "• Notes made on a phone and transcripts recorded on a phone arrive as notes on the computer.\n• Long Codex conversations show the latest messages first and load earlier ones on request.\n• Fixed Codex tabs with a large history not opening after a restart."
+  "version": "0.54.2",
+  "ko-kr": "• 오래된 Codex(0.166~0.169)에서도 긴 대화를 나누어 읽어 열 수 있습니다.\n• Claude 대화 내보내기가 대화 전체를 내보냅니다.\n• 이전 메시지를 더 읽을 때 보던 위치가 밀리지 않습니다.",
+  "en-us": "• Long conversations open on older Codex versions (0.166 to 0.169) too, read in pages.\n• Exporting a Claude conversation writes the whole conversation.\n• Loading earlier messages keeps the view where it was."
 }
