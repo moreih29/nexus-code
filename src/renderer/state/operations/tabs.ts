@@ -355,7 +355,7 @@ export function openNewBrowserTab(workspaceId: string, partition?: string): Tab 
   return openBrowserTabAt(workspaceId, "", undefined, partition);
 }
 
-export function headlessBrowserTab(workspaceId: string, id: string, url: string): CreateTabArgs {
+export function headlessBrowserTab(id: string, url: string): CreateTabArgs {
   return {
     type: "browser",
     id,
@@ -365,7 +365,7 @@ export function headlessBrowserTab(workspaceId: string, id: string, url: string)
 
 export function showHeadlessBrowser(workspaceId: string, id: string, url: string): void {
   if (useTabsStore.getState().byWorkspace[workspaceId]?.[id]) return;
-  openTabRecord(workspaceId, headlessBrowserTab(workspaceId, id, url));
+  openTabRecord(workspaceId, headlessBrowserTab(id, url));
 }
 
 export function openBrowserTabAt(
