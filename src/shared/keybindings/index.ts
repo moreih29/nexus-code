@@ -107,6 +107,8 @@ export const KEYBINDINGS: readonly KeybindingDecl[] = [
   { command: COMMANDS.browserGoForward, primary: "CmdOrCtrl+]", when: "browserTabActive" },
   { command: COMMANDS.browserFind, primary: "CmdOrCtrl+F", when: "browserTabActive" },
   { command: COMMANDS.browserPrint, primary: "CmdOrCtrl+P", when: "browserTabActive" },
+  { command: COMMANDS.browserHistory, primary: "Cmd+Y", when: "browserTabActive && isMac" },
+  { command: COMMANDS.browserHistory, primary: "Ctrl+H", when: "browserTabActive && !isMac" },
   { command: COMMANDS.browserZoomIn, primary: "CmdOrCtrl+=", when: "browserPageFocus" },
   { command: COMMANDS.browserZoomOut, primary: "CmdOrCtrl+-", when: "browserPageFocus" },
   { command: COMMANDS.browserZoomReset, primary: "CmdOrCtrl+0", when: "browserPageFocus" },

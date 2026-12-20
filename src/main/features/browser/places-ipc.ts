@@ -115,6 +115,20 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
         if (places.removeBookmark(id)) bookmarksChanged();
         return ipcOk(undefined);
       },
+      history: (args: unknown) => {
+        const { query } = validateArgs(c.history.args, args);
+        return ipcOk(places.history(query));
+      },
+      removeVisit: (args: unknown) => {
+        const { url } = validateArgs(c.removeVisit.args, args);
+        places.removeVisit(url);
+        return ipcOk(undefined);
+      },
+      clearVisits: (args: unknown) => {
+        const { since } = validateArgs(c.clearVisits.args, args);
+        places.clearVisits(since);
+        return ipcOk(undefined);
+      },
       chromeSignInsAvailable: () => ipcOk(signInsAvailable),
       importChromeSignIns: async (args: unknown) => {
         const { profile } = validateArgs(c.importChromeSignIns.args, args);

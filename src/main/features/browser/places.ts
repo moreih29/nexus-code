@@ -4,10 +4,12 @@ import path from "node:path";
 import {
   BROWSER_BOOKMARK_TITLE_MAX,
   BROWSER_BOOKMARK_URL_MAX,
+  BROWSER_HISTORY_MAX,
   BROWSER_PLACE_SUGGESTIONS,
   type BrowserBookmark,
   type BrowserPlace,
   type BrowserPlaceCounts,
+  type BrowserVisit,
   bookmarkedUrls,
   isBookmarkIcon,
 } from "../../../shared/browser/places";
@@ -349,6 +351,47 @@ export class BrowserPlaces {
     }
     this.save();
     return { bookmarks, visits };
+  }
+
+  history(query: string, limit: number = BROWSER_HISTORY_MAX): BrowserVisit[] {
+    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const visited: StoredPlace[] = [];
+    for (const place of this.all().values()) {
+      if (place.visits <= 0 || place.lastVisit <= 0) continue;
+      const text = `${place.url} ${place.title}`.toLowerCase();
+      if (tokens.every((token) => text.includes(token))) visited.push(place);
+    }
+    visited.sort((a, b) => b.lastVisit - a.lastVisit);
+    return visited
+      .slice(0, limit)
+      .map((place) => ({ url: place.url, title: place.title, visitedAt: place.lastVisit }));
+  }
+
+  private forget(place: StoredPlace): void {
+    if (place.kind === "bookmark") {
+      this.all().set(place.url, { ...place, visits: 0, lastVisit: 0 });
+    } else {
+      this.all().delete(place.url);
+    }
+  }
+
+  removeVisit(url: string): boolean {
+    const known = this.all().get(url);
+    if (!known || known.visits <= 0) return false;
+    this.forget(known);
+    this.save();
+    return true;
+  }
+
+  clearVisits(since: number): number {
+    let cleared = 0;
+    for (const place of [...this.all().values()]) {
+      if (place.visits <= 0 || place.lastVisit < since) continue;
+      this.forget(place);
+      cleared++;
+    }
+    if (cleared > 0) this.save();
+    return cleared;
   }
 
   counts(): BrowserPlaceCounts {

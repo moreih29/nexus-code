@@ -97,6 +97,17 @@ describe("browser-view key interceptor", () => {
     ]);
   });
 
+  test("the history shortcut runs as an app command", () => {
+    updateBrowserKeybindings(undefined);
+    const run = mock((_cmd: string, _tab: string) => {});
+    const h = fakeWc();
+    installBrowserKeyInterceptor(h.wc, "t", run);
+
+    const key = IS_MAC ? { code: "KeyY", meta: true } : { code: "KeyH", control: true };
+    expect(h.press({ type: "keyDown", ...key }).prevented).toBe(true);
+    expect(run.mock.calls.map(([command]) => command)).toEqual([COMMANDS.browserHistory]);
+  });
+
   test("keys the page uses stay with the page", () => {
     updateBrowserKeybindings(undefined);
     const run = mock((_cmd: string, _tab: string) => {});

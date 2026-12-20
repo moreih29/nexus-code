@@ -847,7 +847,8 @@
         "zoomIn": "Zoom In (Browser)",
         "zoomOut": "Zoom Out (Browser)",
         "zoomReset": "Actual Size (Browser)",
-        "print": "Print (Browser)"
+        "print": "Print (Browser)",
+        "history": "History (Browser)"
       },
       "updates": {
         "releaseNotes": "Show Release Notes"

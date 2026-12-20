@@ -428,7 +428,15 @@
     "download_show": "Show in folder",
     "download_paused": "Paused",
     "download_cancelled": "Cancelled",
-    "download_failed": "Failed"
+    "download_failed": "Failed",
+    "history": "Browsing history",
+    "history_search": "Search history",
+    "history_empty": "No history",
+    "history_remove": "Remove from history",
+    "history_clear": "Clear history",
+    "history_clear_hour": "Last hour",
+    "history_clear_today": "Today",
+    "history_clear_all": "All"
   },
   "tabBar": {
     "open_tabs": "Open tabs",

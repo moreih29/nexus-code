@@ -6,6 +6,7 @@ import { BookmarkBar } from "@/components/editor/browser/bookmark-bar";
 import { DownloadsButton } from "@/components/editor/browser/downloads-button";
 import { BrowserEmptyState } from "@/components/editor/browser/empty-state";
 import { BrowserFindBar } from "@/components/editor/browser/find-bar";
+import { HistoryButton } from "@/components/editor/browser/history-button";
 import { BrowserLoadError } from "@/components/editor/browser/load-error";
 import { BrowserLoginBar } from "@/components/editor/browser/login-bar";
 import { NavControls } from "@/components/editor/browser/nav-controls";
@@ -245,6 +246,7 @@ export function BrowserTabView({
           }}
           className="min-w-0 flex-1"
         />
+        <HistoryButton openToken={runtime?.historyToken ?? 0} onNavigate={handleNavigate} />
         <DownloadsButton />
         <PickButton tabId={tabId} workspaceId={workspaceId} />
         <IconButton

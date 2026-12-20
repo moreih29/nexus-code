@@ -29,6 +29,7 @@ const BROWSER_COMMANDS: readonly CommandId[] = [
   COMMANDS.browserZoomOut,
   COMMANDS.browserZoomReset,
   COMMANDS.browserPrint,
+  COMMANDS.browserHistory,
 ];
 const APP_COMMANDS: readonly CommandId[] = [
   COMMANDS.fileNew,
