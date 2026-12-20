@@ -115,6 +115,21 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
         if (places.removeBookmark(id)) bookmarksChanged();
         return ipcOk(undefined);
       },
+      renameBookmark: (args: unknown) => {
+        const { id, title } = validateArgs(c.renameBookmark.args, args);
+        if (places.renameBookmark(id, title)) bookmarksChanged();
+        return ipcOk(undefined);
+      },
+      addBookmarkFolder: (args: unknown) => {
+        const { title, parentId } = validateArgs(c.addBookmarkFolder.args, args);
+        if (places.addBookmarkFolder(title, parentId) !== null) bookmarksChanged();
+        return ipcOk(undefined);
+      },
+      moveBookmark: (args: unknown) => {
+        const { id, parentId, beforeId } = validateArgs(c.moveBookmark.args, args);
+        if (places.moveBookmark(id, parentId, beforeId)) bookmarksChanged();
+        return ipcOk(undefined);
+      },
       history: (args: unknown) => {
         const { query } = validateArgs(c.history.args, args);
         return ipcOk(places.history(query));

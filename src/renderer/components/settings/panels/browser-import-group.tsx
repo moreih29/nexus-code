@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BrowserPlaceCounts, ChromeProfile } from "../../../../shared/browser/places";
 import { ipcCallResult } from "../../../ipc/client";
+import { useBookmarkBarStore } from "../../../state/stores/browser-bookmark-bar";
 import { Button } from "../../ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { showToast } from "../../ui/toast";
-import { SettingsGroup } from "../section";
+import { SettingsGroup, SettingsSwitch } from "../section";
 
 export function BrowserImportGroup() {
   const { t } = useTranslation("settings");
@@ -16,6 +17,8 @@ export function BrowserImportGroup() {
   const [signIns, setSignIns] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const barHidden = useBookmarkBarStore((state) => state.hidden);
+  const setBarHidden = useBookmarkBarStore((state) => state.setHidden);
 
   const refreshCounts = useCallback(async () => {
     const result = await ipcCallResult("browserPlaces", "counts", undefined);
@@ -80,68 +83,82 @@ export function BrowserImportGroup() {
   const chosen = profiles?.find((known) => known.id === profile);
 
   return (
-    <SettingsGroup title={t("browserImport.heading")} description={t("browserImport.description")}>
-      {profiles !== null && profiles.length === 0 && (
-        <p className="text-app-ui-sm text-muted-foreground">
-          {t(blocked ? "browserImport.blocked" : "browserImport.notFound")}
-        </p>
-      )}
-      {profiles !== null && profiles.length > 0 && (
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Select value={profile ?? ""} onValueChange={setProfile}>
-              <SelectTrigger ariaLabel={t("browserImport.profileLabel")}>
-                <SelectValue>{chosen?.name ?? ""}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map((known) => (
-                  <SelectItem key={known.id} value={known.id}>
-                    {known.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || !profile}
-            onClick={() => void importChosen()}
-            data-testid="browser-import-chrome"
-          >
-            {busy ? t("browserImport.importing") : t("browserImport.action")}
-          </Button>
-        </div>
-      )}
-      {signIns && profiles !== null && profiles.length > 0 && (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-app-ui-sm text-foreground">{t("browserImport.signInsLabel")}</div>
-            <div className="text-app-ui-sm text-muted-foreground">
-              {t("browserImport.signInsDescription")}
+    <>
+      <SettingsGroup title={t("browserBookmarks.heading")}>
+        <SettingsSwitch
+          label={t("browserBookmarks.bar")}
+          checked={!barHidden}
+          onChange={(shown) => setBarHidden(!shown)}
+        />
+      </SettingsGroup>
+      <SettingsGroup
+        title={t("browserImport.heading")}
+        description={t("browserImport.description")}
+      >
+        {profiles !== null && profiles.length === 0 && (
+          <p className="text-app-ui-sm text-muted-foreground">
+            {t(blocked ? "browserImport.blocked" : "browserImport.notFound")}
+          </p>
+        )}
+        {profiles !== null && profiles.length > 0 && (
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Select value={profile ?? ""} onValueChange={setProfile}>
+                <SelectTrigger ariaLabel={t("browserImport.profileLabel")}>
+                  <SelectValue>{chosen?.name ?? ""}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {profiles.map((known) => (
+                    <SelectItem key={known.id} value={known.id}>
+                      {known.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !profile}
+              onClick={() => void importChosen()}
+              data-testid="browser-import-chrome"
+            >
+              {busy ? t("browserImport.importing") : t("browserImport.action")}
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={signingIn || !profile}
-            onClick={() => void importSignIns()}
-            data-testid="browser-import-chrome-sign-ins"
-          >
-            {signingIn ? t("browserImport.importing") : t("browserImport.signInsAction")}
-          </Button>
-        </div>
-      )}
-      {stored && counts && (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-app-ui-sm text-muted-foreground">
-            {t("browserImport.stored", counts)}
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => void clear()}>
-            {t("browserImport.clear")}
-          </Button>
-        </div>
-      )}
-    </SettingsGroup>
+        )}
+        {signIns && profiles !== null && profiles.length > 0 && (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-app-ui-sm text-foreground">
+                {t("browserImport.signInsLabel")}
+              </div>
+              <div className="text-app-ui-sm text-muted-foreground">
+                {t("browserImport.signInsDescription")}
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={signingIn || !profile}
+              onClick={() => void importSignIns()}
+              data-testid="browser-import-chrome-sign-ins"
+            >
+              {signingIn ? t("browserImport.importing") : t("browserImport.signInsAction")}
+            </Button>
+          </div>
+        )}
+        {stored && counts && (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-app-ui-sm text-muted-foreground">
+              {t("browserImport.stored", counts)}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void clear()}>
+              {t("browserImport.clear")}
+            </Button>
+          </div>
+        )}
+      </SettingsGroup>
+    </>
   );
 }

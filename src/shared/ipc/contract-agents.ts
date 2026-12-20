@@ -199,6 +199,25 @@ export const agentContracts = {
         z.void(),
       ),
       removeBookmark: call(z.object({ id: z.string().max(100) }), z.void()),
+      renameBookmark: call(
+        z.object({ id: z.string().max(100), title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX) }),
+        z.void(),
+      ),
+      addBookmarkFolder: call(
+        z.object({
+          title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX),
+          parentId: z.string().max(100).nullable(),
+        }),
+        z.void(),
+      ),
+      moveBookmark: call(
+        z.object({
+          id: z.string().max(100),
+          parentId: z.string().max(100).nullable(),
+          beforeId: z.string().max(100).nullable(),
+        }),
+        z.void(),
+      ),
       history: call(
         z.object({ query: z.string().max(BROWSER_PLACE_QUERY_MAX) }),
         z.array(BrowserVisitSchema),

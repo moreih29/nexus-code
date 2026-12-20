@@ -180,6 +180,7 @@ interface DropdownMenuItemProps {
   onSelect?: () => void;
   tooltip?: string;
   className?: string;
+  onContextMenu?: (event: React.MouseEvent) => void;
 }
 
 export function DropdownMenuItem({
@@ -188,6 +189,7 @@ export function DropdownMenuItem({
   onSelect,
   tooltip,
   className,
+  onContextMenu,
 }: DropdownMenuItemProps) {
   const run = useContext(RunItemContext);
   return (
@@ -195,6 +197,7 @@ export function DropdownMenuItem({
       className={cn(ITEM_CLASS, className)}
       disabled={disabled}
       onSelect={onSelect != null ? () => run(onSelect) : undefined}
+      onContextMenu={onContextMenu}
       {...(tooltip ? tooltipProps(tooltip) : {})}
     >
       {children}
@@ -304,15 +307,18 @@ export function DropdownMenuSubTrigger({
   children,
   disabled,
   tooltip,
+  onContextMenu,
 }: {
   children: React.ReactNode;
   disabled?: boolean;
   tooltip?: string;
+  onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   return (
     <RadixDropdownMenu.SubTrigger
       className={`${ITEM_CLASS} data-[state=open]:bg-[var(--state-hover-bg)]`}
       disabled={disabled}
+      onContextMenu={onContextMenu}
       {...(tooltip ? tooltipProps(tooltip) : {})}
     >
       {children}

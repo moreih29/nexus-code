@@ -436,7 +436,12 @@
     "history_clear": "Clear history",
     "history_clear_hour": "Last hour",
     "history_clear_today": "Today",
-    "history_clear_all": "All"
+    "history_clear_all": "All",
+    "bookmark_rename": "Rename",
+    "bookmark_new_folder": "New Folder",
+    "bookmark_to_bar": "Move to bookmarks bar",
+    "bookmark_bar_hide": "Hide bookmarks bar",
+    "bookmark_name": "Name"
   },
   "tabBar": {
     "open_tabs": "Open tabs",
