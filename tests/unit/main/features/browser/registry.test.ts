@@ -773,7 +773,7 @@ describe("browser tabs in two windows", () => {
     }
   });
 
-  test("off macOS the first page of a headless tab gets its surface from a change of width", () => {
+  test("off macOS the first page of a headless tab gets its surface from a change of width before its scripts run", () => {
     const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
     Object.defineProperty(process, "platform", { ...platform, value: "win32" });
     const registry = new BrowserTabRegistry();
@@ -789,13 +789,14 @@ describe("browser tabs in two windows", () => {
     try {
       host.contentView.addChildView.mockClear();
       unseen.placed.length = 0;
-      unseen.webContents.emit("dom-ready");
+      unseen.webContents.emit("did-navigate");
       expect(host.contentView.addChildView).not.toHaveBeenCalled();
       expect(unseen.placed).toEqual([
         { x: 0, y: 0, width: 1279, height: 800 },
         { x: 0, y: 0, width: 1280, height: 800 },
       ]);
       unseen.webContents.emit("dom-ready");
+      unseen.webContents.emit("did-navigate");
       expect(unseen.placed).toHaveLength(2);
     } finally {
       Object.defineProperty(process, "platform", platform);
