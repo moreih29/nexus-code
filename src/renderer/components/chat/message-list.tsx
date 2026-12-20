@@ -123,7 +123,7 @@ export function MessageList({
     top: number;
     row?: HTMLElement;
     rowTop?: number;
-    historyCount?: number;
+    earlier?: { firstKey: string | undefined; loadSeen: boolean };
   } | null>(null);
 
   const toBottom = useCallback(() => {
@@ -289,13 +289,16 @@ export function MessageList({
         top: el.scrollTop,
         row,
         rowTop: row?.getBoundingClientRect().top,
-        historyCount: start === 0 && older?.hasEarlier ? historyItems.length : undefined,
+        earlier:
+          start === 0 && older?.hasEarlier
+            ? { firstKey: shownItems[0]?.key, loadSeen: false }
+            : undefined,
       };
     }
     stuck.current = false;
     if (start > 0) setMore((m) => m + WINDOW_ITEMS);
     else older?.load();
-  }, [start, older, historyItems.length]);
+  }, [start, older, shownItems]);
   const wasUnread = useRef(unread);
   useLayoutEffect(() => {
     const count = wasUnread.current - unread;
@@ -304,21 +307,27 @@ export function MessageList({
   }, [unread]);
   const historyRead = useRef(false);
   useLayoutEffect(() => {
-    const before = anchor.current?.historyCount;
-    if (before === undefined || older?.loading) return;
-    const added = historyItems.length - before;
+    const earlier = anchor.current?.earlier;
+    if (!earlier) return;
+    if (older?.loading) {
+      earlier.loadSeen = true;
+      return;
+    }
+    const added =
+      earlier.firstKey === undefined
+        ? shownItems.length
+        : shownItems.findIndex((item) => item.key === earlier.firstKey);
     if (added > 0) {
       historyRead.current = true;
       setMore((m) => m + added);
-    } else {
+    } else if (earlier.loadSeen) {
       anchor.current = null;
     }
-  }, [historyItems.length, older?.loading]);
+  }, [shownItems, older?.loading]);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     const was = anchor.current;
-    if (!el || !was || more === 0 || (was.historyCount !== undefined && !historyRead.current))
-      return;
+    if (!el || !was || more === 0 || (was.earlier !== undefined && !historyRead.current)) return;
     anchor.current = null;
     historyRead.current = false;
     el.scrollTop =
