@@ -51,6 +51,12 @@ export const TAB_FLAG = {
     "The browser tab; by default this session's headless one, else the workspace's only one or the one shown",
 } as const;
 
+function viewStateOf(ctx: CliContext, tab: { id: string; headless?: boolean }) {
+  const state = ctx.services.browser.viewState(tab.id);
+  if (!tab.headless || !state.bounds) return state;
+  return { ...state, bounds: { ...state.bounds, x: 0, y: 0 } };
+}
+
 const browserList: CliCommand = {
   path: ["browser", "list"],
   summary: "List a workspace's browser tabs",
@@ -83,7 +89,7 @@ const browserList: CliCommand = {
         url: t.url,
         shown: t.shown,
         ...(t.headless ? { headless: true, own: isOwn(ctx, t), openedBy: t.openedBy } : {}),
-        ...ctx.services.browser.viewState(t.id),
+        ...viewStateOf(ctx, t),
       })),
     );
   },
@@ -99,7 +105,8 @@ const browserOpen: CliCommand = {
     "--headless opens a tab that is not in the app's tab bar and shares no cookies or sign-in\n" +
     "with other tabs. It is this session's: browser commands here use it without --tab, other\n" +
     "sessions cannot drive it, and it closes with nexus browser close, when this session's tab\n" +
-    "closes, or after an hour unused. Use it for work the user need not watch.\n" +
+    "closes, or after an hour unused. Use it for work the user need not watch: its sound is\n" +
+    "not played either, though nexus browser record still records it.\n" +
     "--signed-in lets a headless tab use the app browser's cookies and sign-in, which every\n" +
     "browser tab in every workspace shares. nexus browser show puts a headless tab in the tab bar.",
   flags: {

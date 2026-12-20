@@ -70,6 +70,22 @@ describe("headless browser tabs", () => {
     expect(fake.urls.has(id)).toBe(false);
   });
 
+  test("lists its page from the origin, not from where its view is kept", async () => {
+    const { app } = appWithPages();
+    const id = await openHeadless(app);
+    app.browser.views.set(id, {
+      visible: false,
+      bounds: { x: -1279, y: -799, width: 1280, height: 800 },
+    });
+    const listed = JSON.parse((await nexus(app, ["browser", "list", "--json"])).stdout);
+    expect(listed.find((tab: { id: string }) => tab.id === id).bounds).toEqual({
+      x: 0,
+      y: 0,
+      width: 1280,
+      height: 800,
+    });
+  });
+
   test("lists whose it is", async () => {
     const { app } = appWithPages();
     await openHeadless(app);

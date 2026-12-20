@@ -137,7 +137,6 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       ? {
           contents: (tabId) => registry.get(tabId)?.view.webContents ?? null,
           holdForCapture: (tabId) => registry.holdForCapture(tabId),
-          releaseFromCapture: (tabId) => registry.releaseFromCapture(tabId),
           appSession: () => options.getWindow()?.webContents.session ?? null,
         }
       : null;

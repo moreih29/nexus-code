@@ -21,7 +21,6 @@ export interface RecordingResult {
 export interface RecordingPages {
   contents(tabId: string): WebContents | null;
   holdForCapture(tabId: string): boolean;
-  releaseFromCapture(tabId: string): void;
   appSession(): Session | null;
 }
 
@@ -63,7 +62,7 @@ export class BrowserRecordings {
       const target = this.takeTarget();
       if (!target || target.frame.isDestroyed()) {
         logger.warn("a screen capture nobody asked the app for was refused");
-        callback({});
+        (callback as () => void)();
         return;
       }
       callback({ video: target.frame, ...(target.audio ? { audio: target.frame } : {}) });
@@ -150,7 +149,6 @@ export class BrowserRecordings {
     if (!recording) return;
     this.live.delete(id);
     this.waiting = null;
-    this.pages()?.releaseFromCapture(recording.tabId);
     await closed(recording.out);
     fs.rmSync(recording.file, { force: true });
   }
@@ -164,7 +162,6 @@ export class BrowserRecordings {
     const recording = this.live.get(id);
     if (!recording) return null;
     this.live.delete(id);
-    this.pages()?.releaseFromCapture(recording.tabId);
     await closed(recording.out);
     await writeWebmDuration(recording.file, seconds).catch((error: unknown) => {
       fs.rmSync(`${recording.file}.part`, { force: true });
