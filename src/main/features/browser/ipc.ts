@@ -114,6 +114,9 @@ export function registerBrowserChannel(
       message: typeof reason === "string" ? reason : error.message,
     });
   });
+  registry.onOpened((openerTabId, tabId, url) => {
+    sendViewEvent(openerTabId, "openTab", { url, page: tabId });
+  });
   register("browser", {
     call: {
       create: (args: unknown, ctx) => {

@@ -161,8 +161,8 @@ export function initBrowserRuntimeSubscriptions(): void {
   );
 
   activeUnsubs.push(
-    listenToView("openTab", ({ url }, workspaceId) => {
-      openBrowserTabAt(workspaceId, url);
+    listenToView("openTab", ({ url, page }, workspaceId) => {
+      openBrowserTabAt(workspaceId, url, page);
     }),
   );
 

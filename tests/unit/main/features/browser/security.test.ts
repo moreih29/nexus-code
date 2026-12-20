@@ -381,6 +381,66 @@ describe("installNavigationGuards — setWindowOpenHandler", () => {
   });
 });
 
+describe("installNavigationGuards — links that ask for a new tab", () => {
+  type TabHandler = (details: { url: string; disposition: string }) => {
+    action: string;
+    overrideBrowserWindowOptions?: { webPreferences?: Record<string, unknown> };
+    createWindow?: (options: { webContents: unknown }) => unknown;
+  };
+
+  function guarded(asTab: (url: string) => ((page: unknown) => void) | null) {
+    const wc = makeFakeWebContents();
+    installNavigationGuards(
+      wc as unknown as import("electron").WebContents,
+      undefined,
+      undefined,
+      false,
+      () => false,
+      asTab as never,
+    );
+    wc.emit("before-mouse-event", {}, { type: "mouseUp" });
+    return wc._windowOpenHandler as unknown as TabHandler;
+  }
+
+  test("hands the new page over instead of opening a window", () => {
+    const adopted: unknown[] = [];
+    const open = guarded(() => (page) => adopted.push(page));
+    const result = open({ url: "https://example.com/a", disposition: "foreground-tab" });
+    expect(result.action).toBe("allow");
+    expect(result.overrideBrowserWindowOptions?.webPreferences?.sandbox).toBe(true);
+    const page = { id: 7 };
+    expect(result.createWindow?.({ webContents: page })).toBe(page);
+    expect(adopted).toEqual([page]);
+  });
+
+  test("a window with its own size stays a window", () => {
+    const open = guarded(() => () => {});
+    const result = open({ url: "https://example.com/a", disposition: "new-window" });
+    expect(result.action).toBe("allow");
+    expect(result.createWindow).toBeUndefined();
+  });
+
+  test("stays a window when the tab cannot take it", () => {
+    const open = guarded(() => null);
+    const result = open({ url: "https://example.com/a", disposition: "background-tab" });
+    expect(result.createWindow).toBeUndefined();
+  });
+
+  test("still needs input in the page and an allowed address", () => {
+    const asked: string[] = [];
+    const open = guarded((url) => {
+      asked.push(url);
+      return () => {};
+    });
+    expect(open({ url: "javascript:alert(1)", disposition: "foreground-tab" }).action).toBe("deny");
+    open({ url: "https://example.com/a", disposition: "foreground-tab" });
+    expect(open({ url: "https://example.com/b", disposition: "foreground-tab" }).action).toBe(
+      "deny",
+    );
+    expect(asked).toEqual(["https://example.com/a"]);
+  });
+});
+
 describe("installNavigationGuards — did-create-window (popup hardening)", () => {
   let wc: FakeWebContents;
 
