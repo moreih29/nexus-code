@@ -20,10 +20,12 @@ const _watchChains = new Map<string, Promise<unknown>>();
 const panelWatches = new Map<string, { count: number; ready: Promise<boolean> }>();
 const childLoads = new Map<string, { reload: boolean; done: Promise<void> }>();
 
-registerWorkspaceCleanup((workspaceId) => {
+export function forgetFilesWorkspace(workspaceId: string): void {
   _ensureRootPromises.delete(workspaceId);
   _saveDebouncer.cancel(workspaceId);
-});
+}
+
+registerWorkspaceCleanup(forgetFilesWorkspace);
 
 function queueWatchCall(
   workspaceId: string,
