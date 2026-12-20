@@ -52,6 +52,7 @@ export function receivedRecording(
     speakers: {},
     lines: ordered,
     audioRemoved: true,
+    ...(head.durationMs ? { durationMs: head.durationMs } : {}),
     ...(head.skipSummary ? { skipSummary: true } : {}),
     ...(recordedOn ? { recordedOn: recordedOn.slice(0, 80) } : {}),
   });

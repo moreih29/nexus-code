@@ -8,6 +8,7 @@ import {
 } from "../../../../../src/main/features/remote/note-intake";
 import { RpcFailure } from "../../../../../src/main/features/remote/room";
 import {
+  recordingMs,
   type TranscriptRecording,
   TranscriptRecordingSchema,
 } from "../../../../../src/shared/notes/transcript";
@@ -171,6 +172,8 @@ describe("receivedRecording", () => {
     expect(recording.lines.map((l) => l.speaker)).toEqual(["1", "2.1"]);
     expect(recording.speakerNumbers).toEqual({ "1": "1", "2.1": "2" });
     expect(recording.startedAt).toBe(40_000);
+    expect(recording.durationMs).toBe(60_000);
+    expect(recordingMs(recording)).toBe(60_000);
     expect(recording.skipSummary).toBe(true);
     expect(recording.recordedOn).toBeUndefined();
   });
