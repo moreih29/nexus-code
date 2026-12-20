@@ -52,14 +52,13 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
         throw new Error("The source Codex thread is busy");
       }
     }
-    const paged = this.historyPaged();
     const own = this.model.threadId;
     const params = {
       threadId,
       cwd: this.target.cwd,
       ...settings,
       ...connection,
-      ...(paged ? { excludeTurns: true } : {}),
+      excludeTurns: true,
       ...(beforeTurnId ? { beforeTurnId, deferGoalContinuation: true } : {}),
       ...(lastTurnId ? { lastTurnId, deferGoalContinuation: true } : {}),
     };
@@ -185,7 +184,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
       this.flushNow();
       const thread = copy.thread as { id: string };
       if (this.currentThread() !== thread.id) throw new Error("Codex could not load the rewind");
-      if (this.historyPaged()) await this.loadHistory(thread.id);
+      await this.loadHistory(thread.id);
       void this.request("thread/unsubscribe", { threadId: fork.threadId }).catch(() => {});
       this.readGoal(thread.id);
       this.showPicks();

@@ -3,7 +3,7 @@ import type { AgentRun } from "../../../shared/claude/activity";
 import type { PrintRunTranscriptResult } from "../../../shared/ipc/contract";
 import { ipcCallResult } from "../../ipc/client";
 import { historyForDisplay, historyModel } from "./claude/history";
-import { codexServerVersion, readCodexThread } from "./codex/history";
+import { readCodexThread } from "./codex/history";
 import { codexThreadModel, idKey } from "./codex/model";
 import { CodexReplyTooLongError } from "./codex/turn-pages";
 import type { ChatLine, ChatModel } from "./model";
@@ -150,15 +150,11 @@ export async function openCodexRunReader(
     void ipcCallResult("chat", "close", { workspaceId, tabId: readerTabId });
   };
   try {
-    const hello = await request("initialize", {
+    await request("initialize", {
       clientInfo: { name: "nexus-code", title: "NexusCode", version: __APP_VERSION__ },
       capabilities: { experimentalApi: true },
     });
     await write({ method: "initialized" });
-    const version = codexServerVersion(
-      { appServerVersion: str(hello.userAgent)?.match(/^[^/]+\/([\d.]+)\b/)?.[1] },
-      null,
-    );
     const read = (method: string, params: Record<string, unknown>) => {
       const { threadId: _mains, ...rest } = params;
       return request(method, rest);
@@ -170,7 +166,7 @@ export async function openCodexRunReader(
       },
       read() {
         if (closed || dead) return Promise.resolve(null);
-        reading ??= readCodexThread(read, MAINS_THREAD, version)
+        reading ??= readCodexThread(read, MAINS_THREAD)
           .then((thread) => (thread ? codexThreadModel({ id: runId, turns: thread.turns }) : null))
           .finally(() => {
             reading = null;

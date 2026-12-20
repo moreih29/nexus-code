@@ -57,7 +57,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
         if (!this.model.collaborationPresets) void this.availableCollaborationModes();
         this.scheduleSubagents();
         const threadId = this.model.threadId;
-        if (replay.truncated && threadId && this.historyPaged() && !codexHistoryBusy(this.state))
+        if (replay.truncated && threadId && !codexHistoryBusy(this.state))
           void this.loadHistory(threadId);
       }
       return;
@@ -217,7 +217,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
         const staged = await this.stage(fork);
         const forked = await this.forkThread(fork, settings);
         const copy = requireThreadId(forked);
-        if (this.historyPaged()) await this.loadHistory(copy);
+        await this.loadHistory(copy);
         this.readGoal(copy);
         this.titled = true;
         if (fork.title) {
@@ -237,7 +237,6 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
     }
     if (threadId) {
       let resumed: Record<string, unknown> | undefined;
-      const paged = this.historyPaged();
       const shown = this.model.items.some((item) => item.kind !== "notice");
       try {
         const settings = connectionChanged ? await this.changedThreadSettings(threadId) : undefined;
@@ -251,10 +250,10 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
           const defaults = await this.resolveForkSettings(choices);
           const forked = await this.forkThread({ threadId }, defaults, {
             modelProvider: settings.modelProvider,
-            excludeTurns: shown || paged,
+            excludeTurns: true,
           });
           const id = requireThreadId(forked);
-          if (!shown && paged) await this.loadHistory(id);
+          if (!shown) await this.loadHistory(id);
           if (name) void this.request("thread/name/set", { threadId: id, name }).catch(() => {});
           this.readGoal(id);
           return id;
@@ -264,7 +263,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
           {
             threadId,
             cwd,
-            excludeTurns: shown || paged,
+            excludeTurns: true,
             ...(settings?.model ? { model: settings.model } : {}),
           },
           RESUME_TIMEOUT_MS,
@@ -276,7 +275,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
       if (resumed) {
         requireThreadId(resumed, threadId);
         this.markThreadUsed();
-        if (!shown && paged) await this.loadHistory(threadId);
+        if (!shown) await this.loadHistory(threadId);
         this.readGoal(threadId);
         return threadId;
       }

@@ -73,6 +73,7 @@ function callChain(toolUseId: string, tools: Record<string, ToolCall>): string[]
 }
 
 const REVEAL_FRAMES = 2;
+const PIN_SETTLE_MS = 3000;
 
 function showCallRow(view: HTMLElement, content: HTMLElement, chain: readonly string[]): boolean {
   for (const id of chain) {
@@ -126,6 +127,23 @@ export function MessageList({
     earlier?: { firstKey: string | undefined; loadSeen: boolean };
   } | null>(null);
 
+  const pinned = useRef<{ row: HTMLElement; top: number; until: number } | null>(null);
+
+  const holdPinned = useCallback(() => {
+    const el = scrollRef.current;
+    const pin = pinned.current;
+    if (!el || !pin) return;
+    if (!pin.row.isConnected || performance.now() > pin.until || stuck.current) {
+      pinned.current = null;
+      return;
+    }
+    const shift = pin.row.getBoundingClientRect().top - pin.top;
+    if (Math.abs(shift) < 0.5) return;
+    el.scrollTop += shift;
+    ownTop.current = el.scrollTop;
+    lastTop.current = el.scrollTop;
+  }, []);
+
   const toBottom = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -149,6 +167,7 @@ export function MessageList({
       return;
     }
     ownTop.current = null;
+    pinned.current = null;
     if (stuck.current && down) {
       toBottom();
       return;
@@ -164,11 +183,12 @@ export function MessageList({
     if (!content || !view) return;
     const observer = new ResizeObserver(() => {
       if (stuck.current && !emptyShown.current) toBottom();
+      else holdPinned();
     });
     observer.observe(content);
     observer.observe(view);
     return () => observer.disconnect();
-  }, [toBottom]);
+  }, [toBottom, holdPinned]);
 
   const lastUser = lastUserKey(model.items);
   useEffect(() => {
@@ -336,6 +356,10 @@ export function MessageList({
         : was.top + (el.scrollHeight - was.height);
     ownTop.current = el.scrollTop;
     lastTop.current = el.scrollTop;
+    pinned.current =
+      was.row?.isConnected && was.rowTop !== undefined
+        ? { row: was.row, top: was.rowTop, until: performance.now() + PIN_SETTLE_MS }
+        : null;
   }, [more]);
 
   const wholeConversation = items === undefined;

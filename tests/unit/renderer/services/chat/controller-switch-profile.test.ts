@@ -715,7 +715,14 @@ describe("a Codex tab's thread gone on with in another profile", () => {
           : "stage",
       )
       .filter((step) => !/^(account|model|collaborationMode)\/|^thread\/goal/.test(step));
-    expect(order).toEqual(["initialize", "initialized", "stage", "thread/fork", "thread/name/set"]);
+    expect(order).toEqual([
+      "initialize",
+      "initialized",
+      "stage",
+      "thread/fork",
+      "thread/turns/list",
+      "thread/name/set",
+    ]);
     const stage = calls.find((call) => call.method === "stageThread")?.args;
     expect(stage).toMatchObject({
       threadId: "old",

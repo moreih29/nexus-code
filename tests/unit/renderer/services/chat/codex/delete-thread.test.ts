@@ -242,24 +242,6 @@ test("deleting a thread reads its turns a page at a time, then removes what they
   ]);
 });
 
-test("a Codex before paged history is read whole", async () => {
-  version = "0.169.0";
-  const c = tab((message) =>
-    message.method === "thread/read" ? { thread: thread([FIRST]) } : undefined,
-  );
-  await c.prepareSend();
-  await c.deleteThread("gone");
-  await settled();
-  expect(asked()).toEqual(["thread/read", "thread/read", "thread/delete"]);
-  expect(sent.find((message) => message.method === "thread/read")?.params).toEqual({
-    threadId: "gone",
-    includeTurns: true,
-  });
-  expect(removed).toEqual([
-    { workspaceId: WS, slots: ["tab-a/1", "tab-a/2"], exceptThread: { threadId: "gone" } },
-  ]);
-});
-
 test("a thread whose pages break is deleted, its files left to the prune", async () => {
   const c = tab((message) =>
     message.method === "thread/turns/list" && !ownHistory(message)
@@ -279,16 +261,15 @@ const FORKED = turn("turn-3", [
 ]);
 
 function threadsTab(threads: Record<string, { turns: unknown[]; parent?: string }>): Controller {
-  version = "0.169.0";
   return tab((message) => {
-    if (message.method !== "thread/read") return undefined;
     const params = message.params as Message;
     const id = params.threadId as string;
     const kept = threads[id];
-    if (!kept) return { thread: undefined };
-    return {
-      thread: thread(params.includeTurns === false ? [] : kept.turns, id, kept.parent ?? null),
-    };
+    if (message.method === "thread/read") {
+      return { thread: kept ? thread([], id, kept.parent ?? null) : undefined };
+    }
+    if (message.method !== "thread/turns/list" || ownHistory(message)) return undefined;
+    return kept ? { data: kept.turns, nextCursor: null, backwardsCursor: null } : {};
   });
 }
 
@@ -338,7 +319,6 @@ const refusal = (threadId: string) => (message: Message) =>
     : undefined;
 
 test("a parent whose fork still uses its history is refused by name and keeps its files", async () => {
-  version = "0.169.0";
   const c = tab(
     (message) =>
       message.method === "thread/read" ? { thread: thread([FIRST], "parent") } : undefined,

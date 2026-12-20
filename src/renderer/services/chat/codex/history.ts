@@ -4,7 +4,7 @@ import { compareVersions } from "../versions";
 import type { CodexModel } from "./model";
 import { requestTurnsPage, type TurnPageSize, widerTurnPage } from "./turn-pages";
 
-export const CODEX_HISTORY_VERSION = "0.170.0";
+export const CODEX_HISTORY_VERSION = "0.166.0";
 
 export function codexServerVersion(
   model: Pick<CodexModel, "appServerVersion">,
@@ -157,13 +157,7 @@ export const THREAD_READ_PAGES = 10_000;
 export async function readCodexThread(
   request: (method: string, params: Record<string, unknown>) => Promise<Record<string, unknown>>,
   threadId: string,
-  version: string | null | undefined,
 ): Promise<{ id: string; turns: unknown[] } | null> {
-  if (!codexHistoryAvailable(version)) {
-    const result = await request("thread/read", { threadId, includeTurns: true });
-    const turns = (result.thread as { turns?: unknown } | undefined)?.turns;
-    return Array.isArray(turns) ? { id: threadId, turns } : null;
-  }
   let pages = emptyCodexThreadPages();
   let size: TurnPageSize = { limit: THREAD_READ_TURNS, itemsView: "full" };
   for (let page = 0; page < THREAD_READ_PAGES; page++) {

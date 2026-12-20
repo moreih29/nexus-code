@@ -198,19 +198,23 @@ describe("askNotificationService", () => {
 });
 
 describe("runAsker", () => {
-  const node = process.execPath;
+  const windows = process.platform === "win32";
+  const shell = windows ? process.execPath : "/bin/sh";
+  const script = (js: string, sh: string) => (windows ? ["-e", js] : ["-c", sh]);
   const commandTimeoutMs = 10_000;
 
   test(
     "tells a command that ran, failed, or is not there",
     async () => {
-      expect(await runAsker(node, ["-e", ""], commandTimeoutMs)).toEqual({ ended: "ok" });
+      expect(await runAsker(shell, script("", "exit 0"), commandTimeoutMs)).toEqual({
+        ended: "ok",
+      });
       const failed = await runAsker(
-        node,
-        ["-e", "console.error('no bus'); process.exit(1)"],
+        shell,
+        script("console.error('no bus'); process.exit(1)", "echo 'no bus' >&2; exit 1"),
         commandTimeoutMs,
       );
-      expect(failed).toEqual({ ended: "failed", detail: `${node}: no bus` });
+      expect(failed).toEqual({ ended: "failed", detail: `${shell}: no bus` });
       expect(await runAsker("nexus-no-such-command", [], commandTimeoutMs)).toEqual({
         ended: "missing",
       });
@@ -220,8 +224,8 @@ describe("runAsker", () => {
 
   test("kills a command that does not end in time", async () => {
     const started = Date.now();
-    const result = await runAsker(node, ["-e", "setTimeout(() => {}, 30000)"], 300);
-    expect(result).toEqual({ ended: "failed", detail: `${node}: no answer in 300 ms` });
+    const result = await runAsker(shell, script("setTimeout(() => {}, 30000)", "sleep 30"), 300);
+    expect(result).toEqual({ ended: "failed", detail: `${shell}: no answer in 300 ms` });
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 });

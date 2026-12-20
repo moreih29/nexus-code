@@ -518,6 +518,29 @@ function openTail(hooks = {}) {
   return { controller, shown: started.promise };
 }
 
+test("reading the whole history follows every earlier page to the start", async () => {
+  const requested: string[] = [];
+  transcriptPage = async (cursor) => {
+    if (!cursor) return page([user("third", "third")], [300], "second-page");
+    requested.push(cursor);
+    return cursor === "second-page"
+      ? page([user("second", "second")], [200], "first-page")
+      : page([user("first", "first")], [100]);
+  };
+  const { controller, shown } = openTail();
+  await shown;
+  expect(controller.state.historyPage?.hasEarlier).toBe(true);
+
+  await controller.loadWholeHistory();
+
+  expect(requested).toEqual(["second-page", "first-page"]);
+  expect(controller.state.historyPage?.hasEarlier).toBe(false);
+  const texts = controller.state.history?.items.flatMap((item) =>
+    item.kind === "user" ? [item.text] : [],
+  );
+  expect(texts).toEqual(["first", "second", "third"]);
+});
+
 test("the tail and previous pages reconstruct the full history while live output stays separate", async () => {
   const first = user("first", "first");
   const recent = user("recent", "recent");

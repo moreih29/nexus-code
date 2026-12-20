@@ -72,7 +72,7 @@ describe("Codex message history boundaries", () => {
     const page = ChatPageSchema.parse(chatPageOf(h.source()));
     expect(page.items[2]).toMatchObject({ forkable: true, rewindable: true });
     expect(page.items[4]).not.toHaveProperty("rewindable");
-    expect(harness("0.166.0").model.items.every((item) => !("forkable" in item))).toBe(true);
+    expect(harness("0.165.0").model.items.every((item) => !("forkable" in item))).toBe(true);
     expect(codexHistoryAvailable(null)).toBe(false);
   });
 
