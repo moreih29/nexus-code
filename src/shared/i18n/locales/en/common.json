@@ -440,7 +440,7 @@
     "passwords": "Passwords",
     "passwords_empty": "No saved passwords for this site",
     "passwords_no_username": "No username",
-    "passwords_save": "Save the typed sign-in",
+    "passwords_save": "Save the typed username and password",
     "passwords_saved": "Password saved.",
     "passwords_save_failed": "No password was found to save. Type the password, then try again.",
     "passwords_fill_failed": "No sign-in fields were found on this page.",
