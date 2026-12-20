@@ -22,6 +22,8 @@ export function BrowserImportGroup() {
   const [signIns, setSignIns] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [passwords, setPasswords] = useState(false);
+  const [takingPasswords, setTakingPasswords] = useState(false);
   const ownProfiles = useBrowserProfilesStore((state) => state.profiles);
   const [into, setInto] = useState(DEFAULT_TARGET);
   const target = ownProfiles.find((known) => known.id === into);
@@ -50,6 +52,9 @@ export function BrowserImportGroup() {
     });
     void ipcCallResult("browserPlaces", "chromeSignInsAvailable", undefined).then((result) => {
       if (live) setSignIns(result.ok && result.value);
+    });
+    void ipcCallResult("browserPasswords", "chromeAvailable", undefined).then((result) => {
+      if (live) setPasswords(result.ok && result.value);
     });
     void ipcCallResult("browserPlaces", "chromeBlocked", undefined).then((result) => {
       if (live) setBlocked(result.ok && result.value);
@@ -93,6 +98,27 @@ export function BrowserImportGroup() {
       kind: "error",
       message: t(denied ? "browserImport.signInsDenied" : "browserImport.signInsFailed"),
     });
+  };
+
+  const importPasswords = async () => {
+    if (!profile || takingPasswords) return;
+    setTakingPasswords(true);
+    const result = await ipcCallResult("browserPasswords", "importChrome", {
+      profile,
+      ...(target ? { into: target.id } : {}),
+    });
+    setTakingPasswords(false);
+    if (result.ok) {
+      showToast({ kind: "info", message: t("browserImport.passwordsDone", result.value) });
+      return;
+    }
+    const key =
+      result.kind === "permission-denied"
+        ? "browserImport.passwordsDenied"
+        : result.kind === "not-found"
+          ? "browserImport.passwordsNone"
+          : "browserImport.passwordsFailed";
+    showToast({ kind: "error", message: t(key) });
   };
 
   const clear = async () => {
@@ -209,6 +235,27 @@ export function BrowserImportGroup() {
               data-testid="browser-import-chrome-sign-ins"
             >
               {signingIn ? t("browserImport.importing") : t("browserImport.signInsAction")}
+            </Button>
+          </div>
+        )}
+        {passwords && profiles !== null && profiles.length > 0 && (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-app-ui-sm text-foreground">
+                {t("browserImport.passwordsLabel")}
+              </div>
+              <div className="text-app-ui-sm text-muted-foreground">
+                {t("browserImport.passwordsDescription")}
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={takingPasswords || !profile}
+              onClick={() => void importPasswords()}
+              data-testid="browser-import-chrome-passwords"
+            >
+              {takingPasswords ? t("browserImport.importing") : t("browserImport.passwordsAction")}
             </Button>
           </div>
         )}

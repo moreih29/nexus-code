@@ -437,6 +437,15 @@
     "history_clear_hour": "Last hour",
     "history_clear_today": "Today",
     "history_clear_all": "All",
+    "passwords": "Passwords",
+    "passwords_empty": "No saved passwords for this site",
+    "passwords_no_username": "No username",
+    "passwords_save": "Save the typed sign-in",
+    "passwords_saved": "Password saved.",
+    "passwords_save_failed": "No password was found to save. Type the password, then try again.",
+    "passwords_fill_failed": "No sign-in fields were found on this page.",
+    "passwords_locked": "Open the keychain to use saved passwords",
+    "passwords_unlock": "Open keychain",
     "bookmark_rename": "Rename",
     "bookmark_new_folder": "New Folder",
     "bookmark_to_bar": "Move to bookmarks bar",
@@ -892,7 +901,8 @@
     "items": {
       "remote": "Remote sign-in",
       "profileKeys": "Profile API keys",
-      "voices": "Remembered voices"
+      "voices": "Remembered voices",
+      "passwords": "Browser passwords"
     },
     "asking": "Checking the keychain · Choose \"Always Allow\" in the macOS window.",
     "locked": {
@@ -900,6 +910,7 @@
       "remote": "Remote off · saved sign-in not opened yet",
       "profileKeys": "Keychain locked · saved API key not opened yet",
       "voices": "Name suggestions off · remembered voices not opened yet",
+      "passwords": "Passwords unavailable · saved passwords not opened yet",
       "refused": "Refused in macOS · asked again after the app restarts",
       "open": "Open"
     }

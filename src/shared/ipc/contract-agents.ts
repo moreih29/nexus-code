@@ -15,6 +15,7 @@ import {
 import { AgentProfileSchema, AgentProfilesSchema } from "../agent-profiles/profiles";
 import { AgentProfileStatusSchema } from "../agent-profiles/status";
 import { BrowserDownloadSchema } from "../browser/downloads";
+import { SavedLoginListSchema, TabLoginsSchema } from "../browser/passwords";
 import {
   BROWSER_BOOKMARK_TITLE_MAX,
   BROWSER_BOOKMARK_URL_MAX,
@@ -277,6 +278,26 @@ export const agentContracts = {
     },
     listen: {
       bookmarksChanged: listen(z.object({ profile: BrowserProfileIdSchema.optional() })),
+    },
+  },
+
+  browserPasswords: {
+    call: {
+      available: call(z.void(), z.boolean()),
+      chromeAvailable: call(z.void(), z.boolean()),
+      unlock: call(z.void(), z.boolean()),
+      list: call(z.void(), SavedLoginListSchema),
+      forTab: call(z.object({ tabId: z.string().max(100) }), TabLoginsSchema),
+      fill: call(z.object({ tabId: z.string().max(100), id: z.string().max(100) }), z.boolean()),
+      saveFromTab: call(z.object({ tabId: z.string().max(100) }), z.boolean()),
+      remove: call(z.object({ id: z.string().max(100) }), z.void()),
+      importChrome: call(
+        z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
+        z.object({ logins: z.number() }),
+      ),
+    },
+    listen: {
+      changed: listen(z.object({})),
     },
   },
 
