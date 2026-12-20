@@ -120,24 +120,20 @@ beforeEach(() => {
   initBrowserFeature();
 });
 
-describe("registerBrowserCloser — view destroy + clearStorageData", () => {
-  test("clears the workspace partition once, after all views are destroyed", async () => {
+describe("registerBrowserCloser — view destroy", () => {
+  test("destroys the workspace's views and leaves the browser storage every workspace shares", async () => {
     const tab1 = openTab("tab-order-1", WORKSPACE_ID);
     const tab2 = openTab("tab-order-2", WORKSPACE_ID);
 
     await captureCloser()(WORKSPACE_ID);
 
-    expect(events).toEqual([
-      `close:${tab1.webContents.id}`,
-      `close:${tab2.webContents.id}`,
-      `clear:persist:browser-${WORKSPACE_ID}`,
-    ]);
+    expect(events).toEqual([`close:${tab1.webContents.id}`, `close:${tab2.webContents.id}`]);
   });
 
-  test("no-op when workspaceId has no registered tabs — clearStorage still called", async () => {
+  test("no-op when workspaceId has no registered tabs", async () => {
     await expect(captureCloser()(WORKSPACE_ID)).resolves.toBeUndefined();
 
-    expect(events).toEqual([`clear:persist:browser-${WORKSPACE_ID}`]);
+    expect(events).toEqual([]);
   });
 });
 
@@ -155,7 +151,7 @@ describe("registerBrowserCloser — WorkspaceManager wiring", () => {
 
     expect(tab.webContents.closed).toBe(true);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    expect(events).toContain(`clear:persist:browser-${meta.id}`);
+    expect(events.some((event) => event.startsWith("clear:"))).toBe(false);
     globalDb.close();
   });
 });

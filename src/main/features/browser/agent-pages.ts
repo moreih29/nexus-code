@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { BROWSER_PARTITION } from "../../../shared/browser/partition";
 import type { TerminalOpener } from "../../../shared/chat/relay";
 import { createLogger } from "../../../shared/log/main";
 import type { BrowserHostWindow } from "./registry-support";
@@ -131,7 +132,7 @@ export class AgentPages {
       tabId: id,
       workspaceId,
       url,
-      partition: signedIn ? `persist:browser-${workspaceId}` : `agent-browser-${id}`,
+      partition: signedIn ? BROWSER_PARTITION : `agent-browser-${id}`,
       win,
       headless: AGENT_PAGE_SIZE,
     });

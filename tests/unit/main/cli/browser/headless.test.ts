@@ -97,6 +97,6 @@ describe("headless browser tabs", () => {
     const alone = await nexus(app, ["browser", "open", "https://example.com/", "--signed-in"]);
     expect(alone.exitCode).not.toBe(0);
     await nexus(app, ["browser", "open", "https://example.com/", "--headless", "--signed-in"]);
-    expect(fake.created[0]?.partition).toBe(`persist:browser-${APP}`);
+    expect(fake.created[0]?.partition).toBe("persist:browser");
   });
 });

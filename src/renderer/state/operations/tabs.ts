@@ -3,6 +3,7 @@ import { isDirty } from "@/services/editor/model/dirty-tracker";
 import { isDiffWorkingFileDirty } from "@/services/editor/tabs/diff-working-file";
 import { requestTabFocus } from "@/services/tab-focus";
 import { isDefaultProfileId } from "../../../shared/agent-profiles/profiles";
+import { BROWSER_PARTITION } from "../../../shared/browser/partition";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { reopenedSessionInstructions } from "../stores/agent-instructions";
 import { resolveWorkspaceProfile } from "../stores/agent-profiles";
@@ -358,7 +359,7 @@ export function headlessBrowserTab(workspaceId: string, id: string, url: string)
   return {
     type: "browser",
     id,
-    props: { initialUrl: url, lastUrl: url, partition: `persist:browser-${workspaceId}` },
+    props: { initialUrl: url, lastUrl: url, partition: BROWSER_PARTITION },
   };
 }
 
@@ -373,7 +374,7 @@ export function openBrowserTabAt(workspaceId: string, url: string): Tab {
     props: {
       initialUrl: url,
       lastUrl: url,
-      partition: `persist:browser-${workspaceId}`,
+      partition: BROWSER_PARTITION,
     },
   });
 }

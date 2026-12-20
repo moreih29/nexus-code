@@ -67,7 +67,5 @@ export function registerBrowserCloser(manager: {
       }
       reg.closePopups(workspaceId);
     }
-    const { session } = require("electron") as typeof import("electron");
-    await session.fromPartition(`persist:browser-${workspaceId}`).clearStorageData();
   });
 }

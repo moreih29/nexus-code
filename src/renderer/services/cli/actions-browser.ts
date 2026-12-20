@@ -3,6 +3,7 @@ import { headlessBrowserTab } from "@/state/operations/tabs";
 import { useBrowserPermissionsStore } from "@/state/stores/browser-permissions";
 import { useBrowserRuntimeStore } from "@/state/stores/browser-runtime";
 import { useTabsStore } from "@/state/stores/tabs";
+import { BROWSER_PARTITION } from "../../../shared/browser/partition";
 import { PERMISSION_TOGGLES } from "../../../shared/security/browser-permissions";
 import { callOrFail, navigableUrl, tabRecord } from "./action-helpers";
 import { type CliUiHandler, UiRequestError } from "./handler";
@@ -75,7 +76,7 @@ export const browserActionHandlers: { [K in BrowserOp]: CliUiHandler<K> } = {
         props: {
           initialUrl: target,
           lastUrl: target,
-          partition: `persist:browser-${workspaceId}`,
+          partition: BROWSER_PARTITION,
         },
       },
       placement,

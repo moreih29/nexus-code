@@ -443,7 +443,7 @@ nexus worktree new review --agent codex --workspace site --device "Mac mini"
 ```bash
 nexus browser open localhost:5173/login
 nexus browser open localhost:5173/login --headless   # 탭 바에 없는, 이 세션만 조작하는 탭
-nexus browser open localhost:5173/login --headless --signed-in   # 워크스페이스 브라우저의 로그인 상태를 쓰는 헤드리스 탭
+nexus browser open localhost:5173/login --headless --signed-in   # 앱 브라우저의 로그인 상태를 쓰는 헤드리스 탭
 nexus browser show                # 헤드리스 탭을 탭 바의 탭으로 꺼내기 (--tab 으로 지정)
 nexus browser close               # 브라우저 탭 닫기 (--tab 으로 지정)
 nexus browser snapshot            # 페이지 구조와 요소 ref (e1, e2, ...)
@@ -476,7 +476,7 @@ nexus browser list                # 이 워크스페이스의 브라우저 탭
 - `browser open --headless` 는 탭 바에 나타나지 않는 탭을 엽니다. 여러 에이전트가 서로 방해하지 않고 각자 페이지를 다룰 때 씁니다.
   - 연 세션의 것입니다. 그 세션의 브라우저 명령은 `--tab` 없이도 이 탭을 쓰고, 다른 세션은 조작할 수 없습니다.
   - 쿠키와 로그인 상태를 다른 탭과 나누지 않으며 디스크에 남기지 않습니다. 크기는 1280×800 입니다.
-  - `--signed-in` 을 함께 주면 워크스페이스 브라우저 탭들의 쿠키와 로그인 상태를 같이 씁니다. 같은 워크스페이스의 탭이 모두 공유하므로, 서로 다른 계정이 필요한 작업에는 쓰지 않습니다.
+  - `--signed-in` 을 함께 주면 앱 브라우저 탭들의 쿠키와 로그인 상태를 같이 씁니다. 브라우저 탭은 워크스페이스와 상관없이 쿠키와 로그인 상태를 모두 공유하므로, 서로 다른 계정이 필요한 작업에는 쓰지 않습니다.
   - `nexus browser show` 는 페이지를 그대로 둔 채 탭 바의 탭으로 바꿉니다. 그 뒤에는 보통 탭과 같아서 모든 세션이 조작할 수 있습니다. 앱에서는 연 세션의 탭을 우클릭해 같은 일을 합니다.
   - 카메라 · 위치 같은 권한 요청은 모두 거절합니다. `browser devtools` 와 `browser pick` 은 쓸 수 없습니다.
   - `nexus browser close` 로 닫습니다. 연 세션의 탭이 닫히거나 한 시간 동안 쓰지 않아도 닫힙니다. 세션마다 4개, 전체 12개까지 열 수 있습니다.

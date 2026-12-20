@@ -60,7 +60,7 @@ export function evaluatePermission(
 export function installPermissionHandler(
   session: import("electron").Session,
   deps?: PermissionHandlerDeps,
-  workspaceId = "",
+  workspace: string | ((webContents: WebContents) => string) = "",
   headless: (webContents: WebContents | null) => boolean = () => false,
 ): void {
   if (!deps) {
@@ -76,13 +76,15 @@ export function installPermissionHandler(
   }
 
   const { getGlobalGrant, getRemembered, promptManager } = deps;
+  const workspaceOf = (webContents: WebContents): string =>
+    typeof workspace === "string" ? workspace : workspace(webContents);
 
   session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
     if (headless(webContents)) return false;
     const origin = safeGetOrigin(webContents, requestingOrigin, details);
-    if (origin === null) return false;
+    if (origin === null || webContents === null) return false;
 
-    const decision = evaluatePermission(workspaceId, origin, permission, {
+    const decision = evaluatePermission(workspaceOf(webContents), origin, permission, {
       getGlobalGrant,
       getRemembered,
     });
@@ -102,6 +104,7 @@ export function installPermissionHandler(
       return;
     }
 
+    const workspaceId = workspaceOf(webContents);
     const decision = evaluatePermission(workspaceId, origin, permission, {
       getGlobalGrant,
       getRemembered,

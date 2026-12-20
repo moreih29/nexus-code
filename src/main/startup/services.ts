@@ -17,6 +17,7 @@ import {
   setBrowserAddressResolver,
 } from "../features/browser";
 import { BrowserPermissionPromptManager } from "../features/browser/permission-prompt-manager";
+import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
 import { reportWatchFailure } from "../features/fs/bridge/watch-failure-log";
 import { AgentGitWatcher } from "../features/git/bridge/agent-watch";
 import { GitAutofetchScheduler } from "../features/git/domain/autofetch";
@@ -202,6 +203,7 @@ export function startBrowser(ctx: MainContext): void {
     globalStorage,
   });
   registerBrowserCloser(workspaceManager);
+  carryWorkspaceSignInsOver();
 }
 
 export function startNotes(ctx: MainContext, lang: SummaryLanguage): void {
