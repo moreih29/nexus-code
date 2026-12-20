@@ -1,18 +1,27 @@
 import { Clock, Star } from "lucide-react";
 import { Popover as RadixPopover } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { POPOVER_CLASS } from "@/components/ui/popover";
+import { tooltipProps } from "@/components/ui/tooltip";
 import { ipcCallResult } from "@/ipc/client";
+import { useBrowserBookmarks } from "@/state/stores/browser-bookmarks";
 import { cn } from "@/utils/cn";
 import { isImeComposing } from "@/utils/ime";
-import { BROWSER_PLACE_QUERY_MAX, type BrowserPlace } from "../../../../shared/browser/places";
+import {
+  BROWSER_BOOKMARK_TITLE_MAX,
+  BROWSER_BOOKMARK_URL_MAX,
+  BROWSER_PLACE_QUERY_MAX,
+  type BrowserPlace,
+  bookmarkedUrls,
+} from "../../../../shared/browser/places";
 import { classifyUrl } from "../../../../shared/browser/url-classifier";
 
 const SUGGEST_AFTER_MS = 80;
 
 interface UrlBarProps {
   currentUrl: string;
+  title?: string;
   isLoading: boolean;
   onNavigate: (url: string) => void;
   autoFocus?: boolean;
@@ -22,6 +31,7 @@ interface UrlBarProps {
 
 export function UrlBar({
   currentUrl,
+  title = "",
   isLoading,
   onNavigate,
   autoFocus = false,
@@ -36,6 +46,13 @@ export function UrlBar({
   const [typed, setTyped] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<BrowserPlace[]>([]);
   const [chosen, setChosen] = useState(-1);
+  const bookmarks = useBrowserBookmarks();
+  const bookmarked = useMemo(
+    () => bookmarkedUrls(bookmarks).has(currentUrl),
+    [bookmarks, currentUrl],
+  );
+  const canBookmark =
+    /^https?:\/\//i.test(currentUrl) && currentUrl.length <= BROWSER_BOOKMARK_URL_MAX;
 
   useEffect(() => {
     const query = typed?.trim() ?? "";
@@ -174,6 +191,33 @@ export function UrlBar({
                 "selection:bg-[var(--selection-bg,rgba(99,179,237,0.3))]",
               )}
             />
+            {canBookmark && (
+              <button
+                type="button"
+                aria-pressed={bookmarked}
+                aria-label={t(bookmarked ? "browser.bookmark_remove" : "browser.bookmark_add")}
+                {...tooltipProps(
+                  t(bookmarked ? "browser.bookmark_remove" : "browser.bookmark_add"),
+                )}
+                data-testid="browser-bookmark-toggle"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  void ipcCallResult("browserPlaces", "setBookmarked", {
+                    url: currentUrl,
+                    title: title.slice(0, BROWSER_BOOKMARK_TITLE_MAX),
+                    on: !bookmarked,
+                  });
+                }}
+                className={cn(
+                  "-mr-1 ml-1 flex size-5 shrink-0 items-center justify-center",
+                  "rounded-(--radius-control) text-muted-foreground transition-colors",
+                  "hover:bg-[var(--state-hover-bg)] hover:text-foreground",
+                  bookmarked && "text-foreground",
+                )}
+              >
+                <Star aria-hidden className={cn("size-3.5", bookmarked && "fill-current")} />
+              </button>
+            )}
           </div>
         </RadixPopover.Anchor>
         <RadixPopover.Portal>

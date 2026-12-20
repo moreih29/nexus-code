@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type ChromeProfile, ChromeProfileIdSchema } from "../../../shared/browser/places";
-import { isKeepablePlaceUrl, type StoredPlace } from "./places";
+import { type BookmarkDraft, isKeepablePlaceUrl, type StoredPlace } from "./places";
 
 const HISTORY_ROWS = 5000;
 const CHROME_EPOCH_OFFSET_MS = 11_644_473_600_000;
@@ -66,7 +66,7 @@ export function listChromeProfiles(dataDir: string | null): ChromeProfile[] {
     .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
 }
 
-function chromeTime(value: unknown): number {
+export function chromeTime(value: unknown): number {
   const micros = Number(value);
   if (!Number.isFinite(micros) || micros <= 0) return 0;
   return Math.max(0, Math.round(micros / 1000 - CHROME_EPOCH_OFFSET_MS));
@@ -76,40 +76,80 @@ interface BookmarkNode {
   type?: unknown;
   url?: unknown;
   name?: unknown;
-  date_added?: unknown;
   children?: unknown;
 }
 
-export function readChromeBookmarks(profileDir: string): StoredPlace[] {
-  const file = readJson(path.join(profileDir, "Bookmarks")) as {
-    roots?: Record<string, BookmarkNode>;
-  } | null;
-  const found: StoredPlace[] = [];
-  const walk = (node: BookmarkNode | null | undefined, depth: number) => {
-    if (!node || typeof node !== "object" || depth > BOOKMARK_DEPTH_MAX) return;
-    if (node.type === "url" && typeof node.url === "string" && isKeepablePlaceUrl(node.url)) {
-      found.push({
-        url: node.url,
-        title: typeof node.name === "string" ? node.name : "",
-        kind: "bookmark",
-        visits: 0,
-        lastVisit: chromeTime(node.date_added),
-      });
+function bookmarkDrafts(nodes: unknown, depth: number): BookmarkDraft[] {
+  if (!Array.isArray(nodes) || depth > BOOKMARK_DEPTH_MAX) return [];
+  const drafts: BookmarkDraft[] = [];
+  for (const node of nodes as (BookmarkNode | null)[]) {
+    if (!node || typeof node !== "object") continue;
+    const title = typeof node.name === "string" ? node.name : "";
+    if (node.type === "url") {
+      if (typeof node.url === "string" && isKeepablePlaceUrl(node.url)) {
+        drafts.push({ title, url: node.url });
+      }
+    } else if (node.type === "folder") {
+      drafts.push({ title, children: bookmarkDrafts(node.children, depth + 1) });
     }
-    if (Array.isArray(node.children)) {
-      for (const child of node.children) walk(child as BookmarkNode, depth + 1);
-    }
-  };
-  for (const root of Object.values(file?.roots ?? {})) walk(root, 0);
-  return found;
+  }
+  return drafts;
 }
 
-const HISTORY_COPY = /^chrome-history-\d+-\d+\.db$/;
+export function readChromeBookmarks(profileDir: string): BookmarkDraft[] {
+  const file = readJson(path.join(profileDir, "Bookmarks")) as {
+    roots?: Record<string, BookmarkNode | null>;
+  } | null;
+  const roots = file?.roots ?? {};
+  const drafts = bookmarkDrafts(roots.bookmark_bar?.children, 0);
+  for (const [key, root] of Object.entries(roots)) {
+    if (key === "bookmark_bar" || !root || typeof root !== "object") continue;
+    const children = bookmarkDrafts(root.children, 1);
+    if (children.length === 0) continue;
+    drafts.push({ title: typeof root.name === "string" ? root.name : key, children });
+  }
+  return drafts;
+}
+
+export function countBookmarkDrafts(drafts: readonly BookmarkDraft[]): number {
+  let total = 0;
+  for (const draft of drafts) {
+    total += draft.children ? countBookmarkDrafts(draft.children) : 1;
+  }
+  return total;
+}
+
+const DB_COPY = /^chrome-(history|cookies)-\d+-\d+\.db$/;
 
 function removeCopy(file: string): void {
   try {
     fs.rmSync(file, { force: true, recursive: true, maxRetries: 5, retryDelay: 100 });
   } catch {}
+}
+
+export function readChromeDb<T>(
+  source: string,
+  kind: "history" | "cookies",
+  scratchDir: string,
+  open: OpenHistoryDb,
+  read: (db: HistoryDb) => T,
+): T {
+  fs.mkdirSync(scratchDir, { recursive: true });
+  for (const left of fs.readdirSync(scratchDir)) {
+    if (DB_COPY.test(left)) removeCopy(path.join(scratchDir, left));
+  }
+  const copy = path.join(scratchDir, `chrome-${kind}-${process.pid}-${Date.now()}.db`);
+  fs.copyFileSync(source, copy);
+  try {
+    const db = open(copy);
+    try {
+      return read(db);
+    } finally {
+      db.close();
+    }
+  } finally {
+    removeCopy(copy);
+  }
 }
 
 export function readChromeHistory(
@@ -119,41 +159,37 @@ export function readChromeHistory(
 ): StoredPlace[] {
   const source = path.join(profileDir, "History");
   if (!fs.existsSync(source)) return [];
-  fs.mkdirSync(scratchDir, { recursive: true });
-  for (const left of fs.readdirSync(scratchDir)) {
-    if (HISTORY_COPY.test(left)) removeCopy(path.join(scratchDir, left));
-  }
-  const copy = path.join(scratchDir, `chrome-history-${process.pid}-${Date.now()}.db`);
-  fs.copyFileSync(source, copy);
-  try {
-    const db = open(copy);
-    try {
-      const rows = db
-        .prepare(
-          `SELECT url, title, visit_count, last_visit_time FROM urls
-           WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT ?`,
-        )
-        .all(HISTORY_ROWS) as {
-        url: unknown;
-        title: unknown;
-        visit_count: unknown;
-        last_visit_time: unknown;
-      }[];
-      return rows
-        .filter((row) => typeof row.url === "string" && isKeepablePlaceUrl(row.url))
-        .map((row) => ({
-          url: row.url as string,
-          title: typeof row.title === "string" ? row.title : "",
-          kind: "visit" as const,
-          visits: Number.isFinite(Number(row.visit_count)) ? Number(row.visit_count) : 0,
-          lastVisit: chromeTime(row.last_visit_time),
-        }));
-    } finally {
-      db.close();
-    }
-  } finally {
-    removeCopy(copy);
-  }
+  return readChromeDb(source, "history", scratchDir, open, (db) => {
+    const rows = db
+      .prepare(
+        `SELECT url, title, visit_count, last_visit_time FROM urls
+         WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT ?`,
+      )
+      .all(HISTORY_ROWS) as {
+      url: unknown;
+      title: unknown;
+      visit_count: unknown;
+      last_visit_time: unknown;
+    }[];
+    return rows
+      .filter((row) => typeof row.url === "string" && isKeepablePlaceUrl(row.url))
+      .map((row) => ({
+        url: row.url as string,
+        title: typeof row.title === "string" ? row.title : "",
+        kind: "visit" as const,
+        visits: Number.isFinite(Number(row.visit_count)) ? Number(row.visit_count) : 0,
+        lastVisit: chromeTime(row.last_visit_time),
+      }));
+  });
+}
+
+export interface ChromeProfilePlaces {
+  readonly visits: StoredPlace[];
+  readonly bookmarks: BookmarkDraft[];
+}
+
+export function chromeProfileDir(dataDir: string, profileId: string): string {
+  return path.join(dataDir, ChromeProfileIdSchema.parse(profileId));
 }
 
 export function readChromeProfile(
@@ -161,8 +197,10 @@ export function readChromeProfile(
   profileId: string,
   scratchDir: string,
   open: OpenHistoryDb,
-): StoredPlace[] {
-  const id = ChromeProfileIdSchema.parse(profileId);
-  const profileDir = path.join(dataDir, id);
-  return [...readChromeHistory(profileDir, scratchDir, open), ...readChromeBookmarks(profileDir)];
+): ChromeProfilePlaces {
+  const profileDir = chromeProfileDir(dataDir, profileId);
+  return {
+    visits: readChromeHistory(profileDir, scratchDir, open),
+    bookmarks: readChromeBookmarks(profileDir),
+  };
 }

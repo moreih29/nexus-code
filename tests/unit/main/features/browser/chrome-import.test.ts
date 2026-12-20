@@ -31,10 +31,17 @@ function writeProfile(id: string, withHistory = true): void {
             { type: "url", name: "Script", url: "javascript:alert(1)" },
             {
               type: "folder",
+              name: "Work",
               children: [{ type: "url", name: "Deep", url: "https://deep.example.com/" }],
             },
           ],
         },
+        other: {
+          type: "folder",
+          name: "Other bookmarks",
+          children: [{ type: "url", name: "Later", url: "https://later.example.com/" }],
+        },
+        synced: { type: "folder", name: "Mobile bookmarks", children: [] },
       },
     }),
   );
@@ -109,19 +116,23 @@ describe("chrome profiles", () => {
 });
 
 describe("chrome import", () => {
-  test("reads web bookmarks and shown history, and leaves no copy of the history file", () => {
+  test("reads the bookmark bar as it is laid out and shown history, and leaves no copy of the history file", () => {
     writeProfile("Default");
     const scratch = path.join(root, "scratch");
     const found = readChromeProfile(dataDir, "Default", scratch, open);
-    expect(found.map((place) => [place.kind, place.url]).sort()).toEqual(
-      [
-        ["bookmark", "https://deep.example.com/"],
-        ["bookmark", "https://docs.example.com/start"],
-        ["visit", "https://docs.example.com/start"],
-        ["visit", "https://news.example.com/today"],
-      ].sort(),
-    );
-    const news = found.find((place) => place.url === "https://news.example.com/today")!;
+    expect(found.bookmarks).toEqual([
+      { title: "Docs", url: "https://docs.example.com/start" },
+      { title: "Work", children: [{ title: "Deep", url: "https://deep.example.com/" }] },
+      {
+        title: "Other bookmarks",
+        children: [{ title: "Later", url: "https://later.example.com/" }],
+      },
+    ]);
+    expect(found.visits.map((place) => place.url).sort()).toEqual([
+      "https://docs.example.com/start",
+      "https://news.example.com/today",
+    ]);
+    const news = found.visits.find((place) => place.url === "https://news.example.com/today")!;
     expect(news.visits).toBe(12);
     expect(news.lastVisit).toBe(Date.UTC(2024, 0, 1));
     if (process.platform !== "win32") expect(fs.readdirSync(scratch)).toEqual([]);
@@ -144,7 +155,9 @@ describe("chrome import", () => {
 
   test("a profile with bookmarks only imports those", () => {
     writeProfile("Profile 2", false);
-    expect(readChromeProfile(dataDir, "Profile 2", root, open)).toHaveLength(2);
+    const found = readChromeProfile(dataDir, "Profile 2", root, open);
+    expect(found.visits).toEqual([]);
+    expect(found.bookmarks).toHaveLength(3);
   });
 });
 
@@ -153,13 +166,17 @@ describe("browser places", () => {
     writeProfile("Default");
     const file = path.join(root, "store", "places.json");
     const places = new BrowserPlaces(file);
-    expect(places.add(readChromeProfile(dataDir, "Default", root, open))).toEqual({
-      bookmarks: 2,
-      visits: 2,
-    });
-    expect(places.counts()).toEqual({ bookmarks: 2, visits: 1 });
+    const found = readChromeProfile(dataDir, "Default", root, open);
+    places.add(found.visits);
+    places.importBookmarks(found.bookmarks);
+    expect(places.counts()).toEqual({ bookmarks: 3, visits: 1 });
     const again = new BrowserPlaces(file);
-    expect(again.counts()).toEqual({ bookmarks: 2, visits: 1 });
+    expect(again.counts()).toEqual({ bookmarks: 3, visits: 1 });
+    expect(again.bookmarks().map((bookmark) => bookmark.title)).toEqual([
+      "Docs",
+      "Work",
+      "Other bookmarks",
+    ]);
     expect(again.search("docs")[0]).toEqual({
       url: "https://docs.example.com/start",
       title: "Docs",
@@ -167,6 +184,65 @@ describe("browser places", () => {
     });
     again.clear();
     expect(new BrowserPlaces(file).counts()).toEqual({ bookmarks: 0, visits: 0 });
+    expect(new BrowserPlaces(file).bookmarks()).toEqual([]);
+  });
+
+  test("importing again replaces what was imported and keeps bookmarks added here", () => {
+    writeProfile("Default");
+    const places = new BrowserPlaces(path.join(root, "places.json"));
+    const found = readChromeProfile(dataDir, "Default", root, open);
+    places.importBookmarks(found.bookmarks);
+    expect(places.setBookmarked("https://mine.example.com/", "Mine", true)).toBe(true);
+    places.importBookmarks(found.bookmarks);
+    expect(places.bookmarks().map((bookmark) => bookmark.title)).toEqual([
+      "Mine",
+      "Docs",
+      "Work",
+      "Other bookmarks",
+    ]);
+  });
+
+  test("adds and removes a bookmark, leaving a visited page as a visit", () => {
+    const places = new BrowserPlaces(path.join(root, "places.json"));
+    const now = Date.UTC(2024, 0, 2);
+    places.visit("https://seen.example.com/", "Seen", now);
+    places.visit("https://seen.example.com/", "", now + 1);
+    expect(places.setBookmarked("https://seen.example.com/", "Seen", true)).toBe(true);
+    expect(places.setBookmarked("https://seen.example.com/", "Seen", true)).toBe(false);
+    expect(places.setBookmarked("https://new.example.com/", "New", true)).toBe(true);
+    expect(places.setBookmarked("javascript:alert(1)", "No", true)).toBe(false);
+    expect(places.counts()).toEqual({ bookmarks: 2, visits: 0 });
+    expect(places.setBookmarked("https://seen.example.com/", "", false)).toBe(true);
+    const [left] = places.bookmarks();
+    expect(places.removeBookmark(left!.id)).toBe(true);
+    expect(places.removeBookmark(left!.id)).toBe(false);
+    expect(places.bookmarks()).toEqual([]);
+    expect(places.counts()).toEqual({ bookmarks: 0, visits: 1 });
+    expect(places.search("seen", now)).toEqual([
+      { url: "https://seen.example.com/", title: "Seen", kind: "visit" },
+    ]);
+  });
+
+  test("removing a folder removes the bookmarks in it", () => {
+    writeProfile("Default");
+    const places = new BrowserPlaces(path.join(root, "places.json"));
+    places.importBookmarks(readChromeProfile(dataDir, "Default", root, open).bookmarks);
+    const folder = places.bookmarks().find((bookmark) => bookmark.title === "Work")!;
+    places.removeBookmark(folder.id);
+    expect(places.search("deep")).toEqual([]);
+    expect(places.counts()).toEqual({ bookmarks: 2, visits: 0 });
+  });
+
+  test("a visit is written after a moment, or at once when flushed", () => {
+    const file = path.join(root, "places.json");
+    const places = new BrowserPlaces(file);
+    places.visit("https://seen.example.com/", "Seen");
+    expect(fs.existsSync(file)).toBe(false);
+    places.flush();
+    expect(new BrowserPlaces(file).counts()).toEqual({ bookmarks: 0, visits: 1 });
+    places.retitle("https://seen.example.com/", "Seen again");
+    places.flush();
+    expect(new BrowserPlaces(file).search("seen")[0]?.title).toBe("Seen again");
   });
 
   test("suggests by address or title, every word needed, address starts first", () => {

@@ -10,6 +10,7 @@ import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
+import { noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
 import { browserRecordings } from "./recordings";
 import type { BrowserTabRegistry } from "./registry";
 import type { BrowserHostWindow } from "./registry-support";
@@ -141,7 +142,9 @@ export function registerBrowserChannel(
           sendViewEvent(tabId, event, value, owner);
         noticeDownloads(wc.session, (_from, file) => broadcast("browser", "downloaded", { file }));
 
-        wc.on("did-navigate", (_event, navUrl, _httpResponseCode, _httpStatusText) => {
+        const recorded = partition.startsWith("persist:");
+        wc.on("did-navigate", (_event, navUrl, httpResponseCode, _httpStatusText) => {
+          if (recorded && httpResponseCode < 400) noteBrowserVisit(navUrl, "");
           emit("navigated", {
             url: navUrl,
             canGoBack: wc.navigationHistory.canGoBack(),
@@ -168,6 +171,7 @@ export function registerBrowserChannel(
         if (!entry.loadFailure && wc.isLoading()) emit("loadingChanged", { isLoading: true });
 
         wc.on("page-title-updated", (_event, title) => {
+          if (recorded) noteBrowserTitle(wc.getURL(), title);
           emit("titleUpdated", { title });
         });
 

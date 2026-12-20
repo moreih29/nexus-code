@@ -13,6 +13,8 @@ export function BrowserImportGroup() {
   const [profile, setProfile] = useState<string | null>(null);
   const [counts, setCounts] = useState<BrowserPlaceCounts | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signIns, setSignIns] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   const refreshCounts = useCallback(async () => {
     const result = await ipcCallResult("browserPlaces", "counts", undefined);
@@ -26,6 +28,9 @@ export function BrowserImportGroup() {
       const found = result.ok ? result.value : [];
       setProfiles(found);
       setProfile((chosen) => chosen ?? found[0]?.id ?? null);
+    });
+    void ipcCallResult("browserPlaces", "chromeSignInsAvailable", undefined).then((result) => {
+      if (live) setSignIns(result.ok && result.value);
     });
     void refreshCounts();
     return () => {
@@ -44,6 +49,22 @@ export function BrowserImportGroup() {
     }
     showToast({ kind: "info", message: t("browserImport.done", result.value) });
     await refreshCounts();
+  };
+
+  const importSignIns = async () => {
+    if (!profile || signingIn) return;
+    setSigningIn(true);
+    const result = await ipcCallResult("browserPlaces", "importChromeSignIns", { profile });
+    setSigningIn(false);
+    if (result.ok) {
+      showToast({ kind: "info", message: t("browserImport.signInsDone", result.value) });
+      return;
+    }
+    const denied = result.kind === "permission-denied";
+    showToast({
+      kind: "error",
+      message: t(denied ? "browserImport.signInsDenied" : "browserImport.signInsFailed"),
+    });
   };
 
   const clear = async () => {
@@ -83,6 +104,25 @@ export function BrowserImportGroup() {
             data-testid="browser-import-chrome"
           >
             {busy ? t("browserImport.importing") : t("browserImport.action")}
+          </Button>
+        </div>
+      )}
+      {signIns && profiles !== null && profiles.length > 0 && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-app-ui-sm text-foreground">{t("browserImport.signInsLabel")}</div>
+            <div className="text-app-ui-sm text-muted-foreground">
+              {t("browserImport.signInsDescription")}
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={signingIn || !profile}
+            onClick={() => void importSignIns()}
+            data-testid="browser-import-chrome-sign-ins"
+          >
+            {signingIn ? t("browserImport.importing") : t("browserImport.signInsAction")}
           </Button>
         </div>
       )}

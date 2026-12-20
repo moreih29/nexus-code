@@ -407,7 +407,13 @@
     "downloaded": "Downloaded {{file}}",
     "suggestions_aria": "Suggestions",
     "suggestion_bookmark": "Bookmark",
-    "suggestion_visit": "Visited"
+    "suggestion_visit": "Visited",
+    "bookmark_add": "Add bookmark",
+    "bookmark_remove": "Remove bookmark",
+    "bookmarks_bar": "Bookmarks bar",
+    "bookmarks_more": "More bookmarks",
+    "bookmark_folder_empty": "Empty",
+    "bookmark_delete": "Delete"
   },
   "tabBar": {
     "open_tabs": "Open tabs",

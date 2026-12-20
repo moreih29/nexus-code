@@ -2,6 +2,7 @@ import i18next from "i18next";
 import { Wrench } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BookmarkBar } from "@/components/editor/browser/bookmark-bar";
 import { BrowserEmptyState } from "@/components/editor/browser/empty-state";
 import { BrowserLoadError } from "@/components/editor/browser/load-error";
 import { NavControls } from "@/components/editor/browser/nav-controls";
@@ -223,6 +224,7 @@ export function BrowserTabView({
         />
         <UrlBar
           currentUrl={loadFailure?.url ?? currentUrl}
+          title={runtime?.title ?? ""}
           isLoading={isLoading}
           onNavigate={handleNavigate}
           autoFocus={showEmptyState}
@@ -245,6 +247,7 @@ export function BrowserTabView({
           <Wrench aria-hidden="true" />
         </IconButton>
       </div>
+      <BookmarkBar onNavigate={handleNavigate} />
 
       <div ref={contentAreaRef} className="flex flex-col flex-1 min-h-0">
         <div className="relative flex-1 min-h-0">
