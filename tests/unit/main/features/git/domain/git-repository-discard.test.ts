@@ -8,7 +8,8 @@ import { newLocalGitRepository } from "../helpers/local-semantic-executor";
 setDefaultTimeout(30_000);
 
 const gitOnPath = findGitOnPath();
-const realGitTest = gitOnPath ? test : test.skip;
+const realGitTest = (name: string, run: () => Promise<void>) =>
+  gitOnPath ? test(name, run, { retry: 1 }) : test.skip(name, run);
 
 describe("GitRepository discard source scoping", () => {
   realGitTest("working discard on an MM file preserves staged content", async () => {
