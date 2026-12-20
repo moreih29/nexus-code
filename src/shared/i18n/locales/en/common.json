@@ -413,7 +413,8 @@
     "bookmarks_bar": "Bookmarks bar",
     "bookmarks_more": "More bookmarks",
     "bookmark_folder_empty": "Empty",
-    "bookmark_delete": "Delete"
+    "bookmark_delete": "Delete",
+    "zoom_reset": "Reset zoom ({{percent}}%)"
   },
   "tabBar": {
     "open_tabs": "Open tabs",

@@ -4,6 +4,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookmarkBar } from "@/components/editor/browser/bookmark-bar";
 import { BrowserEmptyState } from "@/components/editor/browser/empty-state";
+import { BrowserFindBar } from "@/components/editor/browser/find-bar";
 import { BrowserLoadError } from "@/components/editor/browser/load-error";
 import { NavControls } from "@/components/editor/browser/nav-controls";
 import { PickButton } from "@/components/editor/browser/pick-button";
@@ -73,6 +74,10 @@ export function BrowserTabView({
   const snapshot = runtime?.snapshot ?? null;
   const devtoolsOpen = runtime?.devtoolsOpen ?? false;
   const urlFocusToken = runtime?.urlFocusToken ?? 0;
+  const findToken = runtime?.findToken ?? 0;
+  const zoomPercent = runtime?.zoomPercent ?? 100;
+  const [closedFindToken, setClosedFindToken] = useState(0);
+  const findOpen = findToken !== closedFindToken;
 
   const showEmptyState =
     !loadFailure && (currentUrl === "" || currentUrl === BLANK_TAB_URL) && lastUrl === "";
@@ -230,6 +235,10 @@ export function BrowserTabView({
           onNavigate={handleNavigate}
           autoFocus={showEmptyState}
           focusToken={urlFocusToken}
+          zoomPercent={zoomPercent}
+          onZoomReset={() => {
+            void ipcCallResult("browser", "zoom", { tabId, direction: "reset" });
+          }}
           className="min-w-0 flex-1"
         />
         <PickButton tabId={tabId} workspaceId={workspaceId} />
@@ -249,6 +258,13 @@ export function BrowserTabView({
         </IconButton>
       </div>
       <BookmarkBar onNavigate={handleNavigate} />
+      {findOpen && (
+        <BrowserFindBar
+          tabId={tabId}
+          focusToken={findToken}
+          onClose={() => setClosedFindToken(findToken)}
+        />
+      )}
 
       <div ref={contentAreaRef} className="flex flex-col flex-1 min-h-0">
         <div className="relative flex-1 min-h-0">

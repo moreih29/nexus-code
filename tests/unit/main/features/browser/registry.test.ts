@@ -35,6 +35,10 @@ class FakeWebContents extends EventEmitter {
   setDevToolsWebContents(): void {}
   openDevTools(): void {}
   closeDevTools(): void {}
+  getZoomFactor(): number {
+    return 1;
+  }
+
   isLoading(): boolean {
     return true;
   }

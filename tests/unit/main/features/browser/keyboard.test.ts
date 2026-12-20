@@ -79,6 +79,24 @@ describe("browser-view key interceptor", () => {
     );
   });
 
+  test("find, print and zoom run as app commands", () => {
+    updateBrowserKeybindings(undefined);
+    const run = mock((_cmd: string, _tab: string) => {});
+    const h = fakeWc();
+    installBrowserKeyInterceptor(h.wc, "t", run);
+
+    for (const code of ["KeyF", "KeyP", "Equal", "Minus", "Digit0"]) {
+      expect(h.press({ type: "keyDown", code, ...primaryMod({}) }).prevented).toBe(true);
+    }
+    expect(run.mock.calls.map(([command]) => command)).toEqual([
+      COMMANDS.browserFind,
+      COMMANDS.browserPrint,
+      COMMANDS.browserZoomIn,
+      COMMANDS.browserZoomOut,
+      COMMANDS.browserZoomReset,
+    ]);
+  });
+
   test("keys the page uses stay with the page", () => {
     updateBrowserKeybindings(undefined);
     const run = mock((_cmd: string, _tab: string) => {});
@@ -88,7 +106,6 @@ describe("browser-view key interceptor", () => {
     for (const [code, extra] of [
       ["KeyC", {}],
       ["KeyV", {}],
-      ["KeyF", {}],
       ["KeyS", {}],
       ["KeyO", {}],
       ["KeyE", {}],

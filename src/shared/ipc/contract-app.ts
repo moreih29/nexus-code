@@ -4,6 +4,7 @@ import {
   NumberSchema,
   PositiveIntegerSchema,
 } from "../../../packages/remote-protocol/src/validation";
+import { BROWSER_FIND_TEXT_MAX } from "../browser/find";
 import {
   RECORD_CHUNK_MAX_BYTES,
   RECORD_ENDINGS,
@@ -271,6 +272,20 @@ export const appContracts = {
       goBack: call(z.object({ tabId: z.guid() }), z.void()),
       goForward: call(z.object({ tabId: z.guid() }), z.void()),
       reload: call(z.object({ tabId: z.guid(), ignoreCache: z.boolean().optional() }), z.void()),
+      find: call(
+        z.object({
+          tabId: z.guid(),
+          text: z.string().max(BROWSER_FIND_TEXT_MAX),
+          forward: z.boolean(),
+          next: z.boolean(),
+        }),
+        z.void(),
+      ),
+      zoom: call(
+        z.object({ tabId: z.guid(), direction: z.enum(["in", "out", "reset"]) }),
+        z.void(),
+      ),
+      print: call(z.object({ tabId: z.guid() }), z.void()),
       openDevTools: call(z.object({ tabId: z.guid() }), z.void()),
       setDevToolsBounds: call(
         z.object({
@@ -368,6 +383,10 @@ export const appContracts = {
       devtoolsToggled: listen(z.object({ tabId: z.guid(), viewId: z.guid(), open: z.boolean() })),
       focused: listen(z.object({ tabId: z.guid(), viewId: z.guid() })),
       focusUrl: listen(z.object({ tabId: z.guid(), viewId: z.guid() })),
+      found: listen(
+        z.object({ tabId: z.guid(), viewId: z.guid(), matches: z.number(), active: z.number() }),
+      ),
+      zoomChanged: listen(z.object({ tabId: z.guid(), viewId: z.guid(), percent: z.number() })),
       downloaded: listen(z.object({ file: z.string() })),
     },
   },

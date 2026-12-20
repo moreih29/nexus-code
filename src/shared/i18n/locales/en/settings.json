@@ -842,7 +842,12 @@
         "reload": "Reload Page (Browser)",
         "hardReload": "Hard Reload (Browser)",
         "goBack": "Back (Browser)",
-        "goForward": "Forward (Browser)"
+        "goForward": "Forward (Browser)",
+        "find": "Find in Page (Browser)",
+        "zoomIn": "Zoom In (Browser)",
+        "zoomOut": "Zoom Out (Browser)",
+        "zoomReset": "Actual Size (Browser)",
+        "print": "Print (Browser)"
       },
       "updates": {
         "releaseNotes": "Show Release Notes"
