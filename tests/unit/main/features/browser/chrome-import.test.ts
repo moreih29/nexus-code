@@ -140,6 +140,7 @@ describe("chrome import", () => {
       { title: "Work", children: [{ title: "Deep", url: "https://deep.example.com/" }] },
       {
         title: "Other bookmarks",
+        offBar: true,
         children: [{ title: "Later", url: "https://later.example.com/" }],
       },
     ]);
@@ -220,11 +221,12 @@ describe("browser places", () => {
     expect(places.counts()).toEqual({ bookmarks: 3, visits: 1 });
     const again = new BrowserPlaces(file);
     expect(again.counts()).toEqual({ bookmarks: 3, visits: 1 });
-    expect(again.bookmarks().map((bookmark) => bookmark.title)).toEqual([
-      "Docs",
-      "Work",
-      "Other bookmarks",
-    ]);
+    expect(again.bookmarks().map((bookmark) => bookmark.title)).toEqual(["Docs", "Work"]);
+    expect(again.search("later")[0]?.kind).toBe("bookmark");
+    expect(again.setBookmarked("https://later.example.com/", "Later", true)).toBe(true);
+    expect(again.bookmarks().map((bookmark) => bookmark.title)).toEqual(["Docs", "Work", "Later"]);
+    expect(again.setBookmarked("https://later.example.com/", "", false)).toBe(true);
+    expect(again.search("later")).toEqual([]);
     expect(again.search("docs")[0]).toEqual({
       url: "https://docs.example.com/start",
       title: "Docs",
@@ -242,12 +244,7 @@ describe("browser places", () => {
     places.importBookmarks(found.bookmarks);
     expect(places.setBookmarked("https://mine.example.com/", "Mine", true)).toBe(true);
     places.importBookmarks(found.bookmarks);
-    expect(places.bookmarks().map((bookmark) => bookmark.title)).toEqual([
-      "Mine",
-      "Docs",
-      "Work",
-      "Other bookmarks",
-    ]);
+    expect(places.bookmarks().map((bookmark) => bookmark.title)).toEqual(["Mine", "Docs", "Work"]);
   });
 
   test("adds and removes a bookmark, leaving a visited page as a visit", () => {
