@@ -349,6 +349,15 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
             moves={props.moves}
             relayed={relayedOf(props)}
             historyTruncated={!shown && state.truncated}
+            older={
+              !shown && typeof model.history?.nextCursor === "string"
+                ? {
+                    hasEarlier: true,
+                    loading: state.historyPage?.loading === true,
+                    load: () => void controller.loadEarlier().catch(surfaceChatSendError),
+                  }
+                : undefined
+            }
             empty={
               !shown && showsEmptyChat(state.phase) ? (
                 <ChatEmptyState

@@ -68,6 +68,7 @@ let replayResponse: (() => unknown) | undefined;
 let onStart: (() => void) | undefined;
 let onStop: (() => void) | undefined;
 let startFailure: string | undefined;
+const DROPPED = Symbol("dropped");
 
 afterEach(() => {
   for (const c of live.splice(0)) c.dispose();
@@ -110,6 +111,14 @@ function tab(respond?: (message: Message) => unknown | Promise<unknown>): Contro
     const answer = async () => {
       const value = await result;
       c.receive({ seq: ++lineSeq, dir: "in", message } as never);
+      if (value === DROPPED) {
+        c.receive({
+          seq: ++lineSeq,
+          dir: "sys",
+          message: { event: "dropped", reason: "line too long", id: message.id },
+        } as never);
+        return;
+      }
       c.receive({
         seq: ++lineSeq,
         dir: "out",
@@ -489,25 +498,30 @@ test("rewind excludes a concurrent send and keeps the parent when the prefix is 
   const reading = new Promise<void>((resolve) => {
     didRead = resolve;
   });
-  const source = { thread: { id: "t1", turns: [first, cut] } };
+  const resumed: unknown[] = [];
   const c = tab((message) => {
+    const params = message.params as Message;
     switch (message.method) {
       case "thread/resume":
-        return source;
+        resumed.push(params);
+        return { thread: { id: params.threadId } };
       case "thread/read":
         return { thread: { id: "t1", status: { type: "idle" } } };
       case "thread/turns/list": {
-        if ((message.params as Message).cursor === "second") {
+        if (params.sortDirection === "desc") return { data: [cut, first], nextCursor: null };
+        if (params.threadId === "improper") return { data: [], nextCursor: null };
+        if (params.cursor === "second") {
           didRead();
           return pendingRead.then(() => ({ data: [{ id: cut.id }], nextCursor: "unused" }));
         }
         return { data: [{ id: first.id }], nextCursor: "second" };
       }
       case "thread/fork":
-        return { thread: { id: "improper", forkedFromId: "t1", turns: [] } };
+        return { thread: { id: "improper", forkedFromId: "t1" } };
     }
   });
   await c.prepareSend();
+  expect(resumed).toEqual([{ threadId: "t1", cwd: "/p", excludeTurns: true }]);
   const item = c.model.items.find((item) => item.kind === "user");
   if (!item || item.kind !== "user") throw new Error("missing test user message");
   await expect(c.rewind(item, { files: true })).rejects.toThrow("cannot restore files");
@@ -517,16 +531,29 @@ test("rewind excludes a concurrent send and keeps the parent when the prefix is 
   release();
   await expect(rewind).rejects.toThrow("unexpected fork history");
   expect(c.currentThread()).toBe("t1");
+  expect(c.model.items.filter((item) => item.kind === "user")).toHaveLength(1);
+  expect(sent.find((m) => m.method === "thread/fork")?.params).toMatchObject({
+    threadId: "t1",
+    beforeTurnId: "turn2",
+    excludeTurns: true,
+  });
   expect(sent.find((m) => m.method === "thread/read")?.params).toEqual({
     threadId: "t1",
     includeTurns: false,
   });
-  expect(sent.filter((m) => m.method === "thread/turns/list").map((m) => m.params)).toEqual([
+  const listed = sent
+    .filter((m) => m.method === "thread/turns/list")
+    .map((m) => m.params as Message);
+  expect(listed.filter((p) => p.threadId === "t1" && p.sortDirection === "asc")).toEqual([
     { threadId: "t1", sortDirection: "asc", itemsView: "notLoaded", limit: 100 },
     { threadId: "t1", sortDirection: "asc", itemsView: "notLoaded", limit: 100, cursor: "second" },
   ]);
+  expect(listed.filter((p) => p.threadId === "improper")).toEqual([
+    { threadId: "improper", sortDirection: "asc", itemsView: "notLoaded", limit: 100 },
+  ]);
   expect(order()).not.toContain("turn/start");
   expect(sent.find((m) => m.method === "thread/delete")?.params).toEqual({ threadId: "improper" });
+  expect(resumed.at(-1)).toEqual({ threadId: "t1", cwd: "/p", excludeTurns: true });
 });
 
 test("lists exactly the requested folder and its canonical path from the workspace host", async () => {
@@ -605,7 +632,11 @@ test("a busy metadata response blocks a historical rewind before paging", async 
   const item = c.model.items[0];
   if (item?.kind !== "user") throw new Error("missing test user message");
   await expect(c.rewind(item, { files: false })).rejects.toThrow("The source Codex thread is busy");
-  expect(order()).not.toContain("thread/turns/list");
+  expect(
+    sent.some(
+      (m) => m.method === "thread/turns/list" && (m.params as Message).sortDirection === "asc",
+    ),
+  ).toBe(false);
   expect(order()).not.toContain("thread/fork");
 });
 
@@ -915,4 +946,123 @@ test.each([
   } finally {
     wire.mockRestore();
   }
+});
+
+test("a reply the program's reader dropped fails its request at once", async () => {
+  const c = tab((message) =>
+    message.method === "thread/list" ? new Promise<never>(() => {}) : undefined,
+  );
+  const listing = c.listThreads();
+  const failed = listing.then(
+    () => "listed",
+    (err: Error) => err.message,
+  );
+  while (!sent.some((m) => m.method === "thread/list")) await new Promise((r) => setTimeout(r, 5));
+  c.receive({ seq: ++lineSeq, dir: "sys", message: { event: "dropped" } } as never);
+  expect(await failed).toBe("a reply from Codex was too long to read");
+});
+
+const historyTurn = (id: string) => ({
+  id,
+  status: "completed",
+  items: [{ id: `${id}-prompt`, type: "userMessage", content: [{ type: "text", text: id }] }],
+});
+const shownPrompts = (c: Controller) =>
+  c.model.items.flatMap((item) => (item.kind === "user" ? [item.text] : []));
+
+test("a saved thread opens with its newest turns and reads earlier ones when asked", async () => {
+  const pages: Message[] = [];
+  const c = tab((message) => {
+    if (message.method !== "thread/turns/list") return;
+    const params = message.params as Message;
+    pages.push(params);
+    if (params.limit === 20 && !params.cursor) return DROPPED;
+    return params.cursor === "earlier"
+      ? { data: [historyTurn("b"), historyTurn("a")], nextCursor: null }
+      : { data: [historyTurn("d"), historyTurn("c")], nextCursor: "earlier" };
+  });
+  await c.prepareSend();
+  expect(sent.find((m) => m.method === "thread/resume")?.params).toEqual({
+    threadId: "t1",
+    cwd: "/p",
+    excludeTurns: true,
+  });
+  expect(pages).toEqual([
+    { threadId: "t1", sortDirection: "desc", itemsView: "full", limit: 20 },
+    { threadId: "t1", sortDirection: "desc", itemsView: "full", limit: 5 },
+  ]);
+  expect(shownPrompts(c)).toEqual(["c", "d"]);
+  expect(c.model.items.some((item) => item.kind === "notice")).toBe(false);
+  expect(c.state.truncated).toBe(false);
+
+  await c.loadEarlier();
+  expect(pages.at(-1)).toEqual({
+    threadId: "t1",
+    sortDirection: "desc",
+    itemsView: "full",
+    limit: 10,
+    cursor: "earlier",
+  });
+  expect(shownPrompts(c)).toEqual(["a", "b", "c", "d"]);
+  expect(c.state.historyPage).toBeUndefined();
+  await c.loadEarlier();
+  expect(pages).toHaveLength(3);
+});
+
+test("a thread no page of which can be read still opens, marked as cut", async () => {
+  const c = tab((message) => (message.method === "thread/turns/list" ? DROPPED : undefined));
+  await c.prepareSend();
+  expect(c.state.phase).toBe("ready");
+  expect(c.state.truncated).toBe(true);
+  expect(
+    sent
+      .filter((m) => m.method === "thread/turns/list")
+      .map((m) => [(m.params as Message).limit, (m.params as Message).itemsView]),
+  ).toEqual([
+    [20, "full"],
+    [5, "full"],
+    [1, "full"],
+    [1, "summary"],
+  ]);
+});
+
+test("a Codex before paged history still resumes with its turns", async () => {
+  const c = tab((message) =>
+    message.method === "initialize" ? { userAgent: "nexus-code/0.169.0 (test)" } : undefined,
+  );
+  await c.prepareSend();
+  expect(sent.find((m) => m.method === "thread/resume")?.params).toEqual({
+    threadId: "t1",
+    cwd: "/p",
+    excludeTurns: false,
+  });
+  expect(order()).not.toContain("thread/turns/list");
+});
+
+test("a tab whose log was cut reads its newest turns again from Codex", async () => {
+  const c = tab((message) =>
+    message.method === "thread/turns/list"
+      ? { data: [historyTurn("d"), historyTurn("c")], nextCursor: "earlier" }
+      : undefined,
+  );
+  let seq = 100;
+  const line = (dir: "sys" | "in" | "out", message: Message) =>
+    c.receive({ seq: ++seq, dir, message, replay: true } as never);
+  replayResponse = () => {
+    line("sys", { event: "start" });
+    line("in", { id: "hello", method: "initialize" });
+    line("out", { id: "hello", result: { userAgent: "nexus-code/0.170.0 (test)" } });
+    line("in", { id: "resume", method: "thread/resume", params: { threadId: "t1" } });
+    line("out", { id: "resume", result: { thread: { id: "t1" } } });
+    line("out", {
+      method: "item/completed",
+      params: { threadId: "t1", turnId: "d", item: historyTurn("d").items[0] },
+    });
+    return { found: true, running: true, truncated: true, lastSeq: seq };
+  };
+  await c.open();
+  while (c.model.history?.nextCursor !== "earlier") await new Promise((r) => setTimeout(r, 5));
+  expect(shownPrompts(c)).toEqual(["c", "d"]);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(c.state.truncated).toBe(false);
 });

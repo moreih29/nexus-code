@@ -18,6 +18,7 @@ export const log = createLogger("codex");
 export const MIN_CODEX_VERSION = "0.166.0";
 
 export const REQUEST_TIMEOUT_MS = 30_000;
+export const RESUME_TIMEOUT_MS = 180_000;
 
 export const HISTORY_MUTATIONS = new Set([
   "thread/fork",
