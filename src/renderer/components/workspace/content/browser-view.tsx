@@ -3,6 +3,7 @@ import { Wrench } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookmarkBar } from "@/components/editor/browser/bookmark-bar";
+import { DownloadsButton } from "@/components/editor/browser/downloads-button";
 import { BrowserEmptyState } from "@/components/editor/browser/empty-state";
 import { BrowserFindBar } from "@/components/editor/browser/find-bar";
 import { BrowserLoadError } from "@/components/editor/browser/load-error";
@@ -244,6 +245,7 @@ export function BrowserTabView({
           }}
           className="min-w-0 flex-1"
         />
+        <DownloadsButton />
         <PickButton tabId={tabId} workspaceId={workspaceId} />
         <IconButton
           label={i18next.t("browser.toggle_devtools")}

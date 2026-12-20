@@ -421,7 +421,14 @@
     "login_password": "Password",
     "login_submit": "Sign in",
     "private": "Private",
-    "private_hint": "History, cookies and sign-ins are not kept"
+    "private_hint": "History, cookies and sign-ins are not kept",
+    "downloads": "Downloads",
+    "downloads_clear": "Clear list",
+    "download_cancel": "Cancel download",
+    "download_show": "Show in folder",
+    "download_paused": "Paused",
+    "download_cancelled": "Cancelled",
+    "download_failed": "Failed"
   },
   "tabBar": {
     "open_tabs": "Open tabs",

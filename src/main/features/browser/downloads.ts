@@ -24,6 +24,12 @@ export function saveIn(item: DownloadItem, dir: string): string {
   return file;
 }
 
+let watcher: ((item: DownloadItem) => void) | null = null;
+
+export function watchDownloads(watch: (item: DownloadItem) => void): void {
+  watcher = watch;
+}
+
 export function claimDownload(item: DownloadItem): void {
   claimed.add(item);
 }
@@ -36,7 +42,10 @@ export function noticeDownloads(
   if (noticed.has(session)) return;
   noticed.add(session);
   session.on("will-download", (_event, item, from) => {
-    if (!claimed.has(item)) saveIn(item, dir());
+    if (!claimed.has(item)) {
+      saveIn(item, dir());
+      watcher?.(item);
+    }
     item.once("done", (_done, state) => {
       if (state !== "completed" || claimed.has(item)) return;
       notify(from, path.basename(item.getSavePath()));

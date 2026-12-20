@@ -421,7 +421,14 @@
     "login_password": "비밀번호",
     "login_submit": "로그인",
     "private": "시크릿",
-    "private_hint": "방문 기록, 쿠키, 로그인 저장 안 함"
+    "private_hint": "방문 기록, 쿠키, 로그인 저장 안 함",
+    "downloads": "다운로드 목록",
+    "downloads_clear": "목록 지우기",
+    "download_cancel": "다운로드 취소",
+    "download_show": "폴더에서 보기",
+    "download_paused": "일시 정지",
+    "download_cancelled": "취소됨",
+    "download_failed": "실패"
   },
   "tabBar": {
     "open_tabs": "열린 탭",
