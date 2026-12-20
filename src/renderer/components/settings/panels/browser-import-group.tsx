@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { BrowserPlaceCounts, ChromeProfile } from "../../../../shared/browser/places";
+import { ipcCallResult } from "../../../ipc/client";
+import { Button } from "../../ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
+import { showToast } from "../../ui/toast";
+import { SettingsGroup } from "../section";
+
+export function BrowserImportGroup() {
+  const { t } = useTranslation("settings");
+  const [profiles, setProfiles] = useState<ChromeProfile[] | null>(null);
+  const [profile, setProfile] = useState<string | null>(null);
+  const [counts, setCounts] = useState<BrowserPlaceCounts | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refreshCounts = useCallback(async () => {
+    const result = await ipcCallResult("browserPlaces", "counts", undefined);
+    if (result.ok) setCounts(result.value);
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    void ipcCallResult("browserPlaces", "chromeProfiles", undefined).then((result) => {
+      if (!live) return;
+      const found = result.ok ? result.value : [];
+      setProfiles(found);
+      setProfile((chosen) => chosen ?? found[0]?.id ?? null);
+    });
+    void refreshCounts();
+    return () => {
+      live = false;
+    };
+  }, [refreshCounts]);
+
+  const importChosen = async () => {
+    if (!profile || busy) return;
+    setBusy(true);
+    const result = await ipcCallResult("browserPlaces", "importChrome", { profile });
+    setBusy(false);
+    if (!result.ok) {
+      showToast({ kind: "error", message: t("browserImport.failed") });
+      return;
+    }
+    showToast({ kind: "info", message: t("browserImport.done", result.value) });
+    await refreshCounts();
+  };
+
+  const clear = async () => {
+    const result = await ipcCallResult("browserPlaces", "clear", undefined);
+    if (result.ok) setCounts({ bookmarks: 0, visits: 0 });
+  };
+
+  const stored = counts !== null && counts.bookmarks + counts.visits > 0;
+  const chosen = profiles?.find((known) => known.id === profile);
+
+  return (
+    <SettingsGroup title={t("browserImport.heading")} description={t("browserImport.description")}>
+      {profiles !== null && profiles.length === 0 && (
+        <p className="text-app-ui-sm text-muted-foreground">{t("browserImport.notFound")}</p>
+      )}
+      {profiles !== null && profiles.length > 0 && (
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Select value={profile ?? ""} onValueChange={setProfile}>
+              <SelectTrigger ariaLabel={t("browserImport.profileLabel")}>
+                <SelectValue>{chosen?.name ?? ""}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {profiles.map((known) => (
+                  <SelectItem key={known.id} value={known.id}>
+                    {known.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || !profile}
+            onClick={() => void importChosen()}
+            data-testid="browser-import-chrome"
+          >
+            {busy ? t("browserImport.importing") : t("browserImport.action")}
+          </Button>
+        </div>
+      )}
+      {stored && counts && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-app-ui-sm text-muted-foreground">
+            {t("browserImport.stored", counts)}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => void clear()}>
+            {t("browserImport.clear")}
+          </Button>
+        </div>
+      )}
+    </SettingsGroup>
+  );
+}

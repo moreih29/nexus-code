@@ -17,6 +17,7 @@ import {
   setBrowserAddressResolver,
 } from "../features/browser";
 import { BrowserPermissionPromptManager } from "../features/browser/permission-prompt-manager";
+import { registerBrowserPlacesChannel } from "../features/browser/places-ipc";
 import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
 import { reportWatchFailure } from "../features/fs/bridge/watch-failure-log";
 import { AgentGitWatcher } from "../features/git/bridge/agent-watch";
@@ -202,6 +203,7 @@ export function startBrowser(ctx: MainContext): void {
     workspaceStorage,
     globalStorage,
   });
+  registerBrowserPlacesChannel({ userData: app.getPath("userData") });
   registerBrowserCloser(workspaceManager);
   carryWorkspaceSignInsOver();
 }

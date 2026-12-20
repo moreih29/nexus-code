@@ -404,7 +404,10 @@
     "pick_send_to": "요소를 보낼 터미널",
     "pick_no_agent": "에이전트 터미널이 없어 요소 정보를 클립보드에 복사했습니다.",
     "pick_terminal_closed": "그 터미널이 아직 열리지 않았습니다. 요소를 클립보드에 복사했습니다.",
-    "downloaded": "{{file}} 다운로드 완료"
+    "downloaded": "{{file}} 다운로드 완료",
+    "suggestions_aria": "제안",
+    "suggestion_bookmark": "북마크",
+    "suggestion_visit": "방문함"
   },
   "tabBar": {
     "open_tabs": "열린 탭",
