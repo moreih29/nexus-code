@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   chromeDataDir,
+  isChromeFolderBlocked,
   listChromeProfiles,
   type OpenHistoryDb,
   readChromeProfile,
@@ -107,6 +108,20 @@ describe("chrome profiles", () => {
       { id: "Default", name: "Default" },
       { id: "Profile 2", name: "Work" },
     ]);
+  });
+
+  test("a folder the system will not let the app read is told apart from no Chrome", () => {
+    expect(isChromeFolderBlocked(null)).toBe(false);
+    expect(isChromeFolderBlocked(path.join(root, "none"))).toBe(false);
+    expect(isChromeFolderBlocked(dataDir)).toBe(false);
+    if (process.platform === "win32" || process.getuid?.() === 0) return;
+    fs.chmodSync(dataDir, 0o000);
+    try {
+      expect(isChromeFolderBlocked(dataDir)).toBe(true);
+      expect(listChromeProfiles(dataDir)).toEqual([]);
+    } finally {
+      fs.chmodSync(dataDir, 0o700);
+    }
   });
 
   test("is empty without Chrome", () => {

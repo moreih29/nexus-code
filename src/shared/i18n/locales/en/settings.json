@@ -145,7 +145,8 @@
     "signInsAction": "Import sign-ins",
     "signInsDone": "Imported sign-ins for {{sites}} sites.",
     "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
-    "signInsFailed": "Could not import sign-ins from Chrome."
+    "signInsFailed": "Could not import sign-ins from Chrome.",
+    "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security"
   },
   "permissionPrompt": {
     "srTitle": "Browser permission request",

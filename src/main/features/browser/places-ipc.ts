@@ -14,6 +14,7 @@ import {
   chromeDataDir,
   chromeProfileDir,
   countBookmarkDrafts,
+  isChromeFolderBlocked,
   listChromeProfiles,
   type OpenHistoryDb,
   readChromeProfile,
@@ -82,6 +83,7 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
         return ipcOk(undefined);
       },
       chromeProfiles: () => ipcOk(listChromeProfiles(dataDir())),
+      chromeBlocked: () => ipcOk(isChromeFolderBlocked(dataDir())),
       importChrome: (args: unknown) => {
         const { profile } = validateArgs(c.importChrome.args, args);
         const dir = dataDir();

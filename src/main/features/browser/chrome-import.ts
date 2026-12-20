@@ -43,6 +43,17 @@ function hasPlaces(dir: string): boolean {
   return fs.existsSync(path.join(dir, "Bookmarks")) || fs.existsSync(path.join(dir, "History"));
 }
 
+export function isChromeFolderBlocked(dataDir: string | null): boolean {
+  if (!dataDir) return false;
+  try {
+    fs.readdirSync(dataDir);
+    return false;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "EPERM" || code === "EACCES";
+  }
+}
+
 export function listChromeProfiles(dataDir: string | null): ChromeProfile[] {
   if (!dataDir) return [];
   let names: string[];

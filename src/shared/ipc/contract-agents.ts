@@ -184,6 +184,7 @@ export const agentContracts = {
       counts: call(z.void(), BrowserPlaceCountsSchema),
       clear: call(z.void(), z.void()),
       chromeProfiles: call(z.void(), z.array(ChromeProfileSchema)),
+      chromeBlocked: call(z.void(), z.boolean()),
       importChrome: call(z.object({ profile: ChromeProfileIdSchema }), BrowserPlaceCountsSchema),
       bookmarks: call(z.void(), z.array(BrowserBookmarkSchema)),
       setBookmarked: call(
