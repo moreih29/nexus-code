@@ -20,3 +20,40 @@ export const ChromeProfileSchema = z.object({ id: z.string(), name: z.string() }
 export type ChromeProfile = z.infer<typeof ChromeProfileSchema>;
 
 export const ChromeProfileIdSchema = z.string().regex(/^(Default|Profile \d{1,4})$/);
+
+export interface BrowserBookmark {
+  id: string;
+  title: string;
+  url?: string;
+  children?: BrowserBookmark[];
+}
+
+export const BrowserBookmarkSchema: z.ZodType<BrowserBookmark> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    url: z.string().optional(),
+    children: z.array(BrowserBookmarkSchema).optional(),
+  }),
+);
+
+export const BROWSER_BOOKMARK_URL_MAX = 2000;
+export const BROWSER_BOOKMARK_TITLE_MAX = 300;
+
+export const ChromeSignInsSchema = z.object({
+  cookies: z.number().int().nonnegative(),
+  sites: z.number().int().nonnegative(),
+});
+export type ChromeSignIns = z.infer<typeof ChromeSignInsSchema>;
+
+export function bookmarkedUrls(tree: readonly BrowserBookmark[]): Set<string> {
+  const urls = new Set<string>();
+  const walk = (nodes: readonly BrowserBookmark[]) => {
+    for (const node of nodes) {
+      if (node.url !== undefined) urls.add(node.url);
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(tree);
+  return urls;
+}

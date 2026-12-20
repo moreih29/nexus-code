@@ -131,15 +131,21 @@
   },
   "browserImport": {
     "heading": "Import from Chrome",
-    "description": "Bookmarks and history as address bar suggestions · Sign-ins and passwords are not imported",
+    "description": "Bookmarks go to the bookmarks bar, history to address bar suggestions",
     "profileLabel": "Chrome profile",
     "action": "Import",
     "importing": "Importing…",
     "notFound": "Chrome not found on this computer",
     "stored": "{{bookmarks}} bookmarks · {{visits}} history entries",
-    "clear": "Remove imported",
+    "clear": "Clear bookmarks and history",
     "done": "Imported {{bookmarks}} bookmarks and {{visits}} history entries.",
-    "failed": "Could not import from Chrome."
+    "failed": "Could not import from Chrome.",
+    "signInsLabel": "Sign-ins",
+    "signInsDescription": "Stay signed in to the sites Chrome is signed in to · Needs macOS Keychain access · Passwords are not imported",
+    "signInsAction": "Import sign-ins",
+    "signInsDone": "Imported sign-ins for {{sites}} sites.",
+    "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
+    "signInsFailed": "Could not import sign-ins from Chrome."
   },
   "permissionPrompt": {
     "srTitle": "Browser permission request",

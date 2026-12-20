@@ -1,4 +1,5 @@
-import { app } from "electron";
+import { app, session } from "electron";
+import { BROWSER_PARTITION } from "../../shared/browser/partition";
 import {
   isLspLanguageOnForWorkspace,
   lspInitializationOptions,
@@ -17,7 +18,7 @@ import {
   setBrowserAddressResolver,
 } from "../features/browser";
 import { BrowserPermissionPromptManager } from "../features/browser/permission-prompt-manager";
-import { registerBrowserPlacesChannel } from "../features/browser/places-ipc";
+import { flushBrowserPlaces, registerBrowserPlacesChannel } from "../features/browser/places-ipc";
 import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
 import { reportWatchFailure } from "../features/fs/bridge/watch-failure-log";
 import { AgentGitWatcher } from "../features/git/bridge/agent-watch";
@@ -203,7 +204,11 @@ export function startBrowser(ctx: MainContext): void {
     workspaceStorage,
     globalStorage,
   });
-  registerBrowserPlacesChannel({ userData: app.getPath("userData") });
+  registerBrowserPlacesChannel({
+    userData: app.getPath("userData"),
+    signIns: () => session.fromPartition(BROWSER_PARTITION).cookies,
+  });
+  app.on("will-quit", flushBrowserPlaces);
   registerBrowserCloser(workspaceManager);
   carryWorkspaceSignInsOver();
 }

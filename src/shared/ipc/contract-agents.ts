@@ -15,11 +15,15 @@ import {
 import { AgentProfileSchema, AgentProfilesSchema } from "../agent-profiles/profiles";
 import { AgentProfileStatusSchema } from "../agent-profiles/status";
 import {
+  BROWSER_BOOKMARK_TITLE_MAX,
+  BROWSER_BOOKMARK_URL_MAX,
   BROWSER_PLACE_QUERY_MAX,
+  BrowserBookmarkSchema,
   BrowserPlaceCountsSchema,
   BrowserPlaceSchema,
   ChromeProfileIdSchema,
   ChromeProfileSchema,
+  ChromeSignInsSchema,
 } from "../browser/places";
 import { InstructionTextSchema } from "../chat/instructions";
 import {
@@ -181,8 +185,22 @@ export const agentContracts = {
       clear: call(z.void(), z.void()),
       chromeProfiles: call(z.void(), z.array(ChromeProfileSchema)),
       importChrome: call(z.object({ profile: ChromeProfileIdSchema }), BrowserPlaceCountsSchema),
+      bookmarks: call(z.void(), z.array(BrowserBookmarkSchema)),
+      setBookmarked: call(
+        z.object({
+          url: z.string().max(BROWSER_BOOKMARK_URL_MAX),
+          title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX),
+          on: z.boolean(),
+        }),
+        z.void(),
+      ),
+      removeBookmark: call(z.object({ id: z.string().max(100) }), z.void()),
+      chromeSignInsAvailable: call(z.void(), z.boolean()),
+      importChromeSignIns: call(z.object({ profile: ChromeProfileIdSchema }), ChromeSignInsSchema),
     },
-    listen: {},
+    listen: {
+      bookmarksChanged: listen(z.object({})),
+    },
   },
 
   cli: {

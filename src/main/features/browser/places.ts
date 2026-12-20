@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  BROWSER_BOOKMARK_TITLE_MAX,
+  BROWSER_BOOKMARK_URL_MAX,
   BROWSER_PLACE_SUGGESTIONS,
+  type BrowserBookmark,
   type BrowserPlace,
   type BrowserPlaceCounts,
+  bookmarkedUrls,
 } from "../../../shared/browser/places";
 
 export interface StoredPlace extends BrowserPlace {
@@ -11,9 +16,69 @@ export interface StoredPlace extends BrowserPlace {
   readonly lastVisit: number;
 }
 
-const URL_MAX = 2000;
-const TITLE_MAX = 300;
+export interface BookmarkDraft {
+  readonly title: string;
+  readonly url?: string;
+  readonly children?: readonly BookmarkDraft[];
+}
+
+interface StoredBookmark extends BrowserBookmark {
+  imported?: boolean;
+  children?: StoredBookmark[];
+}
+
+const URL_MAX = BROWSER_BOOKMARK_URL_MAX;
+const TITLE_MAX = BROWSER_BOOKMARK_TITLE_MAX;
 const DAY_MS = 86_400_000;
+const BOOKMARK_DEPTH_MAX = 40;
+const BOOKMARK_NODES_MAX = 10_000;
+const VISITS_KEPT = 20_000;
+const SAVE_AFTER_MS = 2000;
+
+function storedBookmarks(
+  drafts: unknown,
+  budget: { left: number },
+  depth: number,
+  mark: (node: StoredBookmark, draft: Record<string, unknown>) => void,
+): StoredBookmark[] {
+  if (!Array.isArray(drafts) || depth > BOOKMARK_DEPTH_MAX) return [];
+  const nodes: StoredBookmark[] = [];
+  for (const draft of drafts as Record<string, unknown>[]) {
+    if (!draft || typeof draft !== "object" || budget.left <= 0) continue;
+    const title = typeof draft.title === "string" ? draft.title.slice(0, TITLE_MAX) : "";
+    const node: StoredBookmark = { id: randomUUID(), title };
+    if (typeof draft.url === "string") {
+      if (!isKeepablePlaceUrl(draft.url)) continue;
+      node.url = draft.url;
+    } else {
+      node.children = storedBookmarks(draft.children, budget, depth + 1, mark);
+    }
+    mark(node, draft);
+    budget.left--;
+    nodes.push(node);
+  }
+  return nodes;
+}
+
+function withoutBookmarks(
+  nodes: readonly StoredBookmark[],
+  gone: (node: StoredBookmark) => boolean,
+): StoredBookmark[] {
+  const kept: StoredBookmark[] = [];
+  for (const node of nodes) {
+    if (gone(node)) continue;
+    kept.push(node.children ? { ...node, children: withoutBookmarks(node.children, gone) } : node);
+  }
+  return kept;
+}
+
+function shownBookmarks(nodes: readonly StoredBookmark[]): BrowserBookmark[] {
+  return nodes.map((node) =>
+    node.children
+      ? { id: node.id, title: node.title, children: shownBookmarks(node.children) }
+      : { id: node.id, title: node.title, url: node.url },
+  );
+}
 
 export function isKeepablePlaceUrl(url: string): boolean {
   return url.length <= URL_MAX && /^https?:\/\//i.test(url);
@@ -43,8 +108,16 @@ function score(place: StoredPlace, tokens: readonly string[], now: number): numb
   return total - Math.min(10, address.length / 40);
 }
 
+function countBookmarks(nodes: readonly StoredBookmark[]): number {
+  let total = 0;
+  for (const node of nodes) total += 1 + (node.children ? countBookmarks(node.children) : 0);
+  return total;
+}
+
 export class BrowserPlaces {
   private places: Map<string, StoredPlace> | null = null;
+  private tree: StoredBookmark[] = [];
+  private saving: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly file: string) {}
 
@@ -52,7 +125,19 @@ export class BrowserPlaces {
     if (this.places) return this.places;
     const places = new Map<string, StoredPlace>();
     try {
-      const stored = JSON.parse(fs.readFileSync(this.file, "utf8")) as { places?: StoredPlace[] };
+      const stored = JSON.parse(fs.readFileSync(this.file, "utf8")) as {
+        places?: StoredPlace[];
+        bookmarks?: unknown;
+      };
+      this.tree = storedBookmarks(
+        stored.bookmarks,
+        { left: BOOKMARK_NODES_MAX },
+        0,
+        (node, raw) => {
+          if (typeof raw.id === "string" && raw.id) node.id = raw.id;
+          if (raw.imported === true) node.imported = true;
+        },
+      );
       for (const place of stored.places ?? []) {
         if (typeof place?.url === "string" && isKeepablePlaceUrl(place.url)) {
           places.set(place.url, {
@@ -70,12 +155,136 @@ export class BrowserPlaces {
   }
 
   private save(): void {
+    if (this.saving) clearTimeout(this.saving);
+    this.saving = null;
+    const places = [...this.all().values()];
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const scratch = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(scratch, JSON.stringify({ places: [...this.all().values()] }), {
-      mode: 0o600,
-    });
+    fs.writeFileSync(scratch, JSON.stringify({ places, bookmarks: this.tree }), { mode: 0o600 });
     fs.renameSync(scratch, this.file);
+  }
+
+  private saveSoon(): void {
+    if (this.saving) return;
+    this.saving = setTimeout(() => {
+      this.saving = null;
+      try {
+        this.save();
+      } catch {}
+    }, SAVE_AFTER_MS);
+    this.saving.unref?.();
+  }
+
+  flush(): void {
+    if (!this.saving) return;
+    try {
+      this.save();
+    } catch {}
+  }
+
+  private matchTree(): void {
+    const places = this.all();
+    const marked = bookmarkedUrls(this.tree);
+    for (const [url, place] of places) {
+      if (place.kind !== "bookmark" || marked.has(url)) continue;
+      if (place.visits > 0) places.set(url, { ...place, kind: "visit" });
+      else places.delete(url);
+    }
+    const titles = new Map<string, string>();
+    const walk = (nodes: readonly StoredBookmark[]) => {
+      for (const node of nodes) {
+        if (node.url !== undefined && !titles.has(node.url)) titles.set(node.url, node.title);
+        if (node.children) walk(node.children);
+      }
+    };
+    walk(this.tree);
+    for (const [url, title] of titles) {
+      const known = places.get(url);
+      places.set(url, {
+        url,
+        title: title || known?.title || "",
+        kind: "bookmark",
+        visits: known?.visits ?? 0,
+        lastVisit: known?.lastVisit ?? 0,
+      });
+    }
+  }
+
+  bookmarks(): BrowserBookmark[] {
+    this.all();
+    return shownBookmarks(this.tree);
+  }
+
+  importBookmarks(drafts: readonly BookmarkDraft[]): void {
+    this.all();
+    const kept = withoutBookmarks(this.tree, (node) => node.imported === true);
+    const budget = { left: Math.max(0, BOOKMARK_NODES_MAX - countBookmarks(kept)) };
+    const marked = bookmarkedUrls(kept);
+    const added = storedBookmarks(drafts, budget, 0, (node) => {
+      node.imported = true;
+    });
+    this.tree = [
+      ...kept,
+      ...withoutBookmarks(
+        added,
+        (node) => node.url !== undefined && marked.has(node.url) && added.includes(node),
+      ),
+    ];
+    this.matchTree();
+    this.save();
+  }
+
+  setBookmarked(url: string, title: string, on: boolean): boolean {
+    if (!isKeepablePlaceUrl(url)) return false;
+    this.all();
+    const marked = bookmarkedUrls(this.tree).has(url);
+    if (on === marked) return false;
+    this.tree = on
+      ? [...this.tree, { id: randomUUID(), title: title.slice(0, TITLE_MAX), url }]
+      : withoutBookmarks(this.tree, (node) => node.url === url);
+    this.matchTree();
+    this.save();
+    return true;
+  }
+
+  removeBookmark(id: string): boolean {
+    this.all();
+    const before = countBookmarks(this.tree);
+    this.tree = withoutBookmarks(this.tree, (node) => node.id === id);
+    if (countBookmarks(this.tree) === before) return false;
+    this.matchTree();
+    this.save();
+    return true;
+  }
+
+  visit(url: string, title: string, now: number = Date.now()): void {
+    if (!isKeepablePlaceUrl(url)) return;
+    const places = this.all();
+    const known = places.get(url);
+    places.set(url, {
+      url,
+      title: (title || known?.title || "").slice(0, TITLE_MAX),
+      kind: known?.kind ?? "visit",
+      visits: (known?.visits ?? 0) + 1,
+      lastVisit: now,
+    });
+    if (places.size > VISITS_KEPT + BOOKMARK_NODES_MAX) this.dropOldVisits();
+    this.saveSoon();
+  }
+
+  retitle(url: string, title: string): void {
+    const known = this.all().get(url);
+    if (!known || !title || known.title === title || known.visits === 0) return;
+    this.all().set(url, { ...known, title: title.slice(0, TITLE_MAX) });
+    this.saveSoon();
+  }
+
+  private dropOldVisits(): void {
+    const places = this.all();
+    const visits = [...places.values()]
+      .filter((place) => place.kind === "visit")
+      .sort((a, b) => b.lastVisit - a.lastVisit);
+    for (const place of visits.slice(VISITS_KEPT)) places.delete(place.url);
   }
 
   add(found: readonly StoredPlace[]): BrowserPlaceCounts {
@@ -111,7 +320,10 @@ export class BrowserPlaces {
   }
 
   clear(): void {
+    if (this.saving) clearTimeout(this.saving);
+    this.saving = null;
     this.places = new Map();
+    this.tree = [];
     fs.rmSync(this.file, { force: true });
   }
 

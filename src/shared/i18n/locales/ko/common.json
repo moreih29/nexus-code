@@ -407,7 +407,13 @@
     "downloaded": "{{file}} 다운로드 완료",
     "suggestions_aria": "제안",
     "suggestion_bookmark": "북마크",
-    "suggestion_visit": "방문함"
+    "suggestion_visit": "방문함",
+    "bookmark_add": "북마크에 추가",
+    "bookmark_remove": "북마크에서 삭제",
+    "bookmarks_bar": "북마크 바",
+    "bookmarks_more": "북마크 더 보기",
+    "bookmark_folder_empty": "비어 있음",
+    "bookmark_delete": "삭제"
   },
   "tabBar": {
     "open_tabs": "열린 탭",
