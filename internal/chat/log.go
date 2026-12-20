@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"time"
 )
 
@@ -211,14 +212,24 @@ func messageType(message json.RawMessage) string {
 
 var errLineTooLong = errors.New("line too long")
 
+const lineHeadBytes = 256
+
 func readLine(reader *bufio.Reader, limit int) ([]byte, error) {
+	line, _, err := readLineHead(reader, limit)
+	return line, err
+}
+
+func readLineHead(reader *bufio.Reader, limit int) ([]byte, []byte, error) {
 	var line []byte
+	var head []byte
 	tooLong := false
 	for {
 		chunk, err := reader.ReadSlice('\n')
 		if !tooLong {
 			if len(line)+len(chunk) > limit {
 				tooLong = true
+				whole := append(line, chunk...)
+				head = bytes.Clone(whole[:min(lineHeadBytes, len(whole))])
 				line = nil
 			} else {
 				line = append(line, chunk...)
@@ -228,8 +239,18 @@ func readLine(reader *bufio.Reader, limit int) ([]byte, error) {
 			continue
 		}
 		if tooLong && err == nil {
-			return nil, errLineTooLong
+			return nil, head, errLineTooLong
 		}
-		return line, err
+		return line, nil, err
 	}
+}
+
+var droppedReply = regexp.MustCompile(`^\s*\{\s*"id"\s*:\s*(-?\d{1,18}|"[^"\\]{1,128}")\s*,\s*"result"\s*:`)
+
+func droppedReplyID(head []byte) json.RawMessage {
+	found := droppedReply.FindSubmatch(head)
+	if found == nil {
+		return nil
+	}
+	return json.RawMessage(bytes.Clone(found[1]))
 }

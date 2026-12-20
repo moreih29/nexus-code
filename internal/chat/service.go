@@ -703,14 +703,18 @@ func (sess *session) payload(e *entry) LinePayload {
 func (sess *session) readStdout(proc *process, stdout io.Reader) {
 	reader := bufio.NewReaderSize(stdout, 64*1024)
 	for {
-		line, err := readLine(reader, maxLineBytes)
+		line, head, err := readLineHead(reader, maxLineBytes)
 		if len(line) > 0 {
 			sess.addOutput(proc, line)
 		}
 		if errors.Is(err, errLineTooLong) {
+			fields := map[string]any{"event": "dropped", "reason": "line too long"}
+			if id := droppedReplyID(head); id != nil {
+				fields["id"] = id
+			}
 			sess.mu.Lock()
 			if sess.proc == proc {
-				sess.addSysLocked(map[string]any{"event": "dropped", "reason": "line too long"})
+				sess.addSysLocked(fields)
 			}
 			sess.mu.Unlock()
 			continue
@@ -742,6 +746,9 @@ func (sess *session) addOutput(proc *process, line []byte) {
 			}
 		}
 		return
+	}
+	if len(line) > maxTextLineBytes {
+		line = append(bytes.ToValidUTF8(line[:maxTextLineBytes], nil), "…"...)
 	}
 	sess.addLocked(DirOut, nil, string(line))
 }

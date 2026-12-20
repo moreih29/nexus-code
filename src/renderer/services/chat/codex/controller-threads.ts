@@ -14,6 +14,7 @@ import {
   type CodexTabTarget,
   FORKED_HISTORY_REFUSAL,
   log,
+  RESUME_TIMEOUT_MS,
   THREAD_LIST_LIMIT,
   threadsOf,
 } from "./controller-support";
@@ -51,21 +52,33 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
         throw new Error("The source Codex thread is busy");
       }
     }
+    const paged = this.historyPaged();
+    const own = this.model.threadId;
     const params = {
       threadId,
       cwd: this.target.cwd,
       ...settings,
       ...connection,
+      ...(paged ? { excludeTurns: true } : {}),
       ...(beforeTurnId ? { beforeTurnId, deferGoalContinuation: true } : {}),
       ...(lastTurnId ? { lastTurnId, deferGoalContinuation: true } : {}),
     };
-    const result = await this.request("thread/fork", params);
+    const result = await this.request("thread/fork", params, RESUME_TIMEOUT_MS);
+    const excluded = params.excludeTurns === true;
+    const copy = result.thread as { id?: unknown; forkedFromId?: unknown } | undefined;
     const permissionsMatch = matchesProfileForkSettings(params, result);
     const providerMatches = !connection || result.modelProvider === connection.modelProvider;
-    if (!permissionsMatch || !providerMatches || !validCodexFork(fork, result, expected)) {
-      const copy = result.thread as { id?: unknown; forkedFromId?: unknown } | undefined;
+    let historyMatches = validCodexFork(fork, result, excluded, expected);
+    if (historyMatches && excluded && expected && typeof copy?.id === "string") {
+      const turns = await this.readTurnIds(copy.id).catch(() => undefined);
+      historyMatches =
+        turns?.length === expected.length && expected.every((id, i) => turns[i] === id);
+    }
+    if (!permissionsMatch || !providerMatches || !historyMatches) {
       if (typeof copy?.id === "string" && copy.id !== threadId && copy.forkedFromId === threadId) {
         await this.request("thread/delete", { threadId: copy.id }).catch(() => {});
+        this.flushNow();
+        if (excluded && this.model.threadId === copy.id) await this.leaveRefusedFork(own);
       }
       throw new Error(
         !permissionsMatch
@@ -76,6 +89,19 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
       );
     }
     return result;
+  }
+
+  private async leaveRefusedFork(previous: string | undefined): Promise<void> {
+    if (!previous) {
+      this.patchModel({ threadId: undefined });
+      return;
+    }
+    await this.request(
+      "thread/resume",
+      { threadId: previous, cwd: this.target.cwd, excludeTurns: true },
+      RESUME_TIMEOUT_MS,
+    ).catch(() => {});
+    await this.loadHistory(previous);
   }
 
   protected async readForkPrefix(fork: CodexFork): Promise<string[]> {
@@ -159,6 +185,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
       this.flushNow();
       const thread = copy.thread as { id: string };
       if (this.currentThread() !== thread.id) throw new Error("Codex could not load the rewind");
+      if (this.historyPaged()) await this.loadHistory(thread.id);
       void this.request("thread/unsubscribe", { threadId: fork.threadId }).catch(() => {});
       this.readGoal(thread.id);
       this.showPicks();

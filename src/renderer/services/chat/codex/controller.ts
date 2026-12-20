@@ -19,6 +19,7 @@ import { codexHistoryAvailable, codexServerVersion } from "./history";
 import { invalidateCodexHistory } from "./history-catalog";
 import { applyCodexLines, idKey, isThreadStatusChanged } from "./model";
 import type { ContinuedCodexChoices } from "./profile-fork";
+import { CodexReplyTooLongError } from "./turn-pages";
 
 export {
   answerOf,
@@ -126,7 +127,12 @@ export class CodexController extends CodexControllerSettings {
     if (this.subagentReadDelay(id) > 0) return Promise.resolve();
     const parent = this.model.threadId;
     this.readAgentAt.set(id, Date.now());
-    const read = this.request("thread/read", { threadId: id, includeTurns: true })
+    const paged = this.historyPaged();
+    const read = this.request("thread/read", { threadId: id, includeTurns: !paged })
+      .then(async (result) => {
+        if (paged) await this.readSubagentTurns(id);
+        return result;
+      })
       .then((result) => {
         this.flushNow();
         const child = result.thread as { id?: unknown; updatedAt?: unknown } | undefined;
@@ -244,17 +250,22 @@ export class CodexController extends CodexControllerSettings {
     else if (this.flushTimer === null) this.flushTimer = setTimeout(() => this.flushNow(), 16);
   }
 
-  private failPending(): void {
-    for (const [key, entry] of [...this.pending]) {
+  private failDropped(id: unknown): void {
+    const key = idKey(id);
+    const dropped = key ? [key] : [...this.pending.keys()];
+    for (const each of dropped) {
+      const entry = this.pending.get(each);
+      if (!entry) continue;
       clearTimeout(entry.timer);
-      this.pending.delete(key);
-      entry.reject(new Error("a reply from Codex was too long to read"));
+      this.pending.delete(each);
+      entry.reject(new CodexReplyTooLongError());
     }
   }
 
   protected inspectLine(line: ChatLine): void {
     const message = line.message as Record<string, unknown> | undefined;
-    if (line.dir === "sys" && message?.event === "dropped" && !line.replay) this.failPending();
+    if (line.dir === "sys" && message?.event === "dropped" && !line.replay)
+      this.failDropped(message.id);
     if (line.dir !== "out" || !message) return;
     const key = idKey(message.id);
     const method = typeof message.method === "string" ? message.method : undefined;

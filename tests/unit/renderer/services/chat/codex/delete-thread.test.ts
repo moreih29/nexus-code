@@ -206,14 +206,18 @@ const metaRead = (message: Message) => {
     : undefined;
 };
 
+const ownHistory = (message: Message) =>
+  message.method === "thread/turns/list" && (message.params as Message).threadId === "t1";
+
 const asked = () =>
   sent
+    .filter((message) => !ownHistory(message))
     .map((message) => message.method as string)
     .filter((method) => ["thread/read", "thread/turns/list", "thread/delete"].includes(method));
 
 test("deleting a thread reads its turns a page at a time, then removes what they attached", async () => {
   const c = tab((message) => {
-    if (message.method !== "thread/turns/list") return metaRead(message);
+    if (message.method !== "thread/turns/list" || ownHistory(message)) return metaRead(message);
     const params = message.params as Message;
     expect(params).toMatchObject({ threadId: "gone", sortDirection: "asc", itemsView: "full" });
     return params.cursor === "c1"
@@ -258,7 +262,7 @@ test("a Codex before paged history is read whole", async () => {
 
 test("a thread whose pages break is deleted, its files left to the prune", async () => {
   const c = tab((message) =>
-    message.method === "thread/turns/list"
+    message.method === "thread/turns/list" && !ownHistory(message)
       ? { data: [FIRST], nextCursor: "again", backwardsCursor: null }
       : undefined,
   );

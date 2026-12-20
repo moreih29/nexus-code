@@ -2,6 +2,7 @@ import type { CodexFork } from "../../../../shared/types/layout";
 import type { ChatTabState } from "../store";
 import { compareVersions } from "../versions";
 import type { CodexModel } from "./model";
+import { requestTurnsPage, type TurnPageSize, widerTurnPage } from "./turn-pages";
 
 export const CODEX_HISTORY_VERSION = "0.170.0";
 
@@ -138,11 +139,12 @@ export function codexForkPrefix(
 export function validCodexFork(
   request: Pick<CodexFork, "threadId" | "beforeTurnId" | "lastTurnId">,
   result: Record<string, unknown>,
+  turnsExcluded: boolean,
   expected?: readonly string[],
 ): boolean {
   const thread = result.thread as { id?: unknown; turns?: { id?: unknown }[] } | undefined;
   if (typeof thread?.id !== "string" || thread.id === request.threadId) return false;
-  if (!request.beforeTurnId && !request.lastTurnId) return true;
+  if (turnsExcluded || (!request.beforeTurnId && !request.lastTurnId)) return true;
   const turns = codexTurnIds(thread);
   return Boolean(
     expected && turns?.length === expected.length && expected.every((id, i) => turns[i] === id),
@@ -150,7 +152,7 @@ export function validCodexFork(
 }
 
 export const THREAD_READ_TURNS = 50;
-export const THREAD_READ_PAGES = 200;
+export const THREAD_READ_PAGES = 10_000;
 
 export async function readCodexThread(
   request: (method: string, params: Record<string, unknown>) => Promise<Record<string, unknown>>,
@@ -163,16 +165,16 @@ export async function readCodexThread(
     return Array.isArray(turns) ? { id: threadId, turns } : null;
   }
   let pages = emptyCodexThreadPages();
+  let size: TurnPageSize = { limit: THREAD_READ_TURNS, itemsView: "full" };
   for (let page = 0; page < THREAD_READ_PAGES; page++) {
     const cursor = pages.nextCursor;
-    const result = await request("thread/turns/list", {
-      threadId,
-      sortDirection: "asc",
-      itemsView: "full",
-      limit: THREAD_READ_TURNS,
-      ...(cursor ? { cursor } : {}),
-    });
-    const next = appendCodexThreadPage(pages, result);
+    const read = await requestTurnsPage(
+      request,
+      { threadId, sortDirection: "asc", ...(cursor ? { cursor } : {}) },
+      size,
+    );
+    size = widerTurnPage(read.size, THREAD_READ_TURNS);
+    const next = appendCodexThreadPage(pages, read.result);
     if (!next) return null;
     if (next.nextCursor === null) return { id: threadId, turns: next.turns };
     pages = next;

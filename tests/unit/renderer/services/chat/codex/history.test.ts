@@ -80,20 +80,19 @@ describe("Codex message history boundaries", () => {
     const request = { threadId: "parent", beforeTurnId: "second" };
     const expected = codexForkPrefix(request, ["first", "second"]);
     expect(expected).toEqual(["first"]);
-    expect(validCodexFork(request, { thread: { id: "copy", turns: [] } }, expected)).toBe(false);
-    expect(
-      validCodexFork(request, { thread: { id: "copy", turns: [{ id: "other" }] } }, expected),
-    ).toBe(false);
-    expect(validCodexFork(request, { thread: { id: "parent", turns: [first] } }, expected)).toBe(
-      false,
-    );
-    expect(validCodexFork(request, { thread: { id: "copy", turns: [first] } }, expected)).toBe(
-      true,
-    );
+    const valid = (thread: Record<string, unknown>, prefix = expected, excluded = false) =>
+      validCodexFork(request, { thread }, excluded, prefix);
+    expect(valid({ id: "copy", turns: [] })).toBe(false);
+    expect(valid({ id: "copy", turns: [{ id: "other" }] })).toBe(false);
+    expect(valid({ id: "parent", turns: [first] })).toBe(false);
+    expect(valid({ id: "copy", turns: [first] })).toBe(true);
+    expect(valid({ id: "copy" }, expected, true)).toBe(true);
+    expect(valid({ id: "parent" }, expected, true)).toBe(false);
     expect(
       validCodexFork(
         { ...request, beforeTurnId: "first" },
         { thread: { id: "copy", turns: [] } },
+        false,
         [],
       ),
     ).toBe(true);

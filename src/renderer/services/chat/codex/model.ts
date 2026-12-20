@@ -15,6 +15,11 @@ import type {
 } from "./collaboration";
 import type { CodexMcpServer } from "./commands";
 import type { CodexForkPages } from "./history";
+import {
+  type CodexHistory,
+  codexHistoryRequested,
+  forgetPendingCodexHistory,
+} from "./model-history";
 import { applyNotification, settleCommands } from "./model-notifications";
 import { applyServerRequest, toolIdsOf, userInputOf } from "./model-requests";
 import { applyResponse } from "./model-responses";
@@ -72,6 +77,7 @@ export interface CodexModel extends ChatModel {
   forkSource?:
     | { threadId: string; legacyTurns: string[] }
     | { threadId: string; pages: CodexForkPages };
+  history?: CodexHistory;
   nativeTranscripts?: Record<string, ChatItem[]>;
   turnId?: string;
   toolCompletedSeq?: number;
@@ -121,6 +127,7 @@ export function loseCodexLog(prev: CodexModel): CodexModel {
     mcpServers: undefined,
     mcpLogin: undefined,
   });
+  forgetPendingCodexHistory(draft.next);
   settleCommands(draft, undefined);
   stopRunningTools(draft);
   stopRunningTasks(draft, undefined);
@@ -166,6 +173,13 @@ export function idKey(id: unknown): string | null {
   return typeof id === "string" || typeof id === "number" ? JSON.stringify(id) : null;
 }
 
+export const REPLY_TOO_LONG = "a reply from Codex was too long to read";
+
+function sentKey(m: CodexModel, id: unknown): string | undefined {
+  const key = idKey(id);
+  return key && m.outgoing[key] ? key : undefined;
+}
+
 export const QUIET_REQUESTS = new Set([
   "model/list",
   "account/read",
@@ -209,6 +223,14 @@ export function applyCodexLine(
     if (path && (typeof before === "string" || before === null)) {
       draft.next.originals = { ...draft.next.originals, [path]: before };
     }
+  } else if (line.dir === "sys" && message.event === "dropped" && sentKey(draft.next, message.id)) {
+    applyResponse(
+      draft,
+      sentKey(draft.next, message.id) as string,
+      { error: { message: REPLY_TOO_LONG } },
+      keySeq,
+      at,
+    );
   } else if (line.dir === "sys") {
     if (message.event === "exit" || message.event === "start") settleCommands(draft, at);
     applySys(draft, message, keySeq, at);
@@ -224,6 +246,7 @@ export function applyCodexLine(
       draft.next.sandboxMode = undefined;
       draft.next.blocks = {};
       draft.next.forkSource = undefined;
+      forgetPendingCodexHistory(draft.next);
       draft.next.turnId = undefined;
       draft.next.toolCompletedSeq = undefined;
       draft.next.mcpServers = undefined;
@@ -254,6 +277,7 @@ function applyIn(draft: CodexDraft, message: Rec, seq: number, at: number | unde
   if (method) {
     const params = rec(message.params) ?? {};
     if (key) m.outgoing = { ...m.outgoing, [key]: { subtype: method, request: params } };
+    if (key && method === "thread/turns/list") codexHistoryRequested(m, params);
     switch (method) {
       case "turn/start":
       case "turn/steer": {
