@@ -3,10 +3,13 @@ import { useTranslation } from "react-i18next";
 import type { BrowserPlaceCounts, ChromeProfile } from "../../../../shared/browser/places";
 import { ipcCallResult } from "../../../ipc/client";
 import { useBookmarkBarStore } from "../../../state/stores/browser-bookmark-bar";
+import { useBrowserProfilesStore } from "../../../state/stores/browser-profiles";
 import { Button } from "../../ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { showToast } from "../../ui/toast";
 import { SettingsGroup, SettingsSwitch } from "../section";
+
+const DEFAULT_TARGET = "default";
 
 export function BrowserImportGroup() {
   const { t } = useTranslation("settings");
@@ -17,6 +20,9 @@ export function BrowserImportGroup() {
   const [signIns, setSignIns] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const ownProfiles = useBrowserProfilesStore((state) => state.profiles);
+  const [into, setInto] = useState(DEFAULT_TARGET);
+  const target = ownProfiles.find((known) => known.id === into);
   const barHidden = useBookmarkBarStore((state) => state.hidden);
   const setBarHidden = useBookmarkBarStore((state) => state.setHidden);
 
@@ -61,7 +67,10 @@ export function BrowserImportGroup() {
   const importSignIns = async () => {
     if (!profile || signingIn) return;
     setSigningIn(true);
-    const result = await ipcCallResult("browserPlaces", "importChromeSignIns", { profile });
+    const result = await ipcCallResult("browserPlaces", "importChromeSignIns", {
+      profile,
+      ...(target ? { into: target.id } : {}),
+    });
     setSigningIn(false);
     if (result.ok) {
       showToast({ kind: "info", message: t("browserImport.signInsDone", result.value) });
@@ -137,6 +146,23 @@ export function BrowserImportGroup() {
                 {t("browserImport.signInsDescription")}
               </div>
             </div>
+            {ownProfiles.length > 0 && (
+              <div className="w-40 shrink-0">
+                <Select value={target?.id ?? DEFAULT_TARGET} onValueChange={setInto}>
+                  <SelectTrigger ariaLabel={t("browserImport.signInsInto")}>
+                    <SelectValue>{target?.name ?? t("browserProfiles.default")}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={DEFAULT_TARGET}>{t("browserProfiles.default")}</SelectItem>
+                    {ownProfiles.map((known) => (
+                      <SelectItem key={known.id} value={known.id}>
+                        {known.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <Button
               variant="outline"
               size="sm"

@@ -146,7 +146,8 @@
     "signInsDone": "사이트 {{sites}}곳의 로그인 상태를 가져왔습니다.",
     "signInsDenied": "키체인 접근이 허용되지 않아 로그인 상태를 가져오지 못했습니다.",
     "signInsFailed": "Chrome에서 로그인 상태를 가져오지 못했습니다.",
-    "blocked": "Chrome 폴더 접근 권한 없음 · 시스템 설정의 개인정보 보호 및 보안에서 허용 필요"
+    "blocked": "Chrome 폴더 접근 권한 없음 · 시스템 설정의 개인정보 보호 및 보안에서 허용 필요",
+    "signInsInto": "로그인을 가져올 프로필"
   },
   "permissionPrompt": {
     "srTitle": "브라우저 권한 요청",
@@ -1589,5 +1590,16 @@
   "browserBookmarks": {
     "heading": "북마크",
     "bar": "북마크 바 표시"
+  },
+  "browserProfiles": {
+    "heading": "프로필",
+    "description": "프로필마다 로그인 상태와 사이트 데이터를 따로 보관 · 북마크와 방문 기록은 함께 사용",
+    "default": "기본",
+    "add": "프로필 추가",
+    "name": "이름",
+    "rename": "이름 바꾸기",
+    "delete": "삭제",
+    "deleteTitle": "프로필 삭제",
+    "deleteDescription": "이 프로필의 로그인 상태와 사이트 데이터가 삭제되고 열려 있는 탭이 닫힙니다."
   }
 }

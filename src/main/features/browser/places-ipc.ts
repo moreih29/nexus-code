@@ -1,5 +1,7 @@
 import path from "node:path";
 import type { CookiesSetDetails } from "electron";
+import { BROWSER_PARTITION } from "../../../shared/browser/partition";
+import { profilePartition } from "../../../shared/browser/profiles";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
@@ -35,7 +37,7 @@ export interface SignInStore {
 
 export interface BrowserPlacesDeps {
   readonly userData: string;
-  readonly signIns: () => SignInStore;
+  readonly signIns: (partition: string) => SignInStore;
   readonly platform?: NodeJS.Platform;
   readonly dataDir?: () => string | null;
   readonly open?: OpenHistoryDb;
@@ -146,7 +148,7 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
       },
       chromeSignInsAvailable: () => ipcOk(signInsAvailable),
       importChromeSignIns: async (args: unknown) => {
-        const { profile } = validateArgs(c.importChromeSignIns.args, args);
+        const { profile, into } = validateArgs(c.importChromeSignIns.args, args);
         const dir = signInsAvailable ? profileDir(profile) : null;
         if (!dir || !chromeCookiesFile(dir)) {
           return ipcErr("not-found", "Chrome sign-ins were not found");
@@ -154,7 +156,7 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
         try {
           const secret = await (deps.safeStorage ?? readChromeSafeStorage)();
           const cookies = readChromeCookies(dir, scratch, open, chromeCookieKey(secret));
-          const store = deps.signIns();
+          const store = deps.signIns(into ? profilePartition(into) : BROWSER_PARTITION);
           const sites = new Set<string>();
           let kept = 0;
           for (const cookie of cookies) {

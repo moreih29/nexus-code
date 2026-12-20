@@ -441,7 +441,8 @@
     "bookmark_new_folder": "New Folder",
     "bookmark_to_bar": "Move to bookmarks bar",
     "bookmark_bar_hide": "Hide bookmarks bar",
-    "bookmark_name": "Name"
+    "bookmark_name": "Name",
+    "profile_hint": "Profile: {{name}}"
   },
   "tabBar": {
     "open_tabs": "Open tabs",
@@ -480,7 +481,8 @@
     "manage_profiles": "Manage profiles…",
     "profile_here": "This workspace",
     "profile_signed_out": "Not signed in",
-    "new_private_browser": "New Private Browser"
+    "new_private_browser": "New Private Browser",
+    "new_browser_profile": "New Browser ({{name}})"
   },
   "groupPlaceholder": {
     "no_tab": "No tab open",

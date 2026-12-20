@@ -27,6 +27,7 @@ import {
   ChromeProfileSchema,
   ChromeSignInsSchema,
 } from "../browser/places";
+import { BrowserProfileIdSchema } from "../browser/profiles";
 import { InstructionTextSchema } from "../chat/instructions";
 import {
   ACTIVITY_TEXT_MAX_CHARS,
@@ -177,6 +178,13 @@ export const agentContracts = {
     },
   },
 
+  browserProfiles: {
+    call: {
+      clear: call(z.object({ id: BrowserProfileIdSchema }), z.void()),
+    },
+    listen: {},
+  },
+
   browserPlaces: {
     call: {
       search: call(
@@ -225,7 +233,10 @@ export const agentContracts = {
       removeVisit: call(z.object({ url: z.string().max(BROWSER_BOOKMARK_URL_MAX) }), z.void()),
       clearVisits: call(z.object({ since: z.number().nonnegative() }), z.void()),
       chromeSignInsAvailable: call(z.void(), z.boolean()),
-      importChromeSignIns: call(z.object({ profile: ChromeProfileIdSchema }), ChromeSignInsSchema),
+      importChromeSignIns: call(
+        z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
+        ChromeSignInsSchema,
+      ),
     },
     listen: {
       bookmarksChanged: listen(z.object({})),

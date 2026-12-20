@@ -15,6 +15,7 @@ import { UrlBar } from "@/components/editor/browser/url-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { ipcCallResult } from "@/ipc/client";
 import { mountBrowserView, resolveInitialBrowserUrl } from "@/state/operations/browser";
+import { useBrowserProfileName } from "@/state/stores/browser-profiles";
 import { useBrowserRuntimeStore } from "@/state/stores/browser-runtime";
 import { cn } from "@/utils/cn";
 import { isPrivateBrowserPartition } from "../../../../shared/browser/partition";
@@ -80,6 +81,7 @@ export function BrowserTabView({
   const urlFocusToken = runtime?.urlFocusToken ?? 0;
   const findToken = runtime?.findToken ?? 0;
   const zoomPercent = runtime?.zoomPercent ?? 100;
+  const profileName = useBrowserProfileName(partition);
   const [closedFindToken, setClosedFindToken] = useState(0);
   const findOpen = findToken !== closedFindToken;
 
@@ -240,6 +242,7 @@ export function BrowserTabView({
           autoFocus={showEmptyState}
           focusToken={urlFocusToken}
           isPrivate={isPrivateBrowserPartition(partition)}
+          profileName={profileName}
           zoomPercent={zoomPercent}
           onZoomReset={() => {
             void ipcCallResult("browser", "zoom", { tabId, direction: "reset" });
