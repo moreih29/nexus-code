@@ -14,6 +14,7 @@ import {
 } from "../agent-profiles/connection";
 import { AgentProfileSchema, AgentProfilesSchema } from "../agent-profiles/profiles";
 import { AgentProfileStatusSchema } from "../agent-profiles/status";
+import { BrowserDownloadSchema } from "../browser/downloads";
 import {
   BROWSER_BOOKMARK_TITLE_MAX,
   BROWSER_BOOKMARK_URL_MAX,
@@ -202,6 +203,19 @@ export const agentContracts = {
     },
     listen: {
       bookmarksChanged: listen(z.object({})),
+    },
+  },
+
+  browserDownloads: {
+    call: {
+      list: call(z.void(), z.array(BrowserDownloadSchema)),
+      cancel: call(z.object({ id: z.string().max(100) }), z.void()),
+      open: call(z.object({ id: z.string().max(100) }), z.boolean()),
+      show: call(z.object({ id: z.string().max(100) }), z.void()),
+      clear: call(z.void(), z.void()),
+    },
+    listen: {
+      changed: listen(z.object({ downloads: z.array(BrowserDownloadSchema) })),
     },
   },
 

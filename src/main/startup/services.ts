@@ -1,4 +1,4 @@
-import { app, session } from "electron";
+import { app, session, shell } from "electron";
 import { BROWSER_PARTITION } from "../../shared/browser/partition";
 import {
   isLspLanguageOnForWorkspace,
@@ -19,6 +19,7 @@ import {
   setBrowserAddressResolver,
 } from "../features/browser";
 import { installClientCertificateChoice } from "../features/browser/client-certificates";
+import { registerBrowserDownloadsChannel } from "../features/browser/downloads-ipc";
 import { BrowserPermissionPromptManager } from "../features/browser/permission-prompt-manager";
 import { flushBrowserPlaces, registerBrowserPlacesChannel } from "../features/browser/places-ipc";
 import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
@@ -211,6 +212,7 @@ export function startBrowser(ctx: MainContext): void {
     (contents) => getBrowserRegistry()?.certificateAsk(contents) ?? "default",
     () => getActiveAppWindow(),
   );
+  registerBrowserDownloadsChannel(shell);
   registerBrowserPlacesChannel({
     userData: app.getPath("userData"),
     signIns: () => session.fromPartition(BROWSER_PARTITION).cookies,
