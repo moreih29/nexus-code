@@ -9,6 +9,7 @@ import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
 import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
+import { installPageMenu } from "./page-menu";
 import { findInPage, printPage, zoomDirectionOf, zoomPage, zoomPercent } from "./page-tools";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
 import { noteBrowserIcon, noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
@@ -207,6 +208,20 @@ export function registerBrowserChannel(
         installBrowserKeyInterceptor(wc, tabId, (command, t) =>
           runBrowserCommand(registry, command, t, emit),
         );
+        installPageMenu(wc, {
+          openTab: (target) => emit("openTab", { url: target }),
+          back: () => registry.goBack({ tabId }),
+          forward: () => registry.goForward({ tabId }),
+          reload: () => registry.reload({ tabId }),
+          print: () => printPage(wc),
+          inspect: (x, y) => {
+            if (!registry.get(tabId)?.devtoolsOpen) {
+              emit("devtoolsToggled", { open: registry.openDevTools({ tabId }).open });
+            }
+            wc.inspectElement(x, y);
+          },
+          window: () => getActiveAppWindow(),
+        });
         if (shown) {
           emit("navigated", {
             url: wc.getURL(),
@@ -352,6 +367,7 @@ export function registerBrowserChannel(
       focused: {},
       found: {},
       zoomChanged: {},
+      openTab: {},
       downloaded: {},
     },
   });

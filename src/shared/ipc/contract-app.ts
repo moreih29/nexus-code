@@ -387,6 +387,7 @@ export const appContracts = {
         z.object({ tabId: z.guid(), viewId: z.guid(), matches: z.number(), active: z.number() }),
       ),
       zoomChanged: listen(z.object({ tabId: z.guid(), viewId: z.guid(), percent: z.number() })),
+      openTab: listen(z.object({ tabId: z.guid(), viewId: z.guid(), url: UrlSchema })),
       downloaded: listen(z.object({ file: z.string() })),
     },
   },
