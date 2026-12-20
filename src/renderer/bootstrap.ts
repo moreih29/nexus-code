@@ -33,6 +33,7 @@ import { loadProfilesHome, useAgentProfilesStore } from "./state/stores/agent-pr
 import { startAgentViewPeerOrderSync, useAgentViewStore } from "./state/stores/agent-view";
 import { startAppFocusTracking } from "./state/stores/app-focus";
 import { useBookmarkBarStore } from "./state/stores/browser-bookmark-bar";
+import { useChromeSyncStore } from "./state/stores/browser-chrome-sync";
 import { useBrowserPermissionsStore } from "./state/stores/browser-permissions";
 import { useBrowserProfilesStore } from "./state/stores/browser-profiles";
 import { useChatFontStore } from "./state/stores/chat-font";
@@ -126,6 +127,8 @@ async function bootstrapAppState(): Promise<void> {
   useBookmarkBarStore.getState().hydrate(state.browserBookmarkBarHidden);
 
   useBrowserProfilesStore.getState().hydrate(state.browserProfiles);
+
+  useChromeSyncStore.getState().hydrate(state.browserChromeSync);
 
   ipcListen("appState", "languageChanged", ({ language }) => {
     useLanguageStore.getState().hydrate(language);

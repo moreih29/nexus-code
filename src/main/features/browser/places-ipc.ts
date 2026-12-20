@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { CookiesSetDetails } from "electron";
+import type { ChromeSync } from "../../../shared/browser/chrome-sync";
 import { BROWSER_PARTITION } from "../../../shared/browser/partition";
 import { profileIdOf, profilePartition } from "../../../shared/browser/profiles";
 import { ipcContract } from "../../../shared/ipc/contract";
@@ -13,14 +14,18 @@ import {
   readChromeSafeStorage,
 } from "./chrome-cookies";
 import {
+  chromeBookmarkIcons,
   chromeDataDir,
   chromeProfileDir,
   countBookmarkDrafts,
   isChromeFolderBlocked,
   listChromeProfiles,
   type OpenHistoryDb,
+  readChromeBookmarks,
+  readChromeHistory,
   readChromeProfile,
 } from "./chrome-import";
+import { ChromeSyncer } from "./chrome-sync";
 import { PlacesBook } from "./places-book";
 
 const c = ipcContract.browserPlaces.call;
@@ -37,6 +42,7 @@ export interface SignInStore {
 
 export interface BrowserPlacesDeps {
   readonly userData: string;
+  readonly chromeSync?: () => ChromeSync;
   readonly signIns: (partition: string) => SignInStore;
   readonly platform?: NodeJS.Platform;
   readonly dataDir?: () => string | null;
@@ -88,8 +94,24 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): PlacesBoo
     return chromeProfileDir(dir, profile);
   };
 
+  const syncer = new ChromeSyncer({
+    book,
+    profileDir,
+    bookmarks: (chromeProfile) => readChromeBookmarks(profileDir(chromeProfile) ?? ""),
+    withIcons: (chromeProfile, drafts) =>
+      chromeBookmarkIcons(profileDir(chromeProfile) ?? "", scratch, open, drafts),
+    visits: (chromeProfile) => readChromeHistory(profileDir(chromeProfile) ?? "", scratch, open),
+    changed: bookmarksChanged,
+  });
+  const applySync = () => syncer.apply(deps.chromeSync?.() ?? {});
+  setImmediate(applySync);
+
   register("browserPlaces", {
     call: {
+      chromeSyncChanged: () => {
+        applySync();
+        return ipcOk(undefined);
+      },
       search: (args: unknown) => {
         const { query, profile } = validateArgs(c.search.args, args);
         return ipcOk(book.of(profile).search(query));
