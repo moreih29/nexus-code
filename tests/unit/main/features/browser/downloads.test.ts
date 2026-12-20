@@ -6,6 +6,7 @@ import path from "node:path";
 import type { DownloadItem, Session, WebContents } from "electron";
 import {
   claimDownload,
+  downloadsDir,
   freePath,
   noticeDownloads,
   saveIn,
@@ -37,14 +38,15 @@ function makeItem(name: string) {
   return item;
 }
 
-function setup() {
+function setup(folder?: () => string) {
   const dir = makeDir();
   const session = new EventEmitter();
   const told: string[] = [];
   noticeDownloads(
     session as unknown as Session,
+    "persist:browser",
     (_from, file) => told.push(file),
-    () => dir,
+    folder ?? (() => dir),
   );
   const start = (item: ReturnType<typeof makeItem>) =>
     session.emit("will-download", {}, item, {} as WebContents);
@@ -102,5 +104,32 @@ describe("noticeDownloads", () => {
     claimDownload(item as unknown as DownloadItem);
     item.emit("done", {}, "completed");
     expect(told).toEqual([]);
+  });
+
+  test("leaves a download to the save dialog when no folder can be found", () => {
+    const { told, start } = setup(() => {
+      throw new Error("Failed to get 'downloads' path");
+    });
+    const item = makeItem("a.md");
+    expect(() => start(item)).not.toThrow();
+    expect(item.savePath).toBe("");
+    item.setSavePath("/tmp/chosen/a.md");
+    item.emit("done", {}, "completed");
+    expect(told).toEqual(["a.md"]);
+  });
+});
+
+describe("downloadsDir", () => {
+  test("uses the system downloads folder", () => {
+    expect(downloadsDir((name) => `/${name}`)).toBe("/downloads");
+  });
+
+  test("falls back to Downloads in the home folder when the system has none", () => {
+    const home = makeDir();
+    const pathOf = (name: "downloads" | "home") => {
+      if (name === "downloads") throw new Error("Failed to get 'downloads' path");
+      return home;
+    };
+    expect(downloadsDir(pathOf)).toBe(path.join(home, "Downloads"));
   });
 });

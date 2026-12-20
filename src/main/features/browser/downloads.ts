@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app, type DownloadItem, type Session, type WebContents } from "electron";
+import { createLogger } from "../../../shared/log/main";
+
+const logger = createLogger("browser-downloads");
 
 const claimed = new WeakSet<DownloadItem>();
 const noticed = new WeakSet<Session>();
@@ -34,18 +37,32 @@ export function claimDownload(item: DownloadItem): void {
   claimed.add(item);
 }
 
+export function downloadsDir(
+  pathOf: (name: "downloads" | "home") => string = (name) => app.getPath(name),
+): string {
+  try {
+    return pathOf("downloads");
+  } catch {
+    return path.join(pathOf("home"), "Downloads");
+  }
+}
+
 export function noticeDownloads(
   session: Session,
   partition: string,
   notify: (from: WebContents, file: string) => void,
-  dir: () => string = () => app.getPath("downloads"),
+  dir: () => string = downloadsDir,
 ): void {
   if (noticed.has(session)) return;
   noticed.add(session);
   session.on("will-download", (_event, item, from) => {
     if (!claimed.has(item)) {
-      saveIn(item, dir());
-      watcher?.(item, partition);
+      try {
+        saveIn(item, dir());
+        watcher?.(item, partition);
+      } catch (error) {
+        logger.warn(`[download] no folder to save in: ${String(error)}`);
+      }
     }
     item.once("done", (_done, state) => {
       if (state !== "completed" || claimed.has(item)) return;
