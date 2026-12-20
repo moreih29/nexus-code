@@ -16,6 +16,7 @@ import {
   QUIET_REQUESTS,
   type Rec,
 } from "./model";
+import { applyHistoryPage, codexHistoryFailed } from "./model-history";
 import { enterTurn, takeUser } from "./model-items";
 import { accountOf, codexModelsOf, rateLimitsOf, userInputOf } from "./model-requests";
 import {
@@ -52,6 +53,7 @@ export function applyResponse(
     ) {
       m.forkSource = undefined;
     }
+    if (sent.subtype === "thread/turns/list") codexHistoryFailed(m, sent.request);
     if (QUIET_REQUESTS.has(sent.subtype)) return;
     if (sent.subtype === "turn/start" || sent.subtype === "turn/steer") {
       const clientId = str(sent.request.clientUserMessageId);
@@ -128,6 +130,15 @@ export function applyResponse(
         applyNativeAgent(m, id, thread, undefined, undefined, at);
         applyAgentTranscript(draft, id, thread, seq);
       } else if (
+        id &&
+        thread &&
+        id === sent.request.threadId &&
+        sent.request.includeTurns === false &&
+        id !== m.threadId &&
+        m.tasks[id]?.type === "codex_subagent"
+      ) {
+        applyNativeAgent(m, id, thread, undefined, undefined, at);
+      } else if (
         sent.request.includeTurns === false &&
         (!m.threadId || sent.request.threadId === m.threadId)
       ) {
@@ -149,6 +160,7 @@ export function applyResponse(
       return;
     }
     case "thread/turns/list": {
+      if (applyHistoryPage(draft, sent.request, result, seq, at)) return;
       const source = m.forkSource;
       if (
         source &&
@@ -179,6 +191,7 @@ export function applyResponse(
         !validCodexFork(
           fork,
           result,
+          sent.request.excludeTurns === true,
           codexForkPrefix(
             fork,
             source?.threadId === threadId

@@ -5,6 +5,7 @@ import { ipcCallResult } from "../../ipc/client";
 import { historyForDisplay, historyModel } from "./claude/history";
 import { codexServerVersion, readCodexThread } from "./codex/history";
 import { codexThreadModel, idKey } from "./codex/model";
+import { CodexReplyTooLongError } from "./codex/turn-pages";
 import type { ChatLine, ChatModel } from "./model";
 import { rec, str } from "./model-draft";
 import { chatKey } from "./store";
@@ -82,6 +83,14 @@ export async function openCodexRunReader(
       if (!message) return;
       if (line.dir === "sys") {
         if (message.event === "exit") die(new Error("the reader ended"));
+        if (message.event === "dropped" && !line.replay) {
+          const dropped = idKey(message.id);
+          for (const key of dropped ? [dropped] : [...waiting.keys()]) {
+            const waiter = waiting.get(key);
+            waiting.delete(key);
+            waiter?.reject(new CodexReplyTooLongError());
+          }
+        }
         return;
       }
       if (line.dir !== "out") return;

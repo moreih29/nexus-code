@@ -10,6 +10,7 @@ import type { openerOf } from "../cli/sender";
 import type { Attachments } from "./attachments";
 import type { ConsentControls } from "./consents";
 import type { FileWrites } from "./file-writes";
+import type { NoteIntake } from "./note-intake";
 import { boundedNoteResult, findNote, noteTranscript, type PhotoQuota, readNote } from "./notes";
 import { RpcFailure } from "./room";
 import { routeMore } from "./serve-routes-more";
@@ -33,6 +34,7 @@ export interface Route {
   readonly uploads: Uploads;
   readonly fileWrites: FileWrites;
   readonly photoQuota: PhotoQuota;
+  readonly noteIntake: NoteIntake;
   readonly searching: Map<string, number>;
   readonly by: AgentSender | undefined;
   readonly checkCurrent: () => void;

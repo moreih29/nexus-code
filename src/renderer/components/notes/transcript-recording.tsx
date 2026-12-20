@@ -240,6 +240,11 @@ export const RecordingHeading = memo(function RecordingHeading({
           <span className="shrink-0">{t("transcript.refined")}</span>
         ) : null}
         <Participants recording={recording} />
+        {!live && recording.recordedOn && (
+          <span className="shrink-0" title={recording.recordedOn}>
+            {t("meeting.recordedElsewhere")}
+          </span>
+        )}
         {!live && bytes !== undefined && (
           <span className="shrink-0">
             {bytes ? formatBytes(bytes, "notes") : t("meeting.noAudio")}

@@ -146,7 +146,12 @@ export async function runCodexCommand(
       copyAnswer(ctx.items, command.args);
       return;
     case "export":
-      await exportConversation(ctx, command.args, "Codex");
+      await controller.loadWholeHistory();
+      await exportConversation(
+        { ...ctx, items: controller.model.items, tools: controller.model.tools },
+        command.args,
+        "Codex",
+      );
       return;
     case "mcp":
       if (command.args === "refresh") await controller.listMcpServers();

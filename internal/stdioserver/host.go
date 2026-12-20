@@ -94,10 +94,16 @@ func (h *Host) idleElapsed(now time.Time) time.Duration {
 	return now.Sub(h.startMono) - time.Duration(h.lastInbound.Load())
 }
 
+var errFrameTooLong = errors.New("frame exceeds the line limit")
+
 func (h *Host) WriteFrame(frame any) error {
 	data, err := proto.MarshalFrame(frame)
 	if err != nil {
 		return err
+	}
+	if len(data)-1 > maxLineBytes {
+		h.logger.Warn("discarded outbound frame over size limit", "limitBytes", maxLineBytes, "bytes", len(data)-1)
+		return errFrameTooLong
 	}
 	return h.writeLine(data)
 }

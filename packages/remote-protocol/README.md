@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.46.0: notes and recordings from another device
+
+A host that lists the capability `notes.write` takes `notes.create` and `notes.recording.add`: a phone records and transcribes a meeting on its own, then hands the note and the finished recording's lines over, at once or when the host is next reachable. No sound is sent. Both methods are safe to send again. An older host does not list the capability, and a sender keeps the recording until one does. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.45.0: images on received messages
 
 A `received` item, a message another agent, terminal or the app sent, carries optional `images`, as a `user` item does: one `{ mediaType, bytes }` per image, read with `chat.image` by `{ kind: "user", itemKey, index }` with the item's `key`. A host before 0.45.0 leaves the field out. A 0.45.0 host also stops asking its user about `chat.attach` and `chat.upload.begin` from an agent: they only hold the image or file on that computer, and the `chat.send` that uses them asks once, listing them. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
@@ -532,6 +536,11 @@ never a key. Since 0.38.0.
 files.grants: files.resolve and files.grant, and files.read's `grant`,
 for files outside the workspace's folders that a chat names. Served
 only where files and chat.read are, and only to people. Since 0.40.0.
+
+**`CAPABILITIES`**
+
+notes.write: notes.create and notes.recording.add, a note and a finished
+recording made on another device. Since 0.46.0.
 
 **`DEFLATE_CODEC`**
 
@@ -2498,6 +2507,40 @@ Base64, of at most MAX_ATTACHMENT_BYTES bytes.
 **`RPC_METHODS."notes.attach".params.name`**
 
 The photo's file name on the phone, which the note's file is named after.
+
+**`RPC_METHODS."notes.create"`**
+
+Makes a note in a workspace, open or closed. `key` is the sender's own
+name for the request: the same key again answers the note made the
+first time, so a request sent twice makes one note. Since 0.46.0.
+
+**`RPC_METHODS."notes.recording.add"`**
+
+Puts a finished recording made on the sending device into a note: its
+lines only, no sound, so the serving device can show and summarize it
+but not play it. A long recording goes in parts of at most
+MAX_RECORDING_PART_LINES lines, `seq` counting from 0, and is saved when
+the part with `last` arrives; a part out of order is refused and the
+sender starts again from 0. A recording id already in the note is
+answered as saved and changes nothing. A missing workspace or note is
+NotFound, which a sender does not retry. Since 0.46.0.
+
+**`RPC_METHODS."notes.recording.add".params.recording`**
+
+`startedAt`, `language`, `durationMs` and `skipSummary` are read from
+the part with `seq` 0. Without `skipSummary` the serving device
+summarizes the recording as its own settings say.
+
+**`RPC_METHODS."notes.recording.add".params.lines`**
+
+`speaker` follows the serving device's keys: the recognizer's label in
+the first take ("1"), and `<take number>.<label>` ("2.1") in later
+ones, since labels start over with each take. `startMs` and `endMs`
+count from the start of the whole recording.
+
+**`MAX_RECORDING_LINES`**
+
+The most lines one recording may have over all its parts.
 
 **`RPC_NOTIFICATIONS`**
 

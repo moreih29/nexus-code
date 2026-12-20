@@ -97,6 +97,7 @@ export function applyThread(
   if (id && id !== m.threadId) {
     m.collaborationMode = undefined;
     m.collaborationSettings = undefined;
+    m.history = undefined;
   }
   m.threadId = id ?? m.threadId;
   m.threadName = str(thread?.name) ?? m.threadName;
@@ -117,7 +118,16 @@ export function applyThread(
       settings: { reasoning_effort: result.reasoningEffort ?? null, developer_instructions: null },
     });
   }
-  const turns = Array.isArray(thread?.turns) ? thread.turns : [];
+  applyTurns(draft, Array.isArray(thread?.turns) ? thread.turns : [], seq, discoverAgents);
+}
+
+export function applyTurns(
+  draft: CodexDraft,
+  turns: readonly unknown[],
+  seq: number,
+  discoverAgents: boolean,
+): void {
+  const m = draft.next;
   turns.forEach((raw, t) => {
     const turn = rec(raw);
     const turnId = str(turn?.id);

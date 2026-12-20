@@ -55,6 +55,8 @@ export const TranscriptRecordingSchema = z.object({
   includeMemo: z.boolean().optional(),
   skipSummary: z.boolean().optional(),
   audioRemoved: z.boolean().optional(),
+  recordedOn: z.string().max(80).optional(),
+  durationMs: NonnegativeNumberSchema.optional(),
   voicePrint: z.boolean().optional(),
   participantCount: ParticipantCountSchema.optional(),
   speakerPromptDismissed: z.boolean().optional(),
@@ -145,10 +147,12 @@ export function asksSpeakerCount(recording: TranscriptRecording, voicePrint: boo
   );
 }
 
-export function recordingMs(recording: Pick<TranscriptRecording, "takes" | "lines">): number {
+export function recordingMs(
+  recording: Pick<TranscriptRecording, "takes" | "lines" | "durationMs">,
+): number {
   const takes = recording.takes.reduce((ms, t) => Math.max(ms, t.offsetMs + t.seconds * 1000), 0);
   const words = recording.lines.reduce((ms, l) => Math.max(ms, l.endMs), 0);
-  return Math.max(takes, words);
+  return Math.max(takes, words, recording.durationMs ?? 0);
 }
 
 export function carryNames(
