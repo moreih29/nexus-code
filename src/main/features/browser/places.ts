@@ -14,6 +14,8 @@ import {
   isBookmarkIcon,
 } from "../../../shared/browser/places";
 
+import { changedNode, findNode, insertedNode, movedNode } from "./bookmark-tree";
+
 export interface StoredPlace extends BrowserPlace {
   readonly visits: number;
   readonly lastVisit: number;
@@ -77,6 +79,11 @@ function withoutBookmarks(
     kept.push(node.children ? { ...node, children: withoutBookmarks(node.children, gone) } : node);
   }
   return kept;
+}
+
+function ownBookmark(node: StoredBookmark): StoredBookmark {
+  const { imported: _imported, offBar: _offBar, ...own } = node;
+  return own.children ? { ...own, children: own.children.map(ownBookmark) } : own;
 }
 
 function shownBookmarks(nodes: readonly StoredBookmark[]): BrowserBookmark[] {
@@ -297,6 +304,38 @@ export class BrowserPlaces {
     this.tree = withoutBookmarks(this.tree, (node) => node.id === id);
     if (countBookmarks(this.tree) === before) return false;
     this.matchTree();
+    this.save();
+    return true;
+  }
+
+  renameBookmark(id: string, title: string): boolean {
+    this.all();
+    const node = findNode(this.tree, id);
+    const next = title.trim().slice(0, TITLE_MAX);
+    if (!node || !next || node.title === next) return false;
+    this.tree = changedNode(this.tree, id, (known) => ({ ...ownBookmark(known), title: next }));
+    this.matchTree();
+    this.save();
+    return true;
+  }
+
+  addBookmarkFolder(title: string, parentId: string | null): string | null {
+    this.all();
+    const name = title.trim().slice(0, TITLE_MAX);
+    if (!name || countBookmarks(this.tree) >= BOOKMARK_NODES_MAX) return null;
+    const folder: StoredBookmark = { id: randomUUID(), title: name, children: [] };
+    const next = insertedNode(this.tree, folder, parentId, null);
+    if (!next) return null;
+    this.tree = next;
+    this.save();
+    return folder.id;
+  }
+
+  moveBookmark(id: string, parentId: string | null, beforeId: string | null): boolean {
+    this.all();
+    const next = movedNode(this.tree, id, parentId, beforeId, ownBookmark);
+    if (!next) return false;
+    this.tree = next;
     this.save();
     return true;
   }

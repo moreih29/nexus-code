@@ -213,6 +213,8 @@ export const AppStateSchema = z.object({
 
   browserPermissionGrants: z.record(z.string(), z.boolean()).optional(),
 
+  browserBookmarkBarHidden: z.boolean().optional(),
+
   language: z.enum(["ko", "en"]).optional(),
 
   iconTheme: z.enum(["minimal", "material"]).optional(),

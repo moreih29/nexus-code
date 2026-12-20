@@ -1585,5 +1585,9 @@
       }
     },
     "controlSignedOut": "NexusCode 계정 로그인 후 사용 가능"
+  },
+  "browserBookmarks": {
+    "heading": "북마크",
+    "bar": "북마크 바 표시"
   }
 }

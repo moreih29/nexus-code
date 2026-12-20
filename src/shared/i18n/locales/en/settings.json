@@ -1585,5 +1585,9 @@
       }
     },
     "controlSignedOut": "Available after signing in to your NexusCode account"
+  },
+  "browserBookmarks": {
+    "heading": "Bookmarks",
+    "bar": "Show bookmarks bar"
   }
 }
