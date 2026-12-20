@@ -15,6 +15,7 @@ import { ipcCallResult } from "@/ipc/client";
 import { mountBrowserView, resolveInitialBrowserUrl } from "@/state/operations/browser";
 import { useBrowserRuntimeStore } from "@/state/stores/browser-runtime";
 import { cn } from "@/utils/cn";
+import { isPrivateBrowserPartition } from "../../../../shared/browser/partition";
 
 interface BrowserTabViewProps {
   tabId: string;
@@ -236,6 +237,7 @@ export function BrowserTabView({
           onNavigate={handleNavigate}
           autoFocus={showEmptyState}
           focusToken={urlFocusToken}
+          isPrivate={isPrivateBrowserPartition(partition)}
           zoomPercent={zoomPercent}
           onZoomReset={() => {
             void ipcCallResult("browser", "zoom", { tabId, direction: "reset" });

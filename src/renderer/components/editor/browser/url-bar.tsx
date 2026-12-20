@@ -1,4 +1,4 @@
-import { Clock, Star } from "lucide-react";
+import { Clock, EyeOff, Star } from "lucide-react";
 import { Popover as RadixPopover } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +29,7 @@ interface UrlBarProps {
   focusToken?: number;
   zoomPercent?: number;
   onZoomReset?: () => void;
+  isPrivate?: boolean;
   className?: string;
 }
 
@@ -42,6 +43,7 @@ export function UrlBar({
   focusToken = 0,
   zoomPercent = 100,
   onZoomReset,
+  isPrivate = false,
   className,
 }: UrlBarProps) {
   const { t } = useTranslation();
@@ -175,6 +177,16 @@ export function UrlBar({
               blockedError && "border-destructive ring-destructive/20 ring-[3px]",
             )}
           >
+            {isPrivate && (
+              <span
+                data-testid="browser-private-badge"
+                {...tooltipProps(t("browser.private_hint"))}
+                className="mr-2 flex shrink-0 items-center gap-1 text-app-label text-muted-foreground"
+              >
+                <EyeOff aria-hidden className="size-3.5" />
+                {t("browser.private")}
+              </span>
+            )}
             <input
               ref={inputRef}
               type="text"

@@ -351,8 +351,8 @@ export function openNewUntitledTab(workspaceId: string): Tab {
   return tab;
 }
 
-export function openNewBrowserTab(workspaceId: string): Tab {
-  return openBrowserTabAt(workspaceId, "");
+export function openNewBrowserTab(workspaceId: string, partition?: string): Tab {
+  return openBrowserTabAt(workspaceId, "", undefined, partition);
 }
 
 export function headlessBrowserTab(workspaceId: string, id: string, url: string): CreateTabArgs {
@@ -368,14 +368,19 @@ export function showHeadlessBrowser(workspaceId: string, id: string, url: string
   openTabRecord(workspaceId, headlessBrowserTab(workspaceId, id, url));
 }
 
-export function openBrowserTabAt(workspaceId: string, url: string, id?: string): Tab {
+export function openBrowserTabAt(
+  workspaceId: string,
+  url: string,
+  id?: string,
+  partition: string = BROWSER_PARTITION,
+): Tab {
   return openTabRecord(workspaceId, {
     type: "browser",
     ...(id ? { id } : {}),
     props: {
       initialUrl: url,
       lastUrl: url,
-      partition: BROWSER_PARTITION,
+      partition,
     },
   });
 }

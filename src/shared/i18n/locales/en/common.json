@@ -419,7 +419,9 @@
     "login_proxy_title": "Sign in to the proxy {{host}}",
     "login_username": "Username",
     "login_password": "Password",
-    "login_submit": "Sign in"
+    "login_submit": "Sign in",
+    "private": "Private",
+    "private_hint": "History, cookies and sign-ins are not kept"
   },
   "tabBar": {
     "open_tabs": "Open tabs",
@@ -457,7 +459,8 @@
     "new_codex_with": "New Codex conversation with",
     "manage_profiles": "Manage profiles…",
     "profile_here": "This workspace",
-    "profile_signed_out": "Not signed in"
+    "profile_signed_out": "Not signed in",
+    "new_private_browser": "New Private Browser"
   },
   "groupPlaceholder": {
     "no_tab": "No tab open",

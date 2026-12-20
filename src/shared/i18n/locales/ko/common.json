@@ -419,7 +419,9 @@
     "login_proxy_title": "프록시 {{host}}에 로그인하세요.",
     "login_username": "사용자 이름",
     "login_password": "비밀번호",
-    "login_submit": "로그인"
+    "login_submit": "로그인",
+    "private": "시크릿",
+    "private_hint": "방문 기록, 쿠키, 로그인 저장 안 함"
   },
   "tabBar": {
     "open_tabs": "열린 탭",
@@ -457,7 +459,8 @@
     "new_codex_with": "다른 프로필로 새 Codex 대화",
     "manage_profiles": "프로필 관리…",
     "profile_here": "이 워크스페이스",
-    "profile_signed_out": "로그인 필요"
+    "profile_signed_out": "로그인 필요",
+    "new_private_browser": "새 시크릿 브라우저"
   },
   "groupPlaceholder": {
     "no_tab": "열린 탭 없음",
