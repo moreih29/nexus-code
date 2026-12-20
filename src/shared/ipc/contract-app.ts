@@ -5,6 +5,11 @@ import {
   PositiveIntegerSchema,
 } from "../../../packages/remote-protocol/src/validation";
 import {
+  RECORD_CHUNK_MAX_BYTES,
+  RECORD_ENDINGS,
+  RECORD_FRAMES_MAX_BYTES,
+} from "../browser/recording";
+import {
   DirEntrySchema,
   ExpectedFileStateSchema,
   FileReadBinaryResultSchema,
@@ -275,6 +280,30 @@ export const appContracts = {
           y: NumberSchema,
           width: NumberSchema,
           height: NumberSchema,
+        }),
+        z.void(),
+      ),
+      recordChunk: call(
+        z.object({
+          recordingId: z.guid(),
+          bytes: z.custom<Uint8Array>(
+            (v) => v instanceof Uint8Array && v.byteLength <= RECORD_CHUNK_MAX_BYTES,
+            "recording bytes",
+          ),
+        }),
+        z.void(),
+      ),
+      recordFinish: call(
+        z.object({
+          recordingId: z.guid(),
+          seconds: z.number().min(0),
+          ended: z.enum(RECORD_ENDINGS),
+          frames: z
+            .custom<Uint8Array>(
+              (v) => v instanceof Uint8Array && v.byteLength <= RECORD_FRAMES_MAX_BYTES,
+              "frame sheet bytes",
+            )
+            .optional(),
         }),
         z.void(),
       ),

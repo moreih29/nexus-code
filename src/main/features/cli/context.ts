@@ -28,6 +28,7 @@ import type { WorkspaceColor } from "../../../shared/types/workspace-color";
 import { shortId } from "../../../shared/util/short-id";
 import type { ProfileConnections } from "../agent-profiles/connection-save";
 import type { AgentPages } from "../browser/agent-pages";
+import type { BrowserRecordings } from "../browser/recordings";
 import type { ClaudeInstructionHook } from "../chat/instructions";
 import type { TabActivity } from "./activity";
 import type { BrowserDriver } from "./browser/driver";
@@ -166,6 +167,10 @@ export interface CliServices {
   readonly agentBrowsers?: Pick<
     AgentPages,
     "open" | "list" | "has" | "used" | "navigate" | "close"
+  >;
+  readonly recordings?: Pick<
+    BrowserRecordings,
+    "begin" | "cancel" | "recording" | "finish" | "takeResult"
   >;
   readonly notes: CliNotes;
 }

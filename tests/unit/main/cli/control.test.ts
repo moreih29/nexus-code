@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
+import type { CliServices } from "../../../../src/main/features/cli/context";
 import { runCli } from "../../../../src/main/features/cli/registry";
 import type { AgentRun } from "../../../../src/shared/claude/activity";
 import type { WorkspaceMeta } from "../../../../src/shared/types/workspace";
@@ -168,14 +169,14 @@ describe("changing another workspace", () => {
     panel list | panel show files | panel hide files | agent list --tab codex
     agent show 1a2b --tab codex | agent wait 1a2b --tab codex | browser list
     browser permissions | browser snapshot | browser inspect e1 | browser dialog | browser screenshot
-    browser console | browser wait --text hi | browser pick | browser network
+    browser console | browser wait --text hi | browser pick | browser network | browser record start | browser record stop
     note list | note voice suggestions list nmhz00cc | note read nmhz00cc | note transcript nmhz00cc | note path nmhz00cc | chat panel eeee | chat commands eeee | chat files eeee
     settings lsp status | chat history | chat profiles | chat usage --refresh | chat instructions eeee --show | settings instructions show`;
   const LOOKS = new Set(
     `tabs.list tab.show terminal.read chat.state chat.read chat.tool events.read layout.get
     files.reveal problems.list agentView.get agentView.place agentView.remove panels.get
     panels.set page.snapshot page.inspect page.dialog page.screenshot page.console page.waitFor
-    page.pick page.network chat.entryItem chat.rewindPreview chat.panel chat.commands
+    page.pick page.network browser.record.start browser.record.stop chat.entryItem chat.rewindPreview chat.panel chat.commands
     chat.history chat.image browser.permissions chat.export chat.profiles chat.usage chat.fileSuggestions terminal.shells settings.instructions settings.lspStatus note.voiceSuggestions`.split(
       /\s+/,
     ),
@@ -229,6 +230,20 @@ const MAIN_TAB = "dddddddd-0000-4000-8000-00000000000a";
 
 function apiAtWork(): FakeApp {
   const app = fakeApp();
+  (app.services as { recordings?: CliServices["recordings"] }).recordings = {
+    begin: () => "rec-1",
+    cancel: async () => {},
+    recording: () => null,
+    finish: async () => null,
+    takeResult: () => ({
+      file: "/tmp/clip.webm",
+      frames: null,
+      seconds: 1,
+      bytes: 1,
+      audio: true,
+      ended: "time",
+    }),
+  };
   const at = app.workspaces.findIndex((w) => w.id === API);
   const api = app.workspaces[at] as WorkspaceMeta;
   app.workspaces[at] = { ...api, location: { kind: "ssh", host: "box", remotePath: "/w/api" } };

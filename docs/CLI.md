@@ -459,6 +459,8 @@ nexus browser dialog accept        # 페이지의 alert · confirm 에 답하기
 nexus browser wait --text "Welcome"
 nexus browser screenshot --out shot.png
 nexus browser screenshot --element e6   # 요소 하나만
+nexus browser record start --out clip.webm   # 페이지 화면과 소리를 영상으로 녹화 시작
+nexus browser record stop          # 녹화를 끝내고 영상과 프레임 PNG 경로 출력
 nexus browser inspect e6          # 요소의 ref · 선택자 · 위치 · HTML · 스크린샷 (사용자 클릭 없이)
 nexus browser console --errors
 nexus browser network --failed    # 페이지가 보낸 요청 (실패 · 4xx · 5xx 만)
@@ -482,6 +484,12 @@ nexus browser list                # 이 워크스페이스의 브라우저 탭
   - `nexus browser close` 로 닫습니다. 연 세션의 탭이 닫히거나 한 시간 동안 쓰지 않아도 닫힙니다. 세션마다 4개, 전체 12개까지 열 수 있습니다.
   - `browser list` 에 `headless` 로 표시되고, 앱에서는 연 세션의 탭 제목 옆에 개수가 보입니다.
 - `--tab` 을 생략하면 이 세션의 헤드리스 탭, 없으면 워크스페이스에 하나뿐인 탭이나 지금 보이는 탭을 씁니다.
+- `browser record start` 는 페이지가 그리는 화면과 내는 소리를 WebM(VP9 · Opus) 파일로 녹화합니다. `browser record stop`, 탭이 닫힐 때, `--max` 시간(기본 2분, 최대 10분)이 지날 때 끝납니다.
+  - `--out` 이 없으면 임시 폴더에 저장합니다. `--no-audio` 는 화면만 녹화합니다. 탭 하나에 녹화 하나입니다.
+  - 헤드리스 탭은 그대로 녹화합니다. 탭 바의 탭은 화면에 보이는 상태여야 하고, 가려진 동안에는 새 화면이 녹화되지 않습니다.
+  - 끝날 때 녹화 중 일정 간격으로 잡은 프레임을 시간과 함께 한 장에 모은 PNG(`clip.frames.png`)도 저장합니다. 에이전트는 영상을 직접 볼 수 없으므로 이 PNG 를 읽습니다. 소리는 파일에만 들어 있습니다.
+  - 스스로 끝난 녹화(시간 초과 · 탭 닫힘)의 결과는 `browser record stop` 이 한 번 알려줍니다.
+  - SSH 워크스페이스의 터미널에서 실행하면 영상은 앱이 도는 컴퓨터의 임시 폴더에 저장되고, 프레임 PNG 만 그 터미널 쪽 임시 폴더로 옵니다.
 - `browser list --json`에서 `shown`은 탭 그룹에서 선택된 상태입니다. `visible`은 네이티브 페이지 뷰가 앱 창에 붙어 표시되는 상태입니다. `bounds`는 창 좌표의 `{x, y, width, height}`이며, 뷰가 없으면 `null`입니다.
 - `browser permissions revoke` 는 권한을 줄이기만 합니다. `--global` 은 설정 창 전역 권한의 이름(`media` · `geolocation` 등)을 끄고, `--site` 는 그 워크스페이스에서 사이트에 허용한 기억을 지웁니다. 허용하기와 차단 기억 지우기는 설정 창에서 사용자가 합니다.
 - `browser open /login` · `browser goto /login` 처럼 경로만 주면, 이 워크스페이스(작업이면 그 워크트리) 터미널의 프로그램이 연 포트로 엽니다. 포트를 미리 정해 둘 필요 없이 작업마다 따로 띄운 개발 서버를 찾아갑니다.
