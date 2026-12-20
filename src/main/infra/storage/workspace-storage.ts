@@ -434,6 +434,19 @@ export class WorkspaceStorage {
       .run(profile, origin, permission);
   }
 
+  keepProfilePermissions(workspaceId: string, profiles: readonly string[]): void {
+    const entry = this.entries.get(workspaceId);
+    if (!entry) {
+      throw new Error(`workspace storage not open: ${workspaceId}`);
+    }
+    const kept = ["", ...profiles];
+    entry.db
+      .prepare(
+        `DELETE FROM origin_permissions WHERE profile NOT IN (${kept.map(() => "?").join(", ")})`,
+      )
+      .run(...kept);
+  }
+
   deleteProfilePermissions(workspaceId: string, profile: string): void {
     const entry = this.entries.get(workspaceId);
     if (!entry) {

@@ -31,6 +31,7 @@ export interface BrowserChannelDeps {
   readonly promptManager: BrowserPermissionPromptManager;
   readonly workspaceStorage: WorkspaceStorage;
   readonly globalStorage: GlobalStorage;
+  readonly profiles?: () => readonly string[];
 }
 
 function runBrowserCommand(
@@ -403,6 +404,12 @@ export function registerBrowserChannel(
   if (!channelDeps) return;
 
   const { promptManager, workspaceStorage, globalStorage } = channelDeps;
+  const remembered = (workspaceId: string) => {
+    if (channelDeps.profiles) {
+      workspaceStorage.keepProfilePermissions(workspaceId, channelDeps.profiles());
+    }
+    return workspaceStorage.listOriginPermissions(workspaceId);
+  };
 
   register("browserPermission", {
     call: {
@@ -424,7 +431,7 @@ export function registerBrowserChannel(
           if (!workspaceStorage.isOpen(workspaceId)) {
             return ipcOk([]);
           }
-          const rows = workspaceStorage.listOriginPermissions(workspaceId);
+          const rows = remembered(workspaceId);
           return ipcOk(
             rows.map((r) => ({
               workspaceId,
@@ -447,7 +454,7 @@ export function registerBrowserChannel(
         }[] = [];
         for (const ws of workspaces) {
           if (!workspaceStorage.isOpen(ws.id)) continue;
-          const rows = workspaceStorage.listOriginPermissions(ws.id);
+          const rows = remembered(ws.id);
           for (const r of rows) {
             result.push({
               workspaceId: ws.id,

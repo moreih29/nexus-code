@@ -114,6 +114,16 @@ describe("WorkspaceStorage origin permissions per browser profile", () => {
     ]);
   });
 
+  it("drops the decisions of profiles that no longer exist", () => {
+    storage.setOriginPermission(id, site, "media", "allow", "work0001");
+    storage.setOriginPermission(id, site, "media", "allow", "gone0001");
+    storage.setOriginPermission(id, site, "media", "block");
+    storage.keepProfilePermissions(id, ["work0001"]);
+    expect(storage.listOriginPermissions(id).map((row) => row.profile)).toEqual(["work0001", ""]);
+    storage.keepProfilePermissions(id, []);
+    expect(storage.listOriginPermissions(id).map((row) => row.profile)).toEqual([""]);
+  });
+
   it("deletes one profile's decisions and leaves the rest", () => {
     storage.setOriginPermission(id, site, "media", "allow", "work0001");
     storage.setOriginPermission(id, site, "geolocation", "block", "work0001");

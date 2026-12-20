@@ -212,6 +212,7 @@ export function startBrowser(ctx: MainContext): void {
     promptManager: browserPermissionManager,
     workspaceStorage,
     globalStorage,
+    profiles: () => (stateService.getState().browserProfiles ?? []).map((profile) => profile.id),
   });
   installClientCertificateChoice(
     (contents) => getBrowserRegistry()?.certificateAsk(contents) ?? "default",
