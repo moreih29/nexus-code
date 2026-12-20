@@ -148,10 +148,10 @@
     "signInsFailed": "Could not import sign-ins from Chrome.",
     "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security",
     "sync": "Keep in sync with Chrome",
-    "syncDescription": "Bookmark and history changes in Chrome are applied automatically · Changes made here to imported bookmarks are replaced by Chrome's at the next sync",
+    "syncDescription": "Chrome's bookmarks and history are applied automatically · Imported bookmarks follow Chrome",
     "signInsInto": "Profile to import into",
     "passwordsLabel": "Passwords",
-    "passwordsDescription": "Bring passwords saved in Chrome to use in sign-in fields · Needs macOS Keychain access",
+    "passwordsDescription": "Passwords saved in Chrome · Needs macOS Keychain access",
     "passwordsAction": "Import passwords",
     "passwordsDone": "Imported {{logins}} passwords.",
     "passwordsDenied": "Keychain access was not allowed, so passwords were not imported.",
@@ -1602,18 +1602,18 @@
   },
   "browserProfiles": {
     "heading": "Profiles",
-    "description": "Each profile keeps its own sign-ins, site data, bookmarks, history, downloads, site permissions and passwords",
+    "description": "Each profile keeps its own sign-ins and browser data",
     "default": "Default",
     "add": "Add profile",
     "name": "Name",
     "rename": "Rename",
     "delete": "Delete",
     "deleteTitle": "Delete profile",
-    "deleteDescription": "This profile's sign-ins, site data, bookmarks, history, download list, site permissions and saved passwords are deleted and its open tabs are closed."
+    "deleteDescription": "All of this profile's data is deleted and its open tabs are closed."
   },
   "browserPasswords": {
     "heading": "Saved passwords",
-    "description": "Kept encrypted on this computer only · save and fill with the key button in the toolbar · not used in private tabs or pages an agent opens",
+    "description": "Kept encrypted on this computer only · Save and fill with the key button in the toolbar · Not in private tabs",
     "empty": "No saved passwords",
     "noUsername": "No username",
     "remove": "Delete password"

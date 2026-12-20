@@ -442,7 +442,7 @@
     "passwords_no_username": "No username",
     "passwords_save": "Save the typed username and password",
     "passwords_saved": "Password saved.",
-    "passwords_save_failed": "No password was found to save. Type the password, then try again.",
+    "passwords_save_failed": "Type the password, then save.",
     "passwords_fill_failed": "No sign-in fields were found on this page.",
     "passwords_locked": "Open the keychain to use saved passwords",
     "passwords_unlock": "Open keychain",
