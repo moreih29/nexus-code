@@ -14,6 +14,7 @@ export function BrowserImportGroup() {
   const [counts, setCounts] = useState<BrowserPlaceCounts | null>(null);
   const [busy, setBusy] = useState(false);
   const [signIns, setSignIns] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
 
   const refreshCounts = useCallback(async () => {
@@ -31,6 +32,9 @@ export function BrowserImportGroup() {
     });
     void ipcCallResult("browserPlaces", "chromeSignInsAvailable", undefined).then((result) => {
       if (live) setSignIns(result.ok && result.value);
+    });
+    void ipcCallResult("browserPlaces", "chromeBlocked", undefined).then((result) => {
+      if (live) setBlocked(result.ok && result.value);
     });
     void refreshCounts();
     return () => {
@@ -78,7 +82,9 @@ export function BrowserImportGroup() {
   return (
     <SettingsGroup title={t("browserImport.heading")} description={t("browserImport.description")}>
       {profiles !== null && profiles.length === 0 && (
-        <p className="text-app-ui-sm text-muted-foreground">{t("browserImport.notFound")}</p>
+        <p className="text-app-ui-sm text-muted-foreground">
+          {t(blocked ? "browserImport.blocked" : "browserImport.notFound")}
+        </p>
       )}
       {profiles !== null && profiles.length > 0 && (
         <div className="flex items-center gap-2">
