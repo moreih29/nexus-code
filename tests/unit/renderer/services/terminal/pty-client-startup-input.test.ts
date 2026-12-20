@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, jest, mock } from "bun:test";
 
 const writes: string[] = [];
+const spawns: Record<string, unknown>[] = [];
 let spawnGate: Promise<void> | null = null;
 let shellPath = "/bin/zsh";
 const listeners = new Map<string, (args: Record<string, unknown>) => void>();
 
 mock.module("../../../../../src/renderer/ipc/client", () => ({
   ipcCallResult: mock(async (_channel: string, method: string, args: { data?: string }) => {
+    if (method === "spawn") spawns.push(args as Record<string, unknown>);
     if (method === "write") writes.push(args.data ?? "");
     if (method === "spawn" && spawnGate) await spawnGate;
     const value = method === "spawn" ? { pid: 1, shellPath } : undefined;
@@ -48,6 +50,7 @@ function client() {
 beforeEach(() => {
   jest.useFakeTimers();
   writes.length = 0;
+  spawns.length = 0;
   shellPath = "/bin/zsh";
   tabId = `tab-${++tab}`;
   queueStartupInput("ws", tabId, (shellPath) => `claude ${shellPath}\r`);
@@ -140,6 +143,19 @@ describe("queueStartupInput", () => {
     jest.advanceTimersByTime(1);
     expect(writes).toEqual(["claude /bin/zsh\r"]);
     pty.dispose();
+  });
+
+  it("starts a shell that will be given a command without its framework's update question", async () => {
+    const pty = client();
+    await pty.spawn({ cols: 80, rows: 24 });
+    expect(spawns[0]?.env).toEqual({ DISABLE_AUTO_UPDATE: "true" });
+    pty.dispose();
+
+    tabId = `tab-${++tab}`;
+    const plain = client();
+    await plain.spawn({ cols: 80, rows: 24 });
+    expect(spawns[1]?.env).toBeUndefined();
+    plain.dispose();
   });
 
   it("drops the input of a session that ended first", async () => {
