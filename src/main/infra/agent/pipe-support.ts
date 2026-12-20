@@ -10,7 +10,7 @@ import type { SshErrorCode } from "../../../shared/ssh/errors";
 import { getMalformedStdoutLogger } from "./pipe-frames";
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
-export const MAX_AGENT_LINE_BYTES = 64 * 1024 * 1024;
+export const MAX_AGENT_LINE_BYTES = 256 * 1024 * 1024;
 
 export class AgentLineTooLongError extends Error {
   constructor() {

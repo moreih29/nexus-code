@@ -214,7 +214,7 @@ func (h *Host) enqueueOrdered(key string) (<-chan struct{}, func()) {
 	}
 }
 
-const maxLineBytes = 64 * 1024 * 1024
+const maxLineBytes = 256 * 1024 * 1024
 
 const lineHeadBytes = 4 * 1024
 

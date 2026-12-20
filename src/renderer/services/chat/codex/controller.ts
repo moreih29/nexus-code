@@ -244,8 +244,17 @@ export class CodexController extends CodexControllerSettings {
     else if (this.flushTimer === null) this.flushTimer = setTimeout(() => this.flushNow(), 16);
   }
 
+  private failPending(): void {
+    for (const [key, entry] of [...this.pending]) {
+      clearTimeout(entry.timer);
+      this.pending.delete(key);
+      entry.reject(new Error("a reply from Codex was too long to read"));
+    }
+  }
+
   protected inspectLine(line: ChatLine): void {
     const message = line.message as Record<string, unknown> | undefined;
+    if (line.dir === "sys" && message?.event === "dropped" && !line.replay) this.failPending();
     if (line.dir !== "out" || !message) return;
     const key = idKey(message.id);
     const method = typeof message.method === "string" ? message.method : undefined;

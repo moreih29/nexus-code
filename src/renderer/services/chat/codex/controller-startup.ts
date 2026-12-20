@@ -5,6 +5,7 @@ import {
   CodexReplyError,
   isSupportedCodex,
   log,
+  RESUME_TIMEOUT_MS,
   requireThreadId,
   savedProfileConnection,
   startCodex,
@@ -250,12 +251,16 @@ export abstract class CodexControllerStartup extends CodexControllerBase {
           this.readGoal(id);
           return id;
         }
-        resumed = await this.request("thread/resume", {
-          threadId,
-          cwd,
-          excludeTurns: this.model.items.some((item) => item.kind !== "notice"),
-          ...(settings?.model ? { model: settings.model } : {}),
-        });
+        resumed = await this.request(
+          "thread/resume",
+          {
+            threadId,
+            cwd,
+            excludeTurns: this.model.items.some((item) => item.kind !== "notice"),
+            ...(settings?.model ? { model: settings.model } : {}),
+          },
+          RESUME_TIMEOUT_MS,
+        );
       } catch (err) {
         if (!this.canReplaceEmptyThread(threadId, err)) throw err;
         log.info(`starting again after Codex discarded empty thread ${threadId}`);

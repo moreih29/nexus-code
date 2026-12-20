@@ -13,7 +13,7 @@ const (
 	DirIn  = "in"
 	DirSys = "sys"
 
-	maxLineBytes    = 48 * 1024 * 1024
+	maxLineBytes    = 192 * 1024 * 1024
 	logCapBytes     = 32 * 1024 * 1024
 	stderrTailBytes = 16 * 1024
 	exitDrainGrace  = 500 * time.Millisecond

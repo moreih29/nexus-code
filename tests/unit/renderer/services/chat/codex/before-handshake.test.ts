@@ -916,3 +916,17 @@ test.each([
     wire.mockRestore();
   }
 });
+
+test("a reply the program's reader dropped fails its request at once", async () => {
+  const c = tab((message) =>
+    message.method === "thread/list" ? new Promise<never>(() => {}) : undefined,
+  );
+  const listing = c.listThreads();
+  const failed = listing.then(
+    () => "listed",
+    (err: Error) => err.message,
+  );
+  while (!sent.some((m) => m.method === "thread/list")) await new Promise((r) => setTimeout(r, 5));
+  c.receive({ seq: ++lineSeq, dir: "sys", message: { event: "dropped" } } as never);
+  expect(await failed).toBe("a reply from Codex was too long to read");
+});
