@@ -1,3 +1,4 @@
+import { useBookmarkBarStore } from "@/state/stores/browser-bookmark-bar";
 import { useChatFontStore } from "@/state/stores/chat-font";
 import { useEditorFontStore } from "@/state/stores/editor-font";
 import { ICON_THEMES, useIconThemeStore } from "@/state/stores/icon-theme";
@@ -57,6 +58,17 @@ export const DISPLAY_SETTINGS: readonly CliSetting[] = [
     },
     set: (value) => useThemeStore.getState().setPreference(value as typeof DEFAULT_THEME),
     reset: () => useThemeStore.getState().setPreference(DEFAULT_THEME),
+  },
+  {
+    key: "browser.bookmarkBar",
+    summary: "Whether browser tabs show the bookmarks bar",
+    type: "boolean",
+    get: () => {
+      const value = !useBookmarkBarStore.getState().hidden;
+      return { value, changed: !value };
+    },
+    set: (value) => useBookmarkBarStore.getState().setHidden(value !== true),
+    reset: () => useBookmarkBarStore.getState().setHidden(false),
   },
   {
     key: "appearance.language",

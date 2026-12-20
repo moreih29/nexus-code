@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
 import type { BrowserWindow, Session, WebContents } from "electron";
-import { WebContentsView } from "electron";
+import { BaseWindow, WebContentsView } from "electron";
+import { sharedBrowserPartition } from "../../../shared/browser/partition";
+import { profileIdOf } from "../../../shared/browser/profiles";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
 import { namePage } from "../window/page-health";
 import { leaveDialogsToTheDriver, showDialogsOverWindow } from "./dialogs";
+import { drawEachPageUnseen } from "./first-frame";
 import { installLocalFileReadGuard } from "./local-files";
 import { installAppScrollbarStyle } from "./page-style";
 import {
@@ -19,9 +23,49 @@ import {
   installPermissionHandler,
 } from "./security";
 
+const UNCLAIMED_TAB_MS = 15_000;
+
 export class BrowserTabRegistry extends BrowserTabViews {
   private readonly headlessPages = new WeakSet<WebContents>();
   private readonly headlessSessions = new WeakSet<Session>();
+  private readonly pageWorkspaces = new WeakMap<WebContents, string>();
+  private readonly unseenHosts = new Map<string, BaseWindow>();
+
+  private readonly unseenPopups = new Map<string, Set<BrowserWindow>>();
+  private readonly unclaimed = new Set<string>();
+  private readonly openedListeners = new Set<
+    (openerTabId: string, tabId: string, url: string) => void
+  >();
+
+  private keepPopupUnseen(tabId: string, popup: BrowserWindow): void {
+    const popups = this.unseenPopups.get(tabId) ?? new Set<BrowserWindow>();
+    this.unseenPopups.set(tabId, popups);
+    popups.add(popup);
+    popup.webContents.setAudioMuted(true);
+    popup.once("closed", () => popups.delete(popup));
+  }
+
+  private takeUnseenPopups(tabId: string): BrowserWindow[] {
+    const popups = [...(this.unseenPopups.get(tabId) ?? [])];
+    this.unseenPopups.delete(tabId);
+    return popups.filter((popup) => !popup.isDestroyed());
+  }
+
+  private leaveUnseenHost(tabId: string, entry: TabEntry): void {
+    const host = this.unseenHosts.get(tabId);
+    if (!host) return;
+    this.unseenHosts.delete(tabId);
+    if (host.isDestroyed()) return;
+    try {
+      host.contentView.removeChildView(entry.view);
+    } catch {}
+    host.destroy();
+  }
+
+  certificateAsk(contents: WebContents): "ask" | "none" | "default" {
+    if (this.headlessPages.has(contents)) return "none";
+    return this.pageWorkspaces.has(contents) ? "ask" : "default";
+  }
 
   isHeadless(tabId: string): boolean {
     const entry = this.tabs.get(tabId);
@@ -30,14 +74,40 @@ export class BrowserTabRegistry extends BrowserTabViews {
 
   showInWindow(tabId: string, win: BrowserHostWindow): boolean {
     const entry = this.tabs.get(tabId);
+    if (entry && this.unclaimed.delete(tabId)) {
+      entry.win = win;
+      entry.windowId = win.webContents.id;
+      return true;
+    }
     if (!entry || !this.headlessPages.has(entry.view.webContents)) return false;
     this.headlessPages.delete(entry.view.webContents);
     this.headlessSessions.delete(entry.view.webContents.session);
+    this.leaveUnseenHost(tabId, entry);
+    for (const popup of this.takeUnseenPopups(tabId)) {
+      popup.webContents.setAudioMuted(false);
+      popup.show();
+    }
     entry.win = win;
     entry.windowId = win.webContents.id;
     entry.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     entry.view.webContents.setBackgroundThrottling(true);
+    entry.view.webContents.setAudioMuted(false);
     return true;
+  }
+
+  holdForCapture(tabId: string): boolean {
+    const entry = this.tabs.get(tabId);
+    if (!entry || entry.view.webContents.isDestroyed()) return false;
+    if (this.headlessPages.has(entry.view.webContents)) {
+      entry.view.webContents.invalidate();
+      return true;
+    }
+    return (
+      entry.active &&
+      !this.suspendedWindows.has(entry.windowId) &&
+      (entry.lastBounds?.width ?? 0) > 0 &&
+      (entry.lastBounds?.height ?? 0) > 0
+    );
   }
 
   create(args: {
@@ -47,8 +117,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
     partition: string;
     win: BrowserHostWindow;
     headless?: { width: number; height: number };
+    adopt?: WebContents;
   }): void {
-    const { tabId, workspaceId, url, partition, win, headless } = args;
+    const { tabId, workspaceId, url, win, headless, adopt } = args;
+    const partition = sharedBrowserPartition(args.partition);
 
     if (this.tabs.has(tabId)) {
       logger.warn(`[create] tabId ${tabId} already exists — destroying and recreating`);
@@ -56,7 +128,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
     }
 
     const webPreferences = buildBrowserTabWebPreferences(partition);
-    const view = new WebContentsView({ webPreferences });
+    const view = new WebContentsView(adopt ? { webContents: adopt } : { webPreferences });
 
     const entry: TabEntry = {
       view,
@@ -82,19 +154,65 @@ export class BrowserTabRegistry extends BrowserTabViews {
       this.headlessPages.add(view.webContents);
       if (!partition.startsWith("persist:")) this.headlessSessions.add(session);
     }
-    installPermissionHandler(session, this.permissionDeps, workspaceId, (contents) =>
-      contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
+    this.pageWorkspaces.set(view.webContents, workspaceId);
+    installPermissionHandler(
+      session,
+      this.permissionDeps,
+      (contents) => this.pageWorkspaces.get(contents) ?? workspaceId,
+      (contents) =>
+        contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
+      profileIdOf(partition) ?? "",
     );
     installLocalFileReadGuard(view.webContents);
-    installNavigationGuards(view.webContents, undefined, (popup) =>
-      this.popups.track(workspaceId, popup),
+    installNavigationGuards(
+      view.webContents,
+      undefined,
+      (popup) => {
+        this.pageWorkspaces.set(popup.webContents, workspaceId);
+        this.popups.track(workspaceId, popup);
+        if (this.headlessPages.has(view.webContents)) this.keepPopupUnseen(tabId, popup);
+      },
+      false,
+      () => this.headlessPages.has(view.webContents),
+      (target) => {
+        if (this.headlessPages.has(view.webContents) || this.openedListeners.size === 0) {
+          return null;
+        }
+        return (page) => this.adopt(tabId, entry, page, target);
+      },
     );
     installAppScrollbarStyle(view.webContents);
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
     view.webContents.setBackgroundThrottling(!headless);
     if (headless) {
+      const host = new BaseWindow({
+        show: false,
+        frame: false,
+        skipTaskbar: true,
+        focusable: false,
+        ...headless,
+      });
+      this.unseenHosts.set(tabId, host);
+      host.contentView.addChildView(view);
       view.setBounds({ x: 0, y: 0, ...headless });
+      view.webContents.setAudioMuted(true);
       leaveDialogsToTheDriver(view.webContents, () => this.headlessPages.has(view.webContents));
+      drawEachPageUnseen(
+        view.webContents,
+        () => this.headlessPages.has(view.webContents),
+        () => {
+          if (host.isDestroyed()) return;
+          if (process.platform === "darwin") {
+            host.contentView.removeChildView(view);
+            host.contentView.addChildView(view);
+            return;
+          }
+          const bounds = view.getBounds();
+          view.setBounds({ ...bounds, width: bounds.width - 1 });
+          view.setBounds(bounds);
+        },
+        process.platform === "darwin" ? "dom-ready" : "did-navigate",
+      );
     }
 
     view.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument, url }) => {
@@ -156,9 +274,31 @@ export class BrowserTabRegistry extends BrowserTabViews {
       this.load(tabId, entry, target, "will-navigate");
     });
 
-    this.load(tabId, entry, url, "create");
+    if (!adopt) this.load(tabId, entry, url, "create");
 
     logger.debug(`[create] tab ${tabId} created (partition=${partition})`);
+  }
+
+  private adopt(openerTabId: string, opener: TabEntry, page: WebContents, url: string): void {
+    const tabId = randomUUID();
+    this.create({
+      tabId,
+      workspaceId: opener.workspaceId,
+      url,
+      partition: opener.partition,
+      win: opener.win,
+      adopt: page,
+    });
+    this.unclaimed.add(tabId);
+    setTimeout(() => {
+      if (this.unclaimed.delete(tabId)) this.destroy({ tabId });
+    }, UNCLAIMED_TAB_MS).unref();
+    for (const listener of this.openedListeners) listener(openerTabId, tabId, url);
+  }
+
+  onOpened(listener: (openerTabId: string, tabId: string, url: string) => void): () => void {
+    this.openedListeners.add(listener);
+    return () => this.openedListeners.delete(listener);
   }
 
   onCreate(listener: (tabId: string, contents: WebContents) => void): () => void {
@@ -268,6 +408,8 @@ export class BrowserTabRegistry extends BrowserTabViews {
 
   protected release(tabId: string, entry: TabEntry, contentsId: number | undefined): void {
     this.tabs.delete(tabId);
+    this.leaveUnseenHost(tabId, entry);
+    for (const popup of this.takeUnseenPopups(tabId)) popup.destroy();
     this.snapshotTabs.delete(tabId);
     if (contentsId !== undefined) {
       this.permissionDeps?.promptManager.disposeByWebContents(contentsId);

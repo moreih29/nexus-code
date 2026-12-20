@@ -129,6 +129,35 @@
     },
     "advancedCount": "Advanced ({{count}})"
   },
+  "browserImport": {
+    "heading": "Import from Chrome",
+    "description": "Bookmarks go to the bookmarks bar, history to address bar suggestions",
+    "profileLabel": "Chrome profile",
+    "action": "Import",
+    "importing": "Importing…",
+    "notFound": "Chrome not found on this computer",
+    "stored": "{{bookmarks}} bookmarks · {{visits}} history entries",
+    "clear": "Clear bookmarks and history",
+    "done": "Imported {{bookmarks}} bookmarks and {{visits}} history entries.",
+    "failed": "Could not import from Chrome.",
+    "signInsLabel": "Sign-ins",
+    "signInsDescription": "Stay signed in to the sites Chrome is signed in to · Needs macOS Keychain access",
+    "signInsAction": "Import sign-ins",
+    "signInsDone": "Imported sign-ins for {{sites}} sites.",
+    "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
+    "signInsFailed": "Could not import sign-ins from Chrome.",
+    "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security",
+    "sync": "Keep in sync with Chrome",
+    "syncDescription": "Chrome's bookmarks and history are applied automatically · Imported bookmarks follow Chrome",
+    "signInsInto": "Profile to import into",
+    "passwordsLabel": "Passwords",
+    "passwordsDescription": "Passwords saved in Chrome · Needs macOS Keychain access",
+    "passwordsAction": "Import passwords",
+    "passwordsDone": "Imported {{logins}} passwords.",
+    "passwordsDenied": "Keychain access was not allowed, so passwords were not imported.",
+    "passwordsNone": "No passwords saved in Chrome were found.",
+    "passwordsFailed": "Could not import passwords from Chrome."
+  },
   "permissionPrompt": {
     "srTitle": "Browser permission request",
     "requesting": "is requesting access to",
@@ -823,7 +852,13 @@
         "reload": "Reload Page (Browser)",
         "hardReload": "Hard Reload (Browser)",
         "goBack": "Back (Browser)",
-        "goForward": "Forward (Browser)"
+        "goForward": "Forward (Browser)",
+        "find": "Find in Page (Browser)",
+        "zoomIn": "Zoom In (Browser)",
+        "zoomOut": "Zoom Out (Browser)",
+        "zoomReset": "Actual Size (Browser)",
+        "print": "Print (Browser)",
+        "history": "History (Browser)"
       },
       "updates": {
         "releaseNotes": "Show Release Notes"
@@ -1560,5 +1595,27 @@
       }
     },
     "controlSignedOut": "Available after signing in to your NexusCode account"
+  },
+  "browserBookmarks": {
+    "heading": "Bookmarks",
+    "bar": "Show bookmarks bar"
+  },
+  "browserProfiles": {
+    "heading": "Profiles",
+    "description": "Each profile keeps its own sign-ins and browser data",
+    "default": "Default",
+    "add": "Add profile",
+    "name": "Name",
+    "rename": "Rename",
+    "delete": "Delete",
+    "deleteTitle": "Delete profile",
+    "deleteDescription": "All of this profile's data is deleted and its open tabs are closed."
+  },
+  "browserPasswords": {
+    "heading": "Saved passwords",
+    "description": "Kept encrypted on this computer only · Save and fill with the key button in the toolbar · Not in private tabs",
+    "empty": "No saved passwords",
+    "noUsername": "No username",
+    "remove": "Delete password"
   }
 }

@@ -30,7 +30,12 @@ export function buildBrowserTabWebPreferences(partition: string): WebPreferences
 
 export interface PermissionHandlerDeps {
   getGlobalGrant(permission: string): boolean;
-  getRemembered(workspaceId: string, origin: string, permission: string): "allow" | "block" | null;
+  getRemembered(
+    workspaceId: string,
+    origin: string,
+    permission: string,
+    profile: string,
+  ): "allow" | "block" | null;
   promptManager: BrowserPermissionPromptManager;
 }
 
@@ -39,6 +44,7 @@ export function evaluatePermission(
   origin: string,
   permission: string,
   deps: Pick<PermissionHandlerDeps, "getGlobalGrant" | "getRemembered">,
+  profile = "",
 ): "allow" | "block" | "ask" {
   const classification = classifyPermission(permission);
 
@@ -52,7 +58,7 @@ export function evaluatePermission(
 
   return resolvePermission({
     globalAllowed: deps.getGlobalGrant(permission),
-    remembered: deps.getRemembered(workspaceId, origin, permission),
+    remembered: deps.getRemembered(workspaceId, origin, permission, profile),
     isKnownPermission: isKnownPermission(permission),
   });
 }
@@ -60,8 +66,9 @@ export function evaluatePermission(
 export function installPermissionHandler(
   session: import("electron").Session,
   deps?: PermissionHandlerDeps,
-  workspaceId = "",
+  workspace: string | ((webContents: WebContents) => string) = "",
   headless: (webContents: WebContents | null) => boolean = () => false,
+  profile = "",
 ): void {
   if (!deps) {
     const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
@@ -76,16 +83,21 @@ export function installPermissionHandler(
   }
 
   const { getGlobalGrant, getRemembered, promptManager } = deps;
+  const workspaceOf = (webContents: WebContents): string =>
+    typeof workspace === "string" ? workspace : workspace(webContents);
 
   session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
     if (headless(webContents)) return false;
     const origin = safeGetOrigin(webContents, requestingOrigin, details);
-    if (origin === null) return false;
+    if (origin === null || webContents === null) return false;
 
-    const decision = evaluatePermission(workspaceId, origin, permission, {
-      getGlobalGrant,
-      getRemembered,
-    });
+    const decision = evaluatePermission(
+      workspaceOf(webContents),
+      origin,
+      permission,
+      { getGlobalGrant, getRemembered },
+      profile,
+    );
     return decision === "allow";
   });
 
@@ -102,16 +114,20 @@ export function installPermissionHandler(
       return;
     }
 
-    const decision = evaluatePermission(workspaceId, origin, permission, {
-      getGlobalGrant,
-      getRemembered,
-    });
+    const workspaceId = workspaceOf(webContents);
+    const decision = evaluatePermission(
+      workspaceId,
+      origin,
+      permission,
+      { getGlobalGrant, getRemembered },
+      profile,
+    );
 
     if (decision === "ask") {
       disposePromptsWithPage(webContents, promptManager);
     }
     promptManager.handlePermissionRequest(
-      { workspaceId, origin, permission, webContentsId: webContents.id, decision },
+      { workspaceId, origin, permission, webContentsId: webContents.id, decision, profile },
       callback,
     );
   });
@@ -139,6 +155,17 @@ function disposePromptsWithPage(
 
 const ABOUT_BLANK = "about:blank";
 
+const CHILD_PAGE_PREFERENCES = {
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  webSecurity: true,
+} as const;
+
+export function opensInTab(disposition: string): boolean {
+  return disposition === "foreground-tab" || disposition === "background-tab";
+}
+
 export const POPUP_ACTIVATION_MS = 5_000;
 
 export function installNavigationGuards(
@@ -146,6 +173,8 @@ export function installNavigationGuards(
   onNavigate?: (url: string) => void,
   onPopup?: (popup: import("electron").BrowserWindow) => void,
   popup = false,
+  unseen: () => boolean = () => false,
+  asTab?: (url: string) => ((contents: WebContents) => void) | null,
 ): void {
   const allowed = popup ? isPopupNavigationAllowed : isNavigationSchemeAllowed;
   excludeFromBroadcast(webContents);
@@ -187,21 +216,29 @@ export function installNavigationGuards(
 
   const activation = new UserActivation(Date.now, POPUP_ACTIVATION_MS);
   watchActivation(webContents, activation);
-  webContents.setWindowOpenHandler(({ url }) => {
+  webContents.setWindowOpenHandler(({ url, disposition }) => {
     if (isPopupNavigationAllowed(url) && !activation.take()) {
       logger.warn("[window-open] blocked without user input");
       return { action: "deny" };
+    }
+    const adopt = opensInTab(disposition) && isPopupNavigationAllowed(url) ? asTab?.(url) : null;
+    if (adopt) {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: { webPreferences: CHILD_PAGE_PREFERENCES },
+        createWindow: (options) => {
+          const { webContents: page } = options as { webContents: WebContents };
+          adopt(page);
+          return page;
+        },
+      };
     }
     if (isPopupNavigationAllowed(url)) {
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
-          webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            webSecurity: true,
-          },
+          ...(unseen() ? { show: false } : {}),
+          webPreferences: CHILD_PAGE_PREFERENCES,
         },
       };
     }
@@ -211,7 +248,7 @@ export function installNavigationGuards(
 
   webContents.on("did-create-window", (childWindow) => {
     onPopup?.(childWindow);
-    installNavigationGuards(childWindow.webContents, undefined, onPopup, true);
+    installNavigationGuards(childWindow.webContents, undefined, onPopup, true, unseen);
   });
 }
 

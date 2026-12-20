@@ -20,6 +20,7 @@ import { tryGetMainT } from "../../i18n";
 import { register, validateArgs } from "../../infra/ipc-router/index";
 import { getBrowserRegistry, onBrowserTabCreated } from "../browser";
 import { AgentPages, setAgentPages } from "../browser/agent-pages";
+import { BrowserRecordings, setBrowserRecordings } from "../browser/recordings";
 import { appWindowOf } from "../window/app-windows";
 import { ActivityTracker } from "./activity";
 import { CdpBrowserDriver } from "./browser/driver";
@@ -130,6 +131,17 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
     return contents ? appWindowOf(contents) : null;
   });
   setAgentPages(agentBrowsers);
+  const recordings = new BrowserRecordings(() => {
+    const registry = getBrowserRegistry();
+    return registry
+      ? {
+          contents: (tabId) => registry.get(tabId)?.view.webContents ?? null,
+          holdForCapture: (tabId) => registry.holdForCapture(tabId),
+          appSession: () => options.getWindow()?.webContents.session ?? null,
+        }
+      : null;
+  });
+  setBrowserRecordings(recordings);
   const headlessBrowsers = () =>
     agentBrowsers.list().map(({ id, workspaceId, owner, url, title }) => ({
       id,
@@ -344,6 +356,7 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
     },
     browser,
     agentBrowsers,
+    recordings,
     notes: options.notes,
   };
 
@@ -431,6 +444,7 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       stopWatchingBrowsers();
       stopTellingBrowsers();
       setAgentPages(null);
+      setBrowserRecordings(null);
       activity.dispose();
       claudeExit.dispose();
       waits.dispose();

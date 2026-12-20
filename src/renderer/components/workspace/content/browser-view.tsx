@@ -2,16 +2,28 @@ import i18next from "i18next";
 import { Wrench } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BookmarkBar } from "@/components/editor/browser/bookmark-bar";
+import { DownloadsButton } from "@/components/editor/browser/downloads-button";
 import { BrowserEmptyState } from "@/components/editor/browser/empty-state";
+import { BrowserFindBar } from "@/components/editor/browser/find-bar";
+import { HistoryButton } from "@/components/editor/browser/history-button";
 import { BrowserLoadError } from "@/components/editor/browser/load-error";
+import { BrowserLoginBar } from "@/components/editor/browser/login-bar";
 import { NavControls } from "@/components/editor/browser/nav-controls";
+import { PasswordsButton } from "@/components/editor/browser/passwords-button";
 import { PickButton } from "@/components/editor/browser/pick-button";
 import { UrlBar } from "@/components/editor/browser/url-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { ipcCallResult } from "@/ipc/client";
 import { mountBrowserView, resolveInitialBrowserUrl } from "@/state/operations/browser";
+import { useBrowserProfileName } from "@/state/stores/browser-profiles";
 import { useBrowserRuntimeStore } from "@/state/stores/browser-runtime";
 import { cn } from "@/utils/cn";
+import {
+  isPrivateBrowserPartition,
+  sharedBrowserPartition,
+} from "../../../../shared/browser/partition";
+import { profileIdOf } from "../../../../shared/browser/profiles";
 
 interface BrowserTabViewProps {
   tabId: string;
@@ -72,6 +84,12 @@ export function BrowserTabView({
   const snapshot = runtime?.snapshot ?? null;
   const devtoolsOpen = runtime?.devtoolsOpen ?? false;
   const urlFocusToken = runtime?.urlFocusToken ?? 0;
+  const findToken = runtime?.findToken ?? 0;
+  const zoomPercent = runtime?.zoomPercent ?? 100;
+  const profileName = useBrowserProfileName(partition);
+  const profile = profileIdOf(partition);
+  const [closedFindToken, setClosedFindToken] = useState(0);
+  const findOpen = findToken !== closedFindToken;
 
   const showEmptyState =
     !loadFailure && (currentUrl === "" || currentUrl === BLANK_TAB_URL) && lastUrl === "";
@@ -223,12 +241,28 @@ export function BrowserTabView({
         />
         <UrlBar
           currentUrl={loadFailure?.url ?? currentUrl}
+          title={runtime?.title ?? ""}
+          faviconUrl={runtime?.faviconUrl ?? null}
           isLoading={isLoading}
           onNavigate={handleNavigate}
           autoFocus={showEmptyState}
           focusToken={urlFocusToken}
+          isPrivate={isPrivateBrowserPartition(partition)}
+          profileName={profileName}
+          profile={profile}
+          zoomPercent={zoomPercent}
+          onZoomReset={() => {
+            void ipcCallResult("browser", "zoom", { tabId, direction: "reset" });
+          }}
           className="min-w-0 flex-1"
         />
+        <HistoryButton
+          openToken={runtime?.historyToken ?? 0}
+          profile={profile}
+          onNavigate={handleNavigate}
+        />
+        {!isPrivateBrowserPartition(partition) && <PasswordsButton tabId={tabId} />}
+        <DownloadsButton partition={sharedBrowserPartition(partition)} />
         <PickButton tabId={tabId} workspaceId={workspaceId} />
         <IconButton
           label={i18next.t("browser.toggle_devtools")}
@@ -245,6 +279,15 @@ export function BrowserTabView({
           <Wrench aria-hidden="true" />
         </IconButton>
       </div>
+      <BookmarkBar profile={profile} onNavigate={handleNavigate} />
+      {runtime?.login && <BrowserLoginBar tabId={tabId} request={runtime.login} />}
+      {findOpen && (
+        <BrowserFindBar
+          tabId={tabId}
+          focusToken={findToken}
+          onClose={() => setClosedFindToken(findToken)}
+        />
+      )}
 
       <div ref={contentAreaRef} className="flex flex-col flex-1 min-h-0">
         <div className="relative flex-1 min-h-0">

@@ -129,6 +129,35 @@
     },
     "advancedCount": "고급 권한 {{count}}개"
   },
+  "browserImport": {
+    "heading": "Chrome에서 가져오기",
+    "description": "북마크는 북마크 바에, 방문 기록은 주소창 제안에 사용",
+    "profileLabel": "Chrome 프로필",
+    "action": "가져오기",
+    "importing": "가져오는 중…",
+    "notFound": "이 컴퓨터에 Chrome 없음",
+    "stored": "북마크 {{bookmarks}}개 · 방문 기록 {{visits}}개",
+    "clear": "북마크와 방문 기록 지우기",
+    "done": "북마크 {{bookmarks}}개와 방문 기록 {{visits}}개를 가져왔습니다.",
+    "failed": "Chrome에서 가져오지 못했습니다.",
+    "signInsLabel": "로그인 상태",
+    "signInsDescription": "Chrome에서 로그인한 사이트를 그대로 사용 · macOS 키체인 허용 필요",
+    "signInsAction": "로그인 가져오기",
+    "signInsDone": "사이트 {{sites}}곳의 로그인 상태를 가져왔습니다.",
+    "signInsDenied": "키체인 접근이 허용되지 않아 로그인 상태를 가져오지 못했습니다.",
+    "signInsFailed": "Chrome에서 로그인 상태를 가져오지 못했습니다.",
+    "blocked": "Chrome 폴더 접근 권한 없음 · 시스템 설정의 개인정보 보호 및 보안에서 허용 필요",
+    "sync": "Chrome과 자동 동기화",
+    "syncDescription": "Chrome의 북마크와 방문 기록을 자동 반영 · 가져온 북마크는 Chrome 상태를 따름",
+    "signInsInto": "가져온 항목을 저장할 프로필",
+    "passwordsLabel": "비밀번호",
+    "passwordsDescription": "Chrome에 저장한 비밀번호 · macOS 키체인 허용 필요",
+    "passwordsAction": "비밀번호 가져오기",
+    "passwordsDone": "비밀번호 {{logins}}개를 가져왔습니다.",
+    "passwordsDenied": "키체인 접근이 허용되지 않아 비밀번호를 가져오지 못했습니다.",
+    "passwordsNone": "Chrome에 저장한 비밀번호를 찾지 못했습니다.",
+    "passwordsFailed": "Chrome에서 비밀번호를 가져오지 못했습니다."
+  },
   "permissionPrompt": {
     "srTitle": "브라우저 권한 요청",
     "requesting": "에서 다음 권한을 요청합니다",
@@ -823,7 +852,13 @@
         "reload": "페이지 새로 고침 (브라우저)",
         "hardReload": "강력 새로 고침 (브라우저)",
         "goBack": "뒤로 가기 (브라우저)",
-        "goForward": "앞으로 가기 (브라우저)"
+        "goForward": "앞으로 가기 (브라우저)",
+        "find": "페이지에서 찾기 (브라우저)",
+        "zoomIn": "확대 (브라우저)",
+        "zoomOut": "축소 (브라우저)",
+        "zoomReset": "실제 크기 (브라우저)",
+        "print": "인쇄 (브라우저)",
+        "history": "방문 기록 (브라우저)"
       },
       "updates": {
         "releaseNotes": "릴리스 노트 보기"
@@ -1560,5 +1595,27 @@
       }
     },
     "controlSignedOut": "NexusCode 계정 로그인 후 사용 가능"
+  },
+  "browserBookmarks": {
+    "heading": "북마크",
+    "bar": "북마크 바 표시"
+  },
+  "browserProfiles": {
+    "heading": "프로필",
+    "description": "프로필마다 로그인 상태와 브라우저 데이터를 따로 보관",
+    "default": "기본",
+    "add": "프로필 추가",
+    "name": "이름",
+    "rename": "이름 바꾸기",
+    "delete": "삭제",
+    "deleteTitle": "프로필 삭제",
+    "deleteDescription": "이 프로필의 모든 데이터가 삭제되고 열려 있는 탭이 닫힙니다."
+  },
+  "browserPasswords": {
+    "heading": "저장한 비밀번호",
+    "description": "이 컴퓨터에만 암호화해 보관 · 툴바의 열쇠 버튼으로 저장과 입력 · 비공개 탭 제외",
+    "empty": "저장한 비밀번호 없음",
+    "noUsername": "사용자 이름 없음",
+    "remove": "비밀번호 삭제"
   }
 }

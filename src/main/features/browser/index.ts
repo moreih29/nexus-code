@@ -16,6 +16,7 @@ export interface BrowserFeatureDeps {
   readonly promptManager?: BrowserPermissionPromptManager;
   readonly workspaceStorage?: WorkspaceStorage;
   readonly globalStorage?: GlobalStorage;
+  readonly profiles?: () => readonly string[];
 }
 
 export function initBrowserFeature(deps?: BrowserFeatureDeps): void {
@@ -29,6 +30,7 @@ export function initBrowserFeature(deps?: BrowserFeatureDeps): void {
       promptManager: deps.promptManager,
       workspaceStorage: deps.workspaceStorage,
       globalStorage: deps.globalStorage,
+      profiles: deps.profiles,
     };
   }
 
@@ -67,7 +69,5 @@ export function registerBrowserCloser(manager: {
       }
       reg.closePopups(workspaceId);
     }
-    const { session } = require("electron") as typeof import("electron");
-    await session.fromPartition(`persist:browser-${workspaceId}`).clearStorageData();
   });
 }

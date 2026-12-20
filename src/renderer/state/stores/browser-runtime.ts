@@ -12,6 +12,11 @@ export interface BrowserRuntimeState {
   devtoolsOpen: boolean;
   faviconUrl: string | null;
   urlFocusToken: number;
+  findToken: number;
+  historyToken: number;
+  found: { matches: number; active: number } | null;
+  zoomPercent: number;
+  login: ListenArg<"browser", "loginRequested">["request"];
 }
 
 type BrowserRuntimeMap = Map<string, BrowserRuntimeState>;
@@ -27,6 +32,11 @@ const DEFAULT_RUNTIME: BrowserRuntimeState = {
   devtoolsOpen: false,
   faviconUrl: null,
   urlFocusToken: 0,
+  findToken: 0,
+  historyToken: 0,
+  found: null,
+  zoomPercent: 100,
+  login: null,
 };
 
 interface BrowserRuntimeStore {
@@ -37,6 +47,9 @@ interface BrowserRuntimeStore {
   removeRuntime(tabId: string): void;
 
   requestUrlFocus(tabId: string): void;
+
+  requestFind(tabId: string): void;
+  requestHistory(tabId: string): void;
 }
 
 export const useBrowserRuntimeStore = create<BrowserRuntimeStore>((set, get) => ({
@@ -59,6 +72,16 @@ export const useBrowserRuntimeStore = create<BrowserRuntimeStore>((set, get) => 
       next.delete(tabId);
       return { runtimes: next };
     });
+  },
+
+  requestFind(tabId) {
+    const current = get().runtimes.get(tabId)?.findToken ?? 0;
+    get().setRuntime(tabId, { findToken: current + 1 });
+  },
+
+  requestHistory(tabId) {
+    const current = get().runtimes.get(tabId)?.historyToken ?? 0;
+    get().setRuntime(tabId, { historyToken: current + 1 });
   },
 
   requestUrlFocus(tabId) {

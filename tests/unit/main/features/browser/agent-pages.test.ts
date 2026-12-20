@@ -73,7 +73,7 @@ describe("AgentPages", () => {
   test("shares the workspace's store when asked to", () => {
     const { pages, created } = fakeAgentPages();
     pages.open(WS, ME, "https://example.com/", undefined, true);
-    expect(created[0]?.partition).toBe(`persist:browser-${WS}`);
+    expect(created[0]?.partition).toBe("persist:browser");
   });
 
   test("lets go of a page that became a tab, without closing it", () => {

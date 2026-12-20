@@ -1,5 +1,5 @@
 {
-  "version": "0.53.0",
-  "ko-kr": "• 받아쓰기에서 최근 AI 답변을 바탕으로 용어를 선별합니다. 노트 녹음에는 제목과 포함을 선택한 메모를 활용합니다.\n• 음성 재판정 중 전송을 누르면 대기 시간을 줄입니다.\n• 받아쓰기를 멈춘 뒤 직접 수정한 내용은 뒤늦게 도착한 인식 결과로 덮어쓰지 않습니다.",
-  "en-us": "• Dictation selects terms from recent AI replies. Note recordings use the title and optionally your memo.\n• Sending a message during speech review shortens the wait.\n• Late recognition results no longer overwrite edits made after stopping dictation."
+  "version": "0.54.0",
+  "ko-kr": "• 브라우저에 북마크 바, 방문 기록, 다운로드 목록, 비공개 탭, 프로필을 추가했습니다.\n• Chrome의 북마크와 방문 기록을 가져오고 자동으로 동기화합니다.\n• 브라우저 탭에서 아이디와 비밀번호를 저장하고 입력합니다.\n• 페이지 찾기, 확대/축소, 인쇄, 우클릭 메뉴를 추가했습니다.\n• 에이전트가 여는 브라우저 탭은 기본으로 화면에 보이지 않으며 녹화할 수 있습니다.",
+  "en-us": "• The browser gains a bookmarks bar, history, a downloads list, private tabs and profiles.\n• Bookmarks and history can be imported from Chrome and kept in sync.\n• Browser tabs save and fill usernames and passwords.\n• Find in page, zoom, print and a right-click menu were added.\n• Browser tabs opened by agents are hidden by default and can be recorded."
 }

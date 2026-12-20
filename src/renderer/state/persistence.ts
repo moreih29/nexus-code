@@ -1,3 +1,4 @@
+import { isPrivateBrowserPartition } from "../../shared/browser/partition";
 import { createLogger } from "../../shared/log/renderer";
 import type { AppState } from "../../shared/types/app-state";
 import { defaultTimerScheduler, type TimerScheduler } from "../../shared/util/timer-scheduler";
@@ -23,7 +24,11 @@ function toSnapshot(workspaceId: string): LayoutSnapshot | null {
   if (!layout) return null;
 
   const tabs = Object.values(tabRecord)
-    .filter((t) => t.type !== "untitled")
+    .filter(
+      (t) =>
+        t.type !== "untitled" &&
+        !(t.type === "browser" && isPrivateBrowserPartition(t.props.partition)),
+    )
     .map((tab) => {
       if (tab.type !== "codex" || !tab.props.temporaryThread) return tab;
       const { threadId: _id, temporaryThread: _temporary, ...props } = tab.props;

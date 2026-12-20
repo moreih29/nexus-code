@@ -57,6 +57,12 @@ export const COMMANDS = {
   browserHardReload: "browser.hardReload",
   browserGoBack: "browser.goBack",
   browserGoForward: "browser.goForward",
+  browserFind: "browser.find",
+  browserZoomIn: "browser.zoomIn",
+  browserZoomOut: "browser.zoomOut",
+  browserZoomReset: "browser.zoomReset",
+  browserPrint: "browser.print",
+  browserHistory: "browser.history",
 
   pathReveal: "path.reveal",
   pathCopy: "path.copy",

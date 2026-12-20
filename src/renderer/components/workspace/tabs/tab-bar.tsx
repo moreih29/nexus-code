@@ -1,4 +1,4 @@
-import { Bot, FilePlus, Globe, Plus, SquareTerminal } from "lucide-react";
+import { Bot, EyeOff, FilePlus, Globe, Plus, SquareTerminal } from "lucide-react";
 import { Tabs as RadixTabs } from "radix-ui";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,9 +19,12 @@ import { useTabInSight } from "@/hooks/use-tab-in-sight";
 import { shortcutFor } from "@/keybindings/shortcut-labels";
 import { requestTabFocus } from "@/services/tab-focus";
 import { basename } from "@/utils/path";
+import { PRIVATE_BROWSER_PARTITION } from "../../../../shared/browser/partition";
+import { profilePartition } from "../../../../shared/browser/profiles";
 import { COMMANDS } from "../../../../shared/keybindings/commands";
 import { type ShellChoice, sameShellChoice } from "../../../../shared/pty/shell";
 import { shellEntries, useInstalledShells } from "../../../services/terminal/installed-shells";
+import { useBrowserProfilesStore } from "../../../state/stores/browser-profiles";
 import type { EditorTab, Tab } from "../../../state/stores/tabs";
 import { useTerminalStore } from "../../../state/stores/terminal";
 import { useWorkspace } from "../../../state/stores/workspaces";
@@ -41,7 +44,7 @@ interface TabBarProps {
   onCloseTab: (id: string) => void;
   onNewTerminalTab: (shell?: ShellChoice) => void;
   onNewUntitledTab: () => void;
-  onNewBrowserTab: () => void;
+  onNewBrowserTab: (partition?: string) => void;
   onShowAgentList: () => void;
   onNewClaudeTab: (profileId?: string) => void;
   onNewCodexTab: (profileId?: string) => void;
@@ -64,6 +67,7 @@ export function TabBar({
   onTabContextMenu,
 }: TabBarProps) {
   const { t } = useTranslation();
+  const browserProfiles = useBrowserProfilesStore((state) => state.profiles);
   const { barRef, tabsListRef, insertion } = useTabBarDropTarget({ workspaceId, leafId });
   const stripRef = useRef<HTMLDivElement | null>(null);
   useTabInSight(stripRef, activeTabId, (strip) =>
@@ -238,6 +242,21 @@ export function TabBar({
             <DropdownMenuItem onSelect={() => onNewBrowserTab()}>
               <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
               <span className="flex-1">{t("tabBar.new_browser")}</span>
+            </DropdownMenuItem>
+            {browserProfiles.map((profile) => (
+              <DropdownMenuItem
+                key={profile.id}
+                onSelect={() => onNewBrowserTab(profilePartition(profile.id))}
+              >
+                <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+                <span className="flex-1">
+                  {t("tabBar.new_browser_profile", { name: profile.name })}
+                </span>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem onSelect={() => onNewBrowserTab(PRIVATE_BROWSER_PARTITION)}>
+              <EyeOff aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+              <span className="flex-1">{t("tabBar.new_private_browser")}</span>
             </DropdownMenuItem>
             <NewChatMenuItems workspaceId={workspaceId} agent="claude" onOpen={onNewClaudeTab} />
             <NewChatMenuItems workspaceId={workspaceId} agent="codex" onOpen={onNewCodexTab} />

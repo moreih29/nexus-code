@@ -28,5 +28,26 @@
   },
   "window": {
     "label": "Window"
+  },
+  "page": {
+    "addToDictionary": "Add to dictionary",
+    "openLink": "Open link in new tab",
+    "copyLink": "Copy link address",
+    "openImage": "Open image in new tab",
+    "saveImage": "Save image",
+    "copyImage": "Copy image",
+    "copyImageAddress": "Copy image address",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select all",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "print": "Print…",
+    "inspect": "Inspect",
+    "openLinkPrivate": "Open link in private tab"
   }
 }

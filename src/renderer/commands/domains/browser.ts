@@ -60,5 +60,35 @@ export function registerBrowserCommands(): Array<() => void> {
         void ipcCallResult("browser", "goForward", { tabId });
       }),
     ),
+    registerCommand(
+      COMMANDS.browserFind,
+      withActiveBrowserTab((tabId) => {
+        useBrowserRuntimeStore.getState().requestFind(tabId);
+      }),
+    ),
+    registerCommand(
+      COMMANDS.browserHistory,
+      withActiveBrowserTab((tabId) => {
+        useBrowserRuntimeStore.getState().requestHistory(tabId);
+      }),
+    ),
+    registerCommand(
+      COMMANDS.browserPrint,
+      withActiveBrowserTab((tabId) => {
+        void ipcCallResult("browser", "print", { tabId });
+      }),
+    ),
+    ...(["in", "out", "reset"] as const).map((direction) =>
+      registerCommand(
+        {
+          in: COMMANDS.browserZoomIn,
+          out: COMMANDS.browserZoomOut,
+          reset: COMMANDS.browserZoomReset,
+        }[direction],
+        withActiveBrowserTab((tabId) => {
+          void ipcCallResult("browser", "zoom", { tabId, direction });
+        }),
+      ),
+    ),
   ];
 }

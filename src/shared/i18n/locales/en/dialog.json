@@ -23,5 +23,9 @@
   "userDataUnavailable": {
     "title": "NexusCode can't start",
     "message": "NexusCode can't find the app data folder in your user profile, where it keeps its settings. Check that the folder exists and can be opened, then start NexusCode again."
+  },
+  "clientCertificate": {
+    "message": "Choose a certificate to send to {{host}}",
+    "none": "Continue without a certificate"
   }
 }

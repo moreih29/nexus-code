@@ -24,6 +24,12 @@ const BROWSER_COMMANDS: readonly CommandId[] = [
   COMMANDS.browserHardReload,
   COMMANDS.browserGoBack,
   COMMANDS.browserGoForward,
+  COMMANDS.browserFind,
+  COMMANDS.browserZoomIn,
+  COMMANDS.browserZoomOut,
+  COMMANDS.browserZoomReset,
+  COMMANDS.browserPrint,
+  COMMANDS.browserHistory,
 ];
 const APP_COMMANDS: readonly CommandId[] = [
   COMMANDS.fileNew,
@@ -51,6 +57,7 @@ const PAGE_COMMAND_SET: ReadonlySet<string> = new Set([...BROWSER_COMMANDS, ...A
 
 const PAGE_CONTEXT: Readonly<Record<string, boolean>> = {
   browserTabActive: true,
+  browserPageFocus: true,
   isMac: isMac(),
   isLinux: isLinux(),
   isWindows: isWindows(),

@@ -2,13 +2,15 @@
 
 [English](#nexuscode-privacy-policy)
 
-시행일: 2026년 12월 17일
+시행일: 2026년 12월 20일
 
 NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 오류 정보는 사용자가 버그 신고를 보낼 때만 보냅니다. 앱은 로그인하지 않고도 쓸 수 있고, 그때는 **설정 → 원격**에서 로그인 방법 목록을 불러올 때 말고는 개발자가 운영하는 서버와 통신하지 않습니다. 이 요청에는 계정이나 기기에 관한 정보가 들어 있지 않습니다. NexusCode 계정으로 로그인해 원격, 음성 입력, 노트 녹음, 모바일 앱, 버그 신고를 쓸 때만 아래 [NexusCode 계정](#nexuscode-계정)에 적은 정보가 개발자가 운영하는 서버(이하 "서버")를 거칩니다.
 
 ## 기기에 저장하는 정보
 
 설정, 워크스페이스 목록, 열린 탭 같은 앱 상태와 노트(글, 파일, 그림, 녹음)는 이 기기의 앱 데이터 폴더와 사용자 홈의 `.nexus-code` 폴더에만 저장합니다. 로그인 토큰과 계정 키는 운영체제의 키 저장소(macOS 키체인, Windows 데이터 보호 API, Linux 키링)로 암호화해 이 기기의 앱 데이터 폴더에만 저장합니다. Linux에서 키링을 쓸 수 없으면 저장하지 않고, 앱을 끌 때까지만 기억합니다. Microsoft Store에서 설치한 앱은 제거할 때 앱 데이터 폴더도 함께 지워집니다.
+
+브라우저 탭의 북마크, 방문 기록, 다운로드 목록, 사이트 권한, 사이트 데이터(쿠키 포함)도 이 기기의 앱 데이터 폴더에만 저장합니다. 브라우저 탭에서 저장한 아이디와 비밀번호는 운영체제의 키 저장소로 암호화해 이 기기에만 저장하며, 키 저장소를 쓸 수 없으면 저장하지 않습니다. Chrome에서 가져오기나 동기화를 사용자가 실행하면 이 기기에 있는 Chrome의 북마크, 방문 기록, 로그인 상태, 저장한 비밀번호 파일을 읽어 앱 데이터 폴더로 복사합니다. 이 정보는 서버나 다른 곳으로 보내지 않습니다.
 
 ## 사용자가 요청할 때만 하는 통신
 
@@ -92,13 +94,15 @@ Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenR
 
 # NexusCode Privacy Policy
 
-Effective December 17, 2026
+Effective December 20, 2026
 
 NexusCode sends no usage statistics or analytics to its developer. Error information is sent only when you send a bug report. The app works without signing in, and then it does not talk to any server the developer runs, except to list the ways to sign in when you open **Settings → Remote**; that request carries nothing about you or your device. Only when you sign in to a NexusCode account to use remote, voice input, note recording, the mobile app or bug reports does the information under [NexusCode account](#nexuscode-account) go through the developer's server (the "server").
 
 ## What stays on your device
 
 App state such as settings, the workspace list and open tabs, and your notes (text, files, drawings and recordings), are stored only in the app's data folder on this device and in the `.nexus-code` folder in your home folder. Your sign-in token and account key are encrypted with your operating system's key store (the macOS Keychain, the Windows Data Protection API, a Linux keyring) and stored only in the app's data folder on this device. On Linux without a keyring they are not stored, and are remembered only until the app quits. When you uninstall the app installed from the Microsoft Store, its data folder is removed with it.
+
+The browser tab's bookmarks, history, download list, site permissions and site data (including cookies) are also stored only in the app's data folder on this device. Usernames and passwords you save in a browser tab are encrypted with your operating system's key store and stored only on this device; without a key store they are not saved. When you run the Chrome import or turn on Chrome sync, the app reads Chrome's bookmark, history, sign-in and saved-password files on this device and copies them into the app's data folder. None of this is sent to the server or anywhere else.
 
 ## Connections made only when you ask
 

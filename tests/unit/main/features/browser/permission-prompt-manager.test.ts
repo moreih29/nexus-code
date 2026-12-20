@@ -7,6 +7,7 @@ let setRememberedCalls: Array<{
   origin: string;
   permission: string;
   decision: "allow" | "block";
+  profile: string;
 }> = [];
 let idCounter = 0;
 
@@ -19,8 +20,8 @@ function makeManager() {
     broadcast: (channelName, event, args) => {
       broadcastCalls.push({ channelName, event, args });
     },
-    setRemembered: (workspaceId, origin, permission, decision) => {
-      setRememberedCalls.push({ workspaceId, origin, permission, decision });
+    setRemembered: (workspaceId, origin, permission, decision, profile) => {
+      setRememberedCalls.push({ workspaceId, origin, permission, decision, profile });
     },
     generateId: () => `prompt-${++idCounter}`,
   });
@@ -237,6 +238,7 @@ describe("respond", () => {
       origin: "https://b.com",
       permission: "geolocation",
       decision: "allow",
+      profile: "",
     });
   });
 
@@ -405,6 +407,37 @@ describe("disposeByWebContents", () => {
     manager.disposeByWebContents(20);
     expect(broadcastCalls.filter((call) => call.event === "dismissed")).toEqual([
       { channelName: "browserPermission", event: "dismissed", args: { promptId: "prompt-1" } },
+    ]);
+  });
+});
+
+describe("browser profiles", () => {
+  test("asks again in another profile and remembers the answer for that profile", () => {
+    const manager = makeManager();
+    const ask = (profile?: string) =>
+      manager.handlePermissionRequest(
+        {
+          workspaceId: "ws-1",
+          origin: "https://example.com",
+          permission: "media",
+          webContentsId: 1,
+          decision: "ask",
+          ...(profile ? { profile } : {}),
+        },
+        () => {},
+      );
+    ask();
+    ask("work0001");
+    expect(broadcastCalls.filter((call) => call.event === "prompt")).toHaveLength(2);
+    manager.respond("prompt-2", "allow", true);
+    expect(setRememberedCalls).toEqual([
+      {
+        workspaceId: "ws-1",
+        origin: "https://example.com",
+        permission: "media",
+        decision: "allow",
+        profile: "work0001",
+      },
     ]);
   });
 });

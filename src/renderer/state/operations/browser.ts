@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { Grid } from "@/engine";
+import { PRIVATE_BROWSER_PARTITION } from "../../../shared/browser/partition";
 import { loopbackPort } from "../../../shared/pty/ports";
 import { isNavigationSchemeAllowed } from "../../../shared/security/navigation-allowlist";
 import { showToast } from "../../components/ui/toast";
@@ -11,7 +12,7 @@ import { useLayoutStore } from "../stores/layout/store";
 import type { BrowserTabProps } from "../stores/tabs";
 import { useTabsStore } from "../stores/tabs";
 import { showForwardFailure } from "./ports";
-import { closeTab } from "./tabs";
+import { closeTab, openBrowserTabAt } from "./tabs";
 
 const browserViews = new Map<string, { workspaceId: string; viewId: string }>();
 
@@ -145,6 +146,37 @@ export function initBrowserRuntimeSubscriptions(): void {
   activeUnsubs.push(
     listenToView("focused", ({ tabId }) => {
       activateGroupForTab(tabId);
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("found", ({ tabId, matches, active }) => {
+      useBrowserRuntimeStore.getState().setRuntime(tabId, { found: { matches, active } });
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("zoomChanged", ({ tabId, percent }) => {
+      useBrowserRuntimeStore.getState().setRuntime(tabId, { zoomPercent: percent });
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("loginRequested", ({ tabId, request }) => {
+      useBrowserRuntimeStore.getState().setRuntime(tabId, { login: request });
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("openTab", ({ tabId, url, page, private: asPrivate }, workspaceId) => {
+      const opener = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
+      const partition =
+        asPrivate === true
+          ? PRIVATE_BROWSER_PARTITION
+          : opener?.type === "browser"
+            ? opener.props.partition
+            : undefined;
+      openBrowserTabAt(workspaceId, url, page, partition);
     }),
   );
 

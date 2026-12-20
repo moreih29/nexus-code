@@ -366,14 +366,17 @@ export class WorkspaceStorage {
     workspaceId: string,
     origin: string,
     permission: string,
+    profile = "",
   ): "allow" | "block" | null {
     const entry = this.entries.get(workspaceId);
     if (!entry) {
       throw new Error(`workspace storage not open: ${workspaceId}`);
     }
     const row = entry.db
-      .prepare("SELECT decision FROM origin_permissions WHERE origin = ? AND permission = ?")
-      .get(origin, permission) as { decision: string } | undefined;
+      .prepare(
+        "SELECT decision FROM origin_permissions WHERE profile = ? AND origin = ? AND permission = ?",
+      )
+      .get(profile, origin, permission) as { decision: string } | undefined;
     if (!row) return null;
     return row.decision as "allow" | "block";
   }
@@ -383,6 +386,7 @@ export class WorkspaceStorage {
     origin: string,
     permission: string,
     decision: "allow" | "block",
+    profile = "",
   ): void {
     const entry = this.entries.get(workspaceId);
     if (!entry) {
@@ -390,33 +394,65 @@ export class WorkspaceStorage {
     }
     entry.db
       .prepare(
-        `INSERT OR REPLACE INTO origin_permissions (origin, permission, decision, updated_at)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO origin_permissions
+           (profile, origin, permission, decision, updated_at)
+         VALUES (?, ?, ?, ?, ?)`,
       )
-      .run(origin, permission, decision, Date.now());
+      .run(profile, origin, permission, decision, Date.now());
   }
 
   listOriginPermissions(
     workspaceId: string,
-  ): { origin: string; permission: string; decision: "allow" | "block" }[] {
+  ): { origin: string; permission: string; decision: "allow" | "block"; profile: string }[] {
     const entry = this.entries.get(workspaceId);
     if (!entry) {
       throw new Error(`workspace storage not open: ${workspaceId}`);
     }
     const rows = entry.db
-      .prepare("SELECT origin, permission, decision FROM origin_permissions")
-      .all() as { origin: string; permission: string; decision: string }[];
-    return rows as { origin: string; permission: string; decision: "allow" | "block" }[];
+      .prepare("SELECT origin, permission, decision, profile FROM origin_permissions")
+      .all();
+    return rows as {
+      origin: string;
+      permission: string;
+      decision: "allow" | "block";
+      profile: string;
+    }[];
   }
 
-  deleteOriginPermission(workspaceId: string, origin: string, permission: string): void {
+  deleteOriginPermission(
+    workspaceId: string,
+    origin: string,
+    permission: string,
+    profile = "",
+  ): void {
     const entry = this.entries.get(workspaceId);
     if (!entry) {
       throw new Error(`workspace storage not open: ${workspaceId}`);
     }
     entry.db
-      .prepare("DELETE FROM origin_permissions WHERE origin = ? AND permission = ?")
-      .run(origin, permission);
+      .prepare("DELETE FROM origin_permissions WHERE profile = ? AND origin = ? AND permission = ?")
+      .run(profile, origin, permission);
+  }
+
+  keepProfilePermissions(workspaceId: string, profiles: readonly string[]): void {
+    const entry = this.entries.get(workspaceId);
+    if (!entry) {
+      throw new Error(`workspace storage not open: ${workspaceId}`);
+    }
+    const kept = ["", ...profiles];
+    entry.db
+      .prepare(
+        `DELETE FROM origin_permissions WHERE profile NOT IN (${kept.map(() => "?").join(", ")})`,
+      )
+      .run(...kept);
+  }
+
+  deleteProfilePermissions(workspaceId: string, profile: string): void {
+    const entry = this.entries.get(workspaceId);
+    if (!entry) {
+      throw new Error(`workspace storage not open: ${workspaceId}`);
+    }
+    entry.db.prepare("DELETE FROM origin_permissions WHERE profile = ?").run(profile);
   }
 
   clearOrigin(workspaceId: string, origin: string): void {

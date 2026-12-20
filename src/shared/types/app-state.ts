@@ -5,6 +5,8 @@ import {
   PositiveIntegerSchema,
 } from "../../../packages/remote-protocol/src/validation";
 import { AgentProfilesSchema } from "../agent-profiles/profiles";
+import { ChromeSyncSchema } from "../browser/chrome-sync";
+import { BROWSER_PROFILES_MAX, BrowserProfileSchema } from "../browser/profiles";
 import {
   AgentInstructionsSchema,
   ChatInstructionHistorySchema,
@@ -212,6 +214,16 @@ export const AppStateSchema = z.object({
   cliAgentContext: z.boolean().default(true),
 
   browserPermissionGrants: z.record(z.string(), z.boolean()).optional(),
+
+  browserBookmarkBarHidden: z.boolean().optional(),
+
+  browserProfiles: z
+    .array(BrowserProfileSchema)
+    .max(BROWSER_PROFILES_MAX)
+    .optional()
+    .catch(undefined),
+
+  browserChromeSync: ChromeSyncSchema.optional().catch(undefined),
 
   language: z.enum(["ko", "en"]).optional(),
 

@@ -1,3 +1,4 @@
+import { isPrivateBrowserPartition } from "../../../shared/browser/partition";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { COMMANDS } from "../../../shared/keybindings/commands";
@@ -9,7 +10,13 @@ import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
 import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
+import { installPageLogin, PageLogins } from "./page-logins";
+import { installPageMenu } from "./page-menu";
+import { findInPage, printPage, zoomDirectionOf, zoomPage, zoomPercent } from "./page-tools";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
+import { noteBrowserIcon, noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
+import { clearWhenLastPageCloses } from "./private-session";
+import { browserRecordings } from "./recordings";
 import type { BrowserTabRegistry } from "./registry";
 import type { BrowserHostWindow } from "./registry-support";
 
@@ -24,14 +31,16 @@ export interface BrowserChannelDeps {
   readonly promptManager: BrowserPermissionPromptManager;
   readonly workspaceStorage: WorkspaceStorage;
   readonly globalStorage: GlobalStorage;
+  readonly profiles?: () => readonly string[];
 }
 
 function runBrowserCommand(
   registry: BrowserTabRegistry,
   command: string,
   tabId: string,
-  focusUrl: () => void,
+  emit: (event: string, value: Record<string, unknown>) => void,
 ): void {
+  const page = registry.get(tabId)?.view.webContents;
   switch (command) {
     case COMMANDS.browserReload:
       registry.reload({ tabId });
@@ -46,7 +55,17 @@ function runBrowserCommand(
       registry.goForward({ tabId });
       break;
     case COMMANDS.browserFocusUrl:
-      focusUrl();
+      emit("focusUrl", {});
+      break;
+    case COMMANDS.browserPrint:
+      if (page) printPage(page);
+      break;
+    case COMMANDS.browserZoomIn:
+    case COMMANDS.browserZoomOut:
+    case COMMANDS.browserZoomReset:
+      if (page) {
+        emit("zoomChanged", { percent: zoomPage(page, zoomDirectionOf(command) ?? "reset") });
+      }
       break;
     default: {
       const win = getActiveAppWindow();
@@ -99,6 +118,14 @@ export function registerBrowserChannel(
       message: typeof reason === "string" ? reason : error.message,
     });
   });
+  const logins = new PageLogins();
+  const trackPrivatePage = clearWhenLastPageCloses();
+  registry.onCreate((tabId, contents) => {
+    if (isPrivateBrowserPartition(registry.get(tabId)?.partition ?? "")) trackPrivatePage(contents);
+  });
+  registry.onOpened((openerTabId, tabId, url) => {
+    sendViewEvent(openerTabId, "openTab", { url, page: tabId });
+  });
   register("browser", {
     call: {
       create: (args: unknown, ctx) => {
@@ -138,14 +165,25 @@ export function registerBrowserChannel(
         });
         const emit = (event: string, value: Record<string, unknown>) =>
           sendViewEvent(tabId, event, value, owner);
-        noticeDownloads(wc.session, (_from, file) => broadcast("browser", "downloaded", { file }));
+        noticeDownloads(wc.session, entry.partition, (_from, file) =>
+          broadcast("browser", "downloaded", { file }),
+        );
 
-        wc.on("did-navigate", (_event, navUrl, _httpResponseCode, _httpStatusText) => {
+        const recorded = partition.startsWith("persist:");
+        wc.on("did-navigate", (_event, navUrl, httpResponseCode, _httpStatusText) => {
+          if (recorded && httpResponseCode < 400) noteBrowserVisit(partition, navUrl, "");
           emit("navigated", {
             url: navUrl,
             canGoBack: wc.navigationHistory.canGoBack(),
             canGoForward: wc.navigationHistory.canGoForward(),
           });
+          emit("zoomChanged", { percent: zoomPercent(wc) });
+        });
+        wc.on("zoom-changed", (_event, direction) => {
+          emit("zoomChanged", { percent: zoomPage(wc, direction) });
+        });
+        wc.on("found-in-page", (_event, result) => {
+          emit("found", { matches: result.matches, active: result.activeMatchOrdinal });
         });
 
         wc.on("did-navigate-in-page", (_event, navUrl, isMainFrame) => {
@@ -167,13 +205,14 @@ export function registerBrowserChannel(
         if (!entry.loadFailure && wc.isLoading()) emit("loadingChanged", { isLoading: true });
 
         wc.on("page-title-updated", (_event, title) => {
+          if (recorded) noteBrowserTitle(partition, wc.getURL(), title);
           emit("titleUpdated", { title });
         });
 
         wc.on("page-favicon-updated", (_event, favicons: string[]) => {
-          emit("faviconUpdated", {
-            favicons: favicons.filter(isLoadableFaviconUrl),
-          });
+          const loadable = favicons.filter(isLoadableFaviconUrl);
+          if (recorded) noteBrowserIcon(partition, wc.getURL(), loadable[0]);
+          emit("faviconUpdated", { favicons: loadable });
         });
 
         wc.on("focus", () => {
@@ -181,8 +220,25 @@ export function registerBrowserChannel(
         });
 
         installBrowserKeyInterceptor(wc, tabId, (command, t) =>
-          runBrowserCommand(registry, command, t, () => emit("focusUrl", {})),
+          runBrowserCommand(registry, command, t, emit),
         );
+        installPageLogin(wc, tabId, logins, () => owners.get(tabId) === owner, emit);
+        installPageMenu(wc, {
+          openTab: (target, asPrivate) =>
+            emit("openTab", { url: target, ...(asPrivate ? { private: true } : {}) }),
+          private: isPrivateBrowserPartition(partition),
+          back: () => registry.goBack({ tabId }),
+          forward: () => registry.goForward({ tabId }),
+          reload: () => registry.reload({ tabId }),
+          print: () => printPage(wc),
+          inspect: (x, y) => {
+            if (!registry.get(tabId)?.devtoolsOpen) {
+              emit("devtoolsToggled", { open: registry.openDevTools({ tabId }).open });
+            }
+            wc.inspectElement(x, y);
+          },
+          window: () => getActiveAppWindow(),
+        });
         if (shown) {
           emit("navigated", {
             url: wc.getURL(),
@@ -245,6 +301,38 @@ export function registerBrowserChannel(
         return ipcOk(undefined);
       },
 
+      find: (args: unknown, ctx) => {
+        const { tabId, text, forward, next } = validateArgs(c.find.args, args);
+        const page = ownsView(tabId, ctx) ? registry.get(tabId)?.view.webContents : undefined;
+        if (page) findInPage(page, text, forward, next);
+        return ipcOk(undefined);
+      },
+
+      zoom: (args: unknown, ctx) => {
+        const { tabId, direction } = validateArgs(c.zoom.args, args);
+        const page = ownsView(tabId, ctx) ? registry.get(tabId)?.view.webContents : undefined;
+        if (page) sendViewEvent(tabId, "zoomChanged", { percent: zoomPage(page, direction) });
+        return ipcOk(undefined);
+      },
+
+      print: (args: unknown, ctx) => {
+        const { tabId } = validateArgs(c.print.args, args);
+        const page = ownsView(tabId, ctx) ? registry.get(tabId)?.view.webContents : undefined;
+        if (page) printPage(page);
+        return ipcOk(undefined);
+      },
+
+      answerLogin: (args: unknown, ctx) => {
+        const { tabId, id, username, password } = validateArgs(c.answerLogin.args, args);
+        if (!ownsView(tabId, ctx)) return ipcOk(undefined);
+        logins.answer(
+          tabId,
+          id,
+          username === undefined ? null : { username, password: password ?? "" },
+        );
+        return ipcOk(undefined);
+      },
+
       openDevTools: (args: unknown, ctx) => {
         const { tabId } = validateArgs(c.openDevTools.args, args);
         if (!ownsView(tabId, ctx)) return ipcOk(undefined);
@@ -257,6 +345,18 @@ export function registerBrowserChannel(
         const { tabId, viewId, x, y, width, height } = validateArgs(c.setDevToolsBounds.args, args);
         if (!ownsView(tabId, ctx, viewId)) return ipcOk(undefined);
         registry.setDevToolsBounds({ tabId, x, y, width, height });
+        return ipcOk(undefined);
+      },
+
+      recordChunk: async (args: unknown) => {
+        const { recordingId, bytes } = validateArgs(c.recordChunk.args, args);
+        await browserRecordings()?.append(recordingId, bytes);
+        return ipcOk(undefined);
+      },
+
+      recordFinish: async (args: unknown) => {
+        const { recordingId, seconds, ended, frames } = validateArgs(c.recordFinish.args, args);
+        await browserRecordings()?.finish(recordingId, seconds, ended, frames);
         return ipcOk(undefined);
       },
 
@@ -293,6 +393,10 @@ export function registerBrowserChannel(
       devtoolsToggled: {},
       faviconUpdated: {},
       focused: {},
+      found: {},
+      zoomChanged: {},
+      openTab: {},
+      loginRequested: {},
       downloaded: {},
     },
   });
@@ -300,6 +404,12 @@ export function registerBrowserChannel(
   if (!channelDeps) return;
 
   const { promptManager, workspaceStorage, globalStorage } = channelDeps;
+  const remembered = (workspaceId: string) => {
+    if (channelDeps.profiles) {
+      workspaceStorage.keepProfilePermissions(workspaceId, channelDeps.profiles());
+    }
+    return workspaceStorage.listOriginPermissions(workspaceId);
+  };
 
   register("browserPermission", {
     call: {
@@ -321,7 +431,7 @@ export function registerBrowserChannel(
           if (!workspaceStorage.isOpen(workspaceId)) {
             return ipcOk([]);
           }
-          const rows = workspaceStorage.listOriginPermissions(workspaceId);
+          const rows = remembered(workspaceId);
           return ipcOk(
             rows.map((r) => ({
               workspaceId,
@@ -329,6 +439,7 @@ export function registerBrowserChannel(
               permission:
                 r.permission as import("../../../shared/security/browser-permissions").BrowserPermissionKind,
               decision: r.decision,
+              profile: r.profile,
             })),
           );
         }
@@ -339,10 +450,11 @@ export function registerBrowserChannel(
           origin: string;
           permission: import("../../../shared/security/browser-permissions").BrowserPermissionKind;
           decision: "allow" | "block";
+          profile: string;
         }[] = [];
         for (const ws of workspaces) {
           if (!workspaceStorage.isOpen(ws.id)) continue;
-          const rows = workspaceStorage.listOriginPermissions(ws.id);
+          const rows = remembered(ws.id);
           for (const r of rows) {
             result.push({
               workspaceId: ws.id,
@@ -350,6 +462,7 @@ export function registerBrowserChannel(
               permission:
                 r.permission as import("../../../shared/security/browser-permissions").BrowserPermissionKind,
               decision: r.decision,
+              profile: r.profile,
             });
           }
         }
@@ -357,9 +470,9 @@ export function registerBrowserChannel(
       },
 
       revoke: (args: unknown) => {
-        const { workspaceId, origin, permission } = validateArgs(bp.revoke.args, args);
+        const { workspaceId, origin, permission, profile } = validateArgs(bp.revoke.args, args);
         if (workspaceStorage.isOpen(workspaceId)) {
-          workspaceStorage.deleteOriginPermission(workspaceId, origin, permission);
+          workspaceStorage.deleteOriginPermission(workspaceId, origin, permission, profile ?? "");
           promptManager.rememberedChanged(workspaceId);
         }
         return ipcOk(undefined);

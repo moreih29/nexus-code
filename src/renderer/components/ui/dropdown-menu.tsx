@@ -174,12 +174,18 @@ export function DropdownMenuShortcut({ children }: DropdownMenuShortcutProps) {
   return <span className="text-muted-foreground ml-4 font-mono text-app-ui-sm">{children}</span>;
 }
 
+export type DropdownMenuItemAttributes = React.HTMLAttributes<HTMLDivElement> & {
+  [key: `data-${string}`]: string | undefined;
+};
+
 interface DropdownMenuItemProps {
   children: React.ReactNode;
   disabled?: boolean;
   onSelect?: () => void;
   tooltip?: string;
   className?: string;
+  onContextMenu?: (event: React.MouseEvent) => void;
+  attributes?: DropdownMenuItemAttributes;
 }
 
 export function DropdownMenuItem({
@@ -188,13 +194,17 @@ export function DropdownMenuItem({
   onSelect,
   tooltip,
   className,
+  onContextMenu,
+  attributes,
 }: DropdownMenuItemProps) {
   const run = useContext(RunItemContext);
   return (
     <RadixDropdownMenu.Item
+      {...attributes}
       className={cn(ITEM_CLASS, className)}
       disabled={disabled}
       onSelect={onSelect != null ? () => run(onSelect) : undefined}
+      onContextMenu={onContextMenu}
       {...(tooltip ? tooltipProps(tooltip) : {})}
     >
       {children}
@@ -296,23 +306,43 @@ export function DropdownMenuSeparator() {
   return <RadixDropdownMenu.Separator className={SEPARATOR_CLASS} />;
 }
 
-export function DropdownMenuSub({ children }: { children: React.ReactNode }) {
-  return <RadixDropdownMenu.Sub>{children}</RadixDropdownMenu.Sub>;
+export function DropdownMenuSub({
+  children,
+  open,
+  onOpenChange,
+}: {
+  children: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  return (
+    <RadixDropdownMenu.Sub open={open} onOpenChange={onOpenChange}>
+      {children}
+    </RadixDropdownMenu.Sub>
+  );
 }
 
 export function DropdownMenuSubTrigger({
   children,
   disabled,
   tooltip,
+  className,
+  onContextMenu,
+  attributes,
 }: {
   children: React.ReactNode;
   disabled?: boolean;
   tooltip?: string;
+  className?: string;
+  onContextMenu?: (event: React.MouseEvent) => void;
+  attributes?: DropdownMenuItemAttributes;
 }) {
   return (
     <RadixDropdownMenu.SubTrigger
-      className={`${ITEM_CLASS} data-[state=open]:bg-[var(--state-hover-bg)]`}
+      {...attributes}
+      className={cn(ITEM_CLASS, "data-[state=open]:bg-[var(--state-hover-bg)]", className)}
       disabled={disabled}
+      onContextMenu={onContextMenu}
       {...(tooltip ? tooltipProps(tooltip) : {})}
     >
       {children}

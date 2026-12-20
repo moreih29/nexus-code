@@ -3,6 +3,7 @@ import { isDirty } from "@/services/editor/model/dirty-tracker";
 import { isDiffWorkingFileDirty } from "@/services/editor/tabs/diff-working-file";
 import { requestTabFocus } from "@/services/tab-focus";
 import { isDefaultProfileId } from "../../../shared/agent-profiles/profiles";
+import { BROWSER_PARTITION } from "../../../shared/browser/partition";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { reopenedSessionInstructions } from "../stores/agent-instructions";
 import { resolveWorkspaceProfile } from "../stores/agent-profiles";
@@ -350,30 +351,36 @@ export function openNewUntitledTab(workspaceId: string): Tab {
   return tab;
 }
 
-export function openNewBrowserTab(workspaceId: string): Tab {
-  return openBrowserTabAt(workspaceId, "");
+export function openNewBrowserTab(workspaceId: string, partition?: string): Tab {
+  return openBrowserTabAt(workspaceId, "", undefined, partition);
 }
 
-export function headlessBrowserTab(workspaceId: string, id: string, url: string): CreateTabArgs {
+export function headlessBrowserTab(id: string, url: string): CreateTabArgs {
   return {
     type: "browser",
     id,
-    props: { initialUrl: url, lastUrl: url, partition: `persist:browser-${workspaceId}` },
+    props: { initialUrl: url, lastUrl: url, partition: BROWSER_PARTITION },
   };
 }
 
 export function showHeadlessBrowser(workspaceId: string, id: string, url: string): void {
   if (useTabsStore.getState().byWorkspace[workspaceId]?.[id]) return;
-  openTabRecord(workspaceId, headlessBrowserTab(workspaceId, id, url));
+  openTabRecord(workspaceId, headlessBrowserTab(id, url));
 }
 
-export function openBrowserTabAt(workspaceId: string, url: string): Tab {
+export function openBrowserTabAt(
+  workspaceId: string,
+  url: string,
+  id?: string,
+  partition: string = BROWSER_PARTITION,
+): Tab {
   return openTabRecord(workspaceId, {
     type: "browser",
+    ...(id ? { id } : {}),
     props: {
       initialUrl: url,
       lastUrl: url,
-      partition: `persist:browser-${workspaceId}`,
+      partition,
     },
   });
 }

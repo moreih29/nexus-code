@@ -99,9 +99,12 @@ const browserOpen: CliCommand = {
     "--headless opens a tab that is not in the app's tab bar and shares no cookies or sign-in\n" +
     "with other tabs. It is this session's: browser commands here use it without --tab, other\n" +
     "sessions cannot drive it, and it closes with nexus browser close, when this session's tab\n" +
-    "closes, or after an hour unused. Use it for work the user need not watch.\n" +
-    "--signed-in lets a headless tab use the workspace's browser cookies and sign-in, which\n" +
-    "every tab of the workspace shares. nexus browser show puts a headless tab in the tab bar.",
+    "closes, or after an hour unused. Use it unless the user asks to see the page: it is not\n" +
+    "shown, its sound is not played though nexus browser record still records it, and it never\n" +
+    "changes the view the user is in. Without --headless, opening a tab from the agents view\n" +
+    "switches the app to the workspace; --background opens it without that.\n" +
+    "--signed-in lets a headless tab use the app browser's cookies and sign-in, which every\n" +
+    "browser tab in every workspace shares. nexus browser show puts a headless tab in the tab bar.",
   flags: {
     workspace: WORKSPACE_FLAG,
     background: BACKGROUND_FLAG,

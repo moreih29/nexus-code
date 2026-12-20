@@ -78,7 +78,7 @@ export const KEYBINDINGS: readonly KeybindingDecl[] = [
   {
     command: COMMANDS.peerWorkspaceQuickOpen,
     primary: "CmdOrCtrl+P",
-    when: `peerWorkspaceActive && (${UNLESS_TERMINAL})`,
+    when: `peerWorkspaceActive && !browserTabActive && (${UNLESS_TERMINAL})`,
   },
   { command: COMMANDS.workspaceFocusPrev, primary: "Cmd+Ctrl+Up", when: "!isWindows" },
   { command: COMMANDS.workspaceFocusNext, primary: "Cmd+Ctrl+Down", when: "!isWindows" },
@@ -105,6 +105,13 @@ export const KEYBINDINGS: readonly KeybindingDecl[] = [
   { command: COMMANDS.browserHardReload, primary: "CmdOrCtrl+Shift+R", when: "browserTabActive" },
   { command: COMMANDS.browserGoBack, primary: "CmdOrCtrl+[", when: "browserTabActive" },
   { command: COMMANDS.browserGoForward, primary: "CmdOrCtrl+]", when: "browserTabActive" },
+  { command: COMMANDS.browserFind, primary: "CmdOrCtrl+F", when: "browserTabActive" },
+  { command: COMMANDS.browserPrint, primary: "CmdOrCtrl+P", when: "browserTabActive" },
+  { command: COMMANDS.browserHistory, primary: "Cmd+Y", when: "browserTabActive && isMac" },
+  { command: COMMANDS.browserHistory, primary: "Ctrl+H", when: "browserTabActive && !isMac" },
+  { command: COMMANDS.browserZoomIn, primary: "CmdOrCtrl+=", when: "browserPageFocus" },
+  { command: COMMANDS.browserZoomOut, primary: "CmdOrCtrl+-", when: "browserPageFocus" },
+  { command: COMMANDS.browserZoomReset, primary: "CmdOrCtrl+0", when: "browserPageFocus" },
 
   { command: COMMANDS.pathReveal, primary: "CmdOrCtrl+Alt+R" },
   { command: COMMANDS.pathCopy, primary: "CmdOrCtrl+Alt+C" },

@@ -51,8 +51,27 @@ it("turns a global permission off, and leaves one that is off alone", async () =
 
 it("forgets a site's remembered allow, and only an allow", async () => {
   remembered = [
-    { workspaceId: "ws", origin: "https://a.test", permission: "media", decision: "allow" },
-    { workspaceId: "ws", origin: "https://b.test", permission: "media", decision: "block" },
+    {
+      workspaceId: "ws",
+      origin: "https://a.test",
+      permission: "media",
+      decision: "allow",
+      profile: "",
+    },
+    {
+      workspaceId: "ws",
+      origin: "https://b.test",
+      permission: "media",
+      decision: "block",
+      profile: "",
+    },
+    {
+      workspaceId: "ws",
+      origin: "https://c.test",
+      permission: "media",
+      decision: "allow",
+      profile: "work0001",
+    },
   ];
   const site = { scope: "site", workspaceId: "ws", permission: "media" } as const;
   expect(await revoke({ ...site, origin: "https://a.test" })).toEqual({ revoked: ["media"] });

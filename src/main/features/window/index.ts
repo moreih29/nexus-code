@@ -11,6 +11,7 @@ import {
 import { getMainT } from "../../i18n";
 import { isMac, isWindows, supportsWindowsBackdrop } from "../../infra/platform";
 import type { AppState } from "../../infra/storage/state-service";
+import { keepAppUserAgent } from "../browser/user-agent";
 import {
   APP_ACTIVATION_MS,
   opensHere,
@@ -109,6 +110,7 @@ export function createMainWindow(appState?: Readonly<AppState>): BrowserWindow {
       nodeIntegration: false,
     },
   });
+  keepAppUserAgent(win.webContents);
 
   trackAppWindow(win);
   if (!mac && !linuxTransparent) overlayBackdrops.set(win, backdrop);

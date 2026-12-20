@@ -267,3 +267,29 @@ describe("installPermissionHandler (full-deps) — prompt lifetime", () => {
     expect(deps.promptManager.disposeByWebContents).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("installPermissionHandler — one session shared by every workspace", () => {
+  test("a page's remembered permission is read from the workspace that page is in", () => {
+    const session = makeFakeSession();
+    const asked: string[] = [];
+    const deps = {
+      getGlobalGrant: () => false,
+      getRemembered: (workspaceId: string) => {
+        asked.push(workspaceId);
+        return workspaceId === "ws-allow" ? ("allow" as const) : ("block" as const);
+      },
+      promptManager: { handlePermissionRequest: mock(() => {}), disposeByWebContents: mock() },
+    };
+    const inAllow = makeFakeWebContents(ATTRIBUTABLE_ORIGIN_URL);
+    const inBlock = makeFakeWebContents(ATTRIBUTABLE_ORIGIN_URL);
+    installPermissionHandler(
+      session as unknown as import("electron").Session,
+      deps as unknown as import("../../../../../src/main/features/browser/security").PermissionHandlerDeps,
+      (contents) => ((contents as unknown) === inAllow ? "ws-allow" : "ws-block"),
+    );
+
+    expect(session._checkHandler?.(inAllow, PROMPT_PERMISSION)).toBe(true);
+    expect(session._checkHandler?.(inBlock, PROMPT_PERMISSION)).toBe(false);
+    expect(asked).toEqual(["ws-allow", "ws-block"]);
+  });
+});

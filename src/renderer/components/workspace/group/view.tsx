@@ -76,8 +76,8 @@ export function GroupView({
     onActivateGroup(leaf.id);
   }
 
-  function handleNewBrowserTab() {
-    openNewBrowserTab(workspaceId);
+  function handleNewBrowserTab(partition?: string) {
+    openNewBrowserTab(workspaceId, partition);
     onActivateGroup(leaf.id);
   }
 

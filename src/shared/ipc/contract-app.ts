@@ -4,6 +4,13 @@ import {
   NumberSchema,
   PositiveIntegerSchema,
 } from "../../../packages/remote-protocol/src/validation";
+import { BROWSER_FIND_TEXT_MAX } from "../browser/find";
+import { BROWSER_LOGIN_FIELD_MAX } from "../browser/login";
+import {
+  RECORD_CHUNK_MAX_BYTES,
+  RECORD_ENDINGS,
+  RECORD_FRAMES_MAX_BYTES,
+} from "../browser/recording";
 import {
   DirEntrySchema,
   ExpectedFileStateSchema,
@@ -266,6 +273,29 @@ export const appContracts = {
       goBack: call(z.object({ tabId: z.guid() }), z.void()),
       goForward: call(z.object({ tabId: z.guid() }), z.void()),
       reload: call(z.object({ tabId: z.guid(), ignoreCache: z.boolean().optional() }), z.void()),
+      find: call(
+        z.object({
+          tabId: z.guid(),
+          text: z.string().max(BROWSER_FIND_TEXT_MAX),
+          forward: z.boolean(),
+          next: z.boolean(),
+        }),
+        z.void(),
+      ),
+      answerLogin: call(
+        z.object({
+          tabId: z.guid(),
+          id: z.guid(),
+          username: z.string().max(BROWSER_LOGIN_FIELD_MAX).optional(),
+          password: z.string().max(BROWSER_LOGIN_FIELD_MAX).optional(),
+        }),
+        z.void(),
+      ),
+      zoom: call(
+        z.object({ tabId: z.guid(), direction: z.enum(["in", "out", "reset"]) }),
+        z.void(),
+      ),
+      print: call(z.object({ tabId: z.guid() }), z.void()),
       openDevTools: call(z.object({ tabId: z.guid() }), z.void()),
       setDevToolsBounds: call(
         z.object({
@@ -275,6 +305,30 @@ export const appContracts = {
           y: NumberSchema,
           width: NumberSchema,
           height: NumberSchema,
+        }),
+        z.void(),
+      ),
+      recordChunk: call(
+        z.object({
+          recordingId: z.guid(),
+          bytes: z.custom<Uint8Array>(
+            (v) => v instanceof Uint8Array && v.byteLength <= RECORD_CHUNK_MAX_BYTES,
+            "recording bytes",
+          ),
+        }),
+        z.void(),
+      ),
+      recordFinish: call(
+        z.object({
+          recordingId: z.guid(),
+          seconds: z.number().min(0),
+          ended: z.enum(RECORD_ENDINGS),
+          frames: z
+            .custom<Uint8Array>(
+              (v) => v instanceof Uint8Array && v.byteLength <= RECORD_FRAMES_MAX_BYTES,
+              "frame sheet bytes",
+            )
+            .optional(),
         }),
         z.void(),
       ),
@@ -339,6 +393,28 @@ export const appContracts = {
       devtoolsToggled: listen(z.object({ tabId: z.guid(), viewId: z.guid(), open: z.boolean() })),
       focused: listen(z.object({ tabId: z.guid(), viewId: z.guid() })),
       focusUrl: listen(z.object({ tabId: z.guid(), viewId: z.guid() })),
+      found: listen(
+        z.object({ tabId: z.guid(), viewId: z.guid(), matches: z.number(), active: z.number() }),
+      ),
+      zoomChanged: listen(z.object({ tabId: z.guid(), viewId: z.guid(), percent: z.number() })),
+      loginRequested: listen(
+        z.object({
+          tabId: z.guid(),
+          viewId: z.guid(),
+          request: z
+            .object({ id: z.guid(), host: z.string(), realm: z.string(), proxy: z.boolean() })
+            .nullable(),
+        }),
+      ),
+      openTab: listen(
+        z.object({
+          tabId: z.guid(),
+          viewId: z.guid(),
+          url: UrlSchema,
+          page: z.guid().optional(),
+          private: z.boolean().optional(),
+        }),
+      ),
       downloaded: listen(z.object({ file: z.string() })),
     },
   },

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const KEYCHAIN_ITEMS = ["remote", "profileKeys", "voices"] as const;
+export const KEYCHAIN_ITEMS = ["remote", "profileKeys", "voices", "passwords"] as const;
 export const KeychainItemSchema = z.enum(KEYCHAIN_ITEMS);
 export type KeychainItem = z.infer<typeof KeychainItemSchema>;
 

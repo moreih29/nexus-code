@@ -1,0 +1,1 @@
+export const BROWSER_LOGIN_FIELD_MAX = 1000;

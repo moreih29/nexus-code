@@ -11,7 +11,7 @@ export const HEADLESS_FLAG = {
 
 export const SIGNED_IN_FLAG = {
   type: "boolean",
-  description: "With --headless, share the workspace's browser cookies and sign-in",
+  description: "With --headless, share the app browser's cookies and sign-in",
 } as const;
 
 function headlessTabs(ctx: CliContext, workspace: WorkspaceMeta): CliTabInfo[] {

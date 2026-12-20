@@ -1,13 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
-const cleanups = new Set<(id: string) => void>();
-mock.module("../../../../../src/renderer/state/workspace-cleanup", () => ({
-  registerWorkspaceCleanup(fn: (id: string) => void) {
-    cleanups.add(fn);
-    return () => cleanups.delete(fn);
-  },
-}));
-
 const mockIpcCallResult = mock((_channel: string, _method: string, _args: unknown) =>
   Promise.resolve({ ok: true as const, value: undefined }),
 );
@@ -21,6 +13,7 @@ mock.module("../../../../../src/renderer/ipc/client", () => ({
 const {
   __cancelPendingSavesForTests,
   ensureRoot,
+  forgetFilesWorkspace,
   loadChildren,
   refresh,
   retainPanelDirectoryWatch,
@@ -66,7 +59,7 @@ describe("ensureRoot: initializes tree and calls IPC", () => {
   it("does not recreate a removed workspace when its saved folders arrive", async () => {
     setupReaddir({});
     const pending = ensureRoot(WS_ID, ROOT);
-    for (const cleanup of cleanups) cleanup(WS_ID);
+    forgetFilesWorkspace(WS_ID);
     await pending;
     expect(useFilesStore.getState().trees.has(WS_ID)).toBe(false);
     expect(callsOf("watch")).toHaveLength(0);

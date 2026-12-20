@@ -54,6 +54,7 @@ export function spawnSession(
     rows,
     ...(shell !== undefined ? { shell } : {}),
     ...(profile !== undefined ? { profile } : {}),
+    ...(startupInputBySessionKey.has(key) ? { env: STARTUP_INPUT_ENV } : {}),
   })
     .then((ipcRes) => {
       const result = unwrapIpcResult(ipcRes);
@@ -130,13 +131,20 @@ async function sendInput(
 interface StartupInput {
   readonly build: (shellPath: string | undefined) => string;
   quiet: boolean;
+  atPrompt: boolean;
+  seen: string;
   quietTimer?: ReturnType<typeof setTimeout>;
   maxWaitTimer?: ReturnType<typeof setTimeout>;
-  write?: () => void;
+  write?: (overdue: boolean) => void;
 }
 
+export const STARTUP_INPUT_ENV: Readonly<Record<string, string>> = { DISABLE_AUTO_UPDATE: "true" };
 export const STARTUP_INPUT_QUIET_MS = 300;
 export const STARTUP_INPUT_MAX_WAIT_MS = 5000;
+export const STARTUP_INPUT_PROMPT_WAIT_MS = 60_000;
+
+const LINE_EDITOR_ON = "\x1b[?2004h";
+const LINE_EDITOR_SHELL = /(^|[\\/])(zsh|fish)(\.exe)?$/i;
 
 export function queueStartupInput(
   workspaceId: string,
@@ -145,7 +153,7 @@ export function queueStartupInput(
 ): void {
   const key = sessionKey(workspaceId, tabId);
   dropStartupInput(key);
-  startupInputBySessionKey.set(key, { build, quiet: false });
+  startupInputBySessionKey.set(key, { build, quiet: false, atPrompt: false, seen: "" });
 }
 
 function noteStartupSpawn(
@@ -156,22 +164,30 @@ function noteStartupSpawn(
 ): void {
   const pending = startupInputBySessionKey.get(key);
   if (!pending) return;
-  pending.write = () => {
+  const showsPrompt = shellPath !== undefined && LINE_EDITOR_SHELL.test(shellPath);
+  pending.write = (overdue) => {
+    if (!overdue && !(pending.quiet && (pending.atPrompt || !showsPrompt))) return;
     dropStartupInput(key);
     writeSession(workspaceId, tabId, pending.build(shellPath));
   };
-  pending.maxWaitTimer = setTimeout(pending.write, STARTUP_INPUT_MAX_WAIT_MS);
-  if (pending.quiet) pending.write();
+  pending.maxWaitTimer = setTimeout(
+    () => pending.write?.(true),
+    showsPrompt ? STARTUP_INPUT_PROMPT_WAIT_MS : STARTUP_INPUT_MAX_WAIT_MS,
+  );
+  pending.write(false);
 }
 
-function noteStartupOutput(key: string): void {
+function noteStartupOutput(key: string, chunk: string): void {
   const pending = startupInputBySessionKey.get(key);
   if (!pending) return;
+  const seen = pending.seen + chunk;
+  if (seen.includes(LINE_EDITOR_ON)) pending.atPrompt = true;
+  pending.seen = seen.slice(-(LINE_EDITOR_ON.length - 1));
   pending.quiet = false;
   clearTimeout(pending.quietTimer);
   pending.quietTimer = setTimeout(() => {
     pending.quiet = true;
-    pending.write?.();
+    pending.write?.(false);
   }, STARTUP_INPUT_QUIET_MS);
 }
 
@@ -218,7 +234,7 @@ export function createPtyClient({
     if (args.workspaceId !== workspaceId || args.tabId !== tabId) return;
     onData(args.chunk, args.replay === true);
     ackData(workspaceId, tabId, args.chunk);
-    if (args.replay !== true) noteStartupOutput(sessionKey(workspaceId, tabId));
+    if (args.replay !== true) noteStartupOutput(sessionKey(workspaceId, tabId), args.chunk);
   });
 
   const unlistenExit = ipcListen("pty", "exit", (args) => {
