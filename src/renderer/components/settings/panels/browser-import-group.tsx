@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { chromeSyncKey } from "../../../../shared/browser/chrome-sync";
 import type { BrowserPlaceCounts, ChromeProfile } from "../../../../shared/browser/places";
 import { ipcCallResult } from "../../../ipc/client";
 import { useBookmarkBarStore } from "../../../state/stores/browser-bookmark-bar";
+import { useChromeSyncStore } from "../../../state/stores/browser-chrome-sync";
 import { useBrowserProfilesStore } from "../../../state/stores/browser-profiles";
 import { Button } from "../../ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
@@ -23,6 +25,8 @@ export function BrowserImportGroup() {
   const ownProfiles = useBrowserProfilesStore((state) => state.profiles);
   const [into, setInto] = useState(DEFAULT_TARGET);
   const target = ownProfiles.find((known) => known.id === into);
+  const sync = useChromeSyncStore((state) => state.sync);
+  const linked = sync[chromeSyncKey(target?.id)];
   const barHidden = useBookmarkBarStore((state) => state.hidden);
   const setBarHidden = useBookmarkBarStore((state) => state.setHidden);
 
@@ -144,7 +148,13 @@ export function BrowserImportGroup() {
         {profiles !== null && profiles.length > 0 && (
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
-              <Select value={profile ?? ""} onValueChange={setProfile}>
+              <Select
+                value={profile ?? ""}
+                onValueChange={(next) => {
+                  setProfile(next);
+                  if (linked) useChromeSyncStore.getState().link(target?.id ?? null, next);
+                }}
+              >
                 <SelectTrigger ariaLabel={t("browserImport.profileLabel")}>
                   <SelectValue>{chosen?.name ?? ""}</SelectValue>
                 </SelectTrigger>
@@ -166,6 +176,19 @@ export function BrowserImportGroup() {
             >
               {busy ? t("browserImport.importing") : t("browserImport.action")}
             </Button>
+          </div>
+        )}
+        {profiles !== null && profiles.length > 0 && (
+          <div className="mt-2">
+            <SettingsSwitch
+              label={t("browserImport.sync")}
+              description={t("browserImport.syncDescription")}
+              checked={linked !== undefined}
+              onChange={(on) => {
+                useChromeSyncStore.getState().link(target?.id ?? null, on ? profile : null);
+                if (on) setTimeout(() => void refreshCounts(), 1500);
+              }}
+            />
           </div>
         )}
         {signIns && profiles !== null && profiles.length > 0 && (

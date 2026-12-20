@@ -137,6 +137,7 @@ export class BrowserPlaces {
   private places: Map<string, StoredPlace> | null = null;
   private tree: StoredBookmark[] = [];
   private saving: ReturnType<typeof setTimeout> | null = null;
+  private mirrored = false;
 
   constructor(private readonly file: string) {}
 
@@ -193,6 +194,14 @@ export class BrowserPlaces {
       } catch {}
     }, SAVE_AFTER_MS);
     this.saving.unref?.();
+  }
+
+  setMirrored(mirrored: boolean): void {
+    this.mirrored = mirrored;
+  }
+
+  private edited(node: StoredBookmark): StoredBookmark {
+    return this.mirrored ? node : ownBookmark(node);
   }
 
   flush(): void {
@@ -313,7 +322,7 @@ export class BrowserPlaces {
     const node = findNode(this.tree, id);
     const next = title.trim().slice(0, TITLE_MAX);
     if (!node || !next || node.title === next) return false;
-    this.tree = changedNode(this.tree, id, (known) => ({ ...ownBookmark(known), title: next }));
+    this.tree = changedNode(this.tree, id, (known) => ({ ...this.edited(known), title: next }));
     this.matchTree();
     this.save();
     return true;
@@ -333,7 +342,7 @@ export class BrowserPlaces {
 
   moveBookmark(id: string, parentId: string | null, beforeId: string | null): boolean {
     this.all();
-    const next = movedNode(this.tree, id, parentId, beforeId, ownBookmark);
+    const next = movedNode(this.tree, id, parentId, beforeId, (node) => this.edited(node));
     if (!next) return false;
     this.tree = next;
     this.save();

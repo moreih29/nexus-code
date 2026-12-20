@@ -221,6 +221,7 @@ export function startBrowser(ctx: MainContext): void {
   const downloads = registerBrowserDownloadsChannel(shell);
   registerBrowserPlacesChannel({
     userData: app.getPath("userData"),
+    chromeSync: () => stateService.getState().browserChromeSync ?? {},
     signIns: (partition) => session.fromPartition(partition).cookies,
   });
   registerBrowserProfilesChannel(

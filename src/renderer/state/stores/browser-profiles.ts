@@ -7,6 +7,7 @@ import {
   profileIdOf,
   profileName,
 } from "../../../shared/browser/profiles";
+import { useChromeSyncStore } from "./browser-chrome-sync";
 
 interface BrowserProfilesState {
   profiles: readonly BrowserProfile[];
@@ -48,6 +49,7 @@ export const useBrowserProfilesStore = create<BrowserProfilesState>((set, get) =
     const next = get().profiles.filter((known) => known.id !== id);
     set({ profiles: next });
     keep(next);
+    if (useChromeSyncStore.getState().sync[id]) useChromeSyncStore.getState().link(id, null);
   },
 }));
 

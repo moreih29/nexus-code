@@ -262,6 +262,22 @@ export function chromeProfileDir(dataDir: string, profileId: string): string {
   return path.join(dataDir, ChromeProfileIdSchema.parse(profileId));
 }
 
+export function chromeBookmarkIcons(
+  profileDir: string,
+  scratchDir: string,
+  open: OpenHistoryDb,
+  bookmarks: readonly BookmarkDraft[],
+): BookmarkDraft[] {
+  try {
+    return withIcons(
+      bookmarks,
+      readChromeFavicons(profileDir, scratchDir, open, draftUrls(bookmarks, new Set())),
+    );
+  } catch {
+    return [...bookmarks];
+  }
+}
+
 export function readChromeProfile(
   dataDir: string,
   profileId: string,
@@ -269,13 +285,8 @@ export function readChromeProfile(
   open: OpenHistoryDb,
 ): ChromeProfilePlaces {
   const profileDir = chromeProfileDir(dataDir, profileId);
-  const bookmarks = readChromeBookmarks(profileDir);
-  let icons = new Map<string, string>();
-  try {
-    icons = readChromeFavicons(profileDir, scratchDir, open, draftUrls(bookmarks, new Set()));
-  } catch {}
   return {
     visits: readChromeHistory(profileDir, scratchDir, open),
-    bookmarks: withIcons(bookmarks, icons),
+    bookmarks: chromeBookmarkIcons(profileDir, scratchDir, open, readChromeBookmarks(profileDir)),
   };
 }

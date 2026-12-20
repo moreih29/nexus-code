@@ -269,6 +269,7 @@ export const agentContracts = {
         z.void(),
       ),
       chromeSignInsAvailable: call(z.void(), z.boolean()),
+      chromeSyncChanged: call(z.void(), z.void()),
       importChromeSignIns: call(
         z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
         ChromeSignInsSchema,

@@ -5,6 +5,7 @@ import {
   PositiveIntegerSchema,
 } from "../../../packages/remote-protocol/src/validation";
 import { AgentProfilesSchema } from "../agent-profiles/profiles";
+import { ChromeSyncSchema } from "../browser/chrome-sync";
 import { BROWSER_PROFILES_MAX, BrowserProfileSchema } from "../browser/profiles";
 import {
   AgentInstructionsSchema,
@@ -221,6 +222,8 @@ export const AppStateSchema = z.object({
     .max(BROWSER_PROFILES_MAX)
     .optional()
     .catch(undefined),
+
+  browserChromeSync: ChromeSyncSchema.optional().catch(undefined),
 
   language: z.enum(["ko", "en"]).optional(),
 
