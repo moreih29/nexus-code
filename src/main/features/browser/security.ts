@@ -149,6 +149,7 @@ export function installNavigationGuards(
   onNavigate?: (url: string) => void,
   onPopup?: (popup: import("electron").BrowserWindow) => void,
   popup = false,
+  unseen: () => boolean = () => false,
 ): void {
   const allowed = popup ? isPopupNavigationAllowed : isNavigationSchemeAllowed;
   excludeFromBroadcast(webContents);
@@ -199,6 +200,7 @@ export function installNavigationGuards(
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
+          ...(unseen() ? { show: false } : {}),
           webPreferences: {
             contextIsolation: true,
             nodeIntegration: false,
@@ -214,7 +216,7 @@ export function installNavigationGuards(
 
   webContents.on("did-create-window", (childWindow) => {
     onPopup?.(childWindow);
-    installNavigationGuards(childWindow.webContents, undefined, onPopup, true);
+    installNavigationGuards(childWindow.webContents, undefined, onPopup, true, unseen);
   });
 }
 
