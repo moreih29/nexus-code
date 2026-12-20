@@ -10,6 +10,7 @@ import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
+import { browserRecordings } from "./recordings";
 import type { BrowserTabRegistry } from "./registry";
 import type { BrowserHostWindow } from "./registry-support";
 
@@ -257,6 +258,18 @@ export function registerBrowserChannel(
         const { tabId, viewId, x, y, width, height } = validateArgs(c.setDevToolsBounds.args, args);
         if (!ownsView(tabId, ctx, viewId)) return ipcOk(undefined);
         registry.setDevToolsBounds({ tabId, x, y, width, height });
+        return ipcOk(undefined);
+      },
+
+      recordChunk: async (args: unknown) => {
+        const { recordingId, bytes } = validateArgs(c.recordChunk.args, args);
+        await browserRecordings()?.append(recordingId, bytes);
+        return ipcOk(undefined);
+      },
+
+      recordFinish: async (args: unknown) => {
+        const { recordingId, seconds, ended, frames } = validateArgs(c.recordFinish.args, args);
+        await browserRecordings()?.finish(recordingId, seconds, ended, frames);
         return ipcOk(undefined);
       },
 

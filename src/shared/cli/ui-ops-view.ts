@@ -124,6 +124,20 @@ export interface CliUiViewOps {
     args: { workspaceId: string; tabId: string; url: string; placement: CliPlacement };
     result: Record<string, never>;
   };
+  "browser.record.start": {
+    args: {
+      workspaceId: string;
+      tabId: string;
+      recordingId: string;
+      audio: boolean;
+      maxSeconds: number;
+    };
+    result: Record<string, never>;
+  };
+  "browser.record.stop": {
+    args: { workspaceId: string; recordingId: string };
+    result: Record<string, never>;
+  };
   "browser.navigate": {
     args: { workspaceId: string; tabId: string; action: CliBrowserAction; url?: string };
     result: { url?: string };

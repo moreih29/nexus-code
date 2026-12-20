@@ -4,6 +4,7 @@ import { agentContextCommands } from "./agent-context";
 import { browserCommands } from "./browser";
 import { browserControlCommands } from "./browser-control";
 import { browserNetworkCommands } from "./browser-network";
+import { browserRecordCommands } from "./browser-record";
 import { chatCommands } from "./chat";
 import { chatControlCommands } from "./chat-control";
 import { deviceCommands } from "./device";
@@ -39,6 +40,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   ...browserCommands,
   ...browserControlCommands,
   ...browserNetworkCommands,
+  ...browserRecordCommands,
   ...portCommands,
   ...notifyCommands,
   ...noteCommands,

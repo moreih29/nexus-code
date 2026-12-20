@@ -20,6 +20,8 @@ import {
   installPermissionHandler,
 } from "./security";
 
+const CAPTURE_GAP = 64;
+
 export class BrowserTabRegistry extends BrowserTabViews {
   private readonly headlessPages = new WeakSet<WebContents>();
   private readonly headlessSessions = new WeakSet<Session>();
@@ -40,6 +42,31 @@ export class BrowserTabRegistry extends BrowserTabViews {
     entry.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     entry.view.webContents.setBackgroundThrottling(true);
     return true;
+  }
+
+  holdForCapture(tabId: string): boolean {
+    const entry = this.tabs.get(tabId);
+    if (!entry || entry.view.webContents.isDestroyed()) return false;
+    if (this.headlessPages.has(entry.view.webContents)) {
+      const { width, height } = entry.view.getBounds();
+      entry.win.contentView.addChildView(entry.view);
+      entry.view.setBounds({ x: -(width + CAPTURE_GAP), y: 0, width, height });
+      return true;
+    }
+    return (
+      entry.active &&
+      !this.suspendedWindows.has(entry.windowId) &&
+      (entry.lastBounds?.width ?? 0) > 0 &&
+      (entry.lastBounds?.height ?? 0) > 0
+    );
+  }
+
+  releaseFromCapture(tabId: string): void {
+    const entry = this.tabs.get(tabId);
+    if (!entry || !this.headlessPages.has(entry.view.webContents)) return;
+    const { width, height } = entry.view.getBounds();
+    entry.win.contentView.removeChildView(entry.view);
+    entry.view.setBounds({ x: 0, y: 0, width, height });
   }
 
   create(args: {
