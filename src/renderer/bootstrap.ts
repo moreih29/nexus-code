@@ -34,6 +34,7 @@ import { startAgentViewPeerOrderSync, useAgentViewStore } from "./state/stores/a
 import { startAppFocusTracking } from "./state/stores/app-focus";
 import { useBookmarkBarStore } from "./state/stores/browser-bookmark-bar";
 import { useBrowserPermissionsStore } from "./state/stores/browser-permissions";
+import { useBrowserProfilesStore } from "./state/stores/browser-profiles";
 import { useChatFontStore } from "./state/stores/chat-font";
 import { useClaudeStatusStore } from "./state/stores/claude-status";
 import { useEditorFontStore } from "./state/stores/editor-font";
@@ -123,6 +124,8 @@ async function bootstrapAppState(): Promise<void> {
   useIconThemeStore.getState().hydrate(state.iconTheme);
 
   useBookmarkBarStore.getState().hydrate(state.browserBookmarkBarHidden);
+
+  useBrowserProfilesStore.getState().hydrate(state.browserProfiles);
 
   ipcListen("appState", "languageChanged", ({ language }) => {
     useLanguageStore.getState().hydrate(language);

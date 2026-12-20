@@ -146,7 +146,8 @@
     "signInsDone": "Imported sign-ins for {{sites}} sites.",
     "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
     "signInsFailed": "Could not import sign-ins from Chrome.",
-    "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security"
+    "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security",
+    "signInsInto": "Profile to import sign-ins into"
   },
   "permissionPrompt": {
     "srTitle": "Browser permission request",
@@ -1589,5 +1590,16 @@
   "browserBookmarks": {
     "heading": "Bookmarks",
     "bar": "Show bookmarks bar"
+  },
+  "browserProfiles": {
+    "heading": "Profiles",
+    "description": "Each profile keeps its own sign-ins and site data · Bookmarks and history are shared",
+    "default": "Default",
+    "add": "Add profile",
+    "name": "Name",
+    "rename": "Rename",
+    "delete": "Delete",
+    "deleteTitle": "Delete profile",
+    "deleteDescription": "This profile's sign-ins and site data are deleted and its open tabs are closed."
   }
 }

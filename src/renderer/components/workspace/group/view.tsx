@@ -13,7 +13,6 @@ import type { LayoutLeaf } from "@/state/stores/layout";
 import { useLayoutStore } from "@/state/stores/layout";
 import { type Tab, useTabsStore } from "@/state/stores/tabs";
 import { listenForPaneActivation } from "@/utils/pane-activation";
-import { PRIVATE_BROWSER_PARTITION } from "../../../../shared/browser/partition";
 import type { ShellChoice } from "../../../../shared/pty/shell";
 import { slotRegistry } from "../content/slot-registry";
 import { DropIndicator } from "../dnd/drop-indicator";
@@ -77,8 +76,8 @@ export function GroupView({
     onActivateGroup(leaf.id);
   }
 
-  function handleNewBrowserTab(asPrivate = false) {
-    openNewBrowserTab(workspaceId, asPrivate ? PRIVATE_BROWSER_PARTITION : undefined);
+  function handleNewBrowserTab(partition?: string) {
+    openNewBrowserTab(workspaceId, partition);
     onActivateGroup(leaf.id);
   }
 

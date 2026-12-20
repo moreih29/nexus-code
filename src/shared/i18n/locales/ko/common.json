@@ -441,7 +441,8 @@
     "bookmark_new_folder": "새 폴더",
     "bookmark_to_bar": "북마크 바로 이동",
     "bookmark_bar_hide": "북마크 바 숨기기",
-    "bookmark_name": "이름"
+    "bookmark_name": "이름",
+    "profile_hint": "프로필: {{name}}"
   },
   "tabBar": {
     "open_tabs": "열린 탭",
@@ -480,7 +481,8 @@
     "manage_profiles": "프로필 관리…",
     "profile_here": "이 워크스페이스",
     "profile_signed_out": "로그인 필요",
-    "new_private_browser": "새 시크릿 브라우저"
+    "new_private_browser": "새 시크릿 브라우저",
+    "new_browser_profile": "새 브라우저 ({{name}})"
   },
   "groupPlaceholder": {
     "no_tab": "열린 탭 없음",
