@@ -442,7 +442,7 @@
     "passwords_no_username": "사용자 이름 없음",
     "passwords_save": "입력한 아이디와 비밀번호 저장",
     "passwords_saved": "비밀번호를 저장했습니다.",
-    "passwords_save_failed": "저장할 비밀번호를 찾지 못했습니다. 비밀번호를 입력한 뒤 다시 시도하세요.",
+    "passwords_save_failed": "비밀번호를 입력한 뒤 저장하세요.",
     "passwords_fill_failed": "이 페이지에서 로그인 입력란을 찾지 못했습니다.",
     "passwords_locked": "키체인을 열어야 저장한 비밀번호 사용 가능",
     "passwords_unlock": "키체인 열기",
