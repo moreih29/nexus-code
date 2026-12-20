@@ -25,8 +25,11 @@ import {
   InstructionWrite,
   MAX_ATTACHMENT_BYTES,
   MAX_NOTE_MARKDOWN_PAGE,
+  MAX_RECORDING_PART_LINES,
   MAX_TRANSCRIPT_LINES,
   ReadBy,
+  RecordingIdSchema,
+  RecordingLineSchema,
   TabRef,
 } from "./rpc-sessions.js";
 import {
@@ -394,5 +397,32 @@ export const toolMethods = {
       name: z.string().max(200).optional(),
     }),
     result: z.object({ src: z.string() }),
+  },
+  "notes.create": {
+    capability: "notes.write",
+    params: z.object({
+      workspaceId: z.string(),
+      title: z.string().max(200).optional(),
+      key: z.string().min(8).max(64),
+    }),
+    result: z.object({ id: z.string(), title: z.string() }),
+  },
+  "notes.recording.add": {
+    capability: "notes.write",
+    params: z.object({
+      workspaceId: z.string(),
+      noteId: z.string().min(1).max(64),
+      recording: z.object({
+        id: RecordingIdSchema,
+        startedAt: NumberSchema.optional(),
+        language: z.string().max(40).optional(),
+        durationMs: NonnegativeNumberSchema.optional(),
+        skipSummary: z.boolean().optional(),
+      }),
+      seq: NonnegativeIntegerSchema,
+      last: z.boolean(),
+      lines: z.array(RecordingLineSchema).max(MAX_RECORDING_PART_LINES),
+    }),
+    result: z.object({ noteId: z.string(), recordingId: z.string() }),
   },
 } as const;

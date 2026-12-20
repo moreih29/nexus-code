@@ -55,6 +55,7 @@ export const TranscriptRecordingSchema = z.object({
   includeMemo: z.boolean().optional(),
   skipSummary: z.boolean().optional(),
   audioRemoved: z.boolean().optional(),
+  recordedOn: z.string().max(80).optional(),
   voicePrint: z.boolean().optional(),
   participantCount: ParticipantCountSchema.optional(),
   speakerPromptDismissed: z.boolean().optional(),

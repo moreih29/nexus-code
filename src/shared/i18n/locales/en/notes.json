@@ -416,6 +416,7 @@
     "play": "Play excerpt",
     "seek": "Playback position",
     "noAudio": "No audio",
+    "recordedElsewhere": "Recorded on another device",
     "delete": "Delete audio only",
     "deleteHint": "Deleting {{size}} of audio disables playback and speaker regrouping. Transcripts, notes, summaries and task links remain.",
     "options": "Recording options",

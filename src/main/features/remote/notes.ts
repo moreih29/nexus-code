@@ -16,6 +16,7 @@ import { transcriptLinesForCli } from "../../../shared/notes/transcript-edits";
 import { transcriptMarkdown } from "../../../shared/notes/transcript-markdown";
 import { type CliServices, pick } from "../cli/context";
 import { noteMarkdown } from "../notes/store";
+import type { NoteWrites } from "./note-intake";
 import { RpcFailure } from "./room";
 import { fitsAsResult, workspaceOf } from "./serving/common";
 
@@ -28,7 +29,7 @@ const EXTENSIONS = {
 
 export type NotePhotoExtension = (typeof EXTENSIONS)[keyof typeof EXTENSIONS];
 
-export interface RemoteNotes {
+export interface RemoteNotes extends NoteWrites {
   list(workspaceId: string): Promise<
     readonly {
       id: string;

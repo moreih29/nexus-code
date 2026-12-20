@@ -26,6 +26,7 @@ export const SERVES: readonly Capability[] = [
   "profiles.usage.people",
   "profiles.connection",
   "files.grants",
+  "notes.write",
 ];
 
 export function servesWith(
