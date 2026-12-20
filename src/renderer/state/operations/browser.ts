@@ -161,6 +161,12 @@ export function initBrowserRuntimeSubscriptions(): void {
   );
 
   activeUnsubs.push(
+    listenToView("loginRequested", ({ tabId, request }) => {
+      useBrowserRuntimeStore.getState().setRuntime(tabId, { login: request });
+    }),
+  );
+
+  activeUnsubs.push(
     listenToView("openTab", ({ url, page }, workspaceId) => {
       openBrowserTabAt(workspaceId, url, page);
     }),

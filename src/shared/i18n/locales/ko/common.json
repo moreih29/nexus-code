@@ -414,7 +414,12 @@
     "bookmarks_more": "북마크 더 보기",
     "bookmark_folder_empty": "비어 있음",
     "bookmark_delete": "삭제",
-    "zoom_reset": "확대/축소 초기화 ({{percent}}%)"
+    "zoom_reset": "확대/축소 초기화 ({{percent}}%)",
+    "login_title": "{{host}}에 로그인하세요.",
+    "login_proxy_title": "프록시 {{host}}에 로그인하세요.",
+    "login_username": "사용자 이름",
+    "login_password": "비밀번호",
+    "login_submit": "로그인"
   },
   "tabBar": {
     "open_tabs": "열린 탭",

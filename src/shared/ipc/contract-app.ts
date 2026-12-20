@@ -5,6 +5,7 @@ import {
   PositiveIntegerSchema,
 } from "../../../packages/remote-protocol/src/validation";
 import { BROWSER_FIND_TEXT_MAX } from "../browser/find";
+import { BROWSER_LOGIN_FIELD_MAX } from "../browser/login";
 import {
   RECORD_CHUNK_MAX_BYTES,
   RECORD_ENDINGS,
@@ -281,6 +282,15 @@ export const appContracts = {
         }),
         z.void(),
       ),
+      answerLogin: call(
+        z.object({
+          tabId: z.guid(),
+          id: z.guid(),
+          username: z.string().max(BROWSER_LOGIN_FIELD_MAX).optional(),
+          password: z.string().max(BROWSER_LOGIN_FIELD_MAX).optional(),
+        }),
+        z.void(),
+      ),
       zoom: call(
         z.object({ tabId: z.guid(), direction: z.enum(["in", "out", "reset"]) }),
         z.void(),
@@ -387,6 +397,15 @@ export const appContracts = {
         z.object({ tabId: z.guid(), viewId: z.guid(), matches: z.number(), active: z.number() }),
       ),
       zoomChanged: listen(z.object({ tabId: z.guid(), viewId: z.guid(), percent: z.number() })),
+      loginRequested: listen(
+        z.object({
+          tabId: z.guid(),
+          viewId: z.guid(),
+          request: z
+            .object({ id: z.guid(), host: z.string(), realm: z.string(), proxy: z.boolean() })
+            .nullable(),
+        }),
+      ),
       openTab: listen(
         z.object({
           tabId: z.guid(),

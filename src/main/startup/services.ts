@@ -13,10 +13,12 @@ import { findProfile, registerAgentProfilesChannel } from "../features/agent-pro
 import { openConnectionKeys } from "../features/agent-profiles/connection-keys";
 import { createProfileConnections } from "../features/agent-profiles/connection-save";
 import {
+  getBrowserRegistry,
   initBrowserFeature,
   registerBrowserCloser,
   setBrowserAddressResolver,
 } from "../features/browser";
+import { installClientCertificateChoice } from "../features/browser/client-certificates";
 import { BrowserPermissionPromptManager } from "../features/browser/permission-prompt-manager";
 import { flushBrowserPlaces, registerBrowserPlacesChannel } from "../features/browser/places-ipc";
 import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
@@ -40,6 +42,7 @@ import { PortForwards } from "../features/pty/forwards";
 import { PortWatcher } from "../features/pty/ports";
 import type { PtyHostHandle } from "../features/pty/types";
 import { registerTaskChannel } from "../features/tasks/ipc";
+import { getActiveAppWindow } from "../features/window/app-windows";
 import { broadcast } from "../infra/ipc-router/index";
 import { live } from "../live";
 import type { MainContext } from "./context";
@@ -204,6 +207,10 @@ export function startBrowser(ctx: MainContext): void {
     workspaceStorage,
     globalStorage,
   });
+  installClientCertificateChoice(
+    (contents) => getBrowserRegistry()?.certificateAsk(contents) ?? "default",
+    () => getActiveAppWindow(),
+  );
   registerBrowserPlacesChannel({
     userData: app.getPath("userData"),
     signIns: () => session.fromPartition(BROWSER_PARTITION).cookies,
