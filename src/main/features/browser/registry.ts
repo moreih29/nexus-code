@@ -27,6 +27,22 @@ export class BrowserTabRegistry extends BrowserTabViews {
   private readonly pageWorkspaces = new WeakMap<WebContents, string>();
   private readonly unseenHosts = new Map<string, BaseWindow>();
 
+  private readonly unseenPopups = new Map<string, Set<BrowserWindow>>();
+
+  private keepPopupUnseen(tabId: string, popup: BrowserWindow): void {
+    const popups = this.unseenPopups.get(tabId) ?? new Set<BrowserWindow>();
+    this.unseenPopups.set(tabId, popups);
+    popups.add(popup);
+    popup.webContents.setAudioMuted(true);
+    popup.once("closed", () => popups.delete(popup));
+  }
+
+  private takeUnseenPopups(tabId: string): BrowserWindow[] {
+    const popups = [...(this.unseenPopups.get(tabId) ?? [])];
+    this.unseenPopups.delete(tabId);
+    return popups.filter((popup) => !popup.isDestroyed());
+  }
+
   private leaveUnseenHost(tabId: string, entry: TabEntry): void {
     const host = this.unseenHosts.get(tabId);
     if (!host) return;
@@ -49,6 +65,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
     this.headlessPages.delete(entry.view.webContents);
     this.headlessSessions.delete(entry.view.webContents.session);
     this.leaveUnseenHost(tabId, entry);
+    for (const popup of this.takeUnseenPopups(tabId)) {
+      popup.webContents.setAudioMuted(false);
+      popup.show();
+    }
     entry.win = win;
     entry.windowId = win.webContents.id;
     entry.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -124,10 +144,17 @@ export class BrowserTabRegistry extends BrowserTabViews {
         contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
     );
     installLocalFileReadGuard(view.webContents);
-    installNavigationGuards(view.webContents, undefined, (popup) => {
-      this.pageWorkspaces.set(popup.webContents, workspaceId);
-      this.popups.track(workspaceId, popup);
-    });
+    installNavigationGuards(
+      view.webContents,
+      undefined,
+      (popup) => {
+        this.pageWorkspaces.set(popup.webContents, workspaceId);
+        this.popups.track(workspaceId, popup);
+        if (this.headlessPages.has(view.webContents)) this.keepPopupUnseen(tabId, popup);
+      },
+      false,
+      () => this.headlessPages.has(view.webContents),
+    );
     installAppScrollbarStyle(view.webContents);
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
     view.webContents.setBackgroundThrottling(!headless);
@@ -144,7 +171,15 @@ export class BrowserTabRegistry extends BrowserTabViews {
       view.setBounds({ x: 0, y: 0, ...headless });
       view.webContents.setAudioMuted(true);
       leaveDialogsToTheDriver(view.webContents, () => this.headlessPages.has(view.webContents));
-      drawEachPageUnseen(view, () => this.headlessPages.has(view.webContents));
+      drawEachPageUnseen(
+        view.webContents,
+        () => this.headlessPages.has(view.webContents),
+        () => {
+          if (host.isDestroyed()) return;
+          host.contentView.removeChildView(view);
+          host.contentView.addChildView(view);
+        },
+      );
     }
 
     view.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument, url }) => {
@@ -319,6 +354,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
   protected release(tabId: string, entry: TabEntry, contentsId: number | undefined): void {
     this.tabs.delete(tabId);
     this.leaveUnseenHost(tabId, entry);
+    for (const popup of this.takeUnseenPopups(tabId)) popup.destroy();
     this.snapshotTabs.delete(tabId);
     if (contentsId !== undefined) {
       this.permissionDeps?.promptManager.disposeByWebContents(contentsId);

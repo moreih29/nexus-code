@@ -743,27 +743,75 @@ describe("browser tabs in two windows", () => {
       headless: { width: 1280, height: 800 },
     });
     const unseen = registry.get("unseen")!.view as unknown as FakeWebContentsView;
+    const host = FakeBaseWindow.made.at(-1)!;
     const onePixel = { x: 0, y: 0, width: 1, height: 1 };
     try {
       unseen.webContents.capturePage.mockClear();
+      host.contentView.addChildView.mockClear();
       unseen.placed.length = 0;
       unseen.webContents.emit("did-navigate");
       expect(unseen.webContents.capturePage).toHaveBeenCalledWith(onePixel, { stayHidden: true });
-      expect(unseen.placed).toEqual([]);
+      expect(host.contentView.addChildView).not.toHaveBeenCalled();
 
       unseen.webContents.emit("dom-ready");
-      expect(unseen.placed).toEqual([
-        { x: 0, y: 0, width: 1279, height: 800 },
-        { x: 0, y: 0, width: 1280, height: 800 },
-      ]);
-      unseen.placed.length = 0;
+      expect(host.contentView.removeChildView).toHaveBeenCalledWith(unseen);
+      expect(host.contentView.addChildView).toHaveBeenCalledTimes(1);
+      expect(host.contentView.children).toEqual([unseen]);
       unseen.webContents.emit("dom-ready");
+      expect(host.contentView.addChildView).toHaveBeenCalledTimes(1);
       expect(unseen.placed).toEqual([]);
 
       registry.showInWindow("unseen", first.win);
       unseen.webContents.capturePage.mockClear();
       unseen.webContents.emit("did-finish-load");
       expect(unseen.webContents.capturePage).not.toHaveBeenCalled();
+    } finally {
+      registry.disposeAll();
+    }
+  });
+
+  test("a headless tab's popups stay hidden and silent, show with the tab, and close with it", () => {
+    const registry = new BrowserTabRegistry();
+    const first = hostWindow(nextContentsId++);
+    const popupOf = (id: string) => {
+      const popup = Object.assign(new EventEmitter(), {
+        webContents: new FakeWebContents(),
+        shown: false,
+        destroyed: false,
+        show() {
+          popup.shown = true;
+        },
+        destroy() {
+          popup.destroyed = true;
+        },
+        isDestroyed: () => popup.destroyed,
+      });
+      const page = registry.get(id)!.view as unknown as FakeWebContentsView;
+      page.webContents.emit("did-create-window", popup);
+      return popup;
+    };
+    const open = (id: string) =>
+      registry.create({
+        ...createArgs,
+        tabId: id,
+        win: first.win,
+        headless: { width: 1280, height: 800 },
+      });
+    try {
+      open("shown-later");
+      open("closed");
+      const kept = popupOf("shown-later");
+      const dropped = popupOf("closed");
+      expect(kept.webContents.muted).toBe(true);
+
+      registry.showInWindow("shown-later", first.win);
+      expect(kept.shown).toBe(true);
+      expect(kept.webContents.muted).toBe(false);
+      expect(popupOf("shown-later").webContents.muted).toBe(false);
+
+      registry.destroy({ tabId: "closed" });
+      expect(dropped.destroyed).toBe(true);
+      expect(kept.destroyed).toBe(false);
     } finally {
       registry.disposeAll();
     }

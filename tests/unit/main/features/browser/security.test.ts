@@ -416,6 +416,33 @@ describe("installNavigationGuards — did-create-window (popup hardening)", () =
     expect(result.action).toBe("deny");
   });
 
+  test("opens a popup hidden while its opener is unseen, and popups of it too", () => {
+    const opener = makeFakeWebContents();
+    let unseen = true;
+    installNavigationGuards(
+      opener as unknown as import("electron").WebContents,
+      undefined,
+      undefined,
+      false,
+      () => unseen,
+    );
+    const open = (from: FakeWebContents) => {
+      from.emit("before-mouse-event", {}, { type: "mouseUp" });
+      return (
+        from._windowOpenHandler!({ url: "https://example.com/popup" }) as {
+          overrideBrowserWindowOptions?: { show?: boolean };
+        }
+      ).overrideBrowserWindowOptions;
+    };
+    expect(open(opener)?.show).toBe(false);
+    const child = makeFakeWebContents();
+    opener.emit("did-create-window", { webContents: child });
+    expect(open(child)?.show).toBe(false);
+
+    unseen = false;
+    expect(open(opener)).not.toHaveProperty("show");
+  });
+
   test("reports popups, and popups of popups, to onPopup", () => {
     const opener = makeFakeWebContents();
     const popups: unknown[] = [];
