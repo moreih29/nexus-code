@@ -11,7 +11,7 @@ import { useLayoutStore } from "../stores/layout/store";
 import type { BrowserTabProps } from "../stores/tabs";
 import { useTabsStore } from "../stores/tabs";
 import { showForwardFailure } from "./ports";
-import { closeTab } from "./tabs";
+import { closeTab, openBrowserTabAt } from "./tabs";
 
 const browserViews = new Map<string, { workspaceId: string; viewId: string }>();
 
@@ -157,6 +157,12 @@ export function initBrowserRuntimeSubscriptions(): void {
   activeUnsubs.push(
     listenToView("zoomChanged", ({ tabId, percent }) => {
       useBrowserRuntimeStore.getState().setRuntime(tabId, { zoomPercent: percent });
+    }),
+  );
+
+  activeUnsubs.push(
+    listenToView("openTab", ({ url }, workspaceId) => {
+      openBrowserTabAt(workspaceId, url);
     }),
   );
 
