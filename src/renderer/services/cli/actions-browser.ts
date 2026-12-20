@@ -93,7 +93,7 @@ export const browserActionHandlers: { [K in BrowserOp]: CliUiHandler<K> } = {
 
   "browser.showHeadless": async ({ workspaceId, tabId, url, placement }) => {
     if (useTabsStore.getState().byWorkspace[workspaceId]?.[tabId]) return {};
-    openTab(workspaceId, headlessBrowserTab(workspaceId, tabId, url), placement);
+    openTab(workspaceId, headlessBrowserTab(tabId, url), placement);
     return {};
   },
 

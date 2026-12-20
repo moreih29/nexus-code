@@ -3,7 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { BrowserPlaces } from "../../../../../src/main/features/browser/places";
-import { dropPlace, dropWhere } from "../../../../../src/renderer/services/browser/bookmark-drop";
+import {
+  bookmarkPath,
+  dropPlace,
+  dropWhere,
+} from "../../../../../src/renderer/services/browser/bookmark-drop";
 import type { BrowserBookmark } from "../../../../../src/shared/browser/places";
 
 let file: string;
@@ -133,5 +137,59 @@ describe("dropping a bookmark on the bar", () => {
     expect(dropPlace(bar, "a", { id: "a", where: "after" })).toBeNull();
     expect(dropPlace(bar, "f", { id: "a", where: "after" })).toBeNull();
     expect(dropPlace(bar, "a", { id: "f", where: "before" })).toBeNull();
+  });
+});
+
+describe("dropping a bookmark inside a folder menu", () => {
+  const tree: BrowserBookmark[] = [
+    { id: "a", title: "A", url: "https://example.com/a" },
+    {
+      id: "f",
+      title: "F",
+      children: [
+        { id: "b", title: "B", url: "https://example.com/b" },
+        { id: "g", title: "G", children: [{ id: "c", title: "C", url: "https://example.com/c" }] },
+        { id: "e", title: "E", url: "https://example.com/e" },
+      ],
+    },
+  ];
+
+  test("reorders within the folder the target is in", () => {
+    expect(dropPlace(tree, "e", { id: "b", where: "before" })).toEqual({
+      parentId: "f",
+      beforeId: "b",
+    });
+    expect(dropPlace(tree, "b", { id: "e", where: "after" })).toEqual({
+      parentId: "f",
+      beforeId: null,
+    });
+    expect(dropPlace(tree, "b", { id: "g", where: "before" })).toBeNull();
+  });
+
+  test("moves between the bar and nested folders", () => {
+    expect(dropPlace(tree, "a", { id: "c", where: "after" })).toEqual({
+      parentId: "g",
+      beforeId: null,
+    });
+    expect(dropPlace(tree, "c", { id: "a", where: "before" })).toEqual({
+      parentId: null,
+      beforeId: "a",
+    });
+    expect(dropPlace(tree, "c", { id: "f", where: "into" })).toEqual({
+      parentId: "f",
+      beforeId: null,
+    });
+  });
+
+  test("a folder is not dropped into itself or what it holds", () => {
+    expect(dropPlace(tree, "f", { id: "c", where: "before" })).toBeNull();
+    expect(dropPlace(tree, "f", { id: "g", where: "into" })).toBeNull();
+    expect(dropPlace(tree, "g", { id: "g", where: "into" })).toBeNull();
+    expect(dropPlace(tree, "a", { id: "missing", where: "before" })).toBeNull();
+  });
+
+  test("names the folders on the way to a bookmark", () => {
+    expect(bookmarkPath(tree, "c")?.map((node) => node.id)).toEqual(["f", "g", "c"]);
+    expect(bookmarkPath(tree, "missing")).toBeNull();
   });
 });
