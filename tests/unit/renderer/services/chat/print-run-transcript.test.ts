@@ -90,29 +90,11 @@ describe("a codex run's thread, read without loading it", () => {
     expect(asked[1]?.params.cursor).toBe("c1");
   });
 
-  test("an older server answers in one read, which loads nothing", async () => {
-    const asked: string[] = [];
-    const thread = await readCodexThread(
-      async (method, params) => {
-        asked.push(`${method} ${JSON.stringify(params)}`);
-        return { thread: { id: "th-1", turns: [turn("t1", "one")] } };
-      },
-      "th-1",
-      "0.166.0",
-    );
-    expect(asked).toEqual(['thread/read {"threadId":"th-1","includeTurns":true}']);
-    expect(thread?.turns).toHaveLength(1);
-  });
-
   test("pages that do not go on are not a thread", async () => {
     expect(
-      await readCodexThread(
-        async () => ({ data: [turn("t1", "one")], nextCursor: "same" }),
-        "t",
-        "0.170.0",
-      ),
+      await readCodexThread(async () => ({ data: [turn("t1", "one")], nextCursor: "same" }), "t"),
     ).toBeNull();
-    expect(await readCodexThread(async () => ({}), "t", "0.170.0")).toBeNull();
+    expect(await readCodexThread(async () => ({}), "t")).toBeNull();
     const pages = appendCodexThreadPage(emptyCodexThreadPages(), { data: [], nextCursor: "c" });
     expect(pages).toBeUndefined();
   });

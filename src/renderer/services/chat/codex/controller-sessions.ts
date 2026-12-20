@@ -8,7 +8,7 @@ import { type CodexMcpServer, mcpServersOf } from "./commands";
 import { CodexController } from "./controller";
 import { nextId, picksOf } from "./controller-support";
 import { CodexControllerThreads } from "./controller-threads";
-import { codexServerVersion, readCodexThread } from "./history";
+import { readCodexThread } from "./history";
 import { type CodexModel, emptyCodexModel, nextThreadModel } from "./model";
 
 export abstract class CodexControllerSessions extends CodexControllerThreads {
@@ -16,7 +16,6 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     const thread = await readCodexThread(
       (method, params) => this.request(method, params),
       threadId,
-      codexServerVersion(this.model, this.state.version),
     );
     return thread ? { thread } : null;
   }
