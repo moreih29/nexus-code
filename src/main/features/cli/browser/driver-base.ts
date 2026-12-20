@@ -344,6 +344,8 @@ export abstract class CdpDriverBase {
     if (this.mac || !page || page.active) return body();
     const { view } = page;
     const bounds = view.getBounds();
+    const home = page.host.isDestroyed() ? null : page.host.contentView;
+    const place = home ? home.children.indexOf(view) : -1;
     const host = new BaseWindow({
       show: false,
       width: bounds.width,
@@ -358,6 +360,7 @@ export abstract class CdpDriverBase {
     } finally {
       if (host.contentView.children.includes(view)) {
         host.contentView.removeChildView(view);
+        if (home && place !== -1) home.addChildView(view, place);
         view.setBounds(bounds);
       }
       host.destroy();

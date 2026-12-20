@@ -52,7 +52,6 @@ describe("BrowserRecordings", () => {
     });
     expect([...fs.readFileSync(path.join(dir, "clips", "one.frames.png"))]).toEqual([9]);
     expect(pages.held).toEqual(["tab"]);
-    expect(pages.released).toEqual(["tab"]);
   });
 
   test("hands the page to capture once, to the request that follows", () => {
@@ -60,6 +59,14 @@ describe("BrowserRecordings", () => {
     all.begin("tab", file, false);
     expect(all.takeTarget()).toMatchObject({ audio: false });
     expect(all.takeTarget()).toBeNull();
+  });
+
+  test("refuses a capture nobody asked for by answering with nothing", () => {
+    const { all, pages } = recordings();
+    const id = all.begin("tab", file, true);
+    all.takeTarget();
+    expect(pages.refuseStray()).toEqual([[]]);
+    expect(all.recording("tab")).toBe(id);
   });
 
   test("answers the app window's capture requests with one handler", () => {
@@ -92,13 +99,12 @@ describe("BrowserRecordings", () => {
   });
 
   test("a recording that could not start leaves no file", async () => {
-    const { all, pages } = recordings();
+    const { all } = recordings();
     const id = all.begin("tab", file, true);
     await all.cancel(id);
 
     expect(fs.existsSync(file)).toBe(false);
     expect(all.recording("tab")).toBeNull();
     expect(all.takeTarget()).toBeNull();
-    expect(pages.released).toEqual(["tab"]);
   });
 });

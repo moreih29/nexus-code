@@ -20,7 +20,7 @@ import {
   installPermissionHandler,
 } from "./security";
 
-const CAPTURE_GAP = 64;
+const HIDDEN_CORNER_RADIUS = 8;
 
 export class BrowserTabRegistry extends BrowserTabViews {
   private readonly headlessPages = new WeakSet<WebContents>();
@@ -37,10 +37,13 @@ export class BrowserTabRegistry extends BrowserTabViews {
     if (!entry || !this.headlessPages.has(entry.view.webContents)) return false;
     this.headlessPages.delete(entry.view.webContents);
     this.headlessSessions.delete(entry.view.webContents.session);
+    if (entry.win !== win) this.safeRemoveChildView(entry);
     entry.win = win;
     entry.windowId = win.webContents.id;
+    entry.view.setBorderRadius(0);
     entry.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     entry.view.webContents.setBackgroundThrottling(true);
+    entry.view.webContents.setAudioMuted(false);
     return true;
   }
 
@@ -48,9 +51,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
     const entry = this.tabs.get(tabId);
     if (!entry || entry.view.webContents.isDestroyed()) return false;
     if (this.headlessPages.has(entry.view.webContents)) {
-      const { width, height } = entry.view.getBounds();
-      entry.win.contentView.addChildView(entry.view);
-      entry.view.setBounds({ x: -(width + CAPTURE_GAP), y: 0, width, height });
+      entry.view.webContents.invalidate();
       return true;
     }
     return (
@@ -59,14 +60,6 @@ export class BrowserTabRegistry extends BrowserTabViews {
       (entry.lastBounds?.width ?? 0) > 0 &&
       (entry.lastBounds?.height ?? 0) > 0
     );
-  }
-
-  releaseFromCapture(tabId: string): void {
-    const entry = this.tabs.get(tabId);
-    if (!entry || !this.headlessPages.has(entry.view.webContents)) return;
-    const { width, height } = entry.view.getBounds();
-    entry.win.contentView.removeChildView(entry.view);
-    entry.view.setBounds({ x: 0, y: 0, width, height });
   }
 
   create(args: {
@@ -129,7 +122,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
     view.webContents.setBackgroundThrottling(!headless);
     if (headless) {
-      view.setBounds({ x: 0, y: 0, ...headless });
+      win.contentView.addChildView(view, 0);
+      view.setBorderRadius(HIDDEN_CORNER_RADIUS);
+      view.setBounds({ x: 1 - headless.width, y: 1 - headless.height, ...headless });
+      view.webContents.setAudioMuted(true);
       leaveDialogsToTheDriver(view.webContents, () => this.headlessPages.has(view.webContents));
     }
 

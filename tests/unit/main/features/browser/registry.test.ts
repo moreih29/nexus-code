@@ -25,6 +25,11 @@ class FakeWebContents extends EventEmitter {
   readonly navigationHistory = { canGoBack: () => false, canGoForward: () => false };
   private destroyed = false;
 
+  muted = false;
+  readonly invalidate = mock(() => {});
+  setAudioMuted(muted: boolean): void {
+    this.muted = muted;
+  }
   setWindowOpenHandler(): void {}
   setBackgroundThrottling(): void {}
   setDevToolsWebContents(): void {}
@@ -52,6 +57,10 @@ class FakeWebContentsView {
   readonly webContents = new FakeWebContents();
   private bounds = { x: 0, y: 0, width: 0, height: 0 };
   visible = true;
+  borderRadius = 0;
+  setBorderRadius(radius: number): void {
+    this.borderRadius = radius;
+  }
   setVisible(visible: boolean): void {
     this.visible = visible;
   }
@@ -654,6 +663,43 @@ describe("browser tabs in two windows", () => {
       expect(registry.get("tab-in-first")).toBeUndefined();
       expect(registry.get("tab-in-second")).toBeDefined();
       expect(second.contentView.children).toEqual([b]);
+    } finally {
+      registry.disposeAll();
+    }
+  });
+
+  test("a headless tab draws unseen and unheard until it is put in the tab bar", () => {
+    const registry = new BrowserTabRegistry();
+    const first = hostWindow(nextContentsId++);
+    const second = hostWindow(nextContentsId++);
+    registry.create({ ...createArgs, tabId: "shown", win: first.win });
+    registry.setActive({ tabId: "shown", active: true });
+    registry.create({
+      ...createArgs,
+      tabId: "unseen",
+      partition: "agent-browser-unseen",
+      win: first.win,
+      headless: { width: 1280, height: 800 },
+    });
+    const shown = registry.get("shown")!.view as unknown as FakeWebContentsView;
+    const unseen = registry.get("unseen")!.view as unknown as FakeWebContentsView;
+    try {
+      expect(first.contentView.children).toEqual([unseen, shown]);
+      expect(unseen.getBounds()).toEqual({ x: -1279, y: -799, width: 1280, height: 800 });
+      expect(unseen.borderRadius).toBeGreaterThan(1);
+      expect(unseen.webContents.muted).toBe(true);
+      expect(shown.webContents.muted).toBe(false);
+
+      expect(registry.holdForCapture("unseen")).toBe(true);
+      expect(unseen.webContents.invalidate).toHaveBeenCalledTimes(1);
+      expect(first.contentView.children).toEqual([unseen, shown]);
+
+      expect(registry.showInWindow("unseen", second.win)).toBe(true);
+      expect(first.contentView.children).toEqual([shown]);
+      expect(unseen.webContents.muted).toBe(false);
+      expect(unseen.borderRadius).toBe(0);
+      expect(unseen.getBounds()).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+      expect(registry.showInWindow("unseen", second.win)).toBe(false);
     } finally {
       registry.disposeAll();
     }

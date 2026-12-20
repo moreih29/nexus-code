@@ -17,6 +17,24 @@ const AUDIO_BITS_PER_SECOND = 64_000;
 const SLICE_MS = 1000;
 const MAX_WIDTH = 1280;
 const MAX_HEIGHT = 800;
+const START_WAIT_MS = 8000;
+const FIRST_FRAME_WAIT_MS = 1500;
+
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 interface Live {
   readonly stream: MediaStream;
@@ -114,14 +132,21 @@ export async function startBrowserRecording(
   audio: boolean,
   maxSeconds: number,
 ): Promise<void> {
-  const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: { frameRate: { max: 15 } },
+  const asked = navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: { max: 15 }, width: { max: MAX_WIDTH }, height: { max: MAX_HEIGHT } },
     audio,
   });
+  const stream = await within(asked, START_WAIT_MS);
+  if (!stream) {
+    void asked.then(
+      (late) => {
+        for (const track of late.getTracks()) track.stop();
+      },
+      () => {},
+    );
+    throw new Error("the page gave no picture to record");
+  }
   const [track] = stream.getVideoTracks();
-  await track
-    ?.applyConstraints({ width: { max: MAX_WIDTH }, height: { max: MAX_HEIGHT } })
-    .catch(() => {});
   const mimeType = VIDEO_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
   const media = new MediaRecorder(stream, {
     ...(mimeType ? { mimeType } : {}),
@@ -131,7 +156,7 @@ export async function startBrowserRecording(
   const video = document.createElement("video");
   video.muted = true;
   video.srcObject = stream;
-  await video.play().catch(() => {});
+  await within(video.play(), FIRST_FRAME_WAIT_MS).catch(() => {});
   let stopped: () => void = () => {};
   const recording: Live = {
     stream,

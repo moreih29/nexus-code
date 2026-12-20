@@ -3,7 +3,7 @@ import type { RecordingPages } from "../../../../../src/main/features/browser/re
 
 export interface FakeRecordingPages extends RecordingPages {
   readonly held: string[];
-  readonly released: string[];
+  refuseStray(): unknown[][];
   readonly handlers: number;
   shown: boolean;
   closeTab(): void;
@@ -12,9 +12,11 @@ export interface FakeRecordingPages extends RecordingPages {
 export function fakeRecordingPages(): FakeRecordingPages {
   let destroyed: (() => void) | null = null;
   let handlers = 0;
+  let handler: ((request: unknown, callback: (...answer: unknown[]) => void) => void) | null = null;
   const session = {
-    setDisplayMediaRequestHandler: () => {
+    setDisplayMediaRequestHandler: (given: typeof handler) => {
       handlers++;
+      handler = given;
     },
   } as unknown as Session;
   const contents = {
@@ -26,7 +28,6 @@ export function fakeRecordingPages(): FakeRecordingPages {
   } as unknown as WebContents;
   const pages: FakeRecordingPages = {
     held: [],
-    released: [],
     get handlers() {
       return handlers;
     },
@@ -37,8 +38,10 @@ export function fakeRecordingPages(): FakeRecordingPages {
       pages.held.push(tabId);
       return true;
     },
-    releaseFromCapture: (tabId) => {
-      pages.released.push(tabId);
+    refuseStray: () => {
+      const answers: unknown[][] = [];
+      handler?.({}, (...answer) => answers.push(answer));
+      return answers;
     },
     appSession: () => session,
     closeTab: () => destroyed?.(),
