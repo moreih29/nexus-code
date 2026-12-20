@@ -339,13 +339,22 @@ export abstract class CdpDriverBase {
     return this.with(tabId, (contents, state) => this.parked(tabId, () => body(contents, state)));
   }
 
+  private drawnElsewhere(page: BrowserPage): boolean {
+    const home = page.host.isDestroyed() ? null : page.host.contentView;
+    return BaseWindow.getAllWindows().some(
+      (window) =>
+        !window.isDestroyed() &&
+        window.contentView !== home &&
+        window.contentView.children.includes(page.view),
+    );
+  }
+
   protected async parked<T>(tabId: string, body: () => Promise<T>): Promise<T> {
     const page = this.pageOf(tabId);
     if (this.mac || !page || page.active) return body();
     const { view } = page;
+    if (this.drawnElsewhere(page)) return body();
     const bounds = view.getBounds();
-    const home = page.host.isDestroyed() ? null : page.host.contentView;
-    const place = home ? home.children.indexOf(view) : -1;
     const host = new BaseWindow({
       show: false,
       width: bounds.width,
@@ -360,7 +369,6 @@ export abstract class CdpDriverBase {
     } finally {
       if (host.contentView.children.includes(view)) {
         host.contentView.removeChildView(view);
-        if (home && place !== -1) home.addChildView(view, place);
         view.setBounds(bounds);
       }
       host.destroy();

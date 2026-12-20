@@ -1,9 +1,10 @@
 import type { BrowserWindow, Session, WebContents } from "electron";
-import { WebContentsView } from "electron";
+import { BaseWindow, WebContentsView } from "electron";
 import { sharedBrowserPartition } from "../../../shared/browser/partition";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
 import { namePage } from "../window/page-health";
 import { leaveDialogsToTheDriver, showDialogsOverWindow } from "./dialogs";
+import { drawEachPageUnseen } from "./first-frame";
 import { installLocalFileReadGuard } from "./local-files";
 import { installAppScrollbarStyle } from "./page-style";
 import {
@@ -20,12 +21,22 @@ import {
   installPermissionHandler,
 } from "./security";
 
-const HIDDEN_CORNER_RADIUS = 8;
-
 export class BrowserTabRegistry extends BrowserTabViews {
   private readonly headlessPages = new WeakSet<WebContents>();
   private readonly headlessSessions = new WeakSet<Session>();
   private readonly pageWorkspaces = new WeakMap<WebContents, string>();
+  private readonly unseenHosts = new Map<string, BaseWindow>();
+
+  private leaveUnseenHost(tabId: string, entry: TabEntry): void {
+    const host = this.unseenHosts.get(tabId);
+    if (!host) return;
+    this.unseenHosts.delete(tabId);
+    if (host.isDestroyed()) return;
+    try {
+      host.contentView.removeChildView(entry.view);
+    } catch {}
+    host.destroy();
+  }
 
   isHeadless(tabId: string): boolean {
     const entry = this.tabs.get(tabId);
@@ -37,10 +48,9 @@ export class BrowserTabRegistry extends BrowserTabViews {
     if (!entry || !this.headlessPages.has(entry.view.webContents)) return false;
     this.headlessPages.delete(entry.view.webContents);
     this.headlessSessions.delete(entry.view.webContents.session);
-    if (entry.win !== win) this.safeRemoveChildView(entry);
+    this.leaveUnseenHost(tabId, entry);
     entry.win = win;
     entry.windowId = win.webContents.id;
-    entry.view.setBorderRadius(0);
     entry.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     entry.view.webContents.setBackgroundThrottling(true);
     entry.view.webContents.setAudioMuted(false);
@@ -122,11 +132,19 @@ export class BrowserTabRegistry extends BrowserTabViews {
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
     view.webContents.setBackgroundThrottling(!headless);
     if (headless) {
-      win.contentView.addChildView(view, 0);
-      view.setBorderRadius(HIDDEN_CORNER_RADIUS);
-      view.setBounds({ x: 1 - headless.width, y: 1 - headless.height, ...headless });
+      const host = new BaseWindow({
+        show: false,
+        frame: false,
+        skipTaskbar: true,
+        focusable: false,
+        ...headless,
+      });
+      this.unseenHosts.set(tabId, host);
+      host.contentView.addChildView(view);
+      view.setBounds({ x: 0, y: 0, ...headless });
       view.webContents.setAudioMuted(true);
       leaveDialogsToTheDriver(view.webContents, () => this.headlessPages.has(view.webContents));
+      drawEachPageUnseen(view, () => this.headlessPages.has(view.webContents));
     }
 
     view.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument, url }) => {
@@ -300,6 +318,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
 
   protected release(tabId: string, entry: TabEntry, contentsId: number | undefined): void {
     this.tabs.delete(tabId);
+    this.leaveUnseenHost(tabId, entry);
     this.snapshotTabs.delete(tabId);
     if (contentsId !== undefined) {
       this.permissionDeps?.promptManager.disposeByWebContents(contentsId);

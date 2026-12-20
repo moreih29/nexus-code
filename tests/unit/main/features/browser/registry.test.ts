@@ -57,10 +57,7 @@ class FakeWebContentsView {
   readonly webContents = new FakeWebContents();
   private bounds = { x: 0, y: 0, width: 0, height: 0 };
   visible = true;
-  borderRadius = 0;
-  setBorderRadius(radius: number): void {
-    this.borderRadius = radius;
-  }
+  readonly placed: Rectangle[] = [];
   setVisible(visible: boolean): void {
     this.visible = visible;
   }
@@ -69,6 +66,7 @@ class FakeWebContentsView {
   }
   setBounds(bounds: Rectangle): void {
     this.bounds = bounds;
+    this.placed.push(bounds);
   }
   getBounds(): Rectangle {
     return this.bounds;
@@ -94,9 +92,25 @@ class FakeContentView {
   });
 }
 
+class FakeBaseWindow {
+  static readonly made: FakeBaseWindow[] = [];
+  readonly contentView = new FakeContentView();
+  destroyed = false;
+  constructor(readonly options: Record<string, unknown>) {
+    FakeBaseWindow.made.push(this);
+  }
+  isDestroyed(): boolean {
+    return this.destroyed;
+  }
+  destroy(): void {
+    this.destroyed = true;
+  }
+}
+
 const electron = await import("electron");
 mock.module("electron", () => ({
   ...electron,
+  BaseWindow: FakeBaseWindow,
   ipcMain: mockIpcMain,
   webContents: { getAllWebContents: mockGetAllWebContents },
   WebContentsView: FakeWebContentsView,
@@ -674,6 +688,7 @@ describe("browser tabs in two windows", () => {
     const second = hostWindow(nextContentsId++);
     registry.create({ ...createArgs, tabId: "shown", win: first.win });
     registry.setActive({ tabId: "shown", active: true });
+    FakeBaseWindow.made.length = 0;
     registry.create({
       ...createArgs,
       tabId: "unseen",
@@ -683,23 +698,72 @@ describe("browser tabs in two windows", () => {
     });
     const shown = registry.get("shown")!.view as unknown as FakeWebContentsView;
     const unseen = registry.get("unseen")!.view as unknown as FakeWebContentsView;
+    const [host] = FakeBaseWindow.made;
     try {
-      expect(first.contentView.children).toEqual([unseen, shown]);
-      expect(unseen.getBounds()).toEqual({ x: -1279, y: -799, width: 1280, height: 800 });
-      expect(unseen.borderRadius).toBeGreaterThan(1);
+      expect(host?.options).toMatchObject({ show: false, focusable: false, width: 1280 });
+      expect(host?.contentView.children).toEqual([unseen]);
+      expect(first.contentView.children).toEqual([shown]);
+      expect(unseen.getBounds()).toEqual({ x: 0, y: 0, width: 1280, height: 800 });
       expect(unseen.webContents.muted).toBe(true);
       expect(shown.webContents.muted).toBe(false);
-
       expect(registry.holdForCapture("unseen")).toBe(true);
-      expect(unseen.webContents.invalidate).toHaveBeenCalledTimes(1);
-      expect(first.contentView.children).toEqual([unseen, shown]);
 
       expect(registry.showInWindow("unseen", second.win)).toBe(true);
-      expect(first.contentView.children).toEqual([shown]);
+      expect(host?.contentView.children).toEqual([]);
+      expect(host?.destroyed).toBe(true);
       expect(unseen.webContents.muted).toBe(false);
-      expect(unseen.borderRadius).toBe(0);
       expect(unseen.getBounds()).toEqual({ x: 0, y: 0, width: 0, height: 0 });
       expect(registry.showInWindow("unseen", second.win)).toBe(false);
+    } finally {
+      registry.disposeAll();
+    }
+  });
+
+  test("a headless tab's window goes with the tab", () => {
+    const registry = new BrowserTabRegistry();
+    const first = hostWindow(nextContentsId++);
+    FakeBaseWindow.made.length = 0;
+    registry.create({
+      ...createArgs,
+      tabId: "unseen",
+      win: first.win,
+      headless: { width: 1280, height: 800 },
+    });
+    registry.destroy({ tabId: "unseen" });
+    expect(FakeBaseWindow.made.map((host) => host.destroyed)).toEqual([true]);
+  });
+
+  test("each page of a headless tab is made to draw, and the first gets a surface", () => {
+    const registry = new BrowserTabRegistry();
+    const first = hostWindow(nextContentsId++);
+    registry.create({
+      ...createArgs,
+      tabId: "unseen",
+      win: first.win,
+      headless: { width: 1280, height: 800 },
+    });
+    const unseen = registry.get("unseen")!.view as unknown as FakeWebContentsView;
+    const onePixel = { x: 0, y: 0, width: 1, height: 1 };
+    try {
+      unseen.webContents.capturePage.mockClear();
+      unseen.placed.length = 0;
+      unseen.webContents.emit("did-navigate");
+      expect(unseen.webContents.capturePage).toHaveBeenCalledWith(onePixel, { stayHidden: true });
+      expect(unseen.placed).toEqual([]);
+
+      unseen.webContents.emit("dom-ready");
+      expect(unseen.placed).toEqual([
+        { x: 0, y: 0, width: 1279, height: 800 },
+        { x: 0, y: 0, width: 1280, height: 800 },
+      ]);
+      unseen.placed.length = 0;
+      unseen.webContents.emit("dom-ready");
+      expect(unseen.placed).toEqual([]);
+
+      registry.showInWindow("unseen", first.win);
+      unseen.webContents.capturePage.mockClear();
+      unseen.webContents.emit("did-finish-load");
+      expect(unseen.webContents.capturePage).not.toHaveBeenCalled();
     } finally {
       registry.disposeAll();
     }

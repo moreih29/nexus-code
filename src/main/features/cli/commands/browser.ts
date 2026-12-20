@@ -51,12 +51,6 @@ export const TAB_FLAG = {
     "The browser tab; by default this session's headless one, else the workspace's only one or the one shown",
 } as const;
 
-function viewStateOf(ctx: CliContext, tab: { id: string; headless?: boolean }) {
-  const state = ctx.services.browser.viewState(tab.id);
-  if (!tab.headless || !state.bounds) return state;
-  return { ...state, bounds: { ...state.bounds, x: 0, y: 0 } };
-}
-
 const browserList: CliCommand = {
   path: ["browser", "list"],
   summary: "List a workspace's browser tabs",
@@ -89,7 +83,7 @@ const browserList: CliCommand = {
         url: t.url,
         shown: t.shown,
         ...(t.headless ? { headless: true, own: isOwn(ctx, t), openedBy: t.openedBy } : {}),
-        ...viewStateOf(ctx, t),
+        ...ctx.services.browser.viewState(t.id),
       })),
     );
   },
