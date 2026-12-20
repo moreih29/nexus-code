@@ -5,6 +5,7 @@ import { type PageMenuAction, pageMenuItems } from "./page-menu-items";
 const ENGLISH: Readonly<Record<string, string>> = {
   addToDictionary: "Add to dictionary",
   openLink: "Open link in new tab",
+  openLinkPrivate: "Open link in private tab",
   copyLink: "Copy link address",
   openImage: "Open image in new tab",
   saveImage: "Save image",
@@ -33,7 +34,8 @@ function menuLabel(key: string): string {
 }
 
 export interface PageMenuHost {
-  openTab(url: string): void;
+  openTab(url: string, asPrivate: boolean): void;
+  private: boolean;
   back(): void;
   forward(): void;
   reload(): void;
@@ -50,7 +52,7 @@ export function runPageMenuAction(
 ): void {
   switch (action.kind) {
     case "openTab":
-      host.openTab(action.url);
+      host.openTab(action.url, action.private === true);
       break;
     case "copyText":
       electron().clipboard.writeText(action.text);
@@ -103,6 +105,7 @@ export function installPageMenu(contents: WebContents, host: PageMenuHost): void
       {
         canGoBack: contents.navigationHistory.canGoBack(),
         canGoForward: contents.navigationHistory.canGoForward(),
+        private: host.private,
       },
       menuLabel,
     ).map(

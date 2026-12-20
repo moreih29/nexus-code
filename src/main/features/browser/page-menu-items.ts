@@ -1,7 +1,7 @@
 import type { ContextMenuParams } from "electron";
 
 export type PageMenuAction =
-  | { kind: "openTab"; url: string }
+  | { kind: "openTab"; url: string; private?: boolean }
   | { kind: "copyText"; text: string }
   | { kind: "saveUrl"; url: string }
   | { kind: "copyImage" }
@@ -33,6 +33,7 @@ export type PageMenuParams = Pick<
 export interface PageMenuState {
   canGoBack: boolean;
   canGoForward: boolean;
+  private?: boolean;
 }
 
 type Label = (key: string) => string;
@@ -70,6 +71,9 @@ export function pageMenuItems(
   if (WEB_URL.test(params.linkURL)) {
     groups.push([
       item("openLink", { kind: "openTab", url: params.linkURL }),
+      ...(state.private
+        ? []
+        : [item("openLinkPrivate", { kind: "openTab", url: params.linkURL, private: true })]),
       item("copyLink", { kind: "copyText", text: params.linkURL }),
     ]);
   }

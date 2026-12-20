@@ -33,7 +33,7 @@ interface GroupTabBarProps {
   onCloseTab: (tabId: string) => void;
   onNewTerminalTab: (shell?: ShellChoice) => void;
   onNewUntitledTab: () => void;
-  onNewBrowserTab: () => void;
+  onNewBrowserTab: (asPrivate?: boolean) => void;
   onShowAgentList: () => void;
   onNewClaudeTab: (profileId?: string) => void;
   onNewCodexTab: (profileId?: string) => void;

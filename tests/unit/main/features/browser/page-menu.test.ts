@@ -46,8 +46,20 @@ describe("pageMenuItems", () => {
 
   test("a link opens in a new tab or copies its address", () => {
     const items = pageMenuItems(params({ linkURL: "https://example.com/a" }), NAV, key);
-    expect(labels(items)).toEqual(["openLink", "copyLink", "-", "inspect"]);
+    expect(labels(items)).toEqual(["openLink", "openLinkPrivate", "copyLink", "-", "inspect"]);
+    expect(items[1]).toMatchObject({
+      action: { kind: "openTab", url: "https://example.com/a", private: true },
+    });
     expect(items[0]).toMatchObject({ action: { kind: "openTab", url: "https://example.com/a" } });
+  });
+
+  test("a private tab does not offer a private tab", () => {
+    const items = pageMenuItems(
+      params({ linkURL: "https://example.com/a" }),
+      { ...NAV, private: true },
+      key,
+    );
+    expect(labels(items)).toEqual(["openLink", "copyLink", "-", "inspect"]);
   });
 
   test("a link that is not a web address gets no link items", () => {
@@ -67,6 +79,7 @@ describe("pageMenuItems", () => {
     );
     expect(labels(items)).toEqual([
       "openLink",
+      "openLinkPrivate",
       "copyLink",
       "-",
       "openImage",

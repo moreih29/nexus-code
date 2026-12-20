@@ -1,4 +1,5 @@
 import {
+  EyeOff,
   File,
   FileDiff,
   GitCommit,
@@ -10,6 +11,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { basename } from "@/utils/path";
+import { isPrivateBrowserPartition } from "../../../../shared/browser/partition";
 import type { ClaudeStatus } from "../../../../shared/claude/status";
 import { useBrowserRuntimeStore } from "../../../state/stores/browser-runtime";
 import type { Tab } from "../../../state/stores/tabs";
@@ -20,8 +22,26 @@ import { ClaudeIcon, CodexIcon } from "../../chat/agent-icons";
 import { FileIcon } from "../../files/file-tree/file-icon";
 import { ProgressRing, progressLabel } from "../content/terminal-progress";
 
-function BrowserFaviconIcon({ faviconUrl }: { faviconUrl: string | null }) {
+function BrowserFaviconIcon({
+  faviconUrl,
+  isPrivate,
+}: {
+  faviconUrl: string | null;
+  isPrivate: boolean;
+}) {
   const [errored, setErrored] = useState(false);
+
+  if (isPrivate) {
+    return (
+      <EyeOff
+        aria-hidden
+        width={12}
+        height={12}
+        strokeWidth={1.5}
+        className="shrink-0 text-muted-foreground"
+      />
+    );
+  }
 
   if (!faviconUrl || errored) {
     return (
@@ -86,7 +106,11 @@ export function TabIcon({ tab }: { tab: Tab }) {
   if (tab.type === "browser") {
     return (
       <span data-tab-icon className="inline-flex" aria-hidden>
-        <BrowserFaviconIcon key={faviconUrl ?? ""} faviconUrl={faviconUrl} />
+        <BrowserFaviconIcon
+          key={faviconUrl ?? ""}
+          faviconUrl={faviconUrl}
+          isPrivate={isPrivateBrowserPartition(tab.props.partition)}
+        />
       </span>
     );
   }

@@ -1,4 +1,4 @@
-import { Bot, FilePlus, Globe, Plus, SquareTerminal } from "lucide-react";
+import { Bot, EyeOff, FilePlus, Globe, Plus, SquareTerminal } from "lucide-react";
 import { Tabs as RadixTabs } from "radix-ui";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,7 +41,7 @@ interface TabBarProps {
   onCloseTab: (id: string) => void;
   onNewTerminalTab: (shell?: ShellChoice) => void;
   onNewUntitledTab: () => void;
-  onNewBrowserTab: () => void;
+  onNewBrowserTab: (asPrivate?: boolean) => void;
   onShowAgentList: () => void;
   onNewClaudeTab: (profileId?: string) => void;
   onNewCodexTab: (profileId?: string) => void;
@@ -238,6 +238,10 @@ export function TabBar({
             <DropdownMenuItem onSelect={() => onNewBrowserTab()}>
               <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
               <span className="flex-1">{t("tabBar.new_browser")}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onNewBrowserTab(true)}>
+              <EyeOff aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+              <span className="flex-1">{t("tabBar.new_private_browser")}</span>
             </DropdownMenuItem>
             <NewChatMenuItems workspaceId={workspaceId} agent="claude" onOpen={onNewClaudeTab} />
             <NewChatMenuItems workspaceId={workspaceId} agent="codex" onOpen={onNewCodexTab} />

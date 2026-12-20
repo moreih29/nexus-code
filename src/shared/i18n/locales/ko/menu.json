@@ -47,6 +47,7 @@
     "forward": "앞으로",
     "reload": "새로 고침",
     "print": "인쇄…",
-    "inspect": "검사"
+    "inspect": "검사",
+    "openLinkPrivate": "시크릿 탭에서 링크 열기"
   }
 }

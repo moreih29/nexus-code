@@ -412,6 +412,7 @@ export const appContracts = {
           viewId: z.guid(),
           url: UrlSchema,
           page: z.guid().optional(),
+          private: z.boolean().optional(),
         }),
       ),
       downloaded: listen(z.object({ file: z.string() })),

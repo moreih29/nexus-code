@@ -47,6 +47,7 @@
     "forward": "Forward",
     "reload": "Reload",
     "print": "Print…",
-    "inspect": "Inspect"
+    "inspect": "Inspect",
+    "openLinkPrivate": "Open link in private tab"
   }
 }

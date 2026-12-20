@@ -1,3 +1,4 @@
+import { isPrivateBrowserPartition } from "../../../shared/browser/partition";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { COMMANDS } from "../../../shared/keybindings/commands";
@@ -14,6 +15,7 @@ import { installPageMenu } from "./page-menu";
 import { findInPage, printPage, zoomDirectionOf, zoomPage, zoomPercent } from "./page-tools";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
 import { noteBrowserIcon, noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
+import { clearWhenLastPageCloses } from "./private-session";
 import { browserRecordings } from "./recordings";
 import type { BrowserTabRegistry } from "./registry";
 import type { BrowserHostWindow } from "./registry-support";
@@ -116,6 +118,10 @@ export function registerBrowserChannel(
     });
   });
   const logins = new PageLogins();
+  const trackPrivatePage = clearWhenLastPageCloses();
+  registry.onCreate((tabId, contents) => {
+    if (isPrivateBrowserPartition(registry.get(tabId)?.partition ?? "")) trackPrivatePage(contents);
+  });
   registry.onOpened((openerTabId, tabId, url) => {
     sendViewEvent(openerTabId, "openTab", { url, page: tabId });
   });
@@ -215,7 +221,9 @@ export function registerBrowserChannel(
         );
         installPageLogin(wc, tabId, logins, () => owners.get(tabId) === owner, emit);
         installPageMenu(wc, {
-          openTab: (target) => emit("openTab", { url: target }),
+          openTab: (target, asPrivate) =>
+            emit("openTab", { url: target, ...(asPrivate ? { private: true } : {}) }),
+          private: isPrivateBrowserPartition(partition),
           back: () => registry.goBack({ tabId }),
           forward: () => registry.goForward({ tabId }),
           reload: () => registry.reload({ tabId }),

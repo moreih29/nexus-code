@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { Grid } from "@/engine";
+import { PRIVATE_BROWSER_PARTITION } from "../../../shared/browser/partition";
 import { loopbackPort } from "../../../shared/pty/ports";
 import { isNavigationSchemeAllowed } from "../../../shared/security/navigation-allowlist";
 import { showToast } from "../../components/ui/toast";
@@ -167,8 +168,15 @@ export function initBrowserRuntimeSubscriptions(): void {
   );
 
   activeUnsubs.push(
-    listenToView("openTab", ({ url, page }, workspaceId) => {
-      openBrowserTabAt(workspaceId, url, page);
+    listenToView("openTab", ({ tabId, url, page, private: asPrivate }, workspaceId) => {
+      const opener = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
+      const partition =
+        asPrivate === true
+          ? PRIVATE_BROWSER_PARTITION
+          : opener?.type === "browser"
+            ? opener.props.partition
+            : undefined;
+      openBrowserTabAt(workspaceId, url, page, partition);
     }),
   );
 
