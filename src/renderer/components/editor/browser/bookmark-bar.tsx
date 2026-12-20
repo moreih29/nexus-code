@@ -31,8 +31,21 @@ function label(bookmark: BrowserBookmark): string {
 }
 
 function BookmarkIcon({ bookmark }: { bookmark: BrowserBookmark }) {
-  const Icon = bookmark.url === undefined ? Folder : Globe;
-  return <Icon aria-hidden className="size-3.5 shrink-0" />;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (bookmark.url === undefined) return <Folder aria-hidden className="size-3.5 shrink-0" />;
+  if (!bookmark.icon || failed === bookmark.icon) {
+    return <Globe aria-hidden className="size-3.5 shrink-0" />;
+  }
+  return (
+    <img
+      aria-hidden
+      alt=""
+      src={bookmark.icon}
+      draggable={false}
+      onError={() => setFailed(bookmark.icon ?? null)}
+      className="size-3.5 shrink-0 object-contain"
+    />
+  );
 }
 
 function MenuEntries({
@@ -75,11 +88,15 @@ function MenuEntries({
 function BarEntry({
   bookmark,
   hidden,
+  open,
+  onOpenChange,
   onNavigate,
   onMenu,
 }: {
   bookmark: BrowserBookmark;
   hidden: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onNavigate: (url: string) => void;
   onMenu: (point: DropdownMenuPoint) => void;
 }) {
@@ -109,7 +126,7 @@ function BarEntry({
     );
   }
   return (
-    <DropdownMenuRoot>
+    <DropdownMenuRoot open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger>
         <button {...shared}>{content}</button>
       </DropdownMenuTrigger>
@@ -125,6 +142,9 @@ export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void 
   const bookmarks = useBrowserBookmarks();
   const rowRef = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(Number.POSITIVE_INFINITY);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const setOpen = (id: string, open: boolean) =>
+    setOpenMenu((current) => (open ? id : current === id ? null : current));
   const [menu, setMenu] = useState<{ id: string; point: DropdownMenuPoint } | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the bookmarks decide which entries the row holds, so a change re-measures how many of them fit.
@@ -158,13 +178,15 @@ export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void 
             key={bookmark.id}
             bookmark={bookmark}
             hidden={index >= fits}
+            open={openMenu === bookmark.id}
+            onOpenChange={(open) => setOpen(bookmark.id, open)}
             onNavigate={onNavigate}
             onMenu={(point) => setMenu({ id: bookmark.id, point })}
           />
         ))}
       </div>
       {rest.length > 0 && (
-        <DropdownMenuRoot>
+        <DropdownMenuRoot open={openMenu === "more"} onOpenChange={(open) => setOpen("more", open)}>
           <DropdownMenuTrigger>
             <IconButton label={t("browser.bookmarks_more")} size="sm" className="[&_svg]:size-3.5">
               <ChevronsRight aria-hidden />

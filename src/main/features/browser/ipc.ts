@@ -10,7 +10,7 @@ import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
 import type { BrowserPermissionPromptManager } from "./permission-prompt-manager";
-import { noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
+import { noteBrowserIcon, noteBrowserTitle, noteBrowserVisit } from "./places-ipc";
 import { browserRecordings } from "./recordings";
 import type { BrowserTabRegistry } from "./registry";
 import type { BrowserHostWindow } from "./registry-support";
@@ -176,9 +176,9 @@ export function registerBrowserChannel(
         });
 
         wc.on("page-favicon-updated", (_event, favicons: string[]) => {
-          emit("faviconUpdated", {
-            favicons: favicons.filter(isLoadableFaviconUrl),
-          });
+          const loadable = favicons.filter(isLoadableFaviconUrl);
+          if (recorded) noteBrowserIcon(wc.getURL(), loadable[0]);
+          emit("faviconUpdated", { favicons: loadable });
         });
 
         wc.on("focus", () => {

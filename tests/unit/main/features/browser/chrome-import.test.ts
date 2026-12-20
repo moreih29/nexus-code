@@ -164,6 +164,39 @@ describe("chrome import", () => {
     expect(fs.readdirSync(scratch)).not.toContain("chrome-history-1-2.db");
   });
 
+  test("brings each bookmark's icon, the size nearest the one drawn, and only PNG ones", () => {
+    writeProfile("Default");
+    const png = (fill: number) => Buffer.from([0x89, 0x50, 0x4e, 0x47, fill]);
+    const db = new Database(path.join(dataDir, "Default", "Favicons"));
+    db.exec(
+      "CREATE TABLE icon_mapping(page_url TEXT, icon_id INTEGER); CREATE TABLE favicon_bitmaps(icon_id INTEGER, image_data BLOB, width INTEGER)",
+    );
+    const map = db.prepare("INSERT INTO icon_mapping VALUES (?, ?)");
+    const bitmap = db.prepare("INSERT INTO favicon_bitmaps VALUES (?, ?, ?)");
+    map.run("https://docs.example.com/start", 1);
+    map.run("https://deep.example.com/", 2);
+    map.run("https://unrelated.example.com/", 1);
+    bitmap.run(1, png(16), 16);
+    bitmap.run(1, png(32), 32);
+    bitmap.run(1, png(64), 64);
+    bitmap.run(2, Buffer.from("GIF89a"), 32);
+    db.close();
+    const found = readChromeProfile(dataDir, "Default", path.join(root, "scratch"), open);
+    expect(found.bookmarks[0]).toEqual({
+      title: "Docs",
+      url: "https://docs.example.com/start",
+      icon: `data:image/png;base64,${png(32).toString("base64")}`,
+    });
+    expect(found.bookmarks[1]).toEqual({
+      title: "Work",
+      children: [{ title: "Deep", url: "https://deep.example.com/" }],
+    });
+    const places = new BrowserPlaces(path.join(root, "places.json"));
+    places.importBookmarks(found.bookmarks);
+    const kept = new BrowserPlaces(path.join(root, "places.json")).bookmarks();
+    expect(kept[0]?.icon).toBe(found.bookmarks[0]?.icon);
+  });
+
   test("refuses a profile name that is a path", () => {
     expect(() => readChromeProfile(dataDir, "../Default", root, open)).toThrow();
   });
@@ -236,6 +269,22 @@ describe("browser places", () => {
     expect(places.search("seen", now)).toEqual([
       { url: "https://seen.example.com/", title: "Seen", kind: "visit" },
     ]);
+  });
+
+  test("a bookmark keeps the icon it was added with and learns one from a visit", () => {
+    const places = new BrowserPlaces(path.join(root, "places.json"));
+    const icon = "https://seen.example.com/favicon.ico";
+    places.setBookmarked("https://seen.example.com/", "Seen", true, icon);
+    places.setBookmarked("https://bare.example.com/", "Bare", true, "javascript:alert(1)");
+    expect(places.bookmarks().map((bookmark) => bookmark.icon)).toEqual([icon, undefined]);
+    expect(places.learnIcon("https://bare.example.com/", "https://bare.example.com/i.png")).toBe(
+      true,
+    );
+    expect(places.learnIcon("https://bare.example.com/", "https://bare.example.com/i.png")).toBe(
+      false,
+    );
+    expect(places.learnIcon("https://none.example.com/", icon)).toBe(false);
+    expect(places.bookmarks()[1]?.icon).toBe("https://bare.example.com/i.png");
   });
 
   test("removing a folder removes the bookmarks in it", () => {

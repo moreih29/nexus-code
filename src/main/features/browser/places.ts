@@ -9,6 +9,7 @@ import {
   type BrowserPlace,
   type BrowserPlaceCounts,
   bookmarkedUrls,
+  isBookmarkIcon,
 } from "../../../shared/browser/places";
 
 export interface StoredPlace extends BrowserPlace {
@@ -19,6 +20,7 @@ export interface StoredPlace extends BrowserPlace {
 export interface BookmarkDraft {
   readonly title: string;
   readonly url?: string;
+  readonly icon?: string;
   readonly children?: readonly BookmarkDraft[];
 }
 
@@ -50,6 +52,7 @@ function storedBookmarks(
     if (typeof draft.url === "string") {
       if (!isKeepablePlaceUrl(draft.url)) continue;
       node.url = draft.url;
+      if (isBookmarkIcon(draft.icon)) node.icon = draft.icon;
     } else {
       node.children = storedBookmarks(draft.children, budget, depth + 1, mark);
     }
@@ -76,7 +79,12 @@ function shownBookmarks(nodes: readonly StoredBookmark[]): BrowserBookmark[] {
   return nodes.map((node) =>
     node.children
       ? { id: node.id, title: node.title, children: shownBookmarks(node.children) }
-      : { id: node.id, title: node.title, url: node.url },
+      : {
+          id: node.id,
+          title: node.title,
+          url: node.url,
+          ...(node.icon ? { icon: node.icon } : {}),
+        },
   );
 }
 
@@ -234,13 +242,39 @@ export class BrowserPlaces {
     this.save();
   }
 
-  setBookmarked(url: string, title: string, on: boolean): boolean {
+  learnIcon(url: string, icon: string): boolean {
+    if (!isBookmarkIcon(icon)) return false;
+    this.all();
+    let learned = false;
+    const walk = (nodes: readonly StoredBookmark[]): StoredBookmark[] =>
+      nodes.map((node) => {
+        if (node.children) return { ...node, children: walk(node.children) };
+        if (node.url !== url || node.icon?.startsWith("data:") || node.icon === icon) return node;
+        learned = true;
+        return { ...node, icon };
+      });
+    const next = walk(this.tree);
+    if (!learned) return false;
+    this.tree = next;
+    this.save();
+    return true;
+  }
+
+  setBookmarked(url: string, title: string, on: boolean, icon?: string): boolean {
     if (!isKeepablePlaceUrl(url)) return false;
     this.all();
     const marked = bookmarkedUrls(this.tree).has(url);
     if (on === marked) return false;
     this.tree = on
-      ? [...this.tree, { id: randomUUID(), title: title.slice(0, TITLE_MAX), url }]
+      ? [
+          ...this.tree,
+          {
+            id: randomUUID(),
+            title: title.slice(0, TITLE_MAX),
+            url,
+            ...(isBookmarkIcon(icon) ? { icon } : {}),
+          },
+        ]
       : withoutBookmarks(this.tree, (node) => node.url === url);
     this.matchTree();
     this.save();

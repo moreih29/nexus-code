@@ -22,6 +22,7 @@ const SUGGEST_AFTER_MS = 80;
 interface UrlBarProps {
   currentUrl: string;
   title?: string;
+  faviconUrl?: string | null;
   isLoading: boolean;
   onNavigate: (url: string) => void;
   autoFocus?: boolean;
@@ -32,6 +33,7 @@ interface UrlBarProps {
 export function UrlBar({
   currentUrl,
   title = "",
+  faviconUrl = null,
   isLoading,
   onNavigate,
   autoFocus = false,
@@ -206,6 +208,9 @@ export function UrlBar({
                     url: currentUrl,
                     title: title.slice(0, BROWSER_BOOKMARK_TITLE_MAX),
                     on: !bookmarked,
+                    ...(faviconUrl && faviconUrl.length <= BROWSER_BOOKMARK_URL_MAX
+                      ? { icon: faviconUrl }
+                      : {}),
                   });
                 }}
                 className={cn(
