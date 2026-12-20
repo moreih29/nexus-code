@@ -54,6 +54,7 @@ export function spawnSession(
     rows,
     ...(shell !== undefined ? { shell } : {}),
     ...(profile !== undefined ? { profile } : {}),
+    ...(startupInputBySessionKey.has(key) ? { env: STARTUP_INPUT_ENV } : {}),
   })
     .then((ipcRes) => {
       const result = unwrapIpcResult(ipcRes);
@@ -137,6 +138,7 @@ interface StartupInput {
   write?: (overdue: boolean) => void;
 }
 
+export const STARTUP_INPUT_ENV: Readonly<Record<string, string>> = { DISABLE_AUTO_UPDATE: "true" };
 export const STARTUP_INPUT_QUIET_MS = 300;
 export const STARTUP_INPUT_MAX_WAIT_MS = 5000;
 export const STARTUP_INPUT_PROMPT_WAIT_MS = 60_000;
