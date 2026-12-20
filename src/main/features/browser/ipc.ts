@@ -31,6 +31,7 @@ export interface BrowserChannelDeps {
   readonly promptManager: BrowserPermissionPromptManager;
   readonly workspaceStorage: WorkspaceStorage;
   readonly globalStorage: GlobalStorage;
+  readonly profiles?: () => readonly string[];
 }
 
 function runBrowserCommand(
@@ -164,11 +165,13 @@ export function registerBrowserChannel(
         });
         const emit = (event: string, value: Record<string, unknown>) =>
           sendViewEvent(tabId, event, value, owner);
-        noticeDownloads(wc.session, (_from, file) => broadcast("browser", "downloaded", { file }));
+        noticeDownloads(wc.session, entry.partition, (_from, file) =>
+          broadcast("browser", "downloaded", { file }),
+        );
 
         const recorded = partition.startsWith("persist:");
         wc.on("did-navigate", (_event, navUrl, httpResponseCode, _httpStatusText) => {
-          if (recorded && httpResponseCode < 400) noteBrowserVisit(navUrl, "");
+          if (recorded && httpResponseCode < 400) noteBrowserVisit(partition, navUrl, "");
           emit("navigated", {
             url: navUrl,
             canGoBack: wc.navigationHistory.canGoBack(),
@@ -202,13 +205,13 @@ export function registerBrowserChannel(
         if (!entry.loadFailure && wc.isLoading()) emit("loadingChanged", { isLoading: true });
 
         wc.on("page-title-updated", (_event, title) => {
-          if (recorded) noteBrowserTitle(wc.getURL(), title);
+          if (recorded) noteBrowserTitle(partition, wc.getURL(), title);
           emit("titleUpdated", { title });
         });
 
         wc.on("page-favicon-updated", (_event, favicons: string[]) => {
           const loadable = favicons.filter(isLoadableFaviconUrl);
-          if (recorded) noteBrowserIcon(wc.getURL(), loadable[0]);
+          if (recorded) noteBrowserIcon(partition, wc.getURL(), loadable[0]);
           emit("faviconUpdated", { favicons: loadable });
         });
 
@@ -401,6 +404,12 @@ export function registerBrowserChannel(
   if (!channelDeps) return;
 
   const { promptManager, workspaceStorage, globalStorage } = channelDeps;
+  const remembered = (workspaceId: string) => {
+    if (channelDeps.profiles) {
+      workspaceStorage.keepProfilePermissions(workspaceId, channelDeps.profiles());
+    }
+    return workspaceStorage.listOriginPermissions(workspaceId);
+  };
 
   register("browserPermission", {
     call: {
@@ -422,7 +431,7 @@ export function registerBrowserChannel(
           if (!workspaceStorage.isOpen(workspaceId)) {
             return ipcOk([]);
           }
-          const rows = workspaceStorage.listOriginPermissions(workspaceId);
+          const rows = remembered(workspaceId);
           return ipcOk(
             rows.map((r) => ({
               workspaceId,
@@ -430,6 +439,7 @@ export function registerBrowserChannel(
               permission:
                 r.permission as import("../../../shared/security/browser-permissions").BrowserPermissionKind,
               decision: r.decision,
+              profile: r.profile,
             })),
           );
         }
@@ -440,10 +450,11 @@ export function registerBrowserChannel(
           origin: string;
           permission: import("../../../shared/security/browser-permissions").BrowserPermissionKind;
           decision: "allow" | "block";
+          profile: string;
         }[] = [];
         for (const ws of workspaces) {
           if (!workspaceStorage.isOpen(ws.id)) continue;
-          const rows = workspaceStorage.listOriginPermissions(ws.id);
+          const rows = remembered(ws.id);
           for (const r of rows) {
             result.push({
               workspaceId: ws.id,
@@ -451,6 +462,7 @@ export function registerBrowserChannel(
               permission:
                 r.permission as import("../../../shared/security/browser-permissions").BrowserPermissionKind,
               decision: r.decision,
+              profile: r.profile,
             });
           }
         }
@@ -458,9 +470,9 @@ export function registerBrowserChannel(
       },
 
       revoke: (args: unknown) => {
-        const { workspaceId, origin, permission } = validateArgs(bp.revoke.args, args);
+        const { workspaceId, origin, permission, profile } = validateArgs(bp.revoke.args, args);
         if (workspaceStorage.isOpen(workspaceId)) {
-          workspaceStorage.deleteOriginPermission(workspaceId, origin, permission);
+          workspaceStorage.deleteOriginPermission(workspaceId, origin, permission, profile ?? "");
           promptManager.rememberedChanged(workspaceId);
         }
         return ipcOk(undefined);

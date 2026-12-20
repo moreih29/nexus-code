@@ -24,9 +24,9 @@ export function saveIn(item: DownloadItem, dir: string): string {
   return file;
 }
 
-let watcher: ((item: DownloadItem) => void) | null = null;
+let watcher: ((item: DownloadItem, partition: string) => void) | null = null;
 
-export function watchDownloads(watch: (item: DownloadItem) => void): void {
+export function watchDownloads(watch: (item: DownloadItem, partition: string) => void): void {
   watcher = watch;
 }
 
@@ -36,6 +36,7 @@ export function claimDownload(item: DownloadItem): void {
 
 export function noticeDownloads(
   session: Session,
+  partition: string,
   notify: (from: WebContents, file: string) => void,
   dir: () => string = () => app.getPath("downloads"),
 ): void {
@@ -44,7 +45,7 @@ export function noticeDownloads(
   session.on("will-download", (_event, item, from) => {
     if (!claimed.has(item)) {
       saveIn(item, dir());
-      watcher?.(item);
+      watcher?.(item, partition);
     }
     item.once("done", (_done, state) => {
       if (state !== "completed" || claimed.has(item)) return;

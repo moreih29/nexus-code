@@ -17,11 +17,15 @@ export async function clearProfileData(
   await Promise.all([data.clearStorageData(), data.clearCache(), data.clearAuthCache()]);
 }
 
-export function registerBrowserProfilesChannel(open: (partition: string) => ProfileData): void {
+export function registerBrowserProfilesChannel(
+  open: (partition: string) => ProfileData,
+  forget: (id: string) => void = () => {},
+): void {
   register("browserProfiles", {
     call: {
       clear: async (args: unknown) => {
         const { id } = validateArgs(ipcContract.browserProfiles.call.clear.args, args);
+        forget(id);
         await clearProfileData(open, id);
         return ipcOk(undefined);
       },

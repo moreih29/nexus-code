@@ -15,7 +15,7 @@ export function registerBrowserDownloadsChannel(shell: DownloadShell): DownloadL
   const log = new DownloadLog((downloads) =>
     broadcast("browserDownloads", "changed", { downloads }),
   );
-  watchDownloads((item) => log.add(item));
+  watchDownloads((item, partition) => log.add(item, partition));
 
   register("browserDownloads", {
     call: {
@@ -33,8 +33,8 @@ export function registerBrowserDownloadsChannel(shell: DownloadShell): DownloadL
         if (file !== null) shell.showItemInFolder(file);
         return ipcOk(undefined);
       },
-      clear: () => {
-        log.clear();
+      clear: (args: unknown) => {
+        log.clear(validateArgs(c.clear.args, args).partition);
         return ipcOk(undefined);
       },
     },

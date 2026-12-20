@@ -30,7 +30,12 @@ export function buildBrowserTabWebPreferences(partition: string): WebPreferences
 
 export interface PermissionHandlerDeps {
   getGlobalGrant(permission: string): boolean;
-  getRemembered(workspaceId: string, origin: string, permission: string): "allow" | "block" | null;
+  getRemembered(
+    workspaceId: string,
+    origin: string,
+    permission: string,
+    profile: string,
+  ): "allow" | "block" | null;
   promptManager: BrowserPermissionPromptManager;
 }
 
@@ -39,6 +44,7 @@ export function evaluatePermission(
   origin: string,
   permission: string,
   deps: Pick<PermissionHandlerDeps, "getGlobalGrant" | "getRemembered">,
+  profile = "",
 ): "allow" | "block" | "ask" {
   const classification = classifyPermission(permission);
 
@@ -52,7 +58,7 @@ export function evaluatePermission(
 
   return resolvePermission({
     globalAllowed: deps.getGlobalGrant(permission),
-    remembered: deps.getRemembered(workspaceId, origin, permission),
+    remembered: deps.getRemembered(workspaceId, origin, permission, profile),
     isKnownPermission: isKnownPermission(permission),
   });
 }
@@ -62,6 +68,7 @@ export function installPermissionHandler(
   deps?: PermissionHandlerDeps,
   workspace: string | ((webContents: WebContents) => string) = "",
   headless: (webContents: WebContents | null) => boolean = () => false,
+  profile = "",
 ): void {
   if (!deps) {
     const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
@@ -84,10 +91,13 @@ export function installPermissionHandler(
     const origin = safeGetOrigin(webContents, requestingOrigin, details);
     if (origin === null || webContents === null) return false;
 
-    const decision = evaluatePermission(workspaceOf(webContents), origin, permission, {
-      getGlobalGrant,
-      getRemembered,
-    });
+    const decision = evaluatePermission(
+      workspaceOf(webContents),
+      origin,
+      permission,
+      { getGlobalGrant, getRemembered },
+      profile,
+    );
     return decision === "allow";
   });
 
@@ -105,16 +115,19 @@ export function installPermissionHandler(
     }
 
     const workspaceId = workspaceOf(webContents);
-    const decision = evaluatePermission(workspaceId, origin, permission, {
-      getGlobalGrant,
-      getRemembered,
-    });
+    const decision = evaluatePermission(
+      workspaceId,
+      origin,
+      permission,
+      { getGlobalGrant, getRemembered },
+      profile,
+    );
 
     if (decision === "ask") {
       disposePromptsWithPage(webContents, promptManager);
     }
     promptManager.handlePermissionRequest(
-      { workspaceId, origin, permission, webContentsId: webContents.id, decision },
+      { workspaceId, origin, permission, webContentsId: webContents.id, decision, profile },
       callback,
     );
   });

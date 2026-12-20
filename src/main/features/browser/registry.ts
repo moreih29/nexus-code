@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { BrowserWindow, Session, WebContents } from "electron";
 import { BaseWindow, WebContentsView } from "electron";
 import { sharedBrowserPartition } from "../../../shared/browser/partition";
+import { profileIdOf } from "../../../shared/browser/profiles";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
 import { namePage } from "../window/page-health";
 import { leaveDialogsToTheDriver, showDialogsOverWindow } from "./dialogs";
@@ -160,6 +161,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
       (contents) => this.pageWorkspaces.get(contents) ?? workspaceId,
       (contents) =>
         contents ? this.headlessPages.has(contents) : this.headlessSessions.has(session),
+      profileIdOf(partition) ?? "",
     );
     installLocalFileReadGuard(view.webContents);
     installNavigationGuards(

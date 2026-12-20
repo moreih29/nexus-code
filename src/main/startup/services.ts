@@ -1,4 +1,5 @@
 import { app, session, shell } from "electron";
+import { profilePartition } from "../../shared/browser/profiles";
 import {
   isLspLanguageOnForWorkspace,
   lspInitializationOptions,
@@ -20,7 +21,11 @@ import {
 import { installClientCertificateChoice } from "../features/browser/client-certificates";
 import { registerBrowserDownloadsChannel } from "../features/browser/downloads-ipc";
 import { BrowserPermissionPromptManager } from "../features/browser/permission-prompt-manager";
-import { flushBrowserPlaces, registerBrowserPlacesChannel } from "../features/browser/places-ipc";
+import {
+  flushBrowserPlaces,
+  forgetBrowserPlaces,
+  registerBrowserPlacesChannel,
+} from "../features/browser/places-ipc";
 import { registerBrowserProfilesChannel } from "../features/browser/profiles-ipc";
 import { carryWorkspaceSignInsOver } from "../features/browser/workspace-sign-ins";
 import { reportWatchFailure } from "../features/fs/bridge/watch-failure-log";
@@ -187,9 +192,9 @@ export function startBrowser(ctx: MainContext): void {
   const { stateService, workspaceManager, workspaceStorage, globalStorage } = ctx;
   const browserPermissionManager = new BrowserPermissionPromptManager({
     broadcast: broadcast,
-    setRemembered: (ws, origin, permission, decision) => {
+    setRemembered: (ws, origin, permission, decision, profile) => {
       if (workspaceStorage.isOpen(ws)) {
-        workspaceStorage.setOriginPermission(ws, origin, permission, decision);
+        workspaceStorage.setOriginPermission(ws, origin, permission, decision, profile);
       }
     },
   });
@@ -198,26 +203,38 @@ export function startBrowser(ctx: MainContext): void {
     permissionDeps: {
       getGlobalGrant: (permission) =>
         stateService.getState().browserPermissionGrants?.[permission] === true,
-      getRemembered: (ws, origin, permission) => {
+      getRemembered: (ws, origin, permission, profile) => {
         if (!workspaceStorage.isOpen(ws)) return null;
-        return workspaceStorage.getOriginPermission(ws, origin, permission);
+        return workspaceStorage.getOriginPermission(ws, origin, permission, profile);
       },
       promptManager: browserPermissionManager,
     },
     promptManager: browserPermissionManager,
     workspaceStorage,
     globalStorage,
+    profiles: () => (stateService.getState().browserProfiles ?? []).map((profile) => profile.id),
   });
   installClientCertificateChoice(
     (contents) => getBrowserRegistry()?.certificateAsk(contents) ?? "default",
     () => getActiveAppWindow(),
   );
-  registerBrowserDownloadsChannel(shell);
+  const downloads = registerBrowserDownloadsChannel(shell);
   registerBrowserPlacesChannel({
     userData: app.getPath("userData"),
     signIns: (partition) => session.fromPartition(partition).cookies,
   });
-  registerBrowserProfilesChannel((partition) => session.fromPartition(partition));
+  registerBrowserProfilesChannel(
+    (partition) => session.fromPartition(partition),
+    (profile) => {
+      forgetBrowserPlaces(profile);
+      downloads.clear(profilePartition(profile));
+      for (const workspace of globalStorage.listWorkspaces()) {
+        if (!workspaceStorage.isOpen(workspace.id)) continue;
+        workspaceStorage.deleteProfilePermissions(workspace.id, profile);
+        browserPermissionManager.rememberedChanged(workspace.id);
+      }
+    },
+  );
   app.on("will-quit", flushBrowserPlaces);
   registerBrowserCloser(workspaceManager);
   carryWorkspaceSignInsOver();

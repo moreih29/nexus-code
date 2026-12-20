@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { CookiesSetDetails } from "electron";
 import { BROWSER_PARTITION } from "../../../shared/browser/partition";
-import { profilePartition } from "../../../shared/browser/profiles";
+import { profileIdOf, profilePartition } from "../../../shared/browser/profiles";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcErr, ipcOk } from "../../../shared/ipc/result";
 import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
@@ -21,7 +21,7 @@ import {
   type OpenHistoryDb,
   readChromeProfile,
 } from "./chrome-import";
-import { BrowserPlaces } from "./places";
+import { PlacesBook } from "./places-book";
 
 const c = ipcContract.browserPlaces.call;
 
@@ -44,32 +44,44 @@ export interface BrowserPlacesDeps {
   readonly safeStorage?: () => Promise<string>;
 }
 
-let recorder: BrowserPlaces | null = null;
+let recorder: PlacesBook | null = null;
 
-export function noteBrowserVisit(url: string, title: string): void {
-  recorder?.visit(url, title);
+function profileOf(partition: string): string | undefined {
+  return profileIdOf(partition) ?? undefined;
 }
 
-export function noteBrowserTitle(url: string, title: string): void {
-  recorder?.retitle(url, title);
+function bookmarksChanged(profile: string | undefined): void {
+  broadcast("browserPlaces", "bookmarksChanged", profile ? { profile } : {});
 }
 
-export function noteBrowserIcon(url: string, icon: string | undefined): void {
-  if (icon && recorder?.learnIcon(url, icon)) broadcast("browserPlaces", "bookmarksChanged", {});
+export function noteBrowserVisit(partition: string, url: string, title: string): void {
+  recorder?.of(profileOf(partition)).visit(url, title);
+}
+
+export function noteBrowserTitle(partition: string, url: string, title: string): void {
+  recorder?.of(profileOf(partition)).retitle(url, title);
+}
+
+export function noteBrowserIcon(partition: string, url: string, icon: string | undefined): void {
+  const profile = profileOf(partition);
+  if (icon && recorder?.of(profile).learnIcon(url, icon)) bookmarksChanged(profile);
 }
 
 export function flushBrowserPlaces(): void {
   recorder?.flush();
 }
 
-export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPlaces {
-  const places = new BrowserPlaces(path.join(deps.userData, "browser-places.json"));
-  recorder = places;
+export function forgetBrowserPlaces(profile: string): void {
+  recorder?.forget(profile);
+}
+
+export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): PlacesBook {
+  const book = new PlacesBook(deps.userData);
+  recorder = book;
   const dataDir = deps.dataDir ?? (() => chromeDataDir());
   const open = deps.open ?? openWithBetterSqlite;
   const scratch = path.join(deps.userData, "scratch");
   const signInsAvailable = (deps.platform ?? process.platform) === "darwin";
-  const bookmarksChanged = () => broadcast("browserPlaces", "bookmarksChanged", {});
   const profileDir = (profile: string): string | null => {
     const dir = dataDir();
     if (!dir || !listChromeProfiles(dir).some((known) => known.id === profile)) return null;
@@ -79,71 +91,79 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
   register("browserPlaces", {
     call: {
       search: (args: unknown) => {
-        const { query } = validateArgs(c.search.args, args);
-        return ipcOk(places.search(query));
+        const { query, profile } = validateArgs(c.search.args, args);
+        return ipcOk(book.of(profile).search(query));
       },
-      counts: () => ipcOk(places.counts()),
-      clear: () => {
-        places.clear();
-        bookmarksChanged();
+      counts: (args: unknown) => {
+        const { profile } = validateArgs(c.counts.args, args);
+        return ipcOk(book.of(profile).counts());
+      },
+      clear: (args: unknown) => {
+        const { profile } = validateArgs(c.clear.args, args);
+        book.of(profile).clear();
+        bookmarksChanged(profile);
         return ipcOk(undefined);
       },
       chromeProfiles: () => ipcOk(listChromeProfiles(dataDir())),
       chromeBlocked: () => ipcOk(isChromeFolderBlocked(dataDir())),
       importChrome: (args: unknown) => {
-        const { profile } = validateArgs(c.importChrome.args, args);
+        const { profile, into } = validateArgs(c.importChrome.args, args);
         const dir = dataDir();
         if (!dir || profileDir(profile) === null) {
           return ipcErr("not-found", "Chrome profile was not found");
         }
         try {
           const found = readChromeProfile(dir, profile, scratch, open);
+          const places = book.of(into);
           const { visits } = places.add(found.visits);
           places.importBookmarks(found.bookmarks);
-          bookmarksChanged();
+          bookmarksChanged(into);
           return ipcOk({ bookmarks: countBookmarkDrafts(found.bookmarks), visits });
         } catch (error) {
           return ipcErr("internal", error instanceof Error ? error.message : String(error));
         }
       },
-      bookmarks: () => ipcOk(places.bookmarks()),
+      bookmarks: (args: unknown) => {
+        const { profile } = validateArgs(c.bookmarks.args, args);
+        return ipcOk(book.of(profile).bookmarks());
+      },
       setBookmarked: (args: unknown) => {
-        const { url, title, on, icon } = validateArgs(c.setBookmarked.args, args);
-        if (places.setBookmarked(url, title, on, icon)) bookmarksChanged();
+        const { url, title, on, icon, profile } = validateArgs(c.setBookmarked.args, args);
+        if (book.of(profile).setBookmarked(url, title, on, icon)) bookmarksChanged(profile);
         return ipcOk(undefined);
       },
       removeBookmark: (args: unknown) => {
-        const { id } = validateArgs(c.removeBookmark.args, args);
-        if (places.removeBookmark(id)) bookmarksChanged();
+        const { id, profile } = validateArgs(c.removeBookmark.args, args);
+        if (book.of(profile).removeBookmark(id)) bookmarksChanged(profile);
         return ipcOk(undefined);
       },
       renameBookmark: (args: unknown) => {
-        const { id, title } = validateArgs(c.renameBookmark.args, args);
-        if (places.renameBookmark(id, title)) bookmarksChanged();
+        const { id, title, profile } = validateArgs(c.renameBookmark.args, args);
+        if (book.of(profile).renameBookmark(id, title)) bookmarksChanged(profile);
         return ipcOk(undefined);
       },
       addBookmarkFolder: (args: unknown) => {
-        const { title, parentId } = validateArgs(c.addBookmarkFolder.args, args);
-        if (places.addBookmarkFolder(title, parentId) !== null) bookmarksChanged();
+        const { title, parentId, profile } = validateArgs(c.addBookmarkFolder.args, args);
+        if (book.of(profile).addBookmarkFolder(title, parentId) !== null) bookmarksChanged(profile);
         return ipcOk(undefined);
       },
       moveBookmark: (args: unknown) => {
-        const { id, parentId, beforeId } = validateArgs(c.moveBookmark.args, args);
-        if (places.moveBookmark(id, parentId, beforeId)) bookmarksChanged();
+        const { id, parentId, beforeId, profile } = validateArgs(c.moveBookmark.args, args);
+        if (book.of(profile).moveBookmark(id, parentId, beforeId)) bookmarksChanged(profile);
         return ipcOk(undefined);
       },
       history: (args: unknown) => {
-        const { query } = validateArgs(c.history.args, args);
-        return ipcOk(places.history(query));
+        const { query, profile } = validateArgs(c.history.args, args);
+        return ipcOk(book.of(profile).history(query));
       },
       removeVisit: (args: unknown) => {
-        const { url } = validateArgs(c.removeVisit.args, args);
-        places.removeVisit(url);
+        const { url, profile } = validateArgs(c.removeVisit.args, args);
+        book.of(profile).removeVisit(url);
         return ipcOk(undefined);
       },
       clearVisits: (args: unknown) => {
-        const { since } = validateArgs(c.clearVisits.args, args);
-        places.clearVisits(since);
+        const { since, profile } = validateArgs(c.clearVisits.args, args);
+        book.of(profile).clearVisits(since);
         return ipcOk(undefined);
       },
       chromeSignInsAvailable: () => ipcOk(signInsAvailable),
@@ -182,5 +202,5 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): BrowserPl
       bookmarksChanged: {},
     },
   });
-  return places;
+  return book;
 }

@@ -123,6 +123,28 @@ export const WORKSPACE_DB_MIGRATIONS: WorkspaceMigration[] = [
       `);
     },
   },
+  {
+    version: 8,
+    up: (db) => {
+      if (hasColumn(db, "origin_permissions", "profile")) return;
+      db.exec(`
+        CREATE TABLE origin_permissions_by_profile (
+          origin      TEXT    NOT NULL,
+          permission  TEXT    NOT NULL,
+          decision    TEXT    NOT NULL CHECK(decision IN ('allow','block')),
+          updated_at  INTEGER NOT NULL,
+          profile     TEXT    NOT NULL DEFAULT '',
+          PRIMARY KEY (profile, origin, permission)
+        );
+        INSERT INTO origin_permissions_by_profile (origin, permission, decision, updated_at)
+          SELECT origin, permission, decision, updated_at FROM origin_permissions;
+        DROP TABLE origin_permissions;
+        ALTER TABLE origin_permissions_by_profile RENAME TO origin_permissions;
+        CREATE INDEX IF NOT EXISTS idx_origin_permissions_origin
+          ON origin_permissions(origin);
+      `);
+    },
+  },
 ];
 
 export function applyWorkspaceMigrations(db: SqliteDb): void {

@@ -152,6 +152,7 @@ export const agentContracts = {
             origin: z.string(),
             permission: BrowserPermissionKindSchema,
             decision: z.enum(["allow", "block"]),
+            profile: z.string(),
           }),
         ),
       ),
@@ -160,6 +161,7 @@ export const agentContracts = {
           workspaceId: z.string(),
           origin: z.string(),
           permission: BrowserPermissionKindSchema,
+          profile: z.string().max(20).optional(),
         }),
         z.void(),
       ),
@@ -188,33 +190,54 @@ export const agentContracts = {
   browserPlaces: {
     call: {
       search: call(
-        z.object({ query: z.string().max(BROWSER_PLACE_QUERY_MAX) }),
+        z.object({
+          query: z.string().max(BROWSER_PLACE_QUERY_MAX),
+          profile: BrowserProfileIdSchema.optional(),
+        }),
         z.array(BrowserPlaceSchema),
       ),
-      counts: call(z.void(), BrowserPlaceCountsSchema),
-      clear: call(z.void(), z.void()),
+      counts: call(
+        z.object({ profile: BrowserProfileIdSchema.optional() }),
+        BrowserPlaceCountsSchema,
+      ),
+      clear: call(z.object({ profile: BrowserProfileIdSchema.optional() }), z.void()),
       chromeProfiles: call(z.void(), z.array(ChromeProfileSchema)),
       chromeBlocked: call(z.void(), z.boolean()),
-      importChrome: call(z.object({ profile: ChromeProfileIdSchema }), BrowserPlaceCountsSchema),
-      bookmarks: call(z.void(), z.array(BrowserBookmarkSchema)),
+      importChrome: call(
+        z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
+        BrowserPlaceCountsSchema,
+      ),
+      bookmarks: call(
+        z.object({ profile: BrowserProfileIdSchema.optional() }),
+        z.array(BrowserBookmarkSchema),
+      ),
       setBookmarked: call(
         z.object({
           url: z.string().max(BROWSER_BOOKMARK_URL_MAX),
           title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX),
           on: z.boolean(),
           icon: z.string().max(BROWSER_BOOKMARK_URL_MAX).optional(),
+          profile: BrowserProfileIdSchema.optional(),
         }),
         z.void(),
       ),
-      removeBookmark: call(z.object({ id: z.string().max(100) }), z.void()),
+      removeBookmark: call(
+        z.object({ id: z.string().max(100), profile: BrowserProfileIdSchema.optional() }),
+        z.void(),
+      ),
       renameBookmark: call(
-        z.object({ id: z.string().max(100), title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX) }),
+        z.object({
+          id: z.string().max(100),
+          title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX),
+          profile: BrowserProfileIdSchema.optional(),
+        }),
         z.void(),
       ),
       addBookmarkFolder: call(
         z.object({
           title: z.string().max(BROWSER_BOOKMARK_TITLE_MAX),
           parentId: z.string().max(100).nullable(),
+          profile: BrowserProfileIdSchema.optional(),
         }),
         z.void(),
       ),
@@ -223,15 +246,28 @@ export const agentContracts = {
           id: z.string().max(100),
           parentId: z.string().max(100).nullable(),
           beforeId: z.string().max(100).nullable(),
+          profile: BrowserProfileIdSchema.optional(),
         }),
         z.void(),
       ),
       history: call(
-        z.object({ query: z.string().max(BROWSER_PLACE_QUERY_MAX) }),
+        z.object({
+          query: z.string().max(BROWSER_PLACE_QUERY_MAX),
+          profile: BrowserProfileIdSchema.optional(),
+        }),
         z.array(BrowserVisitSchema),
       ),
-      removeVisit: call(z.object({ url: z.string().max(BROWSER_BOOKMARK_URL_MAX) }), z.void()),
-      clearVisits: call(z.object({ since: z.number().nonnegative() }), z.void()),
+      removeVisit: call(
+        z.object({
+          url: z.string().max(BROWSER_BOOKMARK_URL_MAX),
+          profile: BrowserProfileIdSchema.optional(),
+        }),
+        z.void(),
+      ),
+      clearVisits: call(
+        z.object({ since: z.number().nonnegative(), profile: BrowserProfileIdSchema.optional() }),
+        z.void(),
+      ),
       chromeSignInsAvailable: call(z.void(), z.boolean()),
       importChromeSignIns: call(
         z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
@@ -239,7 +275,7 @@ export const agentContracts = {
       ),
     },
     listen: {
-      bookmarksChanged: listen(z.object({})),
+      bookmarksChanged: listen(z.object({ profile: BrowserProfileIdSchema.optional() })),
     },
   },
 
@@ -249,7 +285,7 @@ export const agentContracts = {
       cancel: call(z.object({ id: z.string().max(100) }), z.void()),
       open: call(z.object({ id: z.string().max(100) }), z.boolean()),
       show: call(z.object({ id: z.string().max(100) }), z.void()),
-      clear: call(z.void(), z.void()),
+      clear: call(z.object({ partition: z.string().max(200) }), z.void()),
     },
     listen: {
       changed: listen(z.object({ downloads: z.array(BrowserDownloadSchema) })),

@@ -182,9 +182,16 @@ function BarEntry({
   );
 }
 
-export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void }) {
+export function BookmarkBar({
+  profile,
+  onNavigate,
+}: {
+  profile: string | null;
+  onNavigate: (url: string) => void;
+}) {
   const { t } = useTranslation();
-  const bookmarks = useBrowserBookmarks();
+  const bookmarks = useBrowserBookmarks(profile);
+  const scope = profile ? { profile } : {};
   const rowRef = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(Number.POSITIVE_INFINITY);
   const [openId, setOpenMenu] = useState<string | null>(null);
@@ -268,7 +275,12 @@ export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void 
           if (dragged === null) return;
           event.preventDefault();
           const place = dropPlace(bookmarks, dragged, dropAt(event));
-          if (place) void ipcCallResult("browserPlaces", "moveBookmark", { id: dragged, ...place });
+          if (place)
+            void ipcCallResult("browserPlaces", "moveBookmark", {
+              id: dragged,
+              ...place,
+              ...scope,
+            });
           endDrag();
         }}
       >
@@ -312,6 +324,7 @@ export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void 
                 id: target.id,
                 parentId: null,
                 beforeId: null,
+                ...scope,
               });
             }}
           >
@@ -331,7 +344,7 @@ export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void 
         {target && (
           <DropdownMenuItem
             onSelect={() => {
-              void ipcCallResult("browserPlaces", "removeBookmark", { id: target.id });
+              void ipcCallResult("browserPlaces", "removeBookmark", { id: target.id, ...scope });
             }}
           >
             {t("browser.bookmark_delete")}
@@ -364,11 +377,13 @@ export function BookmarkBar({ onNavigate }: { onNavigate: (url: string) => void 
             void ipcCallResult("browserPlaces", "renameBookmark", {
               id: request.bookmark.id,
               title,
+              ...scope,
             });
           } else if (request) {
             void ipcCallResult("browserPlaces", "addBookmarkFolder", {
               title,
               parentId: request.parentId,
+              ...scope,
             });
           }
         }}

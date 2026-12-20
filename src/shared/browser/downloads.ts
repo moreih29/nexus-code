@@ -4,6 +4,7 @@ export const BROWSER_DOWNLOADS_MAX = 50;
 
 export const BrowserDownloadSchema = z.object({
   id: z.string(),
+  partition: z.string(),
   file: z.string(),
   received: z.number(),
   total: z.number(),

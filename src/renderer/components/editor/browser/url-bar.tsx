@@ -31,6 +31,7 @@ interface UrlBarProps {
   onZoomReset?: () => void;
   isPrivate?: boolean;
   profileName?: string | null;
+  profile?: string | null;
   className?: string;
 }
 
@@ -46,6 +47,7 @@ export function UrlBar({
   onZoomReset,
   isPrivate = false,
   profileName = null,
+  profile = null,
   className,
 }: UrlBarProps) {
   const { t } = useTranslation();
@@ -56,7 +58,7 @@ export function UrlBar({
   const [typed, setTyped] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<BrowserPlace[]>([]);
   const [chosen, setChosen] = useState(-1);
-  const bookmarks = useBrowserBookmarks();
+  const bookmarks = useBrowserBookmarks(profile);
   const bookmarked = useMemo(
     () => bookmarkedUrls(bookmarks).has(currentUrl),
     [bookmarks, currentUrl],
@@ -73,7 +75,10 @@ export function UrlBar({
     }
     let live = true;
     const timer = setTimeout(() => {
-      void ipcCallResult("browserPlaces", "search", { query }).then((result) => {
+      void ipcCallResult("browserPlaces", "search", {
+        query,
+        ...(profile ? { profile } : {}),
+      }).then((result) => {
         if (!live) return;
         setSuggestions(result.ok ? result.value : []);
         setChosen(-1);
@@ -83,7 +88,7 @@ export function UrlBar({
       live = false;
       clearTimeout(timer);
     };
-  }, [typed]);
+  }, [typed, profile]);
 
   function go(url: string) {
     setTyped(null);
@@ -256,6 +261,7 @@ export function UrlBar({
                     ...(faviconUrl && faviconUrl.length <= BROWSER_BOOKMARK_URL_MAX
                       ? { icon: faviconUrl }
                       : {}),
+                    ...(profile ? { profile } : {}),
                   });
                 }}
                 className={cn(
