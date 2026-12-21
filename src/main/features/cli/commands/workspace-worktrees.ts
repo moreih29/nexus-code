@@ -355,21 +355,23 @@ export const worktreeRemove: CliCommand = {
     await mayExecute(ctx, target, {
       kind: deleteBranch ? "worktreeRemoveBranch" : "worktreeRemove",
     });
-    await ctx.services.ui(
+    const { keptBranch, deletedBranch } = await ctx.services.ui(
       "task.remove",
       { taskId: target.id, force: flags.force === true, deleteBranch },
       TASK_TIMEOUT_MS,
     );
     const removed = `Removed worktree ${target.name} (${shortId(target.id)})`;
-    const text = deleteBranch
-      ? `${removed} and branch ${task.branch}.`
-      : `${removed}; branch ${task.branch} is kept.`;
+    const text = deletedBranch
+      ? `${removed} and branch ${deletedBranch}.`
+      : keptBranch
+        ? `${removed}; branch ${keptBranch} is kept.`
+        : `${removed}; it had no branch left.`;
     return output(text, {
       id: target.id,
       name: target.name,
       branch: task.branch,
       path: task.worktreePath,
-      branchDeleted: deleteBranch,
+      branchDeleted: Boolean(deletedBranch),
     });
   },
 };

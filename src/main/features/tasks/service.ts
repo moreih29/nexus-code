@@ -108,7 +108,7 @@ export async function createTask(
 export async function removeTask(
   deps: TaskServiceDeps,
   { id, force, deleteBranch }: RemoveTaskArgs,
-): Promise<void> {
+): Promise<RemovedTask> {
   const workspace = deps.manager.list().find((candidate) => candidate.id === id);
   const task = workspace?.task;
   if (!task) throw new TaskError("not-found", `no task ${id}`);
@@ -119,19 +119,28 @@ export async function removeTask(
   }
 
   await deps.manager.remove(id);
-  if (!repo) return;
+  if (!repo) return { keptBranch: null, deletedBranch: null };
 
-  const checkedOut = deleteBranch
-    ? await repo.worktreeBranch(task.worktreePath).catch(() => null)
-    : null;
+  const checkedOut = await repo.worktreeBranch(task.worktreePath).catch(() => null);
   const wait = deps.sleep ?? sleep;
   await removeWorktree(repo, task.worktreePath, wait);
   if (workspace.location.kind === "local") await removeEmptyFolder(task.worktreePath, wait);
-  if (!deleteBranch) return;
   const branch = await taskBranch(repo, task.branch, checkedOut);
-  if (branch === null) return;
+  if (!deleteBranch || branch === null) return { keptBranch: branch, deletedBranch: null };
   if (deleteBranch === true) await repo.deleteBranch(branch, true);
-  else await repo.deleteBranch(branch, false).catch(() => {});
+  else if (
+    !(await repo.deleteBranch(branch, false).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return { keptBranch: branch, deletedBranch: null };
+  return { keptBranch: null, deletedBranch: branch };
+}
+
+export interface RemovedTask {
+  keptBranch: string | null;
+  deletedBranch: string | null;
 }
 
 async function taskBranch(
@@ -206,4 +215,31 @@ async function removedOrKept(folder: string): Promise<boolean> {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isInside(root: string, target: string): boolean {
+  const relative = path.relative(root, target);
+  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+export async function forgetGoneTasks(deps: TaskServiceDeps): Promise<string[]> {
+  const exists = deps.localPathExists ?? fs.existsSync;
+  const workspaces = deps.manager.list();
+  const gone: WorkspaceMeta[] = [];
+  for (const workspace of workspaces) {
+    const task = workspace.task;
+    if (!task || workspace.location.kind !== "local" || exists(task.worktreePath)) continue;
+    const parent = workspaces.find((candidate) => candidate.id === task.parentId);
+    if (!parent || parent.location.kind !== "local" || !exists(parent.rootPath)) continue;
+    const root = deps.manager.getWorktreesRoot(task.parentId);
+    if (!root || !exists(root) || !isInside(root, task.worktreePath)) continue;
+    gone.push(workspace);
+  }
+  for (const workspace of gone) await deps.manager.remove(workspace.id);
+  const parents = new Set(gone.flatMap((workspace) => workspace.task?.parentId ?? []));
+  for (const parentId of parents) {
+    const repo = await deps.getRepository(parentId).catch(() => null);
+    await repo?.pruneWorktrees().catch(() => {});
+  }
+  return gone.map((workspace) => workspace.id);
 }

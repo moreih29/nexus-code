@@ -7,6 +7,7 @@ import path from "node:path";
 import { GitError } from "../../../../src/main/features/git/domain/error";
 import {
   createTask,
+  forgetGoneTasks,
   removeTask,
   type TaskServiceDeps,
 } from "../../../../src/main/features/tasks/service";
@@ -150,8 +151,14 @@ describe("removeTask", () => {
     const kept = await createTask(deps, { parentId: parent.id, name: "keep branch" });
     const dropped = await createTask(deps, { parentId: parent.id, name: "drop branch" });
 
-    await removeTask(deps, { id: kept.id, force: false, deleteBranch: false });
-    await removeTask(deps, { id: dropped.id, force: false, deleteBranch: true });
+    expect(await removeTask(deps, { id: kept.id, force: false, deleteBranch: false })).toEqual({
+      keptBranch: "keep-branch",
+      deletedBranch: null,
+    });
+    expect(await removeTask(deps, { id: dropped.id, force: false, deleteBranch: true })).toEqual({
+      keptBranch: null,
+      deletedBranch: "drop-branch",
+    });
 
     expect(removed).toEqual([kept.id, dropped.id]);
     expect(fs.existsSync(kept.task?.worktreePath ?? "")).toBe(false);
@@ -169,7 +176,10 @@ describe("removeTask", () => {
     git(switched.rootPath, "branch", "-D", "switched");
 
     await removeTask(deps, { id: renamed.id, force: false, deleteBranch: true });
-    await removeTask(deps, { id: switched.id, force: false, deleteBranch: true });
+    expect(await removeTask(deps, { id: switched.id, force: false, deleteBranch: true })).toEqual({
+      keptBranch: null,
+      deletedBranch: null,
+    });
 
     expect(localBranches()).not.toContain("feat/notes");
     expect(localBranches()).toContain("someone-elses");
@@ -183,8 +193,13 @@ describe("removeTask", () => {
     git(ahead.rootPath, "add", ".");
     git(ahead.rootPath, "commit", "-q", "-m", "b");
 
-    await removeTask(deps, { id: merged.id, force: false, deleteBranch: "merged" });
-    await removeTask(deps, { id: ahead.id, force: false, deleteBranch: "merged" });
+    expect(await removeTask(deps, { id: merged.id, force: false, deleteBranch: "merged" })).toEqual(
+      { keptBranch: null, deletedBranch: "nothing-new" },
+    );
+    expect(await removeTask(deps, { id: ahead.id, force: false, deleteBranch: "merged" })).toEqual({
+      keptBranch: "one-commit",
+      deletedBranch: null,
+    });
 
     expect(fs.existsSync(ahead.task?.worktreePath ?? "")).toBe(false);
     expect(localBranches()).not.toContain("nothing-new");
@@ -288,4 +303,35 @@ describe("removeTask", () => {
       spy.mockRestore();
     }
   }, 10_000);
+});
+
+describe("forgetGoneTasks", () => {
+  it("forgets a worktree whose folder was deleted outside the app, and keeps the rest", async () => {
+    const { deps, parent, workspaces, removed } = setup();
+    const gone = await createTask(deps, { parentId: parent.id, name: "deleted outside" });
+    const here = await createTask(deps, { parentId: parent.id, name: "still here" });
+    const elsewhere: WorkspaceMeta = {
+      ...here,
+      id: randomUUID(),
+      task: { parentId: parent.id, branch: "elsewhere", worktreePath: path.join(tmp, "elsewhere") },
+    };
+    workspaces.push(elsewhere);
+    git(repoDir, "worktree", "remove", "--force", gone.task?.worktreePath ?? "");
+
+    expect(await forgetGoneTasks(deps)).toEqual([gone.id]);
+    expect(removed).toEqual([gone.id]);
+    expect(workspaces.map((workspace) => workspace.id)).toContain(here.id);
+    expect(workspaces.map((workspace) => workspace.id)).toContain(elsewhere.id);
+    expect(git(repoDir, "worktree", "list")).not.toContain("deleted-outside");
+    await removeTask(deps, { id: here.id, force: true, deleteBranch: true });
+  });
+
+  it("forgets nothing while the repository's own folder is missing", async () => {
+    const { deps, parent } = setup();
+    const task = await createTask(deps, { parentId: parent.id, name: "parent away" });
+    git(repoDir, "worktree", "remove", "--force", task.task?.worktreePath ?? "");
+    const away = { ...deps, localPathExists: (p: string) => p !== repoDir && fs.existsSync(p) };
+    expect(await forgetGoneTasks(away)).toEqual([]);
+    expect(await forgetGoneTasks(deps)).toEqual([task.id]);
+  });
 });

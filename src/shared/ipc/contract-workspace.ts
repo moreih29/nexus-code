@@ -122,7 +122,7 @@ export const workspaceContracts = {
           force: z.boolean(),
           deleteBranch: z.union([z.boolean(), z.literal("merged")]),
         }),
-        z.void(),
+        z.object({ keptBranch: z.string().nullable(), deletedBranch: z.string().nullable() }),
       ),
     },
     listen: {},
