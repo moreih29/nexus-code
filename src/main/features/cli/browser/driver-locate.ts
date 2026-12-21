@@ -1,9 +1,9 @@
 import type { WebContents } from "electron";
 import { CliError } from "../context";
-import { CdpDriverBase } from "./driver-base";
-
+import type { PageTrees } from "./driver-frames";
 import {
   type ActionResult,
+  ANSWER_MS,
   CONTAINS,
   DESCRIBE,
   DOWNLOAD_POLL_MS,
@@ -13,6 +13,7 @@ import {
   LOAD_MS,
   type Located,
   label,
+  MAX_ELEMENTS,
   NAVIGATION_START_MS,
   OBJECT_GROUP,
   once,
@@ -20,14 +21,18 @@ import {
   type PageInfo,
   type PageMark,
   type PageSnapshot,
+  type PageText,
   type RemoteObject,
+  type SnapshotRequest,
   type TabState,
+  TEXT_OF,
   unsettledText,
   WAIT_POLL_MS,
 } from "./driver-support";
-import { type AxNode, buildSnapshot } from "./snapshot";
+import { CdpDriverWatch } from "./driver-watch";
+import { buildSnapshot, roleAndName } from "./snapshot";
 
-export abstract class CdpDriverLocate extends CdpDriverBase {
+export abstract class CdpDriverLocate extends CdpDriverWatch {
   protected async locate(contents: WebContents, state: TabState, target: string): Promise<Located> {
     if (/^e\d+$/.test(target)) {
       const ref = state.refs.get(target);
@@ -44,21 +49,34 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
       const stale = new CliError(`${target} is no longer on the page; take a new snapshot`);
       let objectId: string | undefined;
       try {
-        const res = await this.send<{ object: RemoteObject }>(contents, "DOM.resolveNode", {
-          backendNodeId: ref.backendNodeId,
-          objectGroup: OBJECT_GROUP,
-        });
+        const res = await this.send<{ object: RemoteObject }>(
+          contents,
+          "DOM.resolveNode",
+          { backendNodeId: ref.backendNodeId, objectGroup: OBJECT_GROUP },
+          ANSWER_MS,
+          ref.session,
+        );
         objectId = res.object.objectId;
       } catch {
         throw stale;
       }
-      if (
-        !objectId ||
-        !(await this.call<boolean>(contents, objectId, "function () { return this.isConnected; }"))
-      ) {
-        throw stale;
-      }
-      return { objectId, backendNodeId: ref.backendNodeId, label: label(ref, target) };
+      const connected =
+        objectId &&
+        (await this.call<boolean>(
+          contents,
+          objectId,
+          "function () { return this.isConnected; }",
+          [],
+          ref.session,
+        ).catch(() => false));
+      if (!objectId || !connected) throw stale;
+      return {
+        objectId,
+        backendNodeId: ref.backendNodeId,
+        label: label(ref, target),
+        ...(ref.session === undefined ? {} : { session: ref.session }),
+        ...(ref.framed ? { framed: true } : {}),
+      };
     }
 
     const res = await this.send<EvaluateResult>(contents, "Runtime.evaluate", {
@@ -86,16 +104,92 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
     return { objectId, backendNodeId: node.backendNodeId, label: name };
   }
 
+  protected async elements(
+    contents: WebContents,
+    state: TabState,
+    target: string,
+    trees: () => Promise<PageTrees>,
+  ): Promise<Located[]> {
+    if (/^e\d+$/.test(target)) return [await this.locate(contents, state, target)];
+    const res = await this.send<EvaluateResult>(contents, "Runtime.evaluate", {
+      expression: `Array.from(document.querySelectorAll(${JSON.stringify(target)})).slice(0, ${MAX_ELEMENTS})`,
+      objectGroup: OBJECT_GROUP,
+    });
+    const found: Located[] = [];
+    if (!res.exceptionDetails && res.result.objectId) {
+      const { result } = await this.send<{ result: { name: string; value?: RemoteObject }[] }>(
+        contents,
+        "Runtime.getProperties",
+        { objectId: res.result.objectId, ownProperties: true },
+      );
+      for (const { name, value } of result) {
+        if (!/^\d+$/.test(name) || !value?.objectId) continue;
+        const { node } = await this.send<{ node: { backendNodeId: number } }>(
+          contents,
+          "DOM.describeNode",
+          { objectId: value.objectId },
+        );
+        const described = await this.call<string>(contents, value.objectId, DESCRIBE);
+        found.push({
+          objectId: value.objectId,
+          backendNodeId: node.backendNodeId,
+          label: described,
+        });
+      }
+    }
+    if (found.length > 0) return found;
+    const role = target.trim().toLowerCase();
+    const { main, frames } = await trees();
+    for (const tree of [main, ...frames.values()]) {
+      for (const node of tree.nodes) {
+        const backendNodeId = node.backendDOMNodeId;
+        if (found.length >= MAX_ELEMENTS) return found;
+        if (node.ignored || backendNodeId === undefined) continue;
+        const named = roleAndName(node);
+        if (named.role.toLowerCase() !== role) continue;
+        const { object } = await this.send<{ object: RemoteObject }>(
+          contents,
+          "DOM.resolveNode",
+          { backendNodeId, objectGroup: OBJECT_GROUP },
+          ANSWER_MS,
+          tree.session,
+        ).catch(() => ({ object: { type: "undefined" } as RemoteObject }));
+        if (!object.objectId) continue;
+        found.push({
+          objectId: object.objectId,
+          backendNodeId,
+          label: named.name === "" ? named.role : `${named.role} ${JSON.stringify(named.name)}`,
+          ...(tree.session === undefined ? {} : { session: tree.session }),
+          ...(tree === main ? {} : { framed: true }),
+        });
+      }
+    }
+    if (found.length > 0) return found;
+    throw new CliError(
+      res.exceptionDetails
+        ? `${target} is neither a ref such as e12, a CSS selector nor a role on the page`
+        : `nothing on the page matches ${target}, as a CSS selector or a role`,
+    );
+  }
+
   protected async point(contents: WebContents, el: Located): Promise<{ x: number; y: number }> {
-    await this.send(contents, "DOM.scrollIntoViewIfNeeded", {
-      backendNodeId: el.backendNodeId,
-    }).catch(() => {});
+    await this.send(
+      contents,
+      "DOM.scrollIntoViewIfNeeded",
+      { backendNodeId: el.backendNodeId },
+      ANSWER_MS,
+      el.session,
+    ).catch(() => {});
     let quads: number[][] = [];
     try {
       quads = (
-        await this.send<{ quads: number[][] }>(contents, "DOM.getContentQuads", {
-          backendNodeId: el.backendNodeId,
-        })
+        await this.send<{ quads: number[][] }>(
+          contents,
+          "DOM.getContentQuads",
+          { backendNodeId: el.backendNodeId },
+          ANSWER_MS,
+          el.session,
+        )
       ).quads;
     } catch {}
     const quad = quads.find((q) => {
@@ -116,6 +210,7 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
     el: Located,
     at: { x: number; y: number },
   ): Promise<void> {
+    if (el.framed) return;
     let hit: number;
     try {
       hit = (
@@ -229,25 +324,24 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
     };
   }
 
-  async snapshot(
-    tabId: string,
-    options: { maxLines: number; within?: string },
-  ): Promise<PageSnapshot> {
+  async snapshot(tabId: string, options: SnapshotRequest): Promise<PageSnapshot> {
     this.checkLoadFailure(tabId);
     return this.with(tabId, async (contents, state) => {
       if (contents.isLoading()) await once(contents, "did-stop-loading", LOAD_MS);
       this.checkLoadFailure(tabId);
+      const trees = await this.pageTrees(contents);
       const within =
         options.within === undefined
           ? undefined
-          : (await this.locate(contents, state, options.within)).backendNodeId;
-      const { nodes } = await this.send<{ nodes: AxNode[] }>(
-        contents,
-        "Accessibility.getFullAXTree",
-      );
-      const snapshot = buildSnapshot(nodes, {
+          : (await this.elements(contents, state, options.within, async () => trees)).map((el) => ({
+              backendNodeId: el.backendNodeId,
+              ...(el.session === undefined ? {} : { session: el.session }),
+            }));
+      const snapshot = buildSnapshot(trees.main, {
         maxLines: options.maxLines,
+        frames: trees.frames,
         ...(within === undefined ? {} : { within }),
+        ...(options.find === undefined ? {} : { find: options.find }),
       });
       state.refs = snapshot.refs;
       state.snapshotLoads = state.loads;
@@ -258,6 +352,48 @@ export abstract class CdpDriverLocate extends CdpDriverBase {
         omitted: snapshot.omitted,
       };
     });
+  }
+
+  async text(tabId: string, target?: string): Promise<PageText> {
+    this.checkLoadFailure(tabId);
+    return this.with(tabId, async (contents, state) => {
+      if (contents.isLoading()) await once(contents, "did-stop-loading", LOAD_MS);
+      this.checkLoadFailure(tabId);
+      const page = { url: contents.getURL(), title: contents.getTitle() };
+      if (target === undefined) {
+        const res = await this.send<EvaluateResult>(contents, "Runtime.evaluate", {
+          expression: "(document.body || document.documentElement).innerText",
+          returnByValue: true,
+        });
+        return { ...page, texts: [{ label: "the page", text: String(res.result.value ?? "") }] };
+      }
+      const found = await this.elements(contents, state, target, () => this.pageTrees(contents));
+      const texts = [];
+      for (const el of found) {
+        const text = await this.call<string>(contents, el.objectId, TEXT_OF, [], el.session);
+        texts.push({
+          label: el.label,
+          text: String(text ?? "") || (await this.frameText(contents, el)),
+        });
+      }
+      return { ...page, texts };
+    });
+  }
+
+  protected async frameText(contents: WebContents, el: Located): Promise<string> {
+    const owners = this.frameOwners.get(contents);
+    const child = [...(owners ?? [])].find(
+      ([, frame]) => frame.owner === el.backendNodeId && frame.parent === el.session,
+    )?.[0];
+    if (child === undefined) return "";
+    const res = await this.send<EvaluateResult>(
+      contents,
+      "Runtime.evaluate",
+      { expression: "(document.body || document.documentElement).innerText", returnByValue: true },
+      ANSWER_MS,
+      child,
+    ).catch(() => null);
+    return String(res?.result.value ?? "");
   }
 
   protected async paint(tabId: string, contents: WebContents): Promise<void> {

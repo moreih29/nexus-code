@@ -25,6 +25,21 @@ export interface PageSnapshot extends PageInfo {
   readonly omitted: number;
 }
 
+export interface SnapshotRequest {
+  readonly maxLines: number;
+  readonly within?: string;
+  readonly find?: string;
+}
+
+export interface ElementText {
+  readonly label: string;
+  readonly text: string;
+}
+
+export interface PageText extends PageInfo {
+  readonly texts: readonly ElementText[];
+}
+
 export type { PageDialog } from "./dialog";
 
 export interface RequestDetails {
@@ -78,7 +93,8 @@ export interface BrowserViewState {
 
 export interface BrowserDriver {
   viewState(tabId: string): BrowserViewState;
-  snapshot(tabId: string, options: { maxLines: number; within?: string }): Promise<PageSnapshot>;
+  snapshot(tabId: string, options: SnapshotRequest): Promise<PageSnapshot>;
+  text(tabId: string, target?: string): Promise<PageText>;
   click(
     tabId: string,
     target: string,
@@ -135,7 +151,86 @@ export interface Located {
   readonly objectId: string;
   readonly backendNodeId: number;
   readonly label: string;
+  readonly session?: string;
+  readonly framed?: true;
 }
+
+export const MAX_ELEMENTS = 20;
+export const WATCH_MS = 1_000;
+export const WATCH_POLL_MS = 100;
+export const UNCHANGED = `Nothing on the page changed within ${WATCH_MS / 1000} s.`;
+
+export const TAKES_TEXT = `function () {
+  if (this instanceof HTMLTextAreaElement) return !this.disabled && !this.readOnly;
+  if (this instanceof HTMLInputElement) {
+    const fixed = ["checkbox", "radio", "button", "submit", "reset", "image", "file", "hidden"];
+    return !fixed.includes(this.type.toLowerCase()) && !this.disabled && !this.readOnly;
+  }
+  return !!this.isContentEditable;
+}`;
+
+export const TEXT_OF = `function () {
+  const el = this;
+  if (el.nodeType === 9) return (el.body || el.documentElement).innerText;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
+  if (el instanceof HTMLSelectElement) return [...el.selectedOptions].map((o) => o.label).join(", ");
+  if (el instanceof HTMLIFrameElement || el instanceof HTMLFrameElement) {
+    try {
+      const doc = el.contentDocument;
+      return doc ? (doc.body || doc.documentElement).innerText : "";
+    } catch {
+      return "";
+    }
+  }
+  return typeof el.innerText === "string" ? el.innerText : el.textContent || "";
+}`;
+
+export const WATCH_START = `function () {
+  const doc = this.nodeType === 9 ? this : this.ownerDocument;
+  const win = doc.defaultView;
+  const el = this.nodeType === 1 ? this : null;
+  const focus = doc.activeElement;
+  const watch = {
+    count: 0,
+    doc,
+    el,
+    focus,
+    focusValue: focus ? focus.value : undefined,
+    checked: el ? el.checked : undefined,
+    value: el ? el.value : undefined,
+    x: win ? win.scrollX : 0,
+    y: win ? win.scrollY : 0,
+  };
+  watch.observer = new MutationObserver((records) => {
+    watch.count += records.length;
+  });
+  watch.observer.observe(doc, { subtree: true, childList: true, attributes: true, characterData: true });
+  return watch;
+}`;
+
+export const WATCH_CHANGED = `function (last) {
+  const w = this;
+  w.count += w.observer.takeRecords().length;
+  if (last) w.observer.disconnect();
+  const win = w.doc.defaultView;
+  const focus = w.doc.activeElement;
+  if (focus && (focus.tagName === "IFRAME" || focus.tagName === "FRAME")) return null;
+  const editable =
+    !!focus &&
+    (focus.isContentEditable ||
+      focus.tagName === "TEXTAREA" ||
+      focus.tagName === "SELECT" ||
+      (focus.tagName === "INPUT" &&
+        !/^(button|submit|reset|checkbox|radio|image|file|color|range|hidden)$/i.test(focus.type)));
+  const onClicked = !!w.el && !!focus && (w.el.contains(focus) || focus.contains(w.el));
+  return (
+    w.count > 0 ||
+    (focus !== w.focus && (editable || !onClicked)) ||
+    (!!focus && focus === w.focus && focus.value !== w.focusValue) ||
+    (!!w.el && (w.el.checked !== w.checked || w.el.value !== w.value)) ||
+    (!!win && (win.scrollX !== w.x || win.scrollY !== w.y))
+  );
+}`;
 
 export interface RemoteObject {
   readonly type: string;

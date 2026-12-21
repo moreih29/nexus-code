@@ -1,8 +1,11 @@
 import type { CliFile, CliResult } from "../../../shared/cli/protocol";
 import { createLogger } from "../../../shared/log/main";
 import { redactLogSecrets } from "../../../shared/log/redact-secrets";
-import { CliUsageError, type FlagSpec, GLOBAL_FLAGS, type ParsedArgs, parseArgs } from "./args";
+import { CliUsageError, type FlagSpec, type ParsedArgs, parseArgs } from "./args";
 import { type CliContext, CliError } from "./context";
+import { commandHelp, overviewHelp, usageLine } from "./help";
+
+export { commandHelp, overviewHelp };
 
 const log = createLogger("cli");
 
@@ -27,55 +30,6 @@ export interface CliCommand {
 
 export function output(text: string, json: unknown, extra: Partial<CliOutput> = {}): CliOutput {
   return { text, json, ...extra };
-}
-
-function usageLine(command: CliCommand): string {
-  return [
-    "nexus",
-    ...command.path,
-    command.args ?? "",
-    Object.keys(command.flags ?? {}).length ? "[flags]" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function flagLines(flags: Record<string, FlagSpec>): string[] {
-  const rows = Object.entries(flags).map(([name, spec]) => {
-    const value = spec.type === "boolean" ? "" : ` ${spec.value ?? spec.type.toUpperCase()}`;
-    const short = spec.short ? `-${spec.short}, ` : "";
-    return [`${short}--${name}${value}`, spec.description] as const;
-  });
-  const width = Math.max(0, ...rows.map(([left]) => left.length));
-  return rows.map(([left, right]) => `  ${left.padEnd(width)}  ${right}`);
-}
-
-export function commandHelp(command: CliCommand): string {
-  const lines = [`usage: ${usageLine(command)}`, "", command.summary];
-  if (command.details) lines.push("", command.details);
-  const flags = command.flags ?? {};
-  if (Object.keys(flags).length > 0) lines.push("", "flags:", ...flagLines(flags));
-  lines.push("", "global flags:", ...flagLines(GLOBAL_FLAGS));
-  return `${lines.join("\n")}\n`;
-}
-
-export function overviewHelp(commands: readonly CliCommand[], group?: string): string {
-  const listed = commands.filter((c) => !c.hidden);
-  const shown = group ? listed.filter((c) => c.path[0] === group) : listed;
-  const names = shown.map((c) => [c.path.join(" "), c.args ?? ""].filter(Boolean).join(" "));
-  const width = Math.max(0, ...names.map((n) => n.length));
-  const lines = [
-    "nexus drives NexusCode from its terminals: workspaces, terminals, editors and the browser.",
-    "",
-    "usage: nexus <command> [args] [--json | --jsonl]",
-    "",
-    "commands:",
-    ...shown.map((c, i) => `  ${(names[i] as string).padEnd(width)}  ${c.summary}`),
-    "",
-    'Run "nexus <command> --help" for a command\'s flags. Ids may be shortened to any unique prefix;',
-    'a workspace or tab may also be named by its name or title. "." is the current one.',
-  ];
-  return `${lines.join("\n")}\n`;
 }
 
 function findCommand(
@@ -138,7 +92,11 @@ export async function runCli(commands: readonly CliCommand[], ctx: CliContext): 
     const topic = first === "help" ? argv.slice(1) : [];
     const found = topic.length > 0 ? findCommand(commands, topic) : null;
     if (found) return result(commandHelp(found.command));
-    return result(overviewHelp(commands, topic[0]));
+    const group = topic[0];
+    if (group !== undefined && group !== "all" && !commands.some((c) => c.path[0] === group)) {
+      return result("", `nexus: unknown command "${topic.join(" ")}". Run "nexus help".\n`, 2);
+    }
+    return result(overviewHelp(commands, group));
   }
   if (first === "--version" || first === "version") return result(`${ctx.services.appVersion}\n`);
 

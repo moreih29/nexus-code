@@ -8,6 +8,7 @@ import type { PageDialog } from "./dialog";
 import { CdpDriverInput } from "./driver-input";
 import {
   type ActionResult,
+  ANSWER_MS,
   type BrowserWaitCondition,
   CLEANUP_MS,
   CLEAR_FILES,
@@ -38,18 +39,23 @@ export abstract class CdpDriverPage extends CdpDriverInput {
         contents,
         el.objectId,
         FILE_INPUT,
+        [],
+        el.session,
       );
       if (!input.file) throw new CliError(`${el.label} is not a file input`);
       if (files.length > 1 && !input.multiple) {
         throw new CliError(`${el.label} takes one file, not ${files.length}`);
       }
       const before = this.mark(contents);
-      if (files.length === 0) await this.call(contents, el.objectId, CLEAR_FILES);
+      if (files.length === 0) await this.call(contents, el.objectId, CLEAR_FILES, [], el.session);
       else {
-        await this.send(contents, "DOM.setFileInputFiles", {
-          files,
-          backendNodeId: el.backendNodeId,
-        });
+        await this.send(
+          contents,
+          "DOM.setFileInputFiles",
+          { files, backendNodeId: el.backendNodeId },
+          ANSWER_MS,
+          el.session,
+        );
       }
       const names = files.map((f) => path.basename(f)).join(", ");
       return this.after(contents, `Gave ${el.label} ${names || "no file"}.`, before);
@@ -97,10 +103,17 @@ export abstract class CdpDriverPage extends CdpDriverInput {
   inspect(tabId: string, target: string): Promise<PickedElement> {
     return this.withDrawn(tabId, async (contents, state) => {
       const el = await this.locate(contents, state, target);
-      await this.send(contents, "DOM.scrollIntoViewIfNeeded", {
-        backendNodeId: el.backendNodeId,
-      }).catch(() => {});
-      return this.describePicked(tabId, contents, state, el.backendNodeId);
+      await this.send(
+        contents,
+        "DOM.scrollIntoViewIfNeeded",
+        { backendNodeId: el.backendNodeId },
+        ANSWER_MS,
+        el.session,
+      ).catch(() => {});
+      return this.describePicked(tabId, contents, state, el.backendNodeId, {
+        ...(el.session === undefined ? {} : { session: el.session }),
+        ...(el.framed ? { framed: true } : {}),
+      });
     });
   }
 

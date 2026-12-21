@@ -1265,11 +1265,11 @@ test("profiles add --from-device refuses a hidden address and takes one from --b
   expect(account.stderr).toContain("--base-url with --from needs a custom connection to copy");
 });
 
-test("nexus help and each command's help name the profile commands and their key rules", async () => {
+test("nexus help chat and each command's help name the profile commands and their key rules", async () => {
   const { cli } = fixture();
-  const help = await cli(["help"]);
-  for (const path of ["chat profiles add", "chat profiles edit", "chat profiles remove"]) {
-    expect(help.stdout).toContain(path);
+  const help = await cli(["help", "chat"]);
+  for (const path of ["profiles add", "profiles edit", "profiles remove"]) {
+    expect(help.stdout).toContain(`  ${path} `);
   }
   const edit = await cli(["chat", "profiles", "edit", "--help"]);
   expect(edit.stdout).toContain("--rename-model OLD=NEW");

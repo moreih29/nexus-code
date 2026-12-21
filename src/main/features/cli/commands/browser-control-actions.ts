@@ -44,20 +44,29 @@ export function textOf(ctx: CliContext, words: readonly string[], what: string):
 }
 
 const TARGET_DETAILS =
-  'An element is a ref from the last "nexus browser snapshot", such as e12, or a CSS\n' +
-  "selector that matches one element.";
+  "ELEMENT: a ref from the last snapshot (e12), or a CSS selector matching one element\n" +
+  "of the page itself; elements inside frames take refs.";
+
+const READ_TARGET =
+  "ELEMENT: a ref (e12), a CSS selector (every match, up to 20), or, when no selector\n" +
+  "matches, a role such as main or form.";
 
 export const browserSnapshot: CliCommand = {
   path: ["browser", "snapshot"],
   summary: "Print a browser tab's page as an accessibility tree, with refs",
   details:
-    "Each element gets a ref (e1, e2, ...) that browser click, fill and type take, good\n" +
-    "until the next snapshot or page load. Frames inside the page are not included.",
+    "Refs (e1, e2, ...) are good until the next snapshot or page load, frames included.\n" +
+    `--find keeps only lines with TEXT and what they are in.\n${READ_TARGET}`,
   flags: {
     within: {
       type: "string",
       value: "ELEMENT",
-      description: "Only this element and what is inside it",
+      description: "Only these elements and what is inside them",
+    },
+    find: {
+      type: "string",
+      value: "TEXT",
+      description: "Only lines with this text (any case), with what they are in",
     },
     "max-lines": {
       type: "number",
@@ -70,18 +79,19 @@ export const browserSnapshot: CliCommand = {
     exactArgs(positionals);
     const maxLines = (flags["max-lines"] as number | undefined) ?? DEFAULT_SNAPSHOT_LINES;
     if (maxLines < 1) throw new CliUsageError("--max-lines is at least 1");
+    const find = flags.find as string | undefined;
+    if (find !== undefined && find.trim() === "") throw new CliUsageError("--find takes text");
     const { workspace, tab } = await pageOf(ctx, flags, false);
     const snap = await ctx.services.browser.snapshot(tab.id, {
       maxLines,
       ...(flags.within === undefined ? {} : { within: flags.within as string }),
+      ...(find === undefined ? {} : { find }),
     });
-    const lines = [
-      `${snap.title || "(untitled)"} — ${snap.url}`,
-      snap.text || "(the page shows nothing)",
-    ];
+    const empty = find === undefined ? "(the page shows nothing)" : `(nothing has ${find})`;
+    const lines = [`${snap.title || "(untitled)"} — ${snap.url}`, snap.text || empty];
     if (snap.omitted > 0) {
       lines.push(
-        `… ${snap.omitted} more lines; see part of the page with --within, or more with --max-lines`,
+        `… ${snap.omitted} more lines; narrow with --within or --find, or raise --max-lines`,
       );
     }
     return output(lines.join("\n"), {
@@ -91,6 +101,52 @@ export const browserSnapshot: CliCommand = {
       title: snap.title,
       snapshot: snap.text,
       omitted: snap.omitted,
+    });
+  },
+};
+
+const DEFAULT_TEXT_CHARS = 10_000;
+
+export const browserText: CliCommand = {
+  path: ["browser", "text"],
+  summary: "Print the text of a browser tab's page, or of elements in it",
+  args: "[element]",
+  details:
+    "The text as shown; a field's value; a select's chosen option; a frame's page.\n" +
+    `Without ELEMENT, the page itself, frames left out.\n${READ_TARGET}`,
+  flags: {
+    "max-chars": {
+      type: "number",
+      value: "N",
+      description: `Print at most N characters (default ${DEFAULT_TEXT_CHARS})`,
+    },
+    ...PAGE_FLAGS,
+  },
+  async run(ctx, { positionals, flags }) {
+    if (positionals.length > 1) throw new CliUsageError(`unexpected argument "${positionals[1]}"`);
+    const [target] = positionals;
+    const maxChars = (flags["max-chars"] as number | undefined) ?? DEFAULT_TEXT_CHARS;
+    if (maxChars < 1) throw new CliUsageError("--max-chars is at least 1");
+    const { workspace, tab } = await pageOf(ctx, flags, false);
+    const read = await ctx.services.browser.text(tab.id, target);
+    let left = maxChars;
+    let cut = 0;
+    const parts = read.texts.map(({ label, text }) => {
+      const clean = text.replace(/\n{3,}/g, "\n\n").trim();
+      const shown = clean.slice(0, Math.max(0, left));
+      left -= shown.length;
+      cut += clean.length - shown.length;
+      return read.texts.length > 1 ? `── ${label}\n${shown}` : shown;
+    });
+    const lines = [parts.join("\n") || "(no text)"];
+    if (cut > 0)
+      lines.push(`… ${cut} more characters; read less with an element, or raise --max-chars`);
+    return output(lines.join("\n"), {
+      tabId: tab.id,
+      workspaceId: workspace.id,
+      url: read.url,
+      title: read.title,
+      texts: read.texts,
     });
   },
 };
@@ -133,7 +189,9 @@ export const browserClick: CliCommand = {
   path: ["browser", "click"],
   summary: "Click an element in a browser tab",
   args: "<element>",
-  details: `${TARGET_DETAILS}\nRefused when something else covers its middle, unless --force.`,
+  details:
+    `${TARGET_DETAILS}\nRefused when something else covers its middle, unless --force. Says so\n` +
+    "when nothing on the page changed within 1 s, as when a click missed.",
   flags: {
     double: { type: "boolean", description: "Double-click" },
     force: { type: "boolean", description: "Click its spot even when something covers it" },

@@ -45,6 +45,7 @@ export function watchConsole(contents: WebContents, now: () => number = Date.now
   const log = new ConsoleLog();
   contents.on("console-message", (event: ConsoleMessageEvent, ...legacy: unknown[]) => {
     const message = event.message ?? legacy[1];
+    if (String(message ?? "").startsWith("Electron Security Warning")) return;
     const line = event.lineNumber ?? legacy[2];
     const sourceId = event.sourceId ?? legacy[3];
     log.add({

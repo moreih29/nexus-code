@@ -18,6 +18,8 @@ export interface SnapshotRef {
   readonly backendNodeId: number;
   readonly role: string;
   readonly name: string;
+  readonly session?: string;
+  readonly framed?: true;
 }
 
 export interface Snapshot {
@@ -26,10 +28,30 @@ export interface Snapshot {
   readonly omitted: number;
 }
 
+export interface SnapshotTree {
+  readonly nodes: readonly AxNode[];
+  readonly session?: string;
+}
+
+export interface SnapshotRoot {
+  readonly backendNodeId: number;
+  readonly session?: string;
+}
+
 export interface SnapshotOptions {
   readonly maxLines: number;
-  readonly within?: number;
+  readonly within?: readonly SnapshotRoot[];
+  readonly find?: string;
+  readonly frames?: ReadonlyMap<string, SnapshotTree>;
 }
+
+export const FRAME_ROLES: ReadonlySet<string> = new Set(["Iframe", "IframePresentational"]);
+
+export function frameKey(session: string | undefined, owner: number): string {
+  return `${session ?? ""}/${owner}`;
+}
+
+const MAX_ENTRIES = 50_000;
 
 const GROUPING_ROLES = new Set([
   "generic",
@@ -95,40 +117,72 @@ function marks(node: AxNode, role: string): string {
   return out.map((m) => ` [${m}]`).join("");
 }
 
-export function buildSnapshot(nodes: readonly AxNode[], options: SnapshotOptions): Snapshot {
-  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+interface Entry {
+  readonly depth: number;
+  text: string;
+  readonly ref: string | null;
+  readonly parent: number;
+}
+
+interface Indexed {
+  readonly tree: SnapshotTree;
+  readonly byId: ReadonlyMap<string, AxNode>;
+  readonly framed: boolean;
+}
+
+function indexed(tree: SnapshotTree, framed: boolean): Indexed {
+  return { tree, byId: new Map(tree.nodes.map((n) => [n.nodeId, n])), framed };
+}
+
+function rootOf(tree: SnapshotTree): AxNode | undefined {
+  return tree.nodes.find((n) => n.parentId === undefined) ?? tree.nodes[0];
+}
+
+export function buildSnapshot(main: SnapshotTree, options: SnapshotOptions): Snapshot {
+  const trees = [indexed(main, false)];
+  const frames = new Map<string, Indexed>();
+  for (const [key, tree] of options.frames ?? []) {
+    const known = indexed(tree, true);
+    frames.set(key, known);
+    trees.push(known);
+  }
   const refs = new Map<string, SnapshotRef>();
-  const lines: string[] = [];
+  const entries: Entry[] = [];
+  const stack: number[] = [];
   let omitted = 0;
   let textLine: { index: number; depth: number } | null = null;
+  const entered = new Set<Indexed>();
 
-  const emit = (depth: number, line: string): boolean => {
+  const emit = (depth: number, text: string, ref: string | null): boolean => {
     textLine = null;
-    if (lines.length >= options.maxLines) {
+    if (entries.length >= MAX_ENTRIES) {
       omitted += 1;
       return false;
     }
-    lines.push(`${"  ".repeat(depth)}- ${line}`);
+    stack.length = depth;
+    entries.push({ depth, text, ref, parent: depth > 0 ? (stack[depth - 1] ?? -1) : -1 });
+    stack[depth] = entries.length - 1;
     return true;
   };
 
   const emitText = (depth: number, text: string): void => {
     if (textLine && textLine.depth === depth) {
-      if (textLine.index >= 0) lines[textLine.index] += ` ${text}`;
+      const entry = textLine.index >= 0 ? entries[textLine.index] : undefined;
+      if (entry) entry.text += ` ${text}`;
       return;
     }
-    const index = emit(depth, `text: ${text}`) ? lines.length - 1 : -1;
+    const index = emit(depth, `text: ${text}`, null) ? entries.length - 1 : -1;
     textLine = { index, depth };
   };
 
-  const walk = (node: AxNode, depth: number, parentName: string): void => {
+  const walk = (at: Indexed, node: AxNode, depth: number, parentName: string): void => {
     const children = (node.childIds ?? [])
-      .map((id) => byId.get(id))
+      .map((id) => at.byId.get(id))
       .filter((n): n is AxNode => n !== undefined);
     const { role, name } = roleAndName(node);
 
     if (node.ignored || PAGE_ROLES.has(role) || (GROUPING_ROLES.has(role) && name === "")) {
-      for (const child of children) walk(child, depth, parentName);
+      for (const child of children) walk(at, child, depth, parentName);
       return;
     }
     if (SKIPPED_ROLES.has(role)) return;
@@ -137,21 +191,68 @@ export function buildSnapshot(nodes: readonly AxNode[], options: SnapshotOptions
       return;
     }
 
-    let line = role + (name === "" ? "" : ` ${JSON.stringify(name)}`) + marks(node, role);
-    if (node.backendDOMNodeId !== undefined && lines.length < options.maxLines) {
-      const ref = `e${refs.size + 1}`;
-      refs.set(ref, { backendNodeId: node.backendDOMNodeId, role, name });
-      line += ` [ref=${ref}]`;
+    const line = role + (name === "" ? "" : ` ${JSON.stringify(name)}`) + marks(node, role);
+    let ref: string | null = null;
+    if (node.backendDOMNodeId !== undefined && entries.length < MAX_ENTRIES) {
+      ref = `e${refs.size + 1}`;
+      refs.set(ref, {
+        backendNodeId: node.backendDOMNodeId,
+        role,
+        name,
+        ...(at.tree.session === undefined ? {} : { session: at.tree.session }),
+        ...(at.framed ? { framed: true } : {}),
+      });
     }
-    emit(depth, line);
+    emit(depth, line, ref);
     if (FIELD_ROLES.has(role)) return;
-    for (const child of children) walk(child, depth + 1, name);
+    for (const child of children) walk(at, child, depth + 1, name);
+    if (!FRAME_ROLES.has(role) || node.backendDOMNodeId === undefined) return;
+    const frame = frames.get(frameKey(at.tree.session, node.backendDOMNodeId));
+    const root = frame ? rootOf(frame.tree) : undefined;
+    if (!frame || !root || entered.has(frame)) return;
+    entered.add(frame);
+    walk(frame, root, depth + 1, "");
   };
 
-  const start =
-    options.within === undefined
-      ? nodes.find((n) => n.parentId === undefined)
-      : nodes.find((n) => n.backendDOMNodeId === options.within);
-  if (start) walk(start, 0, "");
-  return { text: lines.join("\n"), refs, omitted };
+  const starts: { at: Indexed; node: AxNode }[] = [];
+  if (options.within === undefined) {
+    const root = rootOf(main);
+    if (root) starts.push({ at: trees[0] as Indexed, node: root });
+  } else {
+    for (const want of options.within) {
+      for (const at of trees) {
+        if ((at.tree.session ?? "") !== (want.session ?? "")) continue;
+        const node = at.tree.nodes.find((n) => n.backendDOMNodeId === want.backendNodeId);
+        if (node) {
+          starts.push({ at, node });
+          break;
+        }
+      }
+    }
+  }
+  for (const { at, node } of starts) {
+    textLine = null;
+    walk(at, node, 0, "");
+  }
+
+  let shown = entries.map((_, i) => i);
+  const find = options.find?.trim().toLowerCase();
+  if (find) {
+    const keep = new Set<number>();
+    entries.forEach((entry, i) => {
+      if (!entry.text.toLowerCase().includes(find)) return;
+      for (let at = i; at >= 0 && !keep.has(at); at = entries[at]?.parent ?? -1) keep.add(at);
+    });
+    shown = [...keep].sort((a, b) => a - b);
+  }
+  const printed = shown.slice(0, options.maxLines);
+  omitted += shown.length - printed.length;
+  const text = printed
+    .map((i) => {
+      const entry = entries[i] as Entry;
+      const ref = entry.ref === null ? "" : ` [ref=${entry.ref}]`;
+      return `${"  ".repeat(entry.depth)}- ${entry.text}${ref}`;
+    })
+    .join("\n");
+  return { text, refs, omitted };
 }

@@ -116,6 +116,71 @@ describe("driving a page", () => {
   });
 });
 
+describe("reading less of a page", () => {
+  test("snapshot passes --find and --within on, and refuses an empty --find", async () => {
+    const app = fakeApp();
+    await nexus(app, ["browser", "snapshot", "--find", "Sign", "--within", "main"]);
+    expect(app.browser.calls.at(-1)).toMatchObject({
+      op: "snapshot",
+      args: [{ maxLines: 400, within: "main", find: "Sign" }],
+    });
+    expect((await nexus(app, ["browser", "snapshot", "--find", " "])).exitCode).toBe(2);
+  });
+
+  test("text prints the page's text, or each element's under its name, within --max-chars", async () => {
+    const app = fakeApp();
+    expect((await nexus(app, ["browser", "text"])).stdout).toBe("Sign in\n");
+    expect(app.browser.calls.at(-1)?.args).toEqual([undefined]);
+    app.browser.texts = [
+      { label: "<div.figcaption>", text: "name: user1\n\n\n\nView profile" },
+      { label: "<div.figcaption>", text: "name: user2" },
+    ];
+    const both = await nexus(app, ["browser", "text", ".figcaption"]);
+    expect(both.stdout).toBe(
+      "── <div.figcaption>\nname: user1\n\nView profile\n── <div.figcaption>\nname: user2\n",
+    );
+    const cut = await nexus(app, ["browser", "text", ".figcaption", "--max-chars", "10"]);
+    expect(cut.stdout).toBe(
+      "── <div.figcaption>\nname: user\n── <div.figcaption>\n\n… 26 more characters; read less with an element, or raise --max-chars\n",
+    );
+    expect((await nexus(app, ["browser", "text", "a", "b"])).exitCode).toBe(2);
+  });
+
+  test("console leaves out pages that logged nothing, and --page keeps only the page shown", async () => {
+    const app = fakeApp();
+    const at = Date.UTC(2026, 0, 1, 3, 0, 0);
+    app.browser.console = [
+      { at, level: "page", text: "https://a.example/" },
+      { at, level: "info", text: "ready" },
+      { at, level: "page", text: "https://b.example/" },
+      { at, level: "page", text: "https://c.example/" },
+      { at, level: "error", text: "boom" },
+      { at, level: "page", text: "https://d.example/" },
+      { at, level: "warning", text: "slow" },
+    ];
+    const lines = async (...flags: string[]) =>
+      (await nexus(app, ["browser", "console", ...flags])).stdout
+        .trim()
+        .split("\n")
+        .map((line) => line.replace(/^\d\d:\d\d:\d\d /, ""));
+    expect(await lines()).toEqual([
+      "── loaded https://a.example/",
+      "info    ready",
+      "── loaded https://c.example/",
+      "error   boom",
+      "── loaded https://d.example/",
+      "warning slow",
+    ]);
+    expect(await lines("--errors")).toEqual([
+      "── loaded https://c.example/",
+      "error   boom",
+      "── loaded https://d.example/",
+      "warning slow",
+    ]);
+    expect(await lines("--page")).toEqual(["── loaded https://d.example/", "warning slow"]);
+  });
+});
+
 describe("picking an element", () => {
   test("the pick stops with the command: it gets the command's signal", async () => {
     const app = fakeApp();

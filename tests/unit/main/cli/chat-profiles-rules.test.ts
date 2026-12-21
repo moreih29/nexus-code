@@ -479,16 +479,16 @@ test("rule and default changes made while the approval waits are not overwritten
   expect(config().defaults).toEqual({ claude: "claude-gate0001", codex: "codex-build001" });
 });
 
-test("nexus help and each command's help name the rule commands and their approval", async () => {
+test("nexus help chat and each command's help name the rule commands and their approval", async () => {
   const { cli } = fixture();
-  const help = await cli(["help"]);
+  const help = await cli(["help", "chat"]);
   for (const path of [
-    "chat profiles default",
-    "chat profiles rules",
-    "chat profiles rules set",
-    "chat profiles rules remove",
+    "profiles default",
+    "profiles rules",
+    "profiles rules set",
+    "profiles rules remove",
   ]) {
-    expect(help.stdout).toContain(path);
+    expect(help.stdout).toContain(`  ${path} `);
   }
   const set = await cli(["chat", "profiles", "rules", "set", "--help"]);
   expect(set.stdout).toContain("--inherit");
