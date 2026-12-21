@@ -143,6 +143,7 @@ func readClaudeSession(projects, path string, want os.FileInfo) (ClaudeSession, 
 			prompt, name := promptOf(entry.Message.Content)
 			if prompt != "" {
 				info.FirstPrompt = prompt
+				info.OpenedByAgent = sentByAgent(textOf(entry.Message.Content))
 			} else if command == "" {
 				command = name
 			}
@@ -185,26 +186,42 @@ type transcriptEntry struct {
 
 var commandName = regexp.MustCompile(`<command-name>\s*([^<]*?)\s*</command-name>`)
 
-func promptOf(content json.RawMessage) (prompt, command string) {
+func textOf(content json.RawMessage) string {
 	var text string
-	if json.Unmarshal(content, &text) != nil {
-		var blocks []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
+	if json.Unmarshal(content, &text) == nil {
+		return text
+	}
+	var blocks []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return ""
+	}
+	for _, block := range blocks {
+		if block.Type == "tool_result" {
+			return ""
 		}
-		if json.Unmarshal(content, &blocks) != nil {
-			return "", ""
-		}
-		for _, block := range blocks {
-			if block.Type == "tool_result" {
-				return "", ""
-			}
-			if block.Type == "text" && text == "" {
-				text = block.Text
-			}
+		if block.Type == "text" && text == "" {
+			text = block.Text
 		}
 	}
-	text = strings.TrimSpace(withoutRelayHeader(text))
+	return text
+}
+
+func sentByAgent(text string) bool {
+	if !strings.HasPrefix(text, relayMark) {
+		return false
+	}
+	line := text[len(relayMark):]
+	if at := strings.IndexByte(line, '\n'); at >= 0 {
+		line = line[:at]
+	}
+	return strings.Contains(line, " sent this, not the user.")
+}
+
+func promptOf(content json.RawMessage) (prompt, command string) {
+	text := strings.TrimSpace(withoutRelayHeader(textOf(content)))
 	if m := commandName.FindStringSubmatch(text); m != nil {
 		return "", m[1]
 	}

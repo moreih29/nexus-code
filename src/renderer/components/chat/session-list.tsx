@@ -129,7 +129,11 @@ export function SessionPicker({
   const [failed, setFailed] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(() => new Set());
   const here = (listed ?? []).filter(
-    (s) => s.sessionId !== exceptSessionId && !deleted.has(s.sessionId) && sessionMatches(s, query),
+    (s) =>
+      !s.openedByAgent &&
+      s.sessionId !== exceptSessionId &&
+      !deleted.has(s.sessionId) &&
+      sessionMatches(s, query),
   );
   const ask = (sessionId: string | null) => {
     setConfirming(sessionId);

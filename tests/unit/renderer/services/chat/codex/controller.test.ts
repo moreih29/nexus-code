@@ -189,7 +189,21 @@ describe("codex threads to go on with", () => {
     const preview =
       '[nexus] The "Plan" tab (Claude) sent this, not the user. Your answer here is what it reads.\n\nFix the build';
     const [listed] = threadsOf([{ id: "t1", preview, updatedAt: 1 }]);
-    expect(listed).toMatchObject({ title: "Fix the build", firstPrompt: "Fix the build" });
+    expect(listed).toMatchObject({
+      title: "Fix the build",
+      firstPrompt: "Fix the build",
+      openedByAgent: true,
+    });
+  });
+
+  test("a thread the user or the app started is not marked as opened by an agent", () => {
+    const app = "[nexus] NexusCode, the app, sent this on its own, not the user.\n\nReminder";
+    const [mine, fromApp] = threadsOf([
+      { id: "t1", preview: "Fix the build", updatedAt: 2 },
+      { id: "t2", preview: app, updatedAt: 1 },
+    ]);
+    expect(mine).not.toHaveProperty("openedByAgent");
+    expect(fromApp).not.toHaveProperty("openedByAgent");
   });
 
   test("a thread with nothing to call it by, or no id, is left out", () => {

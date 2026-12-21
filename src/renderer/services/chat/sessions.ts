@@ -6,6 +6,7 @@ export interface ListedSession {
   sessionId: string;
   title: string;
   firstPrompt?: string;
+  openedByAgent?: boolean;
   gitBranch?: string;
   lastModified: number;
   size?: number;
