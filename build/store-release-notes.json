@@ -1,5 +1,5 @@
 {
-  "version": "0.54.2",
-  "ko-kr": "• 오래된 Codex(0.166~0.169)에서도 긴 대화를 나누어 읽어 열 수 있습니다.\n• Claude 대화 내보내기가 대화 전체를 내보냅니다.\n• 이전 메시지를 더 읽을 때 보던 위치가 밀리지 않습니다.",
-  "en-us": "• Long conversations open on older Codex versions (0.166 to 0.169) too, read in pages.\n• Exporting a Claude conversation writes the whole conversation.\n• Loading earlier messages keeps the view where it was."
+  "version": "0.55.0",
+  "ko-kr": "• 휴대폰에서 녹음한 노트의 소리를 받아 재생하고, 목소리로 화자를 구별합니다.\n• 다른 에이전트가 연 하위 대화는 이전 대화 목록에 나오지 않습니다.\n• 녹취록을 읽는 중에 도착한 녹음이 바로 보이고, 앱 밖에서 지운 작업은 목록에서 정리됩니다.",
+  "en-us": "• Notes recorded on a phone bring their sound: play it back and tell speakers apart by voice.\n• Conversations another agent opened no longer appear among past conversations.\n• Recordings that arrive while a transcript loads show right away, and tasks whose folders were deleted outside the app are cleared from the list."
 }
