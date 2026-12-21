@@ -372,6 +372,12 @@ export const MAX_RECORDING_LINES = 100_000;
 
 export const MAX_RECORDING_LINE_TEXT = 4000;
 
+export const MAX_RECORDING_TAKES = 999;
+
+export const MAX_RECORDING_AUDIO_BYTES = 90 * 1024 * 1024;
+
+export const RecordingAudioMediaTypeSchema = z.literal("audio/mp4");
+
 export const RecordingIdSchema = z.string().regex(/^r[0-9a-z]{6,12}[0-9a-f]{4}$/);
 
 export const RecordingLineSchema = z.object({

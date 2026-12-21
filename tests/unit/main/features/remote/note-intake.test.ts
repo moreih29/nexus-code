@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { RPC_METHODS, RpcErrorCode } from "../../../../../packages/remote-protocol/src";
+import { NoteError } from "../../../../../src/main/features/notes/store";
 import {
+  addTakeAudio,
   NoteIntake,
   type NoteWrites,
   RECORDING_PART_WAIT_MS,
+  type ReceivedTakeAudio,
   receivedRecording,
 } from "../../../../../src/main/features/remote/note-intake";
 import { RpcFailure } from "../../../../../src/main/features/remote/room";
@@ -24,6 +27,7 @@ const line = (speaker: string, startMs: number, text = "말") => ({
 function notes() {
   const made: string[] = [];
   const saved = new Map<string, TranscriptRecording>();
+  const sounds: ReceivedTakeAudio[] = [];
   const writes: NoteWrites = {
     create: async (workspaceId, title) => {
       if (workspaceId === "gone") throw new Error("no workspace gone");
@@ -37,8 +41,16 @@ function notes() {
       if (noteId === "nmissing") throw Object.assign(new Error("no note"), { code: "not-found" });
       return saved.has(`${noteId}/${recordingId}`);
     },
+    addTakeAudio: async (_workspaceId, noteId, audio) => {
+      if (noteId === "nmissing") throw new NoteError("not-found", "no note");
+      if (audio.offset > 0) {
+        throw new NoteError("bad-request", "gap", { take: audio.take, received: 0 });
+      }
+      sounds.push(audio);
+      return audio.offset + audio.data.length;
+    },
   };
-  return { writes, made, saved };
+  return { writes, made, saved, sounds };
 }
 
 const part = (seq: number, last: boolean, lines = [line("1", seq * 1000)]) => ({
@@ -187,5 +199,63 @@ describe("the protocol's shapes", () => {
     expect(
       RPC_METHODS["notes.create"].params.safeParse({ workspaceId: "w1", key: "short" }).success,
     ).toBe(false);
+  });
+});
+
+describe("addTakeAudio", () => {
+  const audio = (data: string, more: Record<string, unknown> = {}) => ({
+    workspaceId: "w1",
+    noteId: "n100000",
+    recordingId: ID,
+    takes: 1,
+    take: 0,
+    offsetMs: 0,
+    seconds: 3,
+    mediaType: "audio/mp4" as const,
+    size: 3,
+    offset: 0,
+    data,
+    last: true,
+    ...more,
+  });
+
+  test("hands the decoded part to the note and answers the bytes it has", async () => {
+    const { writes, sounds } = notes();
+    expect(await addTakeAudio(writes, audio("AQID"))).toEqual({ received: 3 });
+    expect([...(sounds[0]?.data ?? [])]).toEqual([1, 2, 3]);
+    expect(sounds[0]).toMatchObject({ recordingId: ID, take: 0, size: 3, last: true });
+  });
+
+  test("refuses a part that is not strict base64", async () => {
+    const { writes, sounds } = notes();
+    expect(await code(addTakeAudio(writes, audio("AQI D")))).toBe(RpcErrorCode.InvalidParams);
+    expect(await code(addTakeAudio(writes, audio("AQJ=")))).toBe(RpcErrorCode.InvalidParams);
+    expect(sounds).toEqual([]);
+  });
+
+  test("says where to go on, and that a missing note is not found", async () => {
+    const { writes } = notes();
+    try {
+      await addTakeAudio(writes, audio("AQID", { offset: 2 }));
+      throw new Error("expected a refusal");
+    } catch (error) {
+      expect(error).toBeInstanceOf(RpcFailure);
+      expect(error).toMatchObject({
+        code: RpcErrorCode.InvalidParams,
+        data: { take: 0, received: 0 },
+      });
+    }
+    expect(await code(addTakeAudio(writes, audio("AQID", { noteId: "nmissing" })))).toBe(
+      RpcErrorCode.NotFound,
+    );
+  });
+
+  test("the protocol takes AAC in MP4 only, within the take limits", () => {
+    const params = RPC_METHODS["notes.recording.audio"].params;
+    expect(params.safeParse(audio("AQID")).success).toBe(true);
+    expect(params.safeParse(audio("AQID", { mediaType: "audio/webm" })).success).toBe(false);
+    expect(params.safeParse(audio("AQID", { takes: 1000 })).success).toBe(false);
+    expect(params.safeParse(audio("AQID", { take: 999 })).success).toBe(false);
+    expect(params.safeParse(audio("AQID", { size: 90 * 1024 * 1024 + 1 })).success).toBe(false);
   });
 });

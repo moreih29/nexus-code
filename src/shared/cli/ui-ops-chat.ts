@@ -120,6 +120,7 @@ export interface CliUiChatOps {
       query?: string;
       limit?: number;
       peer?: boolean;
+      hideAgentOpened?: boolean;
     };
     result: { sessions: CliPastSession[] };
   };

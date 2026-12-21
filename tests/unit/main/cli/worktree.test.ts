@@ -202,6 +202,7 @@ describe("worktree claude-remove", () => {
 describe("worktree remove", () => {
   test("asks, then removes it and keeps its branch", async () => {
     const app = fakeApp();
+    app.uiAnswers.set("task.remove", { keptBranch: "fix-login", deletedBranch: null });
     app.answers.push("once");
     const result = await nexus(app, ["worktree", "remove", "fix-login"]);
     expect(result.stdout).toBe(
@@ -221,6 +222,7 @@ describe("worktree remove", () => {
 
   test("--force and --delete-branch go through, and the user is told of the branch", async () => {
     const app = fakeApp();
+    app.uiAnswers.set("task.remove", { keptBranch: null, deletedBranch: "fix-login" });
     app.answers.push("once");
     const result = await nexus(app, [
       "worktree",
@@ -232,6 +234,14 @@ describe("worktree remove", () => {
     expect(result.stdout).toBe("Removed worktree fix-login (33333333) and branch fix-login.\n");
     expect(app.asked[0]?.change).toEqual({ kind: "worktreeRemoveBranch", eachTime: true });
     expect(uiArgs(app, "task.remove")).toEqual({ taskId: FIX, force: true, deleteBranch: true });
+  });
+
+  test("does not claim a branch that is already gone", async () => {
+    const app = fakeApp();
+    app.uiAnswers.set("task.remove", { keptBranch: null, deletedBranch: null });
+    app.answers.push("once");
+    const result = await nexus(app, ["worktree", "remove", "fix-login"]);
+    expect(result.stdout).toBe("Removed worktree fix-login (33333333); it had no branch left.\n");
   });
 
   test("removes nothing the user turns down", async () => {

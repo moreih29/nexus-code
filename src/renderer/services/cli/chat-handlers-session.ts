@@ -243,7 +243,7 @@ export const sessionHandlers = {
     return controller.setRemoteControl(enabled);
   },
 
-  "chat.history": async ({ workspaceId, agent, query, limit, peer }) => {
+  "chat.history": async ({ workspaceId, agent, query, limit, peer, hideAgentOpened }) => {
     const { workspaces, connectionStatusByWorkspaceId } = useWorkspacesStore.getState();
     const workspace = workspaces.find((w) => w.id === workspaceId);
     if (!workspace?.rootPath) throw new UiRequestError("no such workspace");
@@ -270,7 +270,8 @@ export const sessionHandlers = {
             );
     const name = (profileId: string) => cliProfileName(profileOf(config, agent, profileId));
     const openIn = (sessionId: string) => tabWithSession(workspaceId, agent, sessionId);
-    return { sessions: pastSessionsOf(listed, cwd, name, query, limit, openIn) };
+    const shown = hideAgentOpened ? listed.filter((s) => !s.openedByAgent) : listed;
+    return { sessions: pastSessionsOf(shown, cwd, name, query, limit, openIn) };
   },
 
   "chat.resume": async ({ workspaceId, agent, sessionId, tabId, emptyOnly, openedBy }) => {

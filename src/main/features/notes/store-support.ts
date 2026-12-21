@@ -154,6 +154,7 @@ export class NoteError extends Error {
   constructor(
     readonly code: "not-found" | "bad-request" | "conflict",
     message: string,
+    readonly data?: unknown,
   ) {
     super(message);
   }

@@ -115,6 +115,7 @@ export const BULK_FRAMES = new Set([
   "chat.image",
   "chat.attach",
   "notes.attach",
+  "notes.recording.audio",
 ]);
 export const LARGE_READ_REPLY_BYTES = 64 * 1024;
 export const LARGE_READ_REPLIES = new Set([

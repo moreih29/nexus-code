@@ -101,6 +101,7 @@ export const ClaudeSessionSchema = z.object({
   title: z.string(),
   customTitle: z.string().optional(),
   firstPrompt: z.string().optional(),
+  openedByAgent: z.boolean().optional(),
   gitBranch: z.string().optional(),
   lastModified: NumberSchema,
   createdAt: NumberSchema.optional(),

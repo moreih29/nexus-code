@@ -1,4 +1,5 @@
 import {
+  MAX_BYTES_CHUNK,
   MAX_RECORDING_LINES,
   type RecordingLine,
   RpcErrorCode,
@@ -6,16 +7,30 @@ import {
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
 import { numberSpeakers, type TranscriptRecording } from "../../../shared/notes/transcript";
+import { BASE64 } from "./file-writes-support";
 import { RpcFailure } from "./room";
 
 export const NOTE_KEYS_KEPT = 200;
 export const RECORDING_PART_WAIT_MS = 10 * 60_000;
 export const RECORDINGS_HELD = 4;
 
+export interface ReceivedTakeAudio {
+  recordingId: string;
+  takes: number;
+  take: number;
+  offsetMs: number;
+  seconds: number;
+  size: number;
+  offset: number;
+  data: Uint8Array;
+  last: boolean;
+}
+
 export interface NoteWrites {
   create(workspaceId: string, title: string): Promise<{ id: string; title: string }>;
   addRecording(workspaceId: string, noteId: string, recording: TranscriptRecording): Promise<void>;
   hasRecording(workspaceId: string, noteId: string, recordingId: string): Promise<boolean>;
+  addTakeAudio(workspaceId: string, noteId: string, part: ReceivedTakeAudio): Promise<number>;
 }
 
 interface Held {
@@ -32,8 +47,40 @@ function failure(error: unknown): never {
   if (code === "not-found" || /^no workspace /.test(message)) {
     throw new RpcFailure(RpcErrorCode.NotFound, message);
   }
-  if (code === "bad-request") throw new RpcFailure(RpcErrorCode.InvalidParams, message);
+  if (code === "bad-request") {
+    const data = (error as { data?: unknown }).data;
+    throw new RpcFailure(RpcErrorCode.InvalidParams, message, data);
+  }
   throw new RpcFailure(RpcErrorCode.Unavailable, message);
+}
+
+export async function addTakeAudio(
+  notes: NoteWrites,
+  { workspaceId, noteId, recordingId, data, ...part }: RpcParams<"notes.recording.audio">,
+): Promise<RpcResult<"notes.recording.audio">> {
+  const bytes = Buffer.from(data, "base64");
+  if (
+    !BASE64.test(data) ||
+    bytes.length === 0 ||
+    bytes.length > MAX_BYTES_CHUNK ||
+    bytes.toString("base64") !== data
+  ) {
+    throw new RpcFailure(RpcErrorCode.InvalidParams, "the part is not base64 of a valid length");
+  }
+  const received = await notes
+    .addTakeAudio(workspaceId, noteId, {
+      recordingId,
+      takes: part.takes,
+      take: part.take,
+      offsetMs: part.offsetMs,
+      seconds: part.seconds,
+      size: part.size,
+      offset: part.offset,
+      data: bytes,
+      last: part.last,
+    })
+    .catch(failure);
+  return { received };
 }
 
 export function receivedRecording(

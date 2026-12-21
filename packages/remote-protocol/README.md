@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.47.0: the sound of a recording from another device
+
+A host that lists the capability `notes.audio` takes `notes.recording.audio`: after `notes.recording.add` has saved a recording, the phone sends the sound it kept, one AAC file in MP4 (`audio/mp4`) per take, in parts. The host keeps a take that is not complete for at least 7 days, so a transfer can stop and go on later, after either side restarts. When every take is in, the recording can be played, and its voices told apart and regrouped, as one made on the host. No other method or capability changes. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.46.0: notes and recordings from another device
 
 A host that lists the capability `notes.write` takes `notes.create` and `notes.recording.add`: a phone records and transcribes a meeting on its own, then hands the note and the finished recording's lines over, at once or when the host is next reachable. No sound is sent. Both methods are safe to send again. An older host does not list the capability, and a sender keeps the recording until one does. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
@@ -541,6 +545,9 @@ only where files and chat.read are, and only to people. Since 0.40.0.
 
 notes.write: notes.create and notes.recording.add, a note and a finished
 recording made on another device. Since 0.46.0.
+
+notes.audio: notes.recording.audio, the sound of a recording made on
+another device. Served only where notes.write is. Since 0.47.0.
 
 **`DEFLATE_CODEC`**
 
@@ -2541,6 +2548,34 @@ count from the start of the whole recording.
 **`MAX_RECORDING_LINES`**
 
 The most lines one recording may have over all its parts.
+
+**`RPC_METHODS."notes.recording.audio"`**
+
+Sends the sound of one take of a recording that `notes.recording.add`
+has saved: an AAC file in MP4 (`mediaType` `audio/mp4`) of `size` bytes,
+in parts of at most MAX_BYTES_CHUNK bytes. `takes` is how many takes
+the recording has, `take` counts from 0, `offsetMs` is where the take
+starts on the recording's timeline (the clock of the lines, paused time
+left out) and `seconds` is its length; a take lasts until the next one's
+`offsetMs`. Takes go in order, and so do a take's parts: `offset` is
+where `data` starts in the file, and the part that reaches `size` has
+`last`. The answer's `received` is how many bytes of the take the host
+has. A part before `received` is answered without being written again,
+and a take already complete answers its whole size. A part after
+`received`, a take before the previous one is complete, a different
+`size` for the same take, or a file that is not MP4 is InvalidParams
+with `data` `{ take, received }`: the take the host waits for and the
+bytes it has of it, from where the sender goes on. A missing workspace,
+note or recording, or a recording whose sound its user removed, is
+NotFound: the sender drops the sound and does not retry. Since 0.47.0.
+
+**`MAX_RECORDING_TAKES`**
+
+The most takes a recording's sound may have.
+
+**`MAX_RECORDING_AUDIO_BYTES`**
+
+The largest file one take's sound may be.
 
 **`RPC_NOTIFICATIONS`**
 

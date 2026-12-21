@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
+  applyStoredRecording,
   dropTranscript,
   flushTranscript,
   loadTranscript,
@@ -74,6 +75,119 @@ test("a task and its parent edit the same cached transcript", async () => {
     read.mockRestore();
     save.mockRestore();
     dropTranscript(task, "note");
+    useWorkspacesStore.setState({ workspaces });
+  }
+});
+
+test("a recording and its sound saved elsewhere show in an open transcript without a conflict", async () => {
+  const workspace = crypto.randomUUID();
+  const workspaces = useWorkspacesStore.getState().workspaces;
+  useWorkspacesStore.setState({
+    workspaces: [
+      WorkspaceMetaSchema.parse({
+        id: workspace,
+        name: "notes",
+        rootPath: "/notes",
+        pinned: false,
+        tabs: [],
+      }),
+    ],
+  });
+  const own: TranscriptRecording = {
+    id: "rmhz00cc0abcd",
+    startedAt: 1,
+    language: "ko",
+    takes: [],
+    speakers: {},
+    lines: [{ speaker: "1", startMs: 0, endMs: 4000, text: "회의 시작" }],
+    speakerNumbers: { "1": "1" },
+  };
+  const phone: TranscriptRecording = {
+    ...own,
+    id: "rmhz00cc0abce",
+    audioRemoved: true,
+    recordedOn: "phone",
+  };
+  const take = {
+    file: `recordings/${phone.id}-1.m4a`,
+    offsetMs: 0,
+    seconds: 4,
+    pass: "none" as const,
+  };
+  const { audioRemoved: _removed, ...heard } = { ...phone, takes: [take] };
+  const read = spyOn(notesApi, "readTranscript").mockResolvedValue({
+    version: 1,
+    recordings: [own],
+  });
+  const save = spyOn(notesApi, "saveTranscript").mockResolvedValue();
+  try {
+    await loadTranscript(workspace, "note");
+    applyStoredRecording("note", phone);
+    expect((await loadTranscript(workspace, "note")).recordings.map(({ id }) => id)).toEqual([
+      own.id,
+      phone.id,
+    ]);
+    await flushTranscript(workspace, "note");
+    expect(save).not.toHaveBeenCalled();
+
+    nameSpeaker(workspace, "note", phone.id, "1", "지현");
+    applyStoredRecording("note", heard);
+    const shown = (await loadTranscript(workspace, "note")).recordings[1];
+    expect(shown?.takes).toEqual([take]);
+    expect(shown?.audioRemoved).toBeUndefined();
+    expect(shown?.speakers).toEqual({ "1": "지현" });
+    await flushTranscript(workspace, "note");
+    expect(save).toHaveBeenCalledTimes(1);
+    const [edit] = save.mock.calls[0]?.[2] ?? [];
+    expect(edit?.before?.takes).toEqual([take]);
+    expect(edit?.before?.audioRemoved).toBeUndefined();
+    expect(edit?.after?.speakers).toEqual({ "1": "지현" });
+  } finally {
+    read.mockRestore();
+    save.mockRestore();
+    dropTranscript(workspace, "note");
+    useWorkspacesStore.setState({ workspaces });
+  }
+});
+
+test("a recording saved elsewhere while the transcript is still loading is not lost", async () => {
+  const workspace = crypto.randomUUID();
+  const workspaces = useWorkspacesStore.getState().workspaces;
+  useWorkspacesStore.setState({
+    workspaces: [
+      WorkspaceMetaSchema.parse({
+        id: workspace,
+        name: "notes",
+        rootPath: "/notes",
+        pinned: false,
+        tabs: [],
+      }),
+    ],
+  });
+  const phone: TranscriptRecording = {
+    id: "rmhz00cc0abcf",
+    startedAt: 1,
+    language: "ko",
+    takes: [],
+    speakers: {},
+    lines: [{ speaker: "1", startMs: 0, endMs: 4000, text: "휴대폰 녹음" }],
+    speakerNumbers: { "1": "1" },
+    audioRemoved: true,
+  };
+  let answer: (file: { version: 1; recordings: TranscriptRecording[] }) => void = () => {};
+  const read = spyOn(notesApi, "readTranscript").mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  try {
+    const loaded = loadTranscript(workspace, "note");
+    applyStoredRecording("note", phone);
+    answer({ version: 1, recordings: [] });
+    expect((await loaded).recordings.map(({ id }) => id)).toEqual([phone.id]);
+  } finally {
+    read.mockRestore();
+    dropTranscript(workspace, "note");
     useWorkspacesStore.setState({ workspaces });
   }
 });

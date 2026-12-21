@@ -4,6 +4,7 @@ import { noteReadCalls } from "./calls-read";
 import { createNotesContext, type NotesChannelOptions } from "./context";
 
 import { NOTE_WRITE_CALLS, type NotesFeature, withNoteErrors } from "./support";
+import { AUDIO_PART_SWEEP_MS } from "./take-audio";
 
 export function registerNotesChannel(opts: NotesChannelOptions): NotesFeature {
   const ctx = createNotesContext(opts);
@@ -23,11 +24,17 @@ export function registerNotesChannel(opts: NotesChannelOptions): NotesFeature {
     create,
     addRecording,
     hasRecording,
+    addTakeAudio,
     append,
     summary,
     reportLine,
     addAsset,
   } = ctx;
+  const sweep = () => void store.dropStaleAudioParts().catch(() => {});
+  const firstSweep = setTimeout(sweep, 60_000);
+  const sweeps = setInterval(sweep, AUDIO_PART_SWEEP_MS);
+  firstSweep.unref?.();
+  sweeps.unref?.();
   register("notes", {
     keepOnRendererClose: NOTE_WRITE_CALLS,
     call: withNoteErrors(trackWrite, { ...noteReadCalls(ctx), ...noteFileCalls(ctx) }),
@@ -49,6 +56,7 @@ export function registerNotesChannel(opts: NotesChannelOptions): NotesFeature {
     attachPhoto,
     addRecording,
     hasRecording,
+    addTakeAudio,
     recording,
     forgetWorkspace,
     waitForWrites: async () => {
@@ -58,6 +66,8 @@ export function registerNotesChannel(opts: NotesChannelOptions): NotesFeature {
       await summary.waitForIdle();
     },
     dispose: () => {
+      clearTimeout(firstSweep);
+      clearInterval(sweeps);
       summary.dispose();
       visibleNotes.clear();
       pendingRecordings.clear();

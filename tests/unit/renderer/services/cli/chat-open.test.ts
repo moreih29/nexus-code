@@ -127,6 +127,35 @@ test.each([
   }
 });
 
+test.each([
+  "claude",
+  "codex",
+] as const)("the %s history leaves out conversations another agent opened only when asked", async (agent) => {
+  const sessions = spyOn(
+    history,
+    agent === "claude" ? "claudeSessions" : "codexThreads",
+  ).mockResolvedValue([
+    { sessionId: "mine", title: "mine", lastModified: 2, profileId: defaultProfileId(agent) },
+    {
+      sessionId: "child",
+      title: "child",
+      lastModified: 1,
+      profileId: defaultProfileId(agent),
+      openedByAgent: true,
+    },
+  ]);
+  try {
+    const list = chatHandlers["chat.history"];
+    const ref = { workspaceId: args.workspaceId, agent };
+    const ids = async (hideAgentOpened?: boolean) =>
+      (await list({ ...ref, hideAgentOpened })).sessions.map((s) => s.sessionId);
+    expect(await ids()).toEqual(["mine", "child"]);
+    expect(await ids(true)).toEqual(["mine"]);
+  } finally {
+    sessions.mockRestore();
+  }
+});
+
 function mockClaudeForOpen(mode: string) {
   return spyOn(agentTab, "agentTabController").mockImplementation((_workspaceId, tabId) => {
     const controller = new ChatController({ workspaceId: workspace.id, tabId, cwd: args.cwd });

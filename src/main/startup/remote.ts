@@ -94,6 +94,10 @@ export function remoteChannelOptions({
         if (!live.notesFeature) throw new Error("notes are not ready");
         return live.notesFeature.hasRecording(workspaceId, noteId, recordingId);
       },
+      addTakeAudio: async (workspaceId, noteId, part) => {
+        if (!live.notesFeature) throw new Error("notes are not ready");
+        return live.notesFeature.addTakeAudio(workspaceId, noteId, part);
+      },
     },
   };
 }

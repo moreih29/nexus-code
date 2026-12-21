@@ -20,7 +20,7 @@ import type {
 export interface CliUiAppOps {
   "task.remove": {
     args: { taskId: string; force: boolean; deleteBranch: boolean | "merged" };
-    result: Record<string, never>;
+    result: { keptBranch?: string | null; deletedBranch?: string | null };
   };
   "note.show": {
     args: { workspaceId: string; noteId: string; title?: string };
