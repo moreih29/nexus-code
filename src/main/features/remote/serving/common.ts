@@ -27,6 +27,7 @@ export const SERVES: readonly Capability[] = [
   "profiles.connection",
   "files.grants",
   "notes.write",
+  "notes.audio",
 ];
 
 export function servesWith(
@@ -47,7 +48,8 @@ export function servesWith(
   ).filter(
     (c, _i, served) =>
       (c !== "chat.peek" || served.includes("chat.read")) &&
-      (c !== "files.grants" || (served.includes("files") && served.includes("chat.read"))),
+      (c !== "files.grants" || (served.includes("files") && served.includes("chat.read"))) &&
+      (c !== "notes.audio" || served.includes("notes.write")),
   );
 }
 

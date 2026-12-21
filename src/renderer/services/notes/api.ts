@@ -22,6 +22,7 @@ import type {
   NoteLineReported,
   NoteLinksChanged,
   NotePhotoAdded,
+  NoteRecordingStored,
   NoteSummaryChanged,
   NoteSummaryCompleted,
 } from "../../../shared/types/notes";
@@ -211,6 +212,8 @@ export const notesApi = {
     ipcListen("notes", "changed", withNoteLocation(cb)),
   onPhotoAdded: (cb: (event: NotePhotoAdded) => void): (() => void) =>
     ipcListen("notes", "photoAdded", withNoteLocation(cb)),
+  onRecordingStored: (cb: (event: NoteRecordingStored) => void): (() => void) =>
+    ipcListen("notes", "recordingStored", withNoteLocation(cb)),
   onBlocksAdded: (cb: (event: NoteBlocksAdded) => void): (() => void) =>
     ipcListen("notes", "blocksAdded", withNoteLocation(cb)),
 };

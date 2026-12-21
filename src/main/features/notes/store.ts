@@ -42,6 +42,13 @@ import {
   TRANSCRIPT_MD,
   writeAtomic,
 } from "./store-support";
+import {
+  dropStaleAudioParts,
+  receiveTakeAudio,
+  type TakeAudioPart,
+  type TakeAudioReceived,
+  withStoredAudio,
+} from "./take-audio";
 
 export {
   assetsOf,
@@ -193,9 +200,11 @@ export class NotesStore extends NotesStoreCards {
           throw new NoteError("bad-request", "transcript edit has a different recording ID");
         const current = recordings.get(recordingId);
         if (sameRecording(current, after)) continue;
-        if (!sameRecording(current, before))
+        const unchanged = sameRecording(current, before);
+        const next = unchanged ? after : withStoredAudio(current, before, after);
+        if (!unchanged && !next)
           throw new NoteError("conflict", "The recording was changed in another window.");
-        if (after) recordings.set(recordingId, after);
+        if (next) recordings.set(recordingId, next);
         else recordings.delete(recordingId);
       }
       await this.writeTranscript(dir, id, { ...file, recordings: [...recordings.values()] });
@@ -208,6 +217,25 @@ export class NotesStore extends NotesStoreCards {
     });
     await writeAtomic(path.join(dir, TRANSCRIPT_MD), transcriptMarkdown(file, note.title));
     await writeAtomic(path.join(dir, TRANSCRIPT_JSON), `${JSON.stringify(file)}\n`);
+  }
+
+  async receiveTakeAudio(
+    location: NoteLocation,
+    id: string,
+    part: TakeAudioPart,
+  ): Promise<TakeAudioReceived> {
+    const dir = this.noteDir(location, id);
+    if (!(await exists(path.join(dir, "note.json"))))
+      throw new NoteError("not-found", `no note ${id}`);
+    return this.queueWrite(this.transcriptTurns, dir, async () =>
+      receiveTakeAudio(dir, await readTranscript(dir), part, (next) =>
+        this.writeTranscript(dir, id, next),
+      ),
+    );
+  }
+
+  dropStaleAudioParts(now = Date.now()): Promise<number> {
+    return dropStaleAudioParts(this.root, now);
   }
 
   async recordingSizes(location: NoteLocation, id: string, files: readonly string[]) {

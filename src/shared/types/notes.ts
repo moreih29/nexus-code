@@ -13,7 +13,12 @@ import {
   NoteLinkTargetSchema,
 } from "../notes/links";
 import { RecordingIdSchema, RecordingSummarySchema, SummaryModeSchema } from "../notes/summary";
-import { RECORDING_ID_RE, TAKE_FILE_RE, TranscriptEditSchema } from "../notes/transcript";
+import {
+  RECORDING_ID_RE,
+  TAKE_FILE_RE,
+  TranscriptEditSchema,
+  TranscriptRecordingSchema,
+} from "../notes/transcript";
 import { NOTE_ID_RE, SKETCH_ID_RE } from "../notes/types";
 import { WorkspaceIdSchema } from "./workspace-id";
 
@@ -241,6 +246,13 @@ export const NotePhotoAddedSchema = z.object({
   name: z.string(),
 });
 export type NotePhotoAdded = z.infer<typeof NotePhotoAddedSchema>;
+
+export const NoteRecordingStoredSchema = z.object({
+  locationKey: z.string(),
+  noteId: z.string(),
+  recording: TranscriptRecordingSchema,
+});
+export type NoteRecordingStored = z.infer<typeof NoteRecordingStoredSchema>;
 
 export const NoteBlocksAddedSchema = z.object({
   locationKey: z.string(),

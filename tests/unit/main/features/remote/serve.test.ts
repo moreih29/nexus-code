@@ -303,6 +303,8 @@ test("profile usage follows the receiving device's agent read policy, and people
   const request = { from: "d", method: "profiles.usage" as const, params };
   expect(servesWith(false, false, true)).toContain("profiles.usage");
   expect(servesWith(false)).toContain("profiles.usage.people");
+  expect(servesWith(false)).toContain("notes.write");
+  expect(servesWith(false)).toContain("notes.audio");
   await expect(serve(request)).resolves.toEqual({ profiles: [] });
   await expect(serve({ ...request, params: { ...params, from } })).resolves.toEqual({
     profiles: [],
