@@ -3,7 +3,7 @@ import { shortId } from "../../../shared/util/short-id";
 import { answerConsent } from "./consents";
 import { listFolders } from "./folders";
 import { gitDiff, gitLog, gitShow, gitStatus } from "./git";
-import { addTakeAudio } from "./note-intake";
+import { addTakeAudio, deleteNote } from "./note-intake";
 import { attachToNote, listNotes } from "./notes";
 import { RpcFailure } from "./room";
 import type { Route } from "./serve-routes";
@@ -98,6 +98,7 @@ export async function routeMore(route: Route) {
     case "notes.create":
     case "notes.recording.add":
     case "notes.recording.audio":
+    case "notes.delete":
     case "notes.attach": {
       const notes = watches.notes;
       if (!notes) {
@@ -123,6 +124,9 @@ export async function routeMore(route: Route) {
       }
       if (request.method === "notes.recording.audio") {
         return addTakeAudio(notes, request.params as RpcParams<"notes.recording.audio">);
+      }
+      if (request.method === "notes.delete") {
+        return deleteNote(notes, request.params as RpcParams<"notes.delete">);
       }
       photoQuota.take(from);
       return attachToNote(notes, request.params as RpcParams<"notes.attach">);

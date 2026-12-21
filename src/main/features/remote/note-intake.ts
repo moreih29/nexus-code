@@ -31,6 +31,7 @@ export interface NoteWrites {
   addRecording(workspaceId: string, noteId: string, recording: TranscriptRecording): Promise<void>;
   hasRecording(workspaceId: string, noteId: string, recordingId: string): Promise<boolean>;
   addTakeAudio(workspaceId: string, noteId: string, part: ReceivedTakeAudio): Promise<number>;
+  remove(workspaceId: string, noteId: string): Promise<void>;
 }
 
 interface Held {
@@ -81,6 +82,14 @@ export async function addTakeAudio(
     })
     .catch(failure);
   return { received };
+}
+
+export async function deleteNote(
+  notes: NoteWrites,
+  { workspaceId, noteId }: RpcParams<"notes.delete">,
+): Promise<RpcResult<"notes.delete">> {
+  await notes.remove(workspaceId, noteId).catch(failure);
+  return {};
 }
 
 export function receivedRecording(

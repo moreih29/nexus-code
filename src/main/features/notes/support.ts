@@ -102,6 +102,7 @@ export interface NotesFeature {
   addRecording(workspaceId: string, noteId: string, recording: TranscriptRecording): Promise<void>;
   hasRecording(workspaceId: string, noteId: string, recordingId: string): Promise<boolean>;
   addTakeAudio(workspaceId: string, noteId: string, part: TakeAudioPart): Promise<number>;
+  remove(workspaceId: string, noteId: string): Promise<void>;
   append(workspaceId: string, noteId: string, blocks: DocNode[], under?: string): Promise<void>;
   reportLine(tab: NoteConversation, noteId: string, report: LineReport): Promise<boolean>;
   addAsset(

@@ -305,6 +305,7 @@ test("profile usage follows the receiving device's agent read policy, and people
   expect(servesWith(false)).toContain("profiles.usage.people");
   expect(servesWith(false)).toContain("notes.write");
   expect(servesWith(false)).toContain("notes.audio");
+  expect(servesWith(false)).toContain("notes.delete");
   await expect(serve(request)).resolves.toEqual({ profiles: [] });
   await expect(serve({ ...request, params: { ...params, from } })).resolves.toEqual({
     profiles: [],
@@ -1567,6 +1568,31 @@ describe("serving a workspace's notes", () => {
       code: RpcErrorCode.NotFound,
     });
     expect(attached).toHaveLength(1);
+  });
+
+  test("deletes a note another device asks for, and a note or workspace that is gone is not found", async () => {
+    const removed: string[] = [];
+    const { remote } = notes({
+      remove: async (workspaceId, noteId) => {
+        if (noteId === "gone")
+          throw Object.assign(new Error("no note gone"), { code: "not-found" });
+        removed.push(`${workspaceId}/${noteId}`);
+      },
+    });
+    const del = (params: object) =>
+      serveWith(() => services(), { notes: remote })({
+        from: "phone",
+        method: "notes.delete",
+        params,
+      });
+    expect(await del({ workspaceId: "w1", noteId: "n1" })).toEqual({});
+    await expect(del({ workspaceId: "w1", noteId: "gone" })).rejects.toMatchObject({
+      code: RpcErrorCode.NotFound,
+    });
+    await expect(del({ workspaceId: "nope", noteId: "n1" })).rejects.toMatchObject({
+      code: RpcErrorCode.NotFound,
+    });
+    expect(removed).toEqual(["w1/n1"]);
   });
 
   test("a note's transcript by its recording; a recording it has not, or several, is not found", async () => {

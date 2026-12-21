@@ -3,6 +3,7 @@ import { RPC_METHODS, RpcErrorCode } from "../../../../../packages/remote-protoc
 import { NoteError } from "../../../../../src/main/features/notes/store";
 import {
   addTakeAudio,
+  deleteNote,
   NoteIntake,
   type NoteWrites,
   RECORDING_PART_WAIT_MS,
@@ -28,6 +29,7 @@ function notes() {
   const made: string[] = [];
   const saved = new Map<string, TranscriptRecording>();
   const sounds: ReceivedTakeAudio[] = [];
+  const removed: string[] = [];
   const writes: NoteWrites = {
     create: async (workspaceId, title) => {
       if (workspaceId === "gone") throw new Error("no workspace gone");
@@ -49,8 +51,15 @@ function notes() {
       sounds.push(audio);
       return audio.offset + audio.data.length;
     },
+    remove: async (workspaceId, noteId) => {
+      if (workspaceId === "gone") throw new Error("no workspace gone");
+      if (noteId === "nmissing") throw new NoteError("not-found", "no note");
+      if (noteId === "bad/id") throw new NoteError("bad-request", "not a note id");
+      if (noteId === "nbusy00") throw new Error("disk full");
+      removed.push(noteId);
+    },
   };
-  return { writes, made, saved, sounds };
+  return { writes, made, saved, sounds, removed };
 }
 
 const part = (seq: number, last: boolean, lines = [line("1", seq * 1000)]) => ({
@@ -257,5 +266,37 @@ describe("addTakeAudio", () => {
     expect(params.safeParse(audio("AQID", { takes: 1000 })).success).toBe(false);
     expect(params.safeParse(audio("AQID", { take: 999 })).success).toBe(false);
     expect(params.safeParse(audio("AQID", { size: 90 * 1024 * 1024 + 1 })).success).toBe(false);
+  });
+});
+
+describe("deleteNote", () => {
+  test("deletes the note and answers nothing more", async () => {
+    const { writes, removed } = notes();
+    expect(await deleteNote(writes, { workspaceId: "w1", noteId: "n100000" })).toEqual({});
+    expect(removed).toEqual(["n100000"]);
+  });
+
+  test("a note or workspace that is gone is not found, a bad id is refused", async () => {
+    const { writes, removed } = notes();
+    expect(await code(deleteNote(writes, { workspaceId: "w1", noteId: "nmissing" }))).toBe(
+      RpcErrorCode.NotFound,
+    );
+    expect(await code(deleteNote(writes, { workspaceId: "gone", noteId: "n100000" }))).toBe(
+      RpcErrorCode.NotFound,
+    );
+    expect(await code(deleteNote(writes, { workspaceId: "w1", noteId: "bad/id" }))).toBe(
+      RpcErrorCode.InvalidParams,
+    );
+    expect(await code(deleteNote(writes, { workspaceId: "w1", noteId: "nbusy00" }))).toBe(
+      RpcErrorCode.Unavailable,
+    );
+    expect(removed).toEqual([]);
+  });
+
+  test("the protocol takes a note id of 1 to 64 characters", () => {
+    const params = RPC_METHODS["notes.delete"].params;
+    expect(params.safeParse({ workspaceId: "w1", noteId: "n100000" }).success).toBe(true);
+    expect(params.safeParse({ workspaceId: "w1", noteId: "" }).success).toBe(false);
+    expect(params.safeParse({ workspaceId: "w1", noteId: "n".repeat(65) }).success).toBe(false);
   });
 });
