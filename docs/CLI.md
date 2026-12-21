@@ -3,8 +3,10 @@
 앱 안의 터미널에는 `nexus` 명령이 있습니다. Claude Code · Codex 같은 에이전트나 사용자가 이 명령으로 앱을 다룹니다. 다른 워크스페이스의 터미널과 에이전트 세션을 보고, 파일과 diff 를 사용자 앞에 열고, 다른 세션에 입력하고 끝나기를 기다리고, 앱의 브라우저를 조작할 수 있습니다.
 
 ```bash
-nexus help              # 전체 명령
-nexus <명령> --help     # 명령별 플래그
+nexus help              # 명령 묶음
+nexus help browser      # 묶음 하나의 명령과 플래그
+nexus help all          # 모든 명령
+nexus <명령> --help     # 명령 하나의 플래그
 nexus status --json     # 모든 명령은 --json 으로 JSON 출력
 nexus session list --jsonl   # 목록은 --jsonl 로 한 줄에 하나씩 (grep · jq 용)
 ```
@@ -446,7 +448,11 @@ nexus browser open localhost:5173/login --headless   # 탭 바에 없는, 이 �
 nexus browser open localhost:5173/login --headless --signed-in   # 앱 브라우저의 로그인 상태를 쓰는 헤드리스 탭
 nexus browser show                # 헤드리스 탭을 탭 바의 탭으로 꺼내기 (--tab 으로 지정)
 nexus browser close               # 브라우저 탭 닫기 (--tab 으로 지정)
-nexus browser snapshot            # 페이지 구조와 요소 ref (e1, e2, ...)
+nexus browser snapshot            # 페이지 구조와 요소 ref (e1, e2, ...), iframe 안까지
+nexus browser snapshot --find 결제  # 그 글자가 있는 줄과 그 줄을 담은 요소만
+nexus browser snapshot --within main   # 그 요소(CSS 선택자의 모든 일치 · ref · main 같은 역할) 안만
+nexus browser text                # 페이지에 보이는 글
+nexus browser text .figcaption    # 맞는 요소마다 그 글 (입력란은 값, select 는 고른 항목)
 nexus browser fill e3 me@example.com
 nexus browser type " 추가" --into e3  # 있던 글 뒤에 이어 입력 (--into 없으면 포커스된 곳)
 nexus browser click e6
@@ -463,6 +469,7 @@ nexus browser record start --out clip.webm   # 페이지 화면과 소리를 영
 nexus browser record stop          # 녹화를 끝내고 영상과 프레임 PNG 경로 출력
 nexus browser inspect e6          # 요소의 ref · 선택자 · 위치 · HTML · 스크린샷 (사용자 클릭 없이)
 nexus browser console --errors
+nexus browser console --page      # 지금 페이지가 남긴 메시지만
 nexus browser network --failed    # 페이지가 보낸 요청 (실패 · 4xx · 5xx 만)
 nexus browser network 12          # 요청 12 의 헤더 · 보낸 내용 · 응답
 nexus browser eval "document.title"
@@ -503,10 +510,15 @@ nexus browser list                # 이 워크스페이스의 브라우저 탭
   - SSH 워크스페이스에서 `localhost` 같은 로컬 주소는 원격 호스트의 것입니다. 열 때 그 포트를 이 컴퓨터로 포워딩해서 엽니다(아래 "SSH 워크스페이스의 포트").
   - 로컬 파일은 `file:///경로` 로 엽니다.
 - 요소는 마지막 `snapshot` 의 ref(`e12`)나, 요소 하나만 맞는 CSS 선택자로 고릅니다. 페이지가 다시 로드되면 snapshot 을 새로 찍어야 합니다.
+  - CSS 선택자는 페이지 자체에서만 찾습니다. iframe 안의 요소는 snapshot 의 ref 로 고르며, 다른 사이트의 iframe 안도 됩니다.
+  - 읽기만 하는 `snapshot --within` 과 `text` 는 선택자에 맞는 요소를 모두(20개까지) 쓰고, 맞는 것이 없으면 `main` · `form` · `navigation` 같은 역할로 찾습니다.
+- `snapshot --find <글자>` 는 대소문자 없이 그 글자가 든 줄과, 그 줄을 담은 요소의 줄만 보여줍니다. 나머지 요소의 ref 도 그대로 쓸 수 있습니다.
+- `text` 는 보이는 글을 최대 10000자(`--max-chars`)까지 보여줍니다. 요소를 주지 않으면 페이지 전체(iframe 안은 빠짐), iframe 요소를 주면 그 안의 페이지입니다.
 - `inspect` · `pick` 은 React · Vue · Svelte · Angular 앱의 개발 빌드에서 요소가 속한 컴포넌트(바깥 컴포넌트까지), 그 요소를 쓴 소스 파일, 컴포넌트 props 도 알려줍니다.
   - 줄 번호는 React 18 이하(JSX source)와 Svelte 에서만 나옵니다. React 19 는 브라우저가 실행한 파일까지만 알 수 있습니다(Vite 개발 서버면 그 소스 파일, 번들이면 번들 파일).
   - 프로덕션 빌드는 이름이 줄여져 있고 소스 위치가 없습니다.
 - 클릭은 실제 마우스 이벤트입니다. 다른 요소가 덮고 있으면 거절합니다(`--force` 로 그 자리를 그냥 클릭).
+  - `click` · `press` 뒤 1초 안에 페이지가 바뀌지 않으면(주소 · 문서 · 포커스 · 입력값 · 스크롤 모두 그대로) "Nothing on the page changed within 1 s." 를 덧붙입니다. 클릭이 빗나갔거나 페이지가 늦게 반응한다는 뜻입니다.
 - `hover` 는 마우스를 요소 위에 올려 두고, 다음 명령까지 그대로 둡니다. 열린 메뉴나 툴팁을 `snapshot` · `screenshot` 으로 볼 수 있습니다.
 - `drag <요소> <놓을 곳>` 은 실제 마우스로 누르고, 옮기고, 놓습니다. HTML 드래그 앤 드롭을 쓰는 페이지에는 그 이벤트(`dragstart` · `drop`)가, 마우스를 따라가는 페이지에는 마우스 이동이 갑니다.
 - `scroll` 은 `up` · `down` · `left` · `right` 로 화면의 80% 만큼(`--by` 로 픽셀 지정), `top` · `bottom` 으로 끝까지, 요소를 주면 그 요소가 보이게 스크롤합니다. 목록처럼 따로 스크롤되는 요소는 `--within <요소>` 로 고릅니다. 끝나면 현재 위치를 알려줍니다.
@@ -518,12 +530,12 @@ nexus browser list                # 이 워크스페이스의 브라우저 탭
   - Electron 은 `prompt` 를 지원하지 않아서, 페이지의 `prompt()` 는 창 없이 오류를 냅니다.
   - 명령으로 답하면 앱에 떠 있던 같은 확인 창도 닫힙니다. 사용자가 앱에서 먼저 답해도 됩니다.
   - 명령이 그 탭을 다루기 전에 페이지가 띄운 창은 명령으로 답할 수 없습니다. 그때 명령은 페이지가 응답하지 않는다고 알려주니, 앱에서 답하세요.
-- `console` 은 탭이 열린 뒤 페이지가 남긴 메시지를 최근 500개까지 보여줍니다.
+- `console` 은 탭이 열린 뒤 페이지가 남긴 메시지를 최근 500개까지, 남긴 페이지 아래에 보여줍니다. 메시지가 없는 페이지는 빼고, `--page` 는 지금 페이지만 보여줍니다.
 - `network` 는 탭이 열린 뒤 페이지가 보낸 요청을 최근 500개까지 기록해 둡니다. 목록은 마지막 50개(`--last`)이고, `--type fetch,xhr` · `--url <텍스트>` 로 거르고, `--clear` 로 비웁니다.
   - 번호를 주면 그 요청의 헤더, 보낸 내용, 응답 본문(`--body` 로 글자 수, 기본 4000)을 보여줍니다. 본문은 페이지가 아직 갖고 있을 때만 나옵니다. 다른 페이지로 가면 이전 페이지의 본문은 사라집니다.
   - 새로 연 탭의 첫 페이지에서는 바로 불러오는 css · js 같은 요청이 빠질 수 있습니다. `browser reload` 뒤에는 모두 나옵니다.
 - 브라우저 탭이 여러 개면 `--tab <id>` 로 고릅니다. 하나뿐이거나 보이는 탭이 하나면 생략할 수 있습니다.
-- 페이지 안의 iframe 내용은 snapshot 에 나오지 않습니다.
+- iframe 내용은 snapshot 에서 그 iframe 아래에 나옵니다(20개, 4단계까지).
 - `pick` 은 그 탭을 보여주고 마우스 아래 요소를 강조합니다. 사용자가 클릭한 요소는 클릭되지 않고 골라집니다. 역할과 이름, `click` 등에 쓸 ref, CSS 선택자, 위치, 텍스트, HTML 을 출력하고 요소 스크린샷을 임시 폴더에 저장합니다.
   - Esc 로 취소합니다. 탭을 숨기거나 다른 페이지로 가도 취소됩니다.
   - 기본 2분 기다립니다(`--timeout`, 최대 10분). 시간이 다 되면 종료 코드 124 입니다. 명령을 Ctrl-C 로 멈추면 강조도 바로 꺼집니다.

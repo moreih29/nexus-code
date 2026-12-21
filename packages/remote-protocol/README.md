@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.48.0: deleting a note from another device
+
+A host that lists the capability `notes.delete` takes `notes.delete`: it deletes the note as its user would on that computer, with its recordings, their sound and its files, and closes it where it is open. A note already gone is NotFound, which the sender takes as deleted. An older host does not list the capability. No other method or capability changes. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.47.0: the sound of a recording from another device
 
 A host that lists the capability `notes.audio` takes `notes.recording.audio`: after `notes.recording.add` has saved a recording, the phone sends the sound it kept, one AAC file in MP4 (`audio/mp4`) per take, in parts. The host keeps a take that is not complete for at least 7 days, so a transfer can stop and go on later, after either side restarts. When every take is in, the recording can be played, and its voices told apart and regrouped, as one made on the host. No other method or capability changes. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
@@ -548,6 +552,9 @@ recording made on another device. Since 0.46.0.
 
 notes.audio: notes.recording.audio, the sound of a recording made on
 another device. Served only where notes.write is. Since 0.47.0.
+
+notes.delete: notes.delete, deleting a note from another device. Served
+only where notes.write is. Since 0.48.0.
 
 **`DEFLATE_CODEC`**
 
@@ -2576,6 +2583,14 @@ The most takes a recording's sound may have.
 **`MAX_RECORDING_AUDIO_BYTES`**
 
 The largest file one take's sound may be.
+
+**`RPC_METHODS."notes.delete"`**
+
+Deletes a note in a workspace, open or closed, as its user would on the
+serving device: with its recordings, their sound and its files, and any
+recording into it stops. The answer is empty. A missing workspace or
+note is NotFound: the sender takes the note as deleted and does not
+retry. Since 0.48.0.
 
 **`RPC_NOTIFICATIONS`**
 

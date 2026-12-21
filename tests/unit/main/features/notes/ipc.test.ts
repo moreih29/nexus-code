@@ -130,6 +130,34 @@ test("a missing note or workspace is a recoverable IPC result", async () => {
   }
 });
 
+test("deleting a note for another device removes it as the app does and a note already gone is not found", async () => {
+  const userData = await mkdtemp(path.join(tmpdir(), "note-remove-"));
+  const router = await setupInMemoryRouter();
+  const broadcast = spyOn(router, "broadcast");
+  const notes = registerNotesChannel({
+    userData,
+    workspaces: () =>
+      [{ id, name: "Workspace", location: { kind: "local", rootPath: "/workspace" } }] as never,
+  });
+  try {
+    const location = notes.locationOf(id);
+    const { id: made, dir } = await notes.store.create(location, "From the phone");
+    broadcast.mockClear();
+    await notes.remove(id, made);
+    expect(await fs.stat(dir).catch(() => null)).toBeNull();
+    expect(broadcast.mock.calls).toEqual([
+      ["notes", "changed", { locationKey: location.key, noteId: made, change: "removed" }],
+    ]);
+    await expect(notes.remove(id, made)).rejects.toMatchObject({ code: "not-found" });
+    await expect(notes.remove(id, "../escape")).rejects.toMatchObject({ code: "bad-request" });
+    expect(broadcast.mock.calls).toHaveLength(1);
+  } finally {
+    broadcast.mockRestore();
+    notes.dispose();
+    await rm(userData, { recursive: true, force: true });
+  }
+});
+
 test("a task's linked chat reports into the parent's note and broadcasts link changes", async () => {
   const userData = await mkdtemp(path.join(tmpdir(), "note-links-ipc-"));
   const taskId = "123e4567-e89b-12d3-a456-426614174001";

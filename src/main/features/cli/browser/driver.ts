@@ -3,6 +3,7 @@ import { CliError } from "../context";
 import { DESCRIBE_COMPONENT, type PickedComponent } from "./component";
 import { CdpDriverPage } from "./driver-page";
 import {
+  ANSWER_MS,
   type BrowserDriver,
   delay,
   endInspect,
@@ -195,17 +196,30 @@ export class CdpBrowserDriver extends CdpDriverPage implements BrowserDriver {
     contents: WebContents,
     state: TabState,
     backendNodeId: number,
+    within: { session?: string; framed?: true } = {},
   ): Promise<PickedElement> {
-    const { object } = await this.send<{ object: RemoteObject }>(contents, "DOM.resolveNode", {
-      backendNodeId,
-      objectGroup: OBJECT_GROUP,
-    });
+    const { session, framed } = within;
+    const { object } = await this.send<{ object: RemoteObject }>(
+      contents,
+      "DOM.resolveNode",
+      { backendNodeId, objectGroup: OBJECT_GROUP },
+      ANSWER_MS,
+      session,
+    );
     if (!object.objectId) throw new CliError("the picked element is gone from the page");
-    const details = await this.call<PickedDetails>(contents, object.objectId, DESCRIBE_PICKED);
+    const details = await this.call<PickedDetails>(
+      contents,
+      object.objectId,
+      DESCRIBE_PICKED,
+      [],
+      session,
+    );
     const component = await this.call<PickedComponent | null>(
       contents,
       object.objectId,
       DESCRIBE_COMPONENT,
+      [],
+      session,
     ).catch(() => null);
     let role = "";
     let name = "";
@@ -214,13 +228,21 @@ export class CdpBrowserDriver extends CdpDriverPage implements BrowserDriver {
         contents,
         "Accessibility.getPartialAXTree",
         { backendNodeId, fetchRelatives: false },
+        ANSWER_MS,
+        session,
       );
       const node = nodes.find((n) => n.backendDOMNodeId === backendNodeId) ?? nodes[0];
       if (node) ({ role, name } = roleAndName(node));
     } catch {}
-    const ref = remember(state, { backendNodeId, role, name });
+    const ref = remember(state, {
+      backendNodeId,
+      role,
+      name,
+      ...(session === undefined ? {} : { session }),
+      ...(framed ? { framed } : {}),
+    });
     const png =
-      details.clip === null
+      details.clip === null || framed
         ? undefined
         : await this.capture(tabId, contents, {
             format: "png",
