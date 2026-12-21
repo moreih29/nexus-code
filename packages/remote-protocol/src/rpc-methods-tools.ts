@@ -9,6 +9,7 @@ import {
   CommitHashSchema,
   DiffHunkSchema,
   GitFileSchema,
+  MAX_BYTES_CHUNK,
   NoteCountsSchema,
   NoteRecordingInfoSchema,
   Ok,
@@ -25,9 +26,12 @@ import {
   InstructionWrite,
   MAX_ATTACHMENT_BYTES,
   MAX_NOTE_MARKDOWN_PAGE,
+  MAX_RECORDING_AUDIO_BYTES,
   MAX_RECORDING_PART_LINES,
+  MAX_RECORDING_TAKES,
   MAX_TRANSCRIPT_LINES,
   ReadBy,
+  RecordingAudioMediaTypeSchema,
   RecordingIdSchema,
   RecordingLineSchema,
   TabRef,
@@ -424,5 +428,26 @@ export const toolMethods = {
       lines: z.array(RecordingLineSchema).max(MAX_RECORDING_PART_LINES),
     }),
     result: z.object({ noteId: z.string(), recordingId: z.string() }),
+  },
+  "notes.recording.audio": {
+    capability: "notes.audio",
+    params: z.object({
+      workspaceId: z.string(),
+      noteId: z.string().min(1).max(64),
+      recordingId: RecordingIdSchema,
+      takes: PositiveIntegerSchema.check(z.lte(MAX_RECORDING_TAKES)),
+      take: NonnegativeIntegerSchema.check(z.lt(MAX_RECORDING_TAKES)),
+      offsetMs: NonnegativeNumberSchema,
+      seconds: NonnegativeNumberSchema,
+      mediaType: RecordingAudioMediaTypeSchema,
+      size: PositiveIntegerSchema.check(z.lte(MAX_RECORDING_AUDIO_BYTES)),
+      offset: NonnegativeIntegerSchema.check(z.lt(MAX_RECORDING_AUDIO_BYTES)),
+      data: z
+        .string()
+        .min(1)
+        .max(Math.ceil(MAX_BYTES_CHUNK / 3) * 4),
+      last: z.boolean(),
+    }),
+    result: z.object({ received: NonnegativeIntegerSchema }),
   },
 } as const;

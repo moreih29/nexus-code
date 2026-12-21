@@ -144,11 +144,22 @@ export function createNotesContext(opts: NotesChannelOptions) {
       if (await hasRecording(workspaceId, noteId, recording.id)) return;
       const location = locationOf(workspaceId);
       await store.editTranscript(location, noteId, [{ id: recording.id, after: recording }]);
+      broadcast("notes", "recordingStored", { locationKey: location.key, noteId, recording });
       changed({ locationKey: location.key, noteId, change: "saved" });
       if (recording.skipSummary) return;
       void summary
         .summarize({ location, noteId, recordingId: recording.id }, "auto")
         .catch(() => {});
+    });
+  const addTakeAudio: NotesFeature["addTakeAudio"] = (workspaceId, noteId, part) =>
+    trackWrite(async () => {
+      const location = locationOf(workspaceId);
+      const { received, recording } = await store.receiveTakeAudio(location, noteId, part);
+      if (recording) {
+        broadcast("notes", "recordingStored", { locationKey: location.key, noteId, recording });
+        changed({ locationKey: location.key, noteId, change: "saved" });
+      }
+      return received;
     });
   const appendAtLocation = (
     location: NoteLocation,
@@ -248,6 +259,7 @@ export function createNotesContext(opts: NotesChannelOptions) {
     create,
     addRecording,
     hasRecording,
+    addTakeAudio,
     appendAtLocation,
     append,
     summary,

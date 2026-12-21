@@ -12,6 +12,7 @@ import { refreshClaudeProfileConnection } from "./services/chat/claude/controlle
 import { refreshCodexProfileConnection } from "./services/chat/codex/controller";
 import { startCliUiListener } from "./services/cli/ui-requests";
 import { initGitErrorToasts } from "./services/error-surface/git-error-toasts";
+import { startRecordingStoredListener } from "./services/notes/transcripts";
 import { initUpdatesSubscriptions } from "./services/updates/operations";
 import { startClaudeActiveContextSync } from "./state/claude-active-context-sync";
 import { startNoteRemovalListener } from "./state/note-removal";
@@ -87,6 +88,7 @@ async function bootstrapAppState(): Promise<void> {
   startTerminalExitListener();
 
   startNoteRemovalListener();
+  startRecordingStoredListener();
 
   initGitErrorToasts();
 

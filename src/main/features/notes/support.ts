@@ -13,6 +13,7 @@ import {
 } from "../../../shared/types/workspace";
 import type { CallContext } from "../../infra/ipc-router/router-state";
 import { NoteError, type NotesStore } from "./store";
+import type { TakeAudioPart } from "./take-audio";
 
 export const c = ipcContract.notes.call;
 export const NOTE_WRITE_CALLS: readonly string[] = [
@@ -51,6 +52,7 @@ export const MIME: Record<string, string> = {
   ".md": "text/markdown",
   ".webm": "audio/webm",
   ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
 };
 
 export function noteLocationOf(meta: WorkspaceMeta, all: readonly WorkspaceMeta[]): NoteLocation {
@@ -99,6 +101,7 @@ export interface NotesFeature {
   create(workspaceId: string, title: string): Promise<NoteContent>;
   addRecording(workspaceId: string, noteId: string, recording: TranscriptRecording): Promise<void>;
   hasRecording(workspaceId: string, noteId: string, recordingId: string): Promise<boolean>;
+  addTakeAudio(workspaceId: string, noteId: string, part: TakeAudioPart): Promise<number>;
   append(workspaceId: string, noteId: string, blocks: DocNode[], under?: string): Promise<void>;
   reportLine(tab: NoteConversation, noteId: string, report: LineReport): Promise<boolean>;
   addAsset(

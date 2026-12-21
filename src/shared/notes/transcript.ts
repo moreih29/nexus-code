@@ -10,7 +10,7 @@ export const TRANSCRIPT_VERSION = 1;
 
 export const RECORDING_ID_RE = /^r[0-9a-z]{6,12}[0-9a-f]{4}$/;
 
-export const TAKE_FILE_RE = /^recordings\/r[0-9a-z]{6,12}[0-9a-f]{4}-\d{1,3}\.(webm|ogg)$/;
+export const TAKE_FILE_RE = /^recordings\/r[0-9a-z]{6,12}[0-9a-f]{4}-\d{1,3}\.(webm|ogg|m4a)$/;
 
 export const ParticipantCountSchema = z.union([
   z.literal("auto"),
