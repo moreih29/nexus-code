@@ -98,7 +98,7 @@ describe("the sound of a recording from another device", () => {
     expect([...(await fs.readFile(path.join(noteDir, `recordings/${ID}-2.m4a`)))]).toEqual([
       ...second,
     ]);
-    expect(await fs.readdir(path.join(noteDir, "recordings"))).toEqual([
+    expect((await fs.readdir(path.join(noteDir, "recordings"))).sort()).toEqual([
       `${ID}-1.m4a`,
       `${ID}-2.m4a`,
     ]);
