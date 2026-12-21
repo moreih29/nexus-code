@@ -1,4 +1,5 @@
 import { CliUsageError, exactArgs, type ParsedArgs, parseDuration } from "../args";
+import type { ConsoleEntry } from "../browser/console-log";
 import type { BrowserWaitCondition } from "../browser/driver";
 import { cancelledText, cleanPicked, formatPick } from "../browser/pick";
 import { CliError } from "../context";
@@ -16,6 +17,7 @@ import {
   browserPress,
   browserScroll,
   browserSnapshot,
+  browserText,
   browserType,
   browserUpload,
   DEFAULT_BROWSER_WAIT_MS,
@@ -98,12 +100,30 @@ export function clockTime(at: number): string {
     .join(":");
 }
 
+export function consoleShown(
+  all: readonly ConsoleEntry[],
+  options: { errors: boolean; page: boolean },
+): ConsoleEntry[] {
+  let lastLoad = -1;
+  all.forEach((e, i) => {
+    if (e.level === "page") lastLoad = i;
+  });
+  const since = options.page && lastLoad >= 0 ? all.slice(lastLoad) : all;
+  const kept = options.errors
+    ? since.filter((e) => e.level === "error" || e.level === "warning" || e.level === "page")
+    : since;
+  return kept.filter(
+    (e, i) => e.level !== "page" || (kept[i + 1] !== undefined && kept[i + 1]?.level !== "page"),
+  );
+}
+
 const browserConsole: CliCommand = {
   path: ["browser", "console"],
   summary: "Print what a browser tab's pages logged to the console",
-  details: `The last 500 messages since the tab opened, with a line for each page it loaded.`,
+  details: "The last 500 messages since the tab opened, each under the page that logged it.",
   flags: {
     errors: { type: "boolean", description: "Only errors and warnings" },
+    page: { type: "boolean", description: "Only the page shown now" },
     clear: { type: "boolean", description: "Forget the messages once printed" },
     ...PAGE_FLAGS,
   },
@@ -111,10 +131,7 @@ const browserConsole: CliCommand = {
     exactArgs(positionals);
     const { workspace, tab } = await pageOf(ctx, flags, false);
     const all = ctx.services.browser.console(tab.id, flags.clear === true);
-    const entries =
-      flags.errors === true
-        ? all.filter((e) => e.level === "error" || e.level === "warning" || e.level === "page")
-        : all;
+    const entries = consoleShown(all, { errors: flags.errors === true, page: flags.page === true });
     const lines = entries.map((e) =>
       e.level === "page"
         ? `${clockTime(e.at)} ── loaded ${e.text}`
@@ -252,6 +269,7 @@ const browserPick: CliCommand = {
 
 export const browserControlCommands: CliCommand[] = [
   browserSnapshot,
+  browserText,
   browserInspect,
   browserClick,
   browserHover,

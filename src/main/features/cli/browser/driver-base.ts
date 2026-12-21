@@ -58,6 +58,8 @@ export abstract class CdpDriverBase {
 
   protected readonly downloadSessions = new WeakSet<Electron.Session>();
 
+  protected readonly frameSessions = new WeakMap<WebContents, Map<string, string>>();
+
   constructor(
     protected readonly pageOf: (tabId: string) => BrowserPage | undefined,
     protected readonly mac = process.platform === "darwin",
@@ -147,10 +149,14 @@ export abstract class CdpDriverBase {
     method: string,
     params: object = {},
     ms: number = ANSWER_MS,
+    session?: string,
   ): Promise<T> {
     await this.attach(contents);
     if (method !== "Page.handleJavaScriptDialog") this.noDialog(contents);
-    const work = contents.debugger.sendCommand(method, params);
+    const work =
+      session === undefined
+        ? contents.debugger.sendCommand(method, params)
+        : contents.debugger.sendCommand(method, params, session);
     const settled = await this.unlessOpened(contents, work, ms);
     if ("done" in settled) return settled.done as T;
     if ("silent" in settled) throw new PageSilent(ms);
@@ -194,7 +200,9 @@ export abstract class CdpDriverBase {
   protected listen(contents: WebContents): void {
     const debug = contents.debugger;
     const onMessage = (_event: unknown, method: string, params: Record<string, unknown>) => {
-      if (method === "Page.javascriptDialogOpening") {
+      if (method === "Target.attachedToTarget" || method === "Target.detachedFromTarget") {
+        this.noteTarget(contents, method, params);
+      } else if (method === "Page.javascriptDialogOpening") {
         this.dialogs.set(contents, {
           type: String(params.type),
           message: String(params.message ?? ""),
@@ -215,6 +223,27 @@ export abstract class CdpDriverBase {
       this.dialogs.delete(contents);
       this.unanswered.delete(contents);
     });
+  }
+
+  protected noteTarget(
+    contents: WebContents,
+    method: string,
+    params: Record<string, unknown>,
+  ): void {
+    let sessions = this.frameSessions.get(contents);
+    if (!sessions) {
+      sessions = new Map();
+      this.frameSessions.set(contents, sessions);
+    }
+    const session = String(params.sessionId ?? "");
+    if (method === "Target.attachedToTarget") {
+      const target = params.targetInfo as { targetId?: unknown; type?: unknown } | undefined;
+      if (target?.type === "iframe" && typeof target.targetId === "string" && session) {
+        sessions.set(target.targetId, session);
+      }
+      return;
+    }
+    for (const [frame, known] of sessions) if (known === session) sessions.delete(frame);
   }
 
   protected async unlessOpened<T>(
@@ -246,42 +275,6 @@ export abstract class CdpDriverBase {
     }
   }
 
-  protected async act(
-    contents: WebContents,
-    text: string,
-    before: PageMark,
-    input: () => Promise<void>,
-  ): Promise<ActionResult> {
-    this.choosers.delete(contents);
-    await this.send(contents, "Page.setInterceptFileChooserDialog", { enabled: true });
-    try {
-      await input();
-    } catch (error) {
-      if (!(error instanceof DialogShown)) throw error;
-      return {
-        text: `${text}\n${error.message}`,
-        url: contents.getURL(),
-        title: contents.getTitle(),
-        navigated: false,
-      };
-    } finally {
-      if (!this.dialogs.has(contents)) {
-        await this.send(
-          contents,
-          "Page.setInterceptFileChooserDialog",
-          { enabled: false },
-          CLEANUP_MS,
-        ).catch(() => {});
-      }
-    }
-    const result = await this.after(contents, text, before);
-    if (!this.choosers.has(contents)) return result;
-    return {
-      ...result,
-      text: `${result.text}\nIt opened a file chooser, which was not shown; give the input files with nexus browser upload.`,
-    };
-  }
-
   protected noDialog(contents: WebContents): void {
     const dialog = this.dialogs.get(contents);
     if (dialog) throw new DialogShown(dialog);
@@ -292,15 +285,22 @@ export abstract class CdpDriverBase {
     objectId: string,
     fn: string,
     args: unknown[] = [],
+    session?: string,
   ): Promise<T> {
-    const res = await this.send<EvaluateResult>(contents, "Runtime.callFunctionOn", {
-      objectId,
-      functionDeclaration: fn,
-      arguments: args.map((a) =>
-        typeof a === "object" && a !== null && "objectId" in a ? a : { value: a },
-      ),
-      returnByValue: true,
-    });
+    const res = await this.send<EvaluateResult>(
+      contents,
+      "Runtime.callFunctionOn",
+      {
+        objectId,
+        functionDeclaration: fn,
+        arguments: args.map((a) =>
+          typeof a === "object" && a !== null && "objectId" in a ? a : { value: a },
+        ),
+        returnByValue: true,
+      },
+      ANSWER_MS,
+      session,
+    );
     if (res.exceptionDetails) {
       throw new CliError(
         `the page failed: ${res.exceptionDetails.exception?.description ?? res.exceptionDetails.text}`,
@@ -322,12 +322,18 @@ export abstract class CdpDriverBase {
     } finally {
       done();
       if (contents.debugger.isAttached()) {
-        await this.send(
-          contents,
-          "Runtime.releaseObjectGroup",
-          { objectGroup: OBJECT_GROUP },
-          CLEANUP_MS,
-        ).catch(() => {});
+        const frames = [...(this.frameSessions.get(contents)?.values() ?? [])];
+        await Promise.all(
+          [undefined, ...frames].map((session) =>
+            this.send(
+              contents,
+              "Runtime.releaseObjectGroup",
+              { objectGroup: OBJECT_GROUP },
+              CLEANUP_MS,
+              session,
+            ).catch(() => {}),
+          ),
+        );
       }
     }
   }
@@ -412,6 +418,7 @@ export abstract class CdpDriverBase {
     contents: WebContents,
     state: TabState,
     backendNodeId: number,
+    within?: { session?: string; framed?: true },
   ): Promise<PickedElement>;
   protected abstract notPicking(tabId: string): void;
 }

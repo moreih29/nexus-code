@@ -229,6 +229,7 @@ export interface FakeBrowser {
   dialog?: PageDialog;
   network: NetworkEntry[];
   requests: Record<number, RequestDetails>;
+  texts?: { label: string; text: string }[];
 }
 
 function fakeBrowserDriver(state: FakeBrowser): BrowserDriver {
@@ -242,6 +243,10 @@ function fakeBrowserDriver(state: FakeBrowser): BrowserDriver {
     snapshot: async (tabId, options) => {
       record("snapshot", tabId, options);
       return { ...page, text: '- button "Sign in" [ref=e1]', omitted: 0 };
+    },
+    text: async (tabId, target) => {
+      record("text", tabId, target);
+      return { ...page, texts: state.texts ?? [{ label: "the page", text: "Sign in" }] };
     },
     click: async (tabId, target, options) => {
       record("click", tabId, target, options);

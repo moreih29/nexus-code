@@ -3,6 +3,7 @@ import { CliError } from "../context";
 import { CdpDriverLocate } from "./driver-locate";
 import {
   type ActionResult,
+  ANSWER_MS,
   type BrowserScroll,
   DRAG_INTERCEPT_MS,
   DRAG_START_PX,
@@ -16,6 +17,7 @@ import {
   SCROLL,
   type Scrolled,
   scrolledText,
+  TAKES_TEXT,
 } from "./driver-support";
 import { type KeyPress, parseBrowserKey } from "./keys";
 import type { Box } from "./pick";
@@ -32,22 +34,49 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
       await this.paint(tabId, contents);
       const before = this.mark(contents);
       const what = `${options.double ? "Double-clicked" : "Clicked"} ${el.label}.`;
-      return this.act(contents, what, before, async () => {
-        const at = await this.pointerOn(contents, el);
-        if (!options.force) await this.checkHit(contents, el, at);
-        for (let count = 1; count <= (options.double ? 2 : 1); count++) {
-          for (const type of ["mousePressed", "mouseReleased"]) {
-            await this.send(contents, "Input.dispatchMouseEvent", {
-              type,
-              ...at,
-              button: "left",
-              buttons: type === "mousePressed" ? 1 : 0,
-              clickCount: count,
-            });
-          }
-        }
-      });
+      return this.act(
+        contents,
+        what,
+        before,
+        async () => {
+          const at = await this.pointerOn(contents, el);
+          if (!options.force) await this.checkHit(contents, el, at);
+          await this.mouseClick(contents, at, options.double ? 2 : 1, el.session);
+        },
+        el,
+      );
     });
+  }
+
+  protected async mouseClick(
+    contents: WebContents,
+    at: { x: number; y: number },
+    times = 1,
+    session?: string,
+  ): Promise<void> {
+    for (let count = 1; count <= times; count++) {
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await this.send(
+          contents,
+          "Input.dispatchMouseEvent",
+          {
+            type,
+            ...at,
+            button: "left",
+            buttons: type === "mousePressed" ? 1 : 0,
+            clickCount: count,
+          },
+          ANSWER_MS,
+          session,
+        );
+      }
+    }
+  }
+
+  protected async focusInFrame(contents: WebContents, el: Located): Promise<void> {
+    if (!el.framed) return;
+    const typed = await this.call<boolean>(contents, el.objectId, TAKES_TEXT, [], el.session);
+    if (typed) await this.mouseClick(contents, await this.pointerOn(contents, el), 1, el.session);
   }
 
   hover(tabId: string, target: string, options: { force: boolean }): Promise<ActionResult> {
@@ -66,40 +95,58 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
     this.notPicking(tabId);
     return this.withDrawn(tabId, async (contents, state) => {
       const source = await this.locate(contents, state, from);
+      const target = await this.locate(contents, state, to);
+      if (source.session !== target.session) {
+        throw new CliError(
+          `${source.label} and ${target.label} are in frames of different sites; drag within one`,
+        );
+      }
+      const session = source.session;
       await this.paint(tabId, contents);
       const start = await this.pointerOn(contents, source);
       await this.checkHit(contents, source, start);
       const before = this.mark(contents);
       const mouse = (type: string, at: { x: number; y: number }) =>
-        this.send(contents, "Input.dispatchMouseEvent", {
-          type,
-          x: at.x,
-          y: at.y,
-          button: "left",
-          buttons: type === "mouseReleased" ? 0 : 1,
-          clickCount: type === "mouseMoved" ? 0 : 1,
-        });
+        this.send(
+          contents,
+          "Input.dispatchMouseEvent",
+          {
+            type,
+            x: at.x,
+            y: at.y,
+            button: "left",
+            buttons: type === "mouseReleased" ? 0 : 1,
+            clickCount: type === "mouseMoved" ? 0 : 1,
+          },
+          ANSWER_MS,
+          session,
+        );
       await mouse("mousePressed", start);
-      await this.send(contents, "Input.setInterceptDrags", { enabled: true });
+      await this.send(contents, "Input.setInterceptDrags", { enabled: true }, ANSWER_MS, session);
       let data: unknown;
       try {
         const intercepted = this.next(contents, "Input.dragIntercepted", DRAG_INTERCEPT_MS);
         await mouse("mouseMoved", { x: start.x + DRAG_START_PX, y: start.y + DRAG_START_PX });
         data = ((await intercepted) as { data?: unknown } | null)?.data;
       } finally {
-        await this.send(contents, "Input.setInterceptDrags", { enabled: false }).catch(() => {});
+        await this.send(
+          contents,
+          "Input.setInterceptDrags",
+          { enabled: false },
+          ANSWER_MS,
+          session,
+        ).catch(() => {});
       }
-      const target = await this.locate(contents, state, to);
       const end = await this.point(contents, target);
       if (data !== undefined) {
         for (const type of ["dragEnter", "dragOver", "drop"]) {
-          await this.send(contents, "Input.dispatchDragEvent", {
-            type,
-            x: end.x,
-            y: end.y,
-            data,
-            modifiers: 0,
-          });
+          await this.send(
+            contents,
+            "Input.dispatchDragEvent",
+            { type, x: end.x, y: end.y, data, modifiers: 0 },
+            ANSWER_MS,
+            session,
+          );
         }
       } else {
         for (let step = 1; step <= DRAG_STEPS; step++) {
@@ -120,17 +167,21 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
       const before = this.mark(contents);
       if (scroll.kind === "to") {
         const el = await this.locate(contents, state, scroll.target);
-        await this.send(contents, "DOM.scrollIntoViewIfNeeded", {
-          backendNodeId: el.backendNodeId,
-        });
+        await this.send(
+          contents,
+          "DOM.scrollIntoViewIfNeeded",
+          { backendNodeId: el.backendNodeId },
+          ANSWER_MS,
+          el.session,
+        );
         return this.after(contents, `Scrolled ${el.label} into view.`, before);
       }
-      const box =
+      const box: Pick<Located, "objectId" | "label" | "session"> =
         within === undefined
           ? { objectId: await this.documentObject(contents), label: "the page" }
           : await this.locate(contents, state, within);
       const how = scroll.kind === "end" ? { end: scroll.end } : scroll;
-      const done = await this.call<Scrolled>(contents, box.objectId, SCROLL, [how]);
+      const done = await this.call<Scrolled>(contents, box.objectId, SCROLL, [how], box.session);
       return this.after(contents, scrolledText(box.label, scroll, done), before);
     });
   }
@@ -138,16 +189,45 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
   protected async pointerOn(contents: WebContents, el: Located): Promise<{ x: number; y: number }> {
     let at = await this.point(contents, el);
     for (let tries = 0; tries < 3; tries++) {
-      await this.send(contents, "Input.dispatchMouseEvent", {
-        type: "mouseMoved",
-        ...at,
-        button: "none",
-      });
+      await this.send(
+        contents,
+        "Input.dispatchMouseEvent",
+        { type: "mouseMoved", ...at, button: "none" },
+        ANSWER_MS,
+        el.session,
+      );
       const now = await this.point(contents, el);
       if (Math.abs(now.x - at.x) < 1 && Math.abs(now.y - at.y) < 1) return now;
       at = now;
     }
     return at;
+  }
+
+  protected async framedBox(contents: WebContents, el: Located): Promise<Box | null> {
+    const { quads } = await this.send<{ quads: number[][] }>(
+      contents,
+      "DOM.getContentQuads",
+      { backendNodeId: el.backendNodeId },
+      ANSWER_MS,
+      el.session,
+    ).catch(() => ({ quads: [] as number[][] }));
+    const quad = quads[0];
+    if (!quad) return null;
+    const offset = await this.frameOffset(contents, el.session);
+    const { cssLayoutViewport } = await this.send<{
+      cssLayoutViewport: { pageX: number; pageY: number };
+    }>(contents, "Page.getLayoutMetrics");
+    const xs = [quad[0], quad[2], quad[4], quad[6]] as number[];
+    const ys = [quad[1], quad[3], quad[5], quad[7]] as number[];
+    const width = Math.max(...xs) - Math.min(...xs);
+    const height = Math.max(...ys) - Math.min(...ys);
+    if (width < 1 || height < 1) return null;
+    return {
+      x: Math.min(...xs) + offset.x + cssLayoutViewport.pageX,
+      y: Math.min(...ys) + offset.y + cssLayoutViewport.pageY,
+      width,
+      height,
+    };
   }
 
   protected async documentObject(contents: WebContents): Promise<string> {
@@ -181,15 +261,21 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
     this.notPicking(tabId);
     return this.with(tabId, async (contents, state) => {
       const el = await this.locate(contents, state, target);
-      await this.send(contents, "DOM.scrollIntoViewIfNeeded", {
-        backendNodeId: el.backendNodeId,
-      }).catch(() => {});
+      await this.send(
+        contents,
+        "DOM.scrollIntoViewIfNeeded",
+        { backendNodeId: el.backendNodeId },
+        ANSWER_MS,
+        el.session,
+      ).catch(() => {});
+      await this.focusInFrame(contents, el);
       const before = this.mark(contents);
       const ready = await this.call<{ kind?: "set" | "text"; value?: string; error?: string }>(
         contents,
         el.objectId,
         PREPARE_FILL,
         [text],
+        el.session,
       );
       if (ready.error) throw new CliError(`cannot fill ${el.label}: ${ready.error}`);
       if (ready.kind === "text") {
@@ -207,7 +293,14 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
       let into = "";
       if (target !== undefined) {
         const el = await this.locate(contents, state, target);
-        await this.send(contents, "DOM.focus", { backendNodeId: el.backendNodeId }).catch(() => {
+        await this.focusInFrame(contents, el);
+        await this.send(
+          contents,
+          "DOM.focus",
+          { backendNodeId: el.backendNodeId },
+          ANSWER_MS,
+          el.session,
+        ).catch(() => {
           throw new CliError(`${el.label} cannot take focus`);
         });
         into = ` into ${el.label}`;
@@ -250,10 +343,16 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
     return this.withDrawn(tabId, async (contents, state) => {
       if (options.element !== undefined) {
         const el = await this.locate(contents, state, options.element);
-        await this.send(contents, "DOM.scrollIntoViewIfNeeded", {
-          backendNodeId: el.backendNodeId,
-        }).catch(() => {});
-        const box = await this.call<Box | null>(contents, el.objectId, ELEMENT_CLIP);
+        await this.send(
+          contents,
+          "DOM.scrollIntoViewIfNeeded",
+          { backendNodeId: el.backendNodeId },
+          ANSWER_MS,
+          el.session,
+        ).catch(() => {});
+        const box = el.framed
+          ? await this.framedBox(contents, el)
+          : await this.call<Box | null>(contents, el.objectId, ELEMENT_CLIP);
         if (box === null) throw new CliError(`${el.label} is not visible on the page`);
         const clip = {
           ...box,
