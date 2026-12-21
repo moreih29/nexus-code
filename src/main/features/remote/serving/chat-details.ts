@@ -409,6 +409,7 @@ export async function listHistory(
       workspaceId,
       agent,
       ...(agent === "codex" ? { peer: true } : {}),
+      hideAgentOpened: true,
       ...(query ? { query } : {}),
       ...(limit ? { limit } : {}),
     })

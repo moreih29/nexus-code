@@ -159,10 +159,28 @@ func TestSessionsCallsARelayedConversationByItsMessage(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %d sessions", len(got))
 	}
-	if got[0].Title != "Fix the build" || got[0].FirstPrompt != "Fix the build" {
+	if got[0].Title != "Fix the build" || got[0].FirstPrompt != "Fix the build" || !got[0].OpenedByAgent {
 		t.Fatalf("first: %+v", got[0])
 	}
-	if got[1].Title != "Then the docs" {
+	if got[1].Title != "Then the docs" || got[1].OpenedByAgent {
 		t.Fatalf("second: %+v", got[1])
+	}
+}
+
+func TestSessionsTellAConversationTheAppStartedFromOneAnAgentStarted(t *testing.T) {
+	config := t.TempDir()
+	cwd := "/home/me/opened"
+	project := filepath.Join(config, "projects", "-home-me-opened")
+	app := `[nexus] NexusCode, the app, sent this on its own, not the user.\n\n`
+	terminal := `[nexus] Claude Code in the \"build\" terminal sent this, not the user.\n\n`
+	writeSession(t, project, "77777777-7777-4777-8777-777777777777", time.Now(),
+		`{"type":"user","message":{"content":[{"type":"text","text":"`+app+`Reminder"}]}}`,
+	)
+	writeSession(t, project, "88888888-8888-4888-8888-888888888888", time.Now().Add(-time.Hour),
+		`{"type":"user","message":{"content":[{"type":"text","text":"`+terminal+`Check the logs"}]}}`,
+	)
+	got := sessionsOf(t, config, cwd, 10)
+	if len(got) != 2 || got[0].OpenedByAgent || !got[1].OpenedByAgent {
+		t.Fatalf("sessions = %+v", got)
 	}
 }

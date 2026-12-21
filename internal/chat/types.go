@@ -232,12 +232,13 @@ type FileSizesResult struct {
 }
 
 type ClaudeSession struct {
-	SessionID    string `json:"sessionId"`
-	Title        string `json:"title"`
-	CustomTitle  string `json:"customTitle,omitempty"`
-	FirstPrompt  string `json:"firstPrompt,omitempty"`
-	GitBranch    string `json:"gitBranch,omitempty"`
-	LastModified int64  `json:"lastModified"`
-	CreatedAt    int64  `json:"createdAt,omitempty"`
-	Size         int64  `json:"size"`
+	SessionID     string `json:"sessionId"`
+	Title         string `json:"title"`
+	CustomTitle   string `json:"customTitle,omitempty"`
+	FirstPrompt   string `json:"firstPrompt,omitempty"`
+	OpenedByAgent bool   `json:"openedByAgent,omitempty"`
+	GitBranch     string `json:"gitBranch,omitempty"`
+	LastModified  int64  `json:"lastModified"`
+	CreatedAt     int64  `json:"createdAt,omitempty"`
+	Size          int64  `json:"size"`
 }

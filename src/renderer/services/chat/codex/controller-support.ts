@@ -1,6 +1,10 @@
 import type { ProfileConnection } from "../../../../shared/agent-profiles/connection";
 import { profileOf } from "../../../../shared/agent-profiles/profiles";
-import { type RelayedMessage, withoutRelayHeader } from "../../../../shared/chat/relay";
+import {
+  type RelayedMessage,
+  relaySenderOf,
+  withoutRelayHeader,
+} from "../../../../shared/chat/relay";
 import { createLogger } from "../../../../shared/log/renderer";
 import type { ChatChosen, CodexFork, ProfileMove } from "../../../../shared/types/layout";
 import { cutText } from "../../../../shared/util/cut-text";
@@ -271,6 +275,8 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
     const preview = text(
       typeof thread.preview === "string" ? withoutRelayHeader(thread.preview) : undefined,
     );
+    const opener =
+      typeof thread.preview === "string" ? relaySenderOf(thread.preview.trimStart()) : undefined;
     const title = text(thread.name) ?? preview;
     if (!id || !title) return [];
     const branch = text((thread.gitInfo as { branch?: unknown } | null)?.branch);
@@ -281,6 +287,7 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
         sessionId: id,
         title: cutText(title.split("\n")[0], 200),
         ...(preview ? { firstPrompt: preview } : {}),
+        ...(opener && opener.kind !== "app" ? { openedByAgent: true } : {}),
         ...(branch ? { gitBranch: branch } : {}),
         lastModified: updated * 1000,
         ...(path ? { path } : {}),

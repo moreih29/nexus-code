@@ -105,10 +105,18 @@ export async function createTask(
   return null;
 }
 
+export async function removeTaskKeeping(
+  id: string,
+  options: { force: boolean; deleteBranch: boolean | "merged" },
+): Promise<TaskFailure | { keptBranch: string | null; deletedBranch: string | null }> {
+  const result = await ipcCallResult("task", "remove", { id, ...options });
+  return result.ok ? result.value : { kind: result.kind, message: result.message };
+}
+
 export async function removeTask(
   id: string,
   options: { force: boolean; deleteBranch: boolean | "merged" },
 ): Promise<TaskFailure | null> {
-  const result = await ipcCallResult("task", "remove", { id, ...options });
-  return result.ok ? null : { kind: result.kind, message: result.message };
+  const result = await removeTaskKeeping(id, options);
+  return "kind" in result ? result : null;
 }

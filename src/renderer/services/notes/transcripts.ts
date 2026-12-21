@@ -32,6 +32,7 @@ const loading = new Map<string, Promise<TranscriptFile>>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const writes = new Map<string, Promise<void>>();
 const savedFiles = new Map<string, TranscriptFile>();
+const storedWhileLoading = new Map<string, TranscriptRecording[]>();
 let toldSaveFailure = false;
 
 export function loadTranscript(workspaceId: string, noteId: string): Promise<TranscriptFile> {
@@ -53,10 +54,16 @@ export function loadTranscript(workspaceId: string, noteId: string): Promise<Tra
         };
         savedFiles.set(key, numbered);
         useTranscriptsStore.setState((s) => ({ byNote: { ...s.byNote, [key]: numbered } }));
-        return numbered;
+        const stored = storedWhileLoading.get(key) ?? [];
+        storedWhileLoading.delete(key);
+        for (const recording of stored) applyStored(key, recording);
+        return useTranscriptsStore.getState().byNote[key] ?? numbered;
       })
       .finally(() => {
-        if (loading.get(key) === pending) loading.delete(key);
+        if (loading.get(key) === pending) {
+          loading.delete(key);
+          storedWhileLoading.delete(key);
+        }
       });
     loading.set(key, pending);
   }
@@ -199,25 +206,33 @@ function withStored(file: TranscriptFile, stored: TranscriptRecording): Transcri
 }
 
 export function applyStoredRecording(noteId: string, stored: TranscriptRecording): void {
-  for (const key of Object.keys(useTranscriptsStore.getState().byNote)) {
-    if (key.slice(key.indexOf("/") + 1) !== noteId) continue;
-    const shown = useTranscriptsStore.getState().byNote[key];
-    if (!shown) continue;
-    const saved = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
-    const savedNext = withStored(saved, stored);
-    const before = saved.recordings.find((r) => r.id === stored.id);
-    const now = shown.recordings.find((r) => r.id === stored.id);
-    const savedRecording = savedNext.recordings.find((r) => r.id === stored.id);
-    const shownNext =
-      now && now === before && savedRecording
-        ? {
-            ...shown,
-            recordings: shown.recordings.map((r) => (r.id === stored.id ? savedRecording : r)),
-          }
-        : withStored(shown, stored);
-    savedFiles.set(key, savedNext);
-    useTranscriptsStore.setState((s) => ({ byNote: { ...s.byNote, [key]: shownNext } }));
+  const ofNote = (key: string) => key.slice(key.indexOf("/") + 1) === noteId;
+  for (const key of loading.keys()) {
+    if (!ofNote(key) || useTranscriptsStore.getState().byNote[key]) continue;
+    storedWhileLoading.set(key, [...(storedWhileLoading.get(key) ?? []), stored]);
   }
+  for (const key of Object.keys(useTranscriptsStore.getState().byNote)) {
+    if (ofNote(key)) applyStored(key, stored);
+  }
+}
+
+function applyStored(key: string, stored: TranscriptRecording): void {
+  const shown = useTranscriptsStore.getState().byNote[key];
+  if (!shown) return;
+  const saved = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
+  const savedNext = withStored(saved, stored);
+  const before = saved.recordings.find((r) => r.id === stored.id);
+  const now = shown.recordings.find((r) => r.id === stored.id);
+  const savedRecording = savedNext.recordings.find((r) => r.id === stored.id);
+  const shownNext =
+    now && now === before && savedRecording
+      ? {
+          ...shown,
+          recordings: shown.recordings.map((r) => (r.id === stored.id ? savedRecording : r)),
+        }
+      : withStored(shown, stored);
+  savedFiles.set(key, savedNext);
+  useTranscriptsStore.setState((s) => ({ byNote: { ...s.byNote, [key]: shownNext } }));
 }
 
 export function startRecordingStoredListener(): () => void {
@@ -229,6 +244,7 @@ export function startRecordingStoredListener(): () => void {
 export function dropTranscript(workspaceId: string, noteId: string): void {
   const key = transcriptKey(workspaceId, noteId);
   loading.delete(key);
+  storedWhileLoading.delete(key);
   savedFiles.delete(key);
   clearTimeout(timers.get(key));
   timers.delete(key);

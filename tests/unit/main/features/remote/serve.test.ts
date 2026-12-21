@@ -2034,7 +2034,10 @@ describe("serving the conversations of the past", () => {
       }),
     ).toEqual({ tabId: "t7" });
     expect(asked).toEqual([
-      ["chat.history", { workspaceId: "w1", agent: "claude", query: "build" }],
+      [
+        "chat.history",
+        { workspaceId: "w1", agent: "claude", hideAgentOpened: true, query: "build" },
+      ],
       ["chat.resume", { workspaceId: "w1", agent: "codex", sessionId: "th1" }],
     ]);
   });
@@ -2049,7 +2052,14 @@ describe("serving the conversations of the past", () => {
     expect(asked).toEqual([
       [
         "chat.history",
-        { workspaceId: "w1", agent: "codex", query: "build", limit: 100, peer: true },
+        {
+          workspaceId: "w1",
+          agent: "codex",
+          query: "build",
+          limit: 100,
+          peer: true,
+          hideAgentOpened: true,
+        },
       ],
     ]);
   });

@@ -29,7 +29,7 @@ import { closeTerminal } from "../terminal/open-terminal";
 import { queueStartupInput } from "../terminal/pty-client";
 import { getTerminalController, whenTerminalController } from "../terminal/terminal-registry";
 import type { TerminalController } from "../terminal/types";
-import { removeTask, startTask, taskStartOf } from "../workspace/tasks";
+import { removeTaskKeeping, startTask, taskStartOf } from "../workspace/tasks";
 import { callOrFail, tabRecord } from "./action-helpers";
 import { browserActionHandlers } from "./actions-browser";
 import { fileActionHandlers, hasUnsavedChanges } from "./actions-file";
@@ -340,14 +340,14 @@ export const actionHandlers: {
         `it has ${unsaved} unsaved file${unsaved === 1 ? "" : "s"}; save or close them in the app`,
       );
     }
-    const failure = await removeTask(taskId, { force, deleteBranch });
-    if (failure?.kind === "worktree-dirty") {
+    const removed = await removeTaskKeeping(taskId, { force, deleteBranch });
+    if ("kind" in removed && removed.kind === "worktree-dirty") {
       throw new UiRequestError(
         "its worktree has uncommitted changes; add --force to throw them away",
       );
     }
-    if (failure) throw new UiRequestError(failure.message);
-    return {};
+    if ("kind" in removed) throw new UiRequestError(removed.message);
+    return { keptBranch: removed.keptBranch, deletedBranch: removed.deletedBranch };
   },
 
   "workspace.remove": async ({ workspaceId }) => {

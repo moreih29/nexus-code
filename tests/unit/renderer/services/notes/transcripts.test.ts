@@ -149,3 +149,45 @@ test("a recording and its sound saved elsewhere show in an open transcript witho
     useWorkspacesStore.setState({ workspaces });
   }
 });
+
+test("a recording saved elsewhere while the transcript is still loading is not lost", async () => {
+  const workspace = crypto.randomUUID();
+  const workspaces = useWorkspacesStore.getState().workspaces;
+  useWorkspacesStore.setState({
+    workspaces: [
+      WorkspaceMetaSchema.parse({
+        id: workspace,
+        name: "notes",
+        rootPath: "/notes",
+        pinned: false,
+        tabs: [],
+      }),
+    ],
+  });
+  const phone: TranscriptRecording = {
+    id: "rmhz00cc0abcf",
+    startedAt: 1,
+    language: "ko",
+    takes: [],
+    speakers: {},
+    lines: [{ speaker: "1", startMs: 0, endMs: 4000, text: "휴대폰 녹음" }],
+    speakerNumbers: { "1": "1" },
+    audioRemoved: true,
+  };
+  let answer: (file: { version: 1; recordings: TranscriptRecording[] }) => void = () => {};
+  const read = spyOn(notesApi, "readTranscript").mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  try {
+    const loaded = loadTranscript(workspace, "note");
+    applyStoredRecording("note", phone);
+    answer({ version: 1, recordings: [] });
+    expect((await loaded).recordings.map(({ id }) => id)).toEqual([phone.id]);
+  } finally {
+    read.mockRestore();
+    dropTranscript(workspace, "note");
+    useWorkspacesStore.setState({ workspaces });
+  }
+});

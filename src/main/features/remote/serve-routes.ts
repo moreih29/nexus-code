@@ -204,7 +204,7 @@ export async function route(route: Route) {
       }
       return s
         .ui("task.remove", { taskId: workspaceId, force, deleteBranch }, 5 * 60_000)
-        .catch(unavailable);
+        .then(() => ({}), unavailable);
     }
     case "chat.entryItem": {
       const entry = request.params as RpcParams<"chat.entryItem">;
