@@ -161,6 +161,13 @@ export function createNotesContext(opts: NotesChannelOptions) {
       }
       return received;
     });
+  const remove: NotesFeature["remove"] = (workspaceId, noteId) =>
+    trackWrite(async () => {
+      const location = locationOf(workspaceId);
+      await store.read(location, noteId);
+      await store.remove(location, noteId);
+      changed({ locationKey: location.key, noteId, change: "removed" });
+    });
   const appendAtLocation = (
     location: NoteLocation,
     noteId: string,
@@ -260,6 +267,7 @@ export function createNotesContext(opts: NotesChannelOptions) {
     addRecording,
     hasRecording,
     addTakeAudio,
+    remove,
     appendAtLocation,
     append,
     summary,

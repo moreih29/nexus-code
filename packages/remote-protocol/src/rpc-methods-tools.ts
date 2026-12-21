@@ -450,4 +450,12 @@ export const toolMethods = {
     }),
     result: z.object({ received: NonnegativeIntegerSchema }),
   },
+  "notes.delete": {
+    capability: "notes.delete",
+    params: z.object({
+      workspaceId: z.string(),
+      noteId: z.string().min(1).max(64),
+    }),
+    result: z.object({}),
+  },
 } as const;
