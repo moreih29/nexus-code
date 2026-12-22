@@ -3,7 +3,11 @@ import path from "node:path";
 import { app, dialog } from "electron";
 import { resources } from "../../shared/i18n";
 import type { AppState } from "../../shared/types/app-state";
-import { type WorkspaceMeta, WorkspaceMetaSchema } from "../../shared/types/workspace";
+import {
+  type WorkspaceMeta,
+  WorkspaceMetaSchema,
+  workspaceLocationKey,
+} from "../../shared/types/workspace";
 import { describeError } from "../infra/error-safety-net";
 import { GlobalStorage } from "../infra/storage/global-storage";
 import type { MainContext } from "./context";
@@ -40,6 +44,21 @@ export function savedWorkspaces(workspacesDir: string, ids: readonly string[]): 
   });
 }
 
+function neverOpenedWorkspaces(
+  workspacesDir: string,
+  opened: readonly WorkspaceMeta[],
+): WorkspaceMeta[] {
+  const taken = new Set(opened.map(({ location }) => workspaceLocationKey(location)));
+  const others = savedWorkspaces(workspacesDir, fs.readdirSync(workspacesDir));
+  return others.filter(({ location }) => {
+    const key = workspaceLocationKey(location);
+    if (location.kind !== "local" || taken.has(key) || !fs.existsSync(location.rootPath))
+      return false;
+    taken.add(key);
+    return true;
+  });
+}
+
 export function restoreWorkspaceList(
   logger: Logger,
   storage: GlobalStorage,
@@ -48,9 +67,12 @@ export function restoreWorkspaceList(
 ): void {
   const ids = new Set(Object.keys(state.layoutByWorkspace ?? {}));
   if (state.lastActiveWorkspaceId) ids.add(state.lastActiveWorkspaceId);
-  const found = savedWorkspaces(workspacesDir, [...ids]);
-  for (const meta of found) storage.addWorkspace(meta);
-  logger.warn(`Put back ${found.length} of ${ids.size} workspaces from their own folders`);
+  const opened = savedWorkspaces(workspacesDir, [...ids]);
+  const others = neverOpenedWorkspaces(workspacesDir, opened);
+  for (const meta of [...opened, ...others]) storage.addWorkspace(meta);
+  logger.warn(
+    `Put back ${opened.length} of ${ids.size} workspaces from their own folders, and ${others.length} without a saved layout`,
+  );
 }
 
 export function startOrQuit(logger: Logger, hasWindow: () => boolean, start: Promise<void>): void {
