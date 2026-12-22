@@ -23,6 +23,7 @@ export function showRemoveWorkspaceConfirm(
 export function RemoveWorkspaceDialogRoot(): React.JSX.Element {
   const { t } = useTranslation();
   const active = prompts.useActive();
+  const shown = prompts.useShown();
   const isResidualKeyboardClick = useResidualKeyboardClick(active);
 
   const answer =
@@ -44,18 +45,18 @@ export function RemoveWorkspaceDialogRoot(): React.JSX.Element {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange} size="sm">
       <DialogHeader
-        title={t("workspace.remove_title", { name: active?.name ?? "" })}
+        title={t("workspace.remove_title", { name: shown?.name ?? "" })}
         description={
           <>
             {t("workspace.remove_description")}
-            {active !== null && active.taskCount > 0 && (
+            {shown !== null && shown.taskCount > 0 && (
               <span className="mt-2 block text-foreground">
-                {t("workspace.remove_tasks", { count: active.taskCount })}
+                {t("workspace.remove_tasks", { count: shown.taskCount })}
               </span>
             )}
-            {active !== null && active.unsavedCount > 0 && (
+            {shown !== null && shown.unsavedCount > 0 && (
               <span className="mt-2 block text-foreground">
-                {t("workspace.remove_unsaved", { count: active.unsavedCount })}
+                {t("workspace.remove_unsaved", { count: shown.unsavedCount })}
               </span>
             )}
           </>
