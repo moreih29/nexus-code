@@ -188,6 +188,14 @@ describe("the default effort", () => {
     expect(effortModelOf("haiku", "claude-opus-5-5", models)?.id).toBe("claude-haiku-5-5");
     expect(effortModelOf("opus[1m]", "claude-haiku-5-5", models)?.id).toBe("claude-opus-5-5");
     expect(effortModelOf(undefined, "claude-opus-5-5", models)?.info?.displayName).toBe("Opus 5.5");
+    const byDefault = {
+      value: "default",
+      displayName: "Default",
+      resolvedModel: "claude-opus-5-5",
+    };
+    expect(
+      effortModelOf(undefined, "claude-opus-5-5", [byDefault, ...models])?.info?.displayName,
+    ).toBe("Opus 5.5");
   });
 });
 

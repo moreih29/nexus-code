@@ -261,6 +261,15 @@ export interface ModelInfo {
   fastTier?: { id: string; description?: string; isDefault: boolean };
 }
 
+export function modelRunning<M extends Pick<ModelInfo, "value" | "resolvedModel">>(
+  models: readonly M[],
+  id: string,
+): M | undefined {
+  const wanted = id.toLowerCase();
+  const running = models.filter((m) => m.resolvedModel?.toLowerCase() === wanted);
+  return running.find((m) => m.value !== "default") ?? running[0];
+}
+
 export function currentModelInfo(
   models: readonly ModelInfo[],
   current: string | undefined,

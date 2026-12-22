@@ -111,6 +111,22 @@ describe("planChatSettings", () => {
     });
   });
 
+  it("takes a model by the one it runs before the default that runs it too", () => {
+    const models: ModelInfo[] = [
+      { value: "default", displayName: "Default", resolvedModel: "claude-opus-5-6" },
+      { value: "opus", displayName: "Opus", resolvedModel: "claude-opus-5-6" },
+    ];
+    const byId = { model: "claude-opus-5-6" };
+    expect(planChatSettings("claude", withModels(models, "haiku"), byId, true)).toEqual({
+      model: "opus",
+    });
+    expect(planChatSettings("claude", withModels(models.slice(0, 1), "haiku"), byId, true)).toEqual(
+      {
+        model: "default",
+      },
+    );
+  });
+
   it("takes the displayed profile default name and the hidden default's old names", () => {
     const model = withModels(customModels, "glm-5-air");
     for (const name of ["default · glm 5 plus", "GLM 5 Plus", "glm-5-plus"]) {
