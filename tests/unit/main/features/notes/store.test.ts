@@ -13,6 +13,7 @@ import {
   PRUNE_AFTER_MS,
   safeName,
 } from "../../../../../src/main/features/notes/store";
+import type { TranscriptRecording } from "../../../../../src/shared/notes/transcript";
 import type { NoteLocation } from "../../../../../src/shared/notes/types";
 
 test("the Markdown heading escapes title markup without changing normal punctuation", () => {
@@ -512,4 +513,48 @@ test("an answer link is rolled back if the document cannot be written", async ()
   } finally {
     writes.mockRestore();
   }
+});
+
+describe("a transcript that cannot be read", () => {
+  const recording = (id: string): TranscriptRecording => ({
+    id,
+    startedAt: 1,
+    language: "ko",
+    takes: [],
+    speakers: {},
+    lines: [],
+  });
+  const first = "rmhz00cc0abcd";
+  const second = "rmhz00cc0abce";
+
+  test.each([
+    ["cut short", (text: string) => text.slice(0, -10)],
+    ["of another shape", (text: string) => text.replace('"startedAt":1', '"startedAt":"new"')],
+  ])("is kept beside the new one when it is %s", async (_name, damage) => {
+    const note = await store.create(here, "note");
+    await store.editTranscript(here, note.id, [{ id: first, after: recording(first) }]);
+    const file = path.join(note.dir, "transcript.json");
+    const damaged = damage(await fs.readFile(file, "utf8"));
+    await fs.writeFile(file, damaged);
+    await store.editTranscript(here, note.id, [{ id: second, after: recording(second) }]);
+
+    const kept = (await fs.readdir(note.dir)).filter((name) => name.includes("unreadable"));
+    expect(kept.map((name) => path.extname(name)).sort()).toEqual([".json", ".md"]);
+    const json = kept.find((name) => name.endsWith(".json")) ?? "";
+    expect(await fs.readFile(path.join(note.dir, json), "utf8")).toBe(damaged);
+    const now = await store.readTranscript(here, note.id);
+    expect(now.recordings.map(({ id }) => id)).toEqual([second]);
+  });
+
+  test("is not written over when reading it fails", async () => {
+    const note = await store.create(here, "note");
+    const file = path.join(note.dir, "transcript.json");
+    await fs.mkdir(file);
+    await expect(
+      store.editTranscript(here, note.id, [{ id: first, after: recording(first) }]),
+    ).rejects.toThrow();
+    expect((await fs.stat(file)).isDirectory()).toBe(true);
+    expect(await fs.readdir(note.dir)).not.toContain("transcript.md");
+    expect((await store.list(here)).map(({ id }) => id)).toEqual([note.id]);
+  });
 });

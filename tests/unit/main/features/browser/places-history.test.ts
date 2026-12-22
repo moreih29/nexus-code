@@ -67,6 +67,31 @@ describe("browser history", () => {
   });
 });
 
+describe("a places file that cannot be read", () => {
+  const damaged = '{"places":[{"url":"https://example.com/';
+
+  test("is kept when a new bookmark is saved", () => {
+    const file = path.join(root, "damaged.json");
+    fs.writeFileSync(file, damaged);
+    const reopened = new BrowserPlaces(file);
+    expect(reopened.setBookmarked("https://example.net/", "Saved", true)).toBe(true);
+    expect(fs.readFileSync(`${file}.unreadable`, "utf8")).toBe(damaged);
+    expect(new BrowserPlaces(file).bookmarks()).toHaveLength(1);
+    reopened.clear();
+    expect(fs.existsSync(`${file}.unreadable`)).toBe(false);
+  });
+
+  test("is removed with the whole history", () => {
+    const file = path.join(root, "damaged.json");
+    fs.writeFileSync(file, damaged);
+    const reopened = new BrowserPlaces(file);
+    reopened.visit("https://example.com/a", "A", 1000);
+    reopened.clearVisits(0);
+    expect(fs.readFileSync(file, "utf8")).not.toContain("example.com");
+    expect(fs.existsSync(`${file}.unreadable`)).toBe(false);
+  });
+});
+
 describe("visitsByDay", () => {
   test("groups visits under the day they were made", () => {
     const day = 86_400_000;

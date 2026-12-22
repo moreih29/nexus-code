@@ -10,6 +10,7 @@ import {
   replayTab,
 } from "../tab-core";
 import {
+  ChatNotSentError,
   dispatchQueuedMessage,
   isChatWriteRejected,
   type QueuedMessage,
@@ -134,15 +135,15 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     queued = false,
     localSubmission = false,
   ): Promise<undefined> {
-    if (!(await this.ensureRunning())) throw new Error(CLAUDE_NOT_RUNNING);
+    if (!(await this.ensureRunning())) throw new ChatNotSentError(CLAUDE_NOT_RUNNING);
     await this.initializing;
     const restart = this.connectionRestart.whenIdle();
     if (restart && !(await this.connectionRestart.wait(restart)))
-      throw new Error(this.state.error ?? CLAUDE_NOT_RUNNING);
+      throw new ChatNotSentError(this.state.error ?? CLAUDE_NOT_RUNNING);
     await this.refreshFreshInstructions();
-    if (this.changingSession) throw new Error("Claude is changing the conversation");
+    if (this.changingSession) throw new ChatNotSentError("Claude is changing the conversation");
     if (queued && !this.state.queue.some((entry) => entry.id === id && entry.status === "sending"))
-      throw new Error("The conversation changed while delivering a queued message");
+      throw new ChatNotSentError("The conversation changed while delivering a queued message");
     const first = !this.titled && text.trim() ? text.trim() : undefined;
     if (first) {
       this.titled = true;

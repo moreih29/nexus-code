@@ -221,6 +221,20 @@ describe("removeTask", () => {
     expect(fs.existsSync(task.rootPath)).toBe(false);
   });
 
+  it("refuses a worktree whose changes git cannot tell, removing nothing", async () => {
+    const { deps, parent, removed } = setup();
+    const task = await createTask(deps, { parentId: parent.id, name: "unknown" });
+    const unsaved = path.join(task.rootPath, "new.txt");
+    fs.writeFileSync(unsaved, "x\n");
+    fs.writeFileSync(path.join(repoDir, ".git", "worktrees", "unknown", "index"), "damaged");
+
+    await expect(
+      removeTask(deps, { id: task.id, force: false, deleteBranch: false }),
+    ).rejects.toMatchObject({ kind: "worktree-dirty" });
+    expect(removed).toEqual([]);
+    expect(fs.existsSync(unsaved)).toBe(true);
+  });
+
   it("drops git's record when the folder was deleted by hand", async () => {
     const { deps, parent } = setup();
     const task = await createTask(deps, { parentId: parent.id, name: "gone" });

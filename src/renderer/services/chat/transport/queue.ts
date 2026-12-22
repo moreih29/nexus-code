@@ -37,6 +37,10 @@ export function isChatWriteRejected(error: unknown): boolean {
   return kind === "chat.stdin-write-failed" || kind === "chat.not-running";
 }
 
+export class ChatNotSentError extends Error {
+  readonly kind = "chat.not-sent";
+}
+
 export function unconfirmedMessage(
   item: Pick<QueuedMessage, "id" | "text" | "images">,
   error: unknown,
@@ -88,7 +92,7 @@ export function dispatchQueuedMessage(
       const failed = rejected(error);
       const changed = replace({
         ...next,
-        status: failed ? "failed" : "unconfirmed",
+        status: failed || error instanceof ChatNotSentError ? "failed" : "unconfirmed",
         error: String(error instanceof Error ? error.message : error).slice(0, 1000),
       });
       if (changed && failed) settled();

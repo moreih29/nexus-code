@@ -33,15 +33,18 @@ import {
   readdirSafe,
   readJson,
   readNote,
-  readTranscript,
   safeName,
-  sameRecording,
   sizeOf,
   stamp,
-  TRANSCRIPT_JSON,
-  TRANSCRIPT_MD,
   writeAtomic,
 } from "./store-support";
+import {
+  keepUnreadableTranscript,
+  readTranscript,
+  sameRecording,
+  TRANSCRIPT_JSON,
+  TRANSCRIPT_MD,
+} from "./store-transcript";
 import {
   dropStaleAudioParts,
   receiveTakeAudio,
@@ -215,6 +218,7 @@ export class NotesStore extends NotesStoreCards {
     const note = await readNote(dir).catch(() => {
       throw new NoteError("not-found", `no note ${id}`);
     });
+    await keepUnreadableTranscript(dir);
     await writeAtomic(path.join(dir, TRANSCRIPT_MD), transcriptMarkdown(file, note.title));
     await writeAtomic(path.join(dir, TRANSCRIPT_JSON), `${JSON.stringify(file)}\n`);
   }

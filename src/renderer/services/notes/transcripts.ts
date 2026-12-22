@@ -43,8 +43,12 @@ export function loadTranscript(workspaceId: string, noteId: string): Promise<Tra
   if (!pending) {
     pending = notesApi
       .readTranscript(workspaceId, noteId)
-      .catch(() => EMPTY_TRANSCRIPT)
+      .catch((error: unknown) => {
+        console.warn("[notes] transcript not read", error);
+        return null;
+      })
       .then((file) => {
+        if (!file) return useTranscriptsStore.getState().byNote[key] ?? EMPTY_TRANSCRIPT;
         if (loading.get(key) !== pending) return EMPTY_TRANSCRIPT;
         const now = useTranscriptsStore.getState().byNote[key];
         if (now) return now;

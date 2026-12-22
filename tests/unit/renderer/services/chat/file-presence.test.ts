@@ -119,11 +119,23 @@ describe("createFilePresence", () => {
     expect(asked).toEqual(["a.ts", "a.ts"]);
   });
 
-  it("takes a failed lookup for no file", async () => {
-    const presence = createFilePresence(async () => {
-      throw new Error("disconnected");
-    });
-    expect(await presence.isThere("ws", "/p", "/p/a.ts")).toBe(false);
+  it("asks again after a failed lookup, and does not take it for no file", async () => {
+    const answers: (boolean | null)[] = [null, true];
+    const recovers = createFilePresence(async () => answers.shift() ?? null, Date.now, [0]);
+    expect(await recovers.isThere("ws", "/p", "/p/a.ts")).toBe(true);
+
+    const failing = createFilePresence(
+      async () => {
+        throw new Error("disconnected");
+      },
+      Date.now,
+      [0],
+    );
+    const path = "/p/a.ts";
+    expect(await failing.isThere("ws", "/p", path)).toBeNull();
+    expect(await filesFound(failing, "ws", "/p", [path])).toEqual(new Set());
+    expect(await filesFound(failing, "ws", "/p", [path], new Set([path]))).toEqual(new Set([path]));
+    expect(await filesGone(failing, "ws", "/p", [path])).toEqual(new Set());
   });
 
   it("looks a file outside the workspace up by its path, granted or not", async () => {
@@ -164,7 +176,7 @@ describe("createFilePresence", () => {
 });
 
 describe("filesFound", () => {
-  it("looks up so many at once, however many there are, and keeps their order", async () => {
+  it("looks up so many at once, however many ask, and keeps their order", async () => {
     let going = 0;
     let most = 0;
     const presence = createFilePresence(async (_workspaceId, relPath) => {
@@ -174,11 +186,19 @@ describe("filesFound", () => {
       going--;
       return !relPath.endsWith("gone.png");
     });
-    const paths = Array.from({ length: 50 }, (_, i) => `/p/${i}${i % 7 === 0 ? "gone" : ""}.png`);
-    const found = await filesFound(presence, "ws", "/p", paths, 8);
-    expect(most).toBe(8);
+    const paths = Array.from({ length: 100 }, (_, i) => `/p/${i}${i % 7 === 0 ? "gone" : ""}.png`);
+    const [found] = await Promise.all([
+      filesFound(presence, "ws", "/p", paths),
+      filesFound(
+        presence,
+        "other",
+        "/p",
+        paths.map((path) => `${path}.png`),
+      ),
+    ]);
+    expect(most).toBe(32);
     expect([...found]).toEqual(paths.filter((path) => !path.endsWith("gone.png")));
-    expect(await filesFound(presence, "ws", "/p", [], 8)).toEqual(new Set());
+    expect(await filesFound(presence, "ws", "/p", [])).toEqual(new Set());
   });
 });
 

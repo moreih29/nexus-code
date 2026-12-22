@@ -6,7 +6,8 @@ import type {
   TranscriptTake,
 } from "../../../shared/notes/transcript";
 import { NOTE_DIRS, NOTE_ID_RE } from "../../../shared/notes/types";
-import { NoteError, readdirSafe, sameRecording } from "./store-support";
+import { NoteError, readdirSafe } from "./store-support";
+import { sameRecording } from "./store-transcript";
 
 export const AUDIO_PART_KEEP_MS = 7 * 24 * 60 * 60_000;
 
