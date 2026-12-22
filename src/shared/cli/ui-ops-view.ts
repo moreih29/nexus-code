@@ -31,7 +31,14 @@ export interface CliUiViewOps {
     result: { text: string; caret?: TerminalCaret };
   };
   "terminal.watch": {
-    args: { workspaceId: string; tabId: string; watchId: string; lines: number; ansi?: boolean };
+    args: {
+      workspaceId: string;
+      tabId: string;
+      watchId: string;
+      lines: number;
+      ansi?: boolean;
+      scrolls?: boolean;
+    };
     result: { text: string; caret?: TerminalCaret };
   };
   "terminal.unwatch": {

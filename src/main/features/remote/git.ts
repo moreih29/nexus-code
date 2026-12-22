@@ -17,9 +17,18 @@ export type RemoteRepository = Pick<
   "topLevel" | "status" | "diff" | "log" | "commitDetail"
 >;
 
+export interface UntrackedText {
+  text: string;
+  truncated: boolean;
+}
+
 export interface RemoteGit {
   repository: (workspaceId: string) => Promise<RemoteRepository | null>;
-  readUntracked: (workspaceId: string, absolute: string, maxBytes: number) => Promise<string>;
+  readUntracked: (
+    workspaceId: string,
+    absolute: string,
+    maxBytes: number,
+  ) => Promise<UntrackedText>;
 }
 
 export const DEFAULT_LOG_COMMITS = 50;
@@ -196,15 +205,43 @@ function diffResult(
     if (fits({ ...result, hunks: hunks.slice(0, mid) })) low = mid;
     else high = mid - 1;
   }
-  return { ...result, hunks: hunks.slice(0, low), truncated: true };
+  const shown = hunks.slice(0, low);
+  const next = hunks[low];
+  if (next && low === 0) {
+    const part = largestPart(next, (hunk) => fits({ ...result, hunks: [hunk], truncated: true }));
+    if (part) shown.push(part);
+  }
+  return { ...result, hunks: shown, truncated: true };
+}
+
+function firstLinesOf(hunk: DiffHunk, count: number): DiffHunk {
+  const lines = hunk.lines.slice(0, count);
+  return {
+    ...hunk,
+    oldLines: lines.filter((line) => !line.startsWith("+")).length,
+    newLines: lines.filter((line) => !line.startsWith("-")).length,
+    lines,
+  };
+}
+
+function largestPart(hunk: DiffHunk, fitting: (part: DiffHunk) => boolean): DiffHunk | null {
+  let low = 0;
+  let high = hunk.lines.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fitting(firstLinesOf(hunk, mid))) low = mid;
+    else high = mid - 1;
+  }
+  return low > 0 ? firstLinesOf(hunk, low) : null;
 }
 
 async function specDiff(repository: RemoteRepository, spec: DiffSpec) {
   const { text, cut } = await diffText(repository, spec).catch(failed);
   const { hunks, binary } = hunksOf(text);
-  return cut
-    ? { hunks: hunks.slice(0, -1), binary, truncated: true }
-    : { hunks, binary, truncated: false };
+  if (!cut) return { hunks, binary, truncated: false };
+  const last = hunks.at(-1);
+  const kept = last && last.lines.length > 1 ? [firstLinesOf(last, last.lines.length - 1)] : [];
+  return { hunks: [...hunks.slice(0, -1), ...kept], binary, truncated: true };
 }
 
 async function commitDiff(
@@ -249,11 +286,11 @@ export async function gitDiff(
   }
   const head = { path: file.path, ...(file.oldPath ? { oldPath: file.oldPath } : {}) };
   if (file.unstaged === "?" && !staged) {
-    const text = await git
+    const { text, truncated } = await git
       .readUntracked(workspaceId, path.posix.join(repository.topLevel, file.path), MAX_READ_BYTES)
       .catch(failed);
     const binary = text.includes("\0");
-    return diffResult(head, { hunks: binary ? [] : addedHunk(text), binary, truncated: false });
+    return diffResult(head, { hunks: binary ? [] : addedHunk(text), binary, truncated });
   }
   const pathShape = { relPath: file.path, ...(file.oldPath ? { oldRelPath: file.oldPath } : {}) };
   const spec: DiffSpec = staged

@@ -47,6 +47,7 @@ export const fileMethods = {
       ...TabRef,
       lines: PositiveIntegerSchema.check(z.lte(5000)).optional(),
       ansi: z.boolean().optional(),
+      scrolls: z.boolean().optional(),
     }),
     result: z.object({
       text: z.string(),

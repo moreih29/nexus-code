@@ -24,6 +24,7 @@ import {
   unavailable,
   workspaceOf,
 } from "./common";
+import { fitTexts } from "./cut-texts";
 import { fitPanel } from "./fit-panel";
 import { ReadBudget } from "./read-budget";
 
@@ -113,10 +114,15 @@ export function fitPage<P extends ChatPage>(page: P): P | null {
   }
   const parent = withoutSubagentItems(page);
   const bare = { ...parent, tools: cutResults(parent.tools, 0) };
-  return fitsAsResult(bare) ? bare : null;
+  if (fitsAsResult(bare)) return bare;
+  const { status, items, tools, tasks } = bare;
+  const texts = fitTexts({ status, items, tools, tasks }, (cut) =>
+    fitsAsResult({ ...bare, ...cut }),
+  );
+  return texts && { ...bare, ...texts };
 }
 
-function cutResults(
+export function cutResults(
   tools: Record<string, ViewToolCall>,
   most: number,
 ): Record<string, ViewToolCall> {

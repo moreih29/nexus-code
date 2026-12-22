@@ -221,6 +221,12 @@ export const ChatUpdateStatusSchema = ChatStatusSchema.extend({
   streaming: ChatStatusSchema.shape.streaming.optional(),
 });
 
+export const AgentItemsChangeSchema = z.object({
+  total: NonnegativeIntegerSchema,
+  items: z.array(z.object({ index: NonnegativeIntegerSchema, item: AssistantItemSchema })),
+});
+export type AgentItemsChange = z.infer<typeof AgentItemsChangeSchema>;
+
 export const ChatUpdateSchema = z.object({
   watchId: z.string(),
   rev: PositiveIntegerSchema,
@@ -232,6 +238,7 @@ export const ChatUpdateSchema = z.object({
   tools: wireRecord(z.string(), ViewToolCallSchema),
   tasks: wireRecord(z.string(), ViewTaskSchema),
   agentItems: wireRecord(z.string(), z.array(AssistantItemSchema)),
+  agentItemChanges: wireRecord(z.string(), AgentItemsChangeSchema).optional(),
   panel: ChatPanelSchema.optional(),
   panelPatch: ChatPanelPatchSchema.optional(),
 });
@@ -323,6 +330,7 @@ export const TerminalUpdateSchema = z.object({
   rev: PositiveIntegerSchema,
   start: NonnegativeIntegerSchema,
   text: z.string(),
+  dropped: NonnegativeIntegerSchema.optional(),
   caret: TerminalCaretSchema.optional(),
 });
 export type TerminalUpdate = z.infer<typeof TerminalUpdateSchema>;

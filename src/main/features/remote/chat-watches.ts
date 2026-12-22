@@ -10,8 +10,14 @@ import { shortId } from "../../../shared/util/short-id";
 import type { CliServices } from "../cli/context";
 import { DeviceWatches } from "./device-watches";
 import { fitsInFrame, RpcFailure } from "./room";
-import { DEFAULT_READ_ITEMS, fitOversizeCodexChildren, fitPage } from "./serving/chat-details";
+import {
+  cutResults,
+  DEFAULT_READ_ITEMS,
+  fitOversizeCodexChildren,
+  fitPage,
+} from "./serving/chat-details";
 import { fitsAsResult, tabOf, unavailable } from "./serving/common";
+import { fitTexts } from "./serving/cut-texts";
 import { fitPanel, MAX_PANEL_BYTES } from "./serving/fit-panel";
 
 const log = createLogger("remote-chat-watches");
@@ -27,6 +33,28 @@ interface Watch {
 export interface ChatWatchesDeps {
   services(): CliServices | null;
   notify(to: string, update: ChatUpdate): Promise<boolean>;
+}
+
+function fitsAsUpdate(update: ChatUpdate): boolean {
+  return fitsInFrame({ jsonrpc: "2.0", method: "chat.update", params: update });
+}
+
+export function fitUpdate(update: ChatUpdate): ChatUpdate | null {
+  const short = { ...update, tools: cutResults(update.tools, 1024) };
+  if (fitsAsUpdate(short)) return short;
+  const { status, items, tools, tasks, agentItems, agentItemChanges } = short;
+  const texts = fitTexts(
+    {
+      items,
+      tools,
+      tasks,
+      agentItems,
+      ...(status ? { status } : {}),
+      ...(agentItemChanges ? { agentItemChanges } : {}),
+    },
+    (cut) => fitsAsUpdate({ ...short, ...cut }),
+  );
+  return texts && { ...short, ...texts };
 }
 
 export class ChatWatches extends DeviceWatches<Watch> {
@@ -126,10 +154,16 @@ export class ChatWatches extends DeviceWatches<Watch> {
           }
         : {}),
     };
-    if (fitsInFrame({ jsonrpc: "2.0", method: "chat.update", params: update })) {
+    if (fitsAsUpdate(update)) {
       await this.deps.notify(watch.from, update);
       return;
     }
+    const fitted = fitUpdate(update);
+    if (fitted) {
+      await this.deps.notify(watch.from, fitted);
+      return;
+    }
+    log.warn(`Skipped a chat update too large to send peer=${shortId(watch.from)}`);
     watch.rev += 1;
     await this.deps.notify(watch.from, {
       watchId,

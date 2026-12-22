@@ -136,7 +136,7 @@ const handlers: { [K in CliUiOp]: CliUiHandler<K> } = {
     const controller = await startedTerminal(workspaceId, tabId);
     return ansi ? controller.readScreen(lines) : { text: controller.readText(lines) };
   },
-  "terminal.watch": async ({ workspaceId, tabId, watchId, lines, ansi }) => {
+  "terminal.watch": async ({ workspaceId, tabId, watchId, lines, ansi, scrolls }) => {
     const controller = await startedTerminal(workspaceId, tabId);
     return startTerminalWatch(
       watchId,
@@ -144,7 +144,7 @@ const handlers: { [K in CliUiOp]: CliUiHandler<K> } = {
       lines,
       (change) => void ipcCallResult("remote", "terminalChanged", { watchId, change }),
       () => void ipcCallResult("remote", "terminalWatchEnded", { watchId }),
-      ansi ?? false,
+      { ...(ansi ? { ansi } : {}), ...(scrolls ? { scrolls } : {}) },
     );
   },
   "terminal.resize": async ({ workspaceId, tabId, cols, rows }) => {

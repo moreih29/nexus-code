@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { patchTerminalText } from "../../../../../packages/remote-protocol/src";
 import {
-  applyTextChange,
   fitScreen,
   fitText,
   screenChange,
+  scrolledChange,
   startTerminalWatch,
   textChange,
 } from "../../../../../src/renderer/services/remote/terminal-watch";
@@ -28,7 +29,7 @@ describe("a terminal's text as it changes", () => {
     ] as const) {
       const change = textChange(was, now);
       expect(change).not.toBeNull();
-      expect(applyTextChange(was, change as NonNullable<typeof change>)).toBe(now);
+      expect(patchTerminalText(was, change as NonNullable<typeof change>)).toBe(now);
     }
   });
 
@@ -57,7 +58,7 @@ describe("a terminal's cursor as it moves", () => {
     });
     const moved = screenChange(was, { text: "$ git sta", caret: { line: 0, column: 8 } });
     expect(moved).toEqual({ start: 9, text: "", caret: { line: 0, column: 8 } });
-    expect(applyTextChange(was.text, moved as NonNullable<typeof moved>)).toBe(was.text);
+    expect(patchTerminalText(was.text, moved as NonNullable<typeof moved>)).toBe(was.text);
     expect(screenChange(was, { ...was })).toBeNull();
   });
 
@@ -99,5 +100,40 @@ describe("watching a terminal", () => {
     );
     expect(screen).toEqual({ text: "$ exit" });
     expect(gone).toBe(1);
+  });
+});
+
+describe("a screen that scrolled", () => {
+  const lines = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) => `line ${from + i}: compiled`).join("\n");
+
+  test("sends only what was added, and how much left the top", () => {
+    const was = lines(0, 400);
+    const now = lines(3, 403);
+    const change = scrolledChange(was, now);
+    expect(change?.dropped).toBe(lines(0, 3).length + 1);
+    expect(change?.text).toBe(`\n${lines(400, 403)}`);
+    expect(patchTerminalText(was, change as NonNullable<typeof change>)).toBe(now);
+    expect(screenChange({ text: was }, { text: now })?.text.length).toBeGreaterThan(7_000);
+  });
+
+  test("gives the new screen whatever changed", () => {
+    const same = "ok\n".repeat(50);
+    for (const [was, now] of [
+      [same, `${same.slice(9)}done\n`],
+      [lines(0, 50), lines(200, 250)],
+      [`${lines(0, 50)}\n$ git`, `${lines(2, 50)}\n$ git status`],
+      [lines(0, 50), ""],
+      ["", lines(0, 5)],
+      [lines(0, 50), lines(5, 50)],
+    ] as const) {
+      const change = scrolledChange(was, now);
+      expect(patchTerminalText(was, change as NonNullable<typeof change>)).toBe(now);
+    }
+  });
+
+  test("is cut by its size on the wire, where an escape takes six bytes", () => {
+    const colored = "\u001b[31mx\u001b[0m\n".repeat(60_000);
+    expect(JSON.stringify(fitText(colored)).length).toBeLessThanOrEqual(512 * 1024);
   });
 });

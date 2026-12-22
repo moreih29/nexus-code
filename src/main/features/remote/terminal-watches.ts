@@ -30,7 +30,7 @@ export class TerminalWatches extends DeviceWatches<Watch> {
 
   async watch(
     from: string,
-    { workspaceId, tabId, lines, ansi }: RpcParams<"terminal.watch">,
+    { workspaceId, tabId, lines, ansi, scrolls }: RpcParams<"terminal.watch">,
   ): Promise<RpcResult<"terminal.watch">> {
     const services = this.servicesOrFail();
     await tabOf(services, workspaceId, tabId, ["terminal"]);
@@ -44,6 +44,7 @@ export class TerminalWatches extends DeviceWatches<Watch> {
         watchId,
         lines: lines ?? DEFAULT_TERMINAL_LINES,
         ...(ansi ? { ansi } : {}),
+        ...(scrolls ? { scrolls } : {}),
       })
       .catch((error: unknown) => {
         this.watches.delete(watchId);
