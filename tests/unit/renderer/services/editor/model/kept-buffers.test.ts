@@ -25,6 +25,7 @@ const cacheUri = cacheUriFor("workspace", "/repo/a.txt");
 function open(disk: string, mtime: string) {
   let value = disk;
   let version = 1;
+  const eols: number[] = [];
   const listeners: (() => void)[] = [];
   const write = (text: string) => {
     value = text;
@@ -35,6 +36,7 @@ function open(disk: string, mtime: string) {
     getValue: () => value,
     getAlternativeVersionId: () => version,
     getFullModelRange: () => null,
+    setEOL: (eol: number) => eols.push(eol),
     pushEditOperations: (_before: unknown, [edit]: { text: string }[]) => write(edit?.text ?? ""),
     onDidChangeContent(listener: () => void) {
       listeners.push(listener);
@@ -44,7 +46,7 @@ function open(disk: string, mtime: string) {
   } as unknown as Monaco.editor.ITextModel;
   const entry = { cacheUri, readOnly: false, encoding: "utf8", input: {} } as ModelEntry;
   attachDirtyTracker({ cacheUri, model, loadedMtime: mtime, loadedSize: disk.length });
-  return { model, entry, write };
+  return { model, entry, write, eols };
 }
 
 test("unsaved text comes back, and says when the file changed meanwhile", async () => {
@@ -86,6 +88,27 @@ test("unsaved text comes back, and says when the file changed meanwhile", async 
   expect(stored.size).toBe(0);
   detachDirtyTracker(cacheUri);
   forgetBuffer(cacheUri, second);
+});
+
+test("unsaved text comes back with its own line endings", async () => {
+  const { storage } = memoryKeptStorage();
+  const restored = async (text: string) => {
+    const first = createKeptWork(storage);
+    const before = open("disk", "T1");
+    keepBuffer(before.entry, before.model, first);
+    before.write(text);
+    await first.flush();
+    detachDirtyTracker(cacheUri);
+    const second = createKeptWork(storage);
+    await second.load();
+    const after = open("", "");
+    keepBuffer(after.entry, after.model, second);
+    detachDirtyTracker(cacheUri);
+    return after.eols;
+  };
+  expect(await restored("a\nb")).toEqual([0]);
+  expect(await restored("a\r\nb")).toEqual([1]);
+  expect(await restored("one line")).toEqual([]);
 });
 
 test("text the user chose to discard when quitting does not come back", async () => {

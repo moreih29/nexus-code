@@ -14,6 +14,8 @@ import type { ModelEntry } from "./types";
 
 const DISCARDED = "nexus.discardedFiles";
 const MAX_KEPT_CHARS = 10_000_000;
+const LF: Monaco.editor.EndOfLineSequence.LF = 0;
+const CRLF: Monaco.editor.EndOfLineSequence.CRLF = 1;
 
 const followed = new Map<string, () => void>();
 
@@ -33,6 +35,7 @@ function restore(entry: ModelEntry, model: Monaco.editor.ITextModel, work: KeptW
     setEncodingOverride(entry.input, encoding);
     entry.encoding = encoding;
   }
+  if (text.includes("\n")) model.setEOL(text.includes("\r\n") ? CRLF : LF);
   model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
   if (!loaded || (loaded.loadedMtime === mtime && loaded.loadedSize === size)) return;
   entry.diskDiverged = { mtime: loaded.loadedMtime, size: loaded.loadedSize };
