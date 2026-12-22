@@ -107,7 +107,10 @@ export function useResumePast(
         return;
       }
       const { profile: _was, ...rest } = target;
-      const profile = profileId === undefined ? target.profile : profileNameOf(profileId);
+      const keepsProfile =
+        profileId === undefined ||
+        (target.kind === "claude" && result.value.tabId === target.tabId);
+      const profile = keepsProfile ? target.profile : profileNameOf(profileId);
       open({
         ...rest,
         ...(profile ? { profile } : {}),

@@ -8,6 +8,7 @@ import { attachRootOf, attachSlotOf } from "../chat/attach-folders";
 import { existingChatController } from "../chat/claude/controller";
 import { existingCodexController } from "../chat/codex/controller";
 import { isWaiting } from "../chat/model";
+import { renameSessionTab } from "../chat/rename-tab";
 import { chatKey, useChatStore } from "../chat/store";
 import { refreshClaudeSessions } from "../chat/terminal-twin";
 import { type ChatSource, conversationOf, viewToolOf } from "../remote/chat-page";
@@ -243,12 +244,8 @@ export const turnHandlers = {
   },
 
   "chat.rename": async ({ workspaceId, tabId, title }) => {
-    const target = await readableTab(workspaceId, tabId);
-    useTabsStore.getState().renameTab(workspaceId, tabId, title.trim());
-    const chat = useChatStore.getState().tabs[chatKey(workspaceId, tabId)];
-    if (target.agent === "claude" && chat?.model.process === "running") {
-      void target.controller.renameSession(title).catch(() => {});
-    }
+    await readableTab(workspaceId, tabId);
+    renameSessionTab(workspaceId, tabId, title);
     const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
     if (!tab) throw new UiRequestError("that tab is gone");
     return { title: tab.title };

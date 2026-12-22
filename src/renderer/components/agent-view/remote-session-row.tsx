@@ -1,6 +1,5 @@
-import i18next from "i18next";
 import { Monitor, SquareTerminal } from "lucide-react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import type { RoomPeer } from "../../../shared/remote/room";
@@ -23,14 +22,6 @@ import { FailureLabel, LookGlyph, useDurationLabel, WaitSign } from "../agent-li
 import { GROUP_TINT, remoteStateLook } from "../agent-list/state-look";
 import { TaskRowLine } from "../agent-list/task-row-line";
 import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
-import {
-  ContextMenuContent,
-  ContextMenuItems,
-  ContextMenuRoot,
-  ContextMenuTrigger,
-  type MenuItemSpec,
-} from "../ui/context-menu";
-import { useContextMenuHandoff } from "../ui/use-context-menu-handoff";
 import { PANEL_SHOWN_BG, PanelMark, type PanelPlace, panelPlaceOf } from "./panel-mark";
 import type { RemoteRowTree } from "./remote-session-branch";
 import {
@@ -103,39 +94,6 @@ export function remotePlace(workspace: RemoteWorkspace): RowPlace {
   return workspace.parentId !== undefined
     ? { kind: "branch", name: remoteDisplayName(workspace.git?.branch ?? workspace.name) }
     : { kind: "workspace", name: remoteDisplayName(workspace.name) };
-}
-
-export function SessionMenu({
-  onRename,
-  onClose,
-  children,
-}: {
-  onRename: () => void;
-  onClose: () => void;
-  children: ReactElement;
-}) {
-  const handoff = useContextMenuHandoff();
-  return (
-    <ContextMenuRoot>
-      <ContextMenuTrigger>{children}</ContextMenuTrigger>
-      <ContextMenuContent onCloseAutoFocus={handoff.onCloseAutoFocus}>
-        <ContextMenuItems
-          items={remoteSessionMenu({
-            rename: () => handoff.defer(onRename),
-            close: () => handoff.defer(onClose),
-          })}
-        />
-      </ContextMenuContent>
-    </ContextMenuRoot>
-  );
-}
-
-export function remoteSessionMenu(actions: { rename(): void; close(): void }): MenuItemSpec[] {
-  return [
-    { kind: "item", label: i18next.t("tabBar.rename_tab_menu"), onSelect: actions.rename },
-    { kind: "separator" },
-    { kind: "item", label: i18next.t("tabBar.close"), onSelect: actions.close },
-  ];
 }
 
 const MARK_TINT: Partial<Record<RemoteSession["kind"], string>> = {

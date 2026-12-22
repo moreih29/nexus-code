@@ -6,7 +6,7 @@ import { ipcCallResult, unwrapIpcResult } from "../../ipc/client";
 import { useTabsStore } from "../../state/stores/tabs";
 import { CodexController } from "../chat/codex/controller";
 import { readCodexHistoryCatalog } from "../chat/codex/history-catalog";
-import { type ListedSession, sessionMatches } from "../chat/sessions";
+import { claudeTabConversation, type ListedSession, sessionMatches } from "../chat/sessions";
 import { UiRequestError } from "../cli/handler";
 
 export const DEFAULT_HISTORY = 50;
@@ -134,7 +134,7 @@ export function tabWithSession(
 ): string | undefined {
   return Object.values(useTabsStore.getState().byWorkspace[workspaceId] ?? {}).find((tab) =>
     tab.type === "claude" && agent === "claude"
-      ? tab.props.sessionId === sessionId
+      ? claudeTabConversation(tab.props) === sessionId
       : tab.type === "codex" && agent === "codex" && tab.props.threadId === sessionId,
   )?.id;
 }
