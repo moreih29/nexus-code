@@ -1683,8 +1683,6 @@
         "help_intro": "Codex 탭이 처리하는 명령입니다. 그 밖의 `/`로 시작하는 글은 Codex에 그대로 보냅니다.",
         "goal_no_thread": "먼저 메시지를 보내세요. 아직 목표를 둘 대화가 없습니다.",
         "goal_none": "이 대화에는 목표가 없습니다. /goal <목표>로 정하세요.",
-        "goal_set": "목표를 정했습니다. Codex가 목표를 이룰 때까지 작업을 이어갑니다.",
-        "goal_cleared": "목표를 지웠습니다.",
         "goal_paused": "목표를 멈췄습니다.",
         "goal_resumed": "목표를 다시 이어갑니다.",
         "goal_tokens": "토큰 {{used}} 사용",

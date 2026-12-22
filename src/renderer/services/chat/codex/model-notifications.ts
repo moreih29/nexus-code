@@ -10,6 +10,7 @@ import {
 } from "../model-draft";
 import { commandLabel, WAITED_CALL_DELAY_MS } from "../running";
 import { type CodexDraft, type CodexModel, idKey, MAX_LIVE_OUTPUT, type Rec } from "./model";
+import { goalCleared, goalTold } from "./model-goal";
 import { appendText, applyItem, enterTurn, outputResult } from "./model-items";
 import { mergeRateLimits } from "./model-requests";
 import { applyNativeAgentNotification } from "./model-responses";
@@ -19,7 +20,6 @@ import {
   confirmedModeOf,
   markHistoryBoundary,
   modeOf,
-  nextGoal,
   OWN_THREAD_ONLY,
 } from "./model-threads";
 
@@ -230,10 +230,10 @@ export function applyNotification(
       pushCompacted(draft, `n${keySeq}`, at);
       return;
     case "thread/goal/updated":
-      m.threadGoal = nextGoal(m.threadGoal, params.goal, at);
+      goalTold(draft, params.goal, keySeq, at);
       return;
     case "thread/goal/cleared":
-      m.threadGoal = null;
+      goalCleared(draft, keySeq, at);
       return;
     case "model/rerouted":
       m.model = str(params.toModel) ?? m.model;

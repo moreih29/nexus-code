@@ -13,6 +13,7 @@ import {
 } from "./controller-support";
 import { codexHistoryBusy } from "./history";
 import { codexModelsOf, emptyCodexModel } from "./model";
+import { isSaid } from "./model-typed";
 import { type ContinuedCodexChoices, profileForkSettings } from "./profile-fork";
 
 export abstract class CodexControllerStartup extends CodexControllerHistory {
@@ -44,7 +45,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
       return;
     }
     if (replay.found) {
-      this.titled = this.titled || this.model.items.some((item) => item.kind === "user");
+      this.titled = this.titled || this.model.items.some(isSaid);
       this.update((prev) => ({
         ...prev,
         phase: replay.running ? "ready" : "ended",
