@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { ChatPage, ViewToolCall } from "../../../../../packages/remote-protocol/src";
+import {
+  type ChatPage,
+  RpcErrorCode,
+  type ViewToolCall,
+} from "../../../../../packages/remote-protocol/src";
 import type { CliServices } from "../../../../../src/main/features/cli/context";
 import { ChatWatches } from "../../../../../src/main/features/remote/chat-watches";
 import { fitPage, fitsAsResult, readChat } from "../../../../../src/main/features/remote/serve";
@@ -110,6 +114,16 @@ describe("a chat read further back", () => {
 });
 
 describe("a chat watched", () => {
+  test("a watch that cannot fit says too large, which the phone reads to fall back", async () => {
+    const { s } = services(() => bigPage(1, 10, 0, 2 * MB));
+    const watches = new ChatWatches({ services: () => s, notify: async () => true });
+    await expect(watches.watch("d1", { workspaceId: "w1", tabId: "t1" })).rejects.toMatchObject({
+      code: RpcErrorCode.Unavailable,
+      message: expect.stringContaining("too large"),
+    });
+    expect(watches.watchers()).toEqual([]);
+  });
+
   test("a first page of one item too large comes with less of it, and stays watched", async () => {
     const { s, asked } = services(() => bigPage(30, 64 * 1024));
     const watches = new ChatWatches({ services: () => s, notify: async () => true });
