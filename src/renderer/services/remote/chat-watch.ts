@@ -35,12 +35,13 @@ import {
   viewToolOf,
 } from "./chat-page";
 import { chatPanelOf } from "./chat-panel";
-import { panelPatchOf } from "./chat-work";
+import { onlyWorkChanged, panelPatchOf } from "./chat-work";
 import { cliProfileName } from "./profile-name";
 
 export type ChatChange = Omit<ChatUpdate, "watchId" | "rev">;
 
 export const UPDATES_PER_SECOND = 15;
+export const WORK_UPDATE_MS = 1000;
 
 export interface Sent {
   window: ChatWindow;
@@ -229,6 +230,8 @@ export function startChatWatch(
   let sent = sentOf(source, page.start, work);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = 0;
+  let workTimer: ReturnType<typeof setTimeout> | null = null;
+  let workSentAt = 0;
 
   const flush = () => {
     timer = null;
@@ -241,6 +244,18 @@ export function startChatWatch(
     }
     const total = conversationOf(now).items.length;
     const next = sentOf(now, windowStart(sent.window.start, total, count), work);
+    if (next.panel !== sent.panel) {
+      const wait = workSentAt + WORK_UPDATE_MS - last;
+      if (wait > 0 && onlyWorkChanged(sent.panel, next.panel)) {
+        next.panel = sent.panel;
+        workTimer ??= setTimeout(() => {
+          workTimer = null;
+          changed();
+        }, wait);
+      } else {
+        workSentAt = last;
+      }
+    }
     const change = changesOf(sent, next, options.appends === true, work);
     sent = next;
     if (change) push(change);
@@ -265,6 +280,7 @@ export function startChatWatch(
     offAfar();
     offFollow();
     if (timer) clearTimeout(timer);
+    if (workTimer) clearTimeout(workTimer);
     watches.delete(watchId);
   };
   watches.set(watchId, { stop });

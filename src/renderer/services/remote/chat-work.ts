@@ -106,3 +106,12 @@ export function panelPatchOf(was: string, now: string): ChatPanelPatch | null {
   const gone = Object.keys(before).filter((key) => !(key in after));
   return { set: set as ChatPanelPatch["set"], ...(gone.length > 0 ? { gone } : {}) };
 }
+
+const WORK_FIELDS: ReadonlySet<string> = new Set(["tasks", "agents"]);
+
+export function onlyWorkChanged(was: string, now: string): boolean {
+  const patch = panelPatchOf(was, now);
+  return (
+    patch !== null && !patch.gone && Object.keys(patch.set).every((key) => WORK_FIELDS.has(key))
+  );
+}

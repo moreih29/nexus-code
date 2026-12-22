@@ -9,10 +9,16 @@ import {
 import type { TaskInfo } from "../../../../../src/renderer/services/chat/model";
 import { emptyModel } from "../../../../../src/renderer/services/chat/model";
 import type { AgentRow } from "../../../../../src/renderer/services/chat/panel";
-import { emptyTabState } from "../../../../../src/renderer/services/chat/store";
+import { emptyTabState, useChatStore } from "../../../../../src/renderer/services/chat/store";
 import type { ChatSource } from "../../../../../src/renderer/services/remote/chat-page";
 import { chatPanelOf } from "../../../../../src/renderer/services/remote/chat-panel";
-import { changesOf, sentOf } from "../../../../../src/renderer/services/remote/chat-watch";
+import {
+  type ChatChange,
+  changesOf,
+  sentOf,
+  startChatWatch,
+  stopChatWatch,
+} from "../../../../../src/renderer/services/remote/chat-watch";
 import {
   chatWorkItemOf,
   chatWorkOf,
@@ -132,6 +138,47 @@ describe("a panel's changes", () => {
   test("a field left undefined says nothing", () => {
     const panel = { ...bounded([]), twin: { tabId: "t2" } };
     expect(patchPanel(panel, { set: { twin: undefined } })).toEqual(panel);
+  });
+});
+
+describe("a running task's progress", () => {
+  const watched = async (work: boolean, change: (tick: number) => Partial<ChatSource>) => {
+    let source = sourceOf([task(1, "running")]);
+    const sent: ChatChange[] = [];
+    startChatWatch(
+      "w",
+      () => source,
+      10,
+      (update) => sent.push(update),
+      () => {},
+      { work },
+    );
+    for (let tick = 0; tick < 12; tick++) {
+      source = { ...source, ...change(tick) };
+      useChatStore.setState((state) => ({ ...state }));
+      await Bun.sleep(100);
+    }
+    stopChatWatch("w");
+    return sent;
+  };
+  const progress = (tick: number) =>
+    sourceOf([task(1, "running", { activity: `Reading file ${tick}` })]);
+
+  test("goes out about once a second, whichever panel the watcher takes", async () => {
+    const bounded = (await watched(true, progress)).filter((change) => change.panelPatch);
+    const whole = (await watched(false, progress)).filter((change) => change.panel);
+    for (const sent of [bounded, whole]) {
+      expect(sent.length).toBeGreaterThanOrEqual(2);
+      expect(sent.length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  test("does not hold back what else changed in the panel", async () => {
+    const sent = await watched(true, (tick) => ({
+      ...progress(tick),
+      twin: `t${tick}`,
+    }));
+    expect(sent.filter((change) => change.panelPatch).length).toBeGreaterThan(8);
   });
 });
 
