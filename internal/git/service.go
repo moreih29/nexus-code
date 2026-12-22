@@ -155,7 +155,7 @@ func (s *Service) GetFileContent(ctx context.Context, raw json.RawMessage) (any,
 
 	objectSpec := ref + ":" + relPath
 	if ref == "INDEX" {
-		objectSpec = ":" + relPath
+		objectSpec = ":0:" + relPath
 	}
 
 	stdout, stderr, tooLarge, err := runGitShow(ctx, s.root, objectSpec, maxGitFileContentBytes)

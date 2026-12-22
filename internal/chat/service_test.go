@@ -655,8 +655,8 @@ func TestStopEndsAHungProgram(t *testing.T) {
 	if time.Since(started) > 8*time.Second {
 		t.Fatalf("stop took %s", time.Since(started))
 	}
-	rec.waitFor(t, "the exit", func(_ []LinePayload, exits []ExitPayload) bool {
-		return len(exits) == 1
+	rec.waitFor(t, "the exit of a stopped program", func(_ []LinePayload, exits []ExitPayload) bool {
+		return len(exits) == 1 && exits[0].Stopped
 	})
 	if result, _ := service.Replay(context.Background(), tabParams("tab")); !result.(ReplayResult).Found {
 		t.Fatal("stop dropped the log")

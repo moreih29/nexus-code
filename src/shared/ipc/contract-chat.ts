@@ -317,6 +317,7 @@ export const chatContracts = {
           code: IntegerSchema.nullable(),
           signal: z.string().optional(),
           stderrTail: z.string().optional(),
+          stopped: z.boolean().optional(),
         }),
       ),
       held: listen(z.object({ workspaceId: WorkspaceIdPrimitive })),

@@ -108,6 +108,7 @@ type ExitPayload struct {
 	Code              *int    `json:"code"`
 	Signal            *string `json:"signal,omitempty"`
 	StderrTail        string  `json:"stderrTail,omitempty"`
+	Stopped           bool    `json:"stopped,omitempty"`
 	ProcessGeneration string  `json:"processGeneration,omitempty"`
 }
 

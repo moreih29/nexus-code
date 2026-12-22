@@ -25,7 +25,7 @@ export async function createKeychain(options: {
   return new KeychainGate({
     raw: box,
     items: () => sealedItems(options.userData),
-    signature: () => appSignature(),
+    signature: () => appSignature(undefined, undefined, options.warn),
     recorded: {
       get: () => options.state.getState().keychainSignature ?? null,
       set: (keychainSignature) => options.state.setState({ keychainSignature }),
