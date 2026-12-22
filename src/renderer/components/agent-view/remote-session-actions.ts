@@ -4,6 +4,7 @@ import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { remoteSessionKey, removeKey } from "../../services/agent-view/layout";
 import { forgetRemoteResult } from "../../services/agent-view/remote-results";
+import { askOnce } from "../../services/remote/ask-once";
 import { forgetPeerSubmissions } from "../../services/remote/peer-submissions";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { useAgentViewStore } from "../../state/stores/agent-view";
@@ -61,12 +62,15 @@ export async function newPeerChat(
   open: OpenRemoteSession = openRemoteSession,
 ): Promise<boolean> {
   const result = await ipcSettled(
-    ipcCallResult("remote", "peerChatNew", {
-      deviceId: where.deviceId,
-      workspaceId: where.workspaceId,
-      agent,
-      ...(profile ? { profile: profile.id } : {}),
-    }),
+    askOnce(["chat", where.deviceId, where.workspaceId, agent, profile?.id ?? ""], (key) =>
+      ipcCallResult("remote", "peerChatNew", {
+        deviceId: where.deviceId,
+        workspaceId: where.workspaceId,
+        agent,
+        ...(profile ? { profile: profile.id } : {}),
+        key,
+      }),
+    ),
   );
   if (!result.ok) {
     failed(result.message);
@@ -91,11 +95,14 @@ export async function newPeerTerminal(
   open: OpenRemoteSession = openRemoteSession,
 ): Promise<boolean> {
   const result = await ipcSettled(
-    ipcCallResult("remote", "peerTerminalOpen", {
-      deviceId: where.deviceId,
-      workspaceId: where.workspaceId,
-      ...(shell ? { shell: shell.id } : {}),
-    }),
+    askOnce(["terminal", where.deviceId, where.workspaceId, shell?.id ?? ""], (key) =>
+      ipcCallResult("remote", "peerTerminalOpen", {
+        deviceId: where.deviceId,
+        workspaceId: where.workspaceId,
+        ...(shell ? { shell: shell.id } : {}),
+        key,
+      }),
+    ),
   );
   if (!result.ok) {
     failed(result.message);

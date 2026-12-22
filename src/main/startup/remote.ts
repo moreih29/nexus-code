@@ -82,17 +82,17 @@ export function remoteChannelOptions({
         return live.notesFeature.attachPhoto(workspaceId, noteId, bytes, ext, name);
       },
       recording: () => live.notesFeature?.recording(),
-      create: async (workspaceId, title) => {
+      create: async (workspaceId, title, key) => {
         if (!live.notesFeature) throw new Error("notes are not ready");
-        return live.notesFeature.create(workspaceId, title);
+        return live.notesFeature.create(workspaceId, title, key);
       },
       addRecording: async (workspaceId, noteId, recording) => {
         if (!live.notesFeature) throw new Error("notes are not ready");
         await live.notesFeature.addRecording(workspaceId, noteId, recording);
       },
-      hasRecording: async (workspaceId, noteId, recordingId) => {
+      recordingLines: async (workspaceId, noteId, recordingId) => {
         if (!live.notesFeature) throw new Error("notes are not ready");
-        return live.notesFeature.hasRecording(workspaceId, noteId, recordingId);
+        return live.notesFeature.recordingLines(workspaceId, noteId, recordingId);
       },
       addTakeAudio: async (workspaceId, noteId, part) => {
         if (!live.notesFeature) throw new Error("notes are not ready");

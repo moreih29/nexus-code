@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   PROXY_DOWN_MS,
+  RETURN_BUSY_MAX_MS,
   returnToProxy,
   ServerRoute,
 } from "../../../../../src/main/features/remote/route";
@@ -77,6 +78,36 @@ describe("a socket that went straight", () => {
   const probes: ReturnType<typeof returnToProxy>[] = [];
   afterEach(() => {
     for (const probe of probes.splice(0)) probe.stop();
+  });
+
+  test("waits for what is under way, but not for ever", async () => {
+    let now = 0;
+    let busy = true;
+    let reconnects = 0;
+    const via = { origin: "wss://nexus.example", openedAt: -Infinity };
+    const probe = returnToProxy({
+      route: new ServerRoute(SERVER, PROXY, () => now),
+      via: () => via,
+      now: () => now,
+      busy: () => busy,
+      reconnect: () => {
+        reconnects += 1;
+      },
+      fetch: (async () => new Response("{}")) as unknown as typeof fetch,
+    });
+    probes.push(probe);
+    await probe.check();
+    now = RETURN_BUSY_MAX_MS - 1;
+    await probe.check();
+    expect(reconnects).toBe(0);
+    now += 1;
+    await probe.check();
+    expect(reconnects).toBe(1);
+    await probe.check();
+    expect(reconnects).toBe(1);
+    busy = false;
+    await probe.check();
+    expect(reconnects).toBe(2);
   });
 
   function setup(answer: () => Response | Error) {

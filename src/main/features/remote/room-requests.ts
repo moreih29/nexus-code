@@ -155,9 +155,14 @@ export abstract class RemoteRoomRequests extends RemoteRoomBase {
     const controller = new AbortController();
     this.serving.set(key, { from, controller });
     try {
-      return await this.answer(from, epoch, message, current, controller.signal);
+      const answer = await this.answer(from, epoch, message, current, controller.signal);
+      if ("error" in answer && !controller.signal.aborted) {
+        this.logRefused("served", message.method, from, answer.error.code);
+      }
+      return answer;
     } finally {
       if (this.serving.get(key)?.controller === controller) this.serving.delete(key);
+      this.activeAt = performance.now();
     }
   }
 

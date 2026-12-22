@@ -1,9 +1,14 @@
+import { realpath } from "node:fs/promises";
+import path from "node:path";
+import type { RpcMethod } from "../../../../packages/remote-protocol/src";
 import { type CliChange, type CliTabInfo, isTerminalChange } from "../../../shared/cli/ui";
+import { isUnder } from "../../../shared/fs/relative-path";
 import { posixShellString } from "../../../shared/pty/shell";
+import { CHAT_MODES } from "../../../shared/sessions/chat-modes";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import type { ChangeRequest } from "./consent";
-import type { CliContext } from "./context";
+import type { CliContext, CliDevice } from "./context";
 import { senderOf } from "./sender";
 
 const SANDBOX_LEVEL = { readOnly: 0, auto: 1, fullAccess: 2 } as const;
@@ -62,7 +67,7 @@ export async function callerSandboxLevel(ctx: CliContext): Promise<SandboxLevel>
 
 export async function mayExecute(
   ctx: CliContext,
-  workspace: WorkspaceMeta,
+  workspace: Pick<WorkspaceMeta, "id">,
   change: CliChange,
   options: {
     target?: CliTabInfo;
@@ -120,4 +125,81 @@ export async function mayExecute(
     await ctx.services.allowChange(approval, ctx.signal);
   }
   ctx.signal?.throwIfAborted();
+}
+
+const EXECUTES_THERE: Partial<Record<RpcMethod, CliChange["kind"]>> = {
+  "chat.answer": "permissionAllow",
+  "chat.command": "chatInput",
+  "chat.configure": "chatMode",
+  "chat.editHeld": "chatInput",
+  "chat.fork": "chatFork",
+  "chat.hurry": "chatInput",
+  "chat.new": "chatNew",
+  "chat.profile": "chatProfile",
+  "chat.remoteControl": "chatRemoteControlToggle",
+  "chat.resume": "chatNew",
+  "chat.send": "chatInput",
+  "files.mkdir": "fileMkdir",
+  "files.write.begin": "fileWrite",
+  "settings.instructions.set": "instructionsEdit",
+  "terminal.answer": "permissionAllow",
+  "terminal.input": "terminalInput",
+  "terminal.open": "terminalNew",
+  "worktree.new": "worktreeNew",
+  "worktree.remove": "worktreeRemove",
+};
+
+const askedForDevice = new WeakSet<CliContext>();
+
+export async function mayExecuteThere(
+  ctx: CliContext,
+  device: Pick<CliDevice, "name">,
+  method: RpcMethod,
+  params: object,
+): Promise<void> {
+  const { agent, permissionMode } = params as { agent?: unknown; permissionMode?: unknown };
+  const kind = EXECUTES_THERE[method];
+  if (!kind || askedForDevice.has(ctx)) return;
+  if (method === "chat.configure" && permissionMode === undefined) return;
+  const level =
+    method === "chat.new" && agent === "codex"
+      ? sandboxLevel(
+          "codex",
+          typeof permissionMode === "string" ? permissionMode : CHAT_MODES.codex.fallback,
+        )
+      : SANDBOX_LEVEL.fullAccess;
+  await mayExecute(
+    ctx,
+    { id: ctx.caller.workspaceId },
+    { kind, detail: device.name },
+    { level, skipWorkspacePolicy: true },
+  );
+  askedForDevice.add(ctx);
+}
+
+async function realPath(file: string): Promise<string> {
+  try {
+    return await realpath(file);
+  } catch (error) {
+    const parent = path.dirname(file);
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT" || parent === file) throw error;
+    return path.join(await realPath(parent), path.basename(file));
+  }
+}
+
+export async function mayWriteHere(ctx: CliContext, file: string): Promise<void> {
+  const root = ctx.services
+    .listWorkspaces()
+    .find((workspace) => workspace.id === ctx.caller.workspaceId)?.rootPath;
+  const [target, inside] = await Promise.all([
+    realPath(file),
+    root === undefined ? undefined : realpath(root).catch(() => undefined),
+  ]);
+  const own = inside !== undefined && isUnder(target, inside);
+  await mayExecute(
+    ctx,
+    { id: ctx.caller.workspaceId },
+    { kind: "fileWrite", detail: file },
+    { level: own ? SANDBOX_LEVEL.auto : SANDBOX_LEVEL.fullAccess, skipWorkspacePolicy: true },
+  );
 }

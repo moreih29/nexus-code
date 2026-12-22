@@ -61,16 +61,16 @@ export async function ask<T>(question: () => Promise<T>): Promise<IpcResult<T>> 
 
 export async function askPeer<T>(
   question: () => Promise<T>,
-  chatSend = false,
+  onceOnly = false,
 ): Promise<IpcResult<T>> {
   try {
     return ipcOk(await question());
   } catch (error) {
     if (error instanceof RpcFailure) {
       const data = error.data as { outcome?: unknown } | undefined;
-      if (chatSend && data?.outcome === "rejected") return ipcErr("send-rejected", error.message);
-      if (chatSend && data?.outcome === "unknown") return ipcErr("send-unconfirmed", error.message);
-      if (chatSend && error.code === RpcErrorCode.InvalidParams) {
+      if (onceOnly && data?.outcome === "rejected") return ipcErr("send-rejected", error.message);
+      if (onceOnly && data?.outcome === "unknown") return ipcErr("send-unconfirmed", error.message);
+      if (onceOnly && error.code === RpcErrorCode.InvalidParams) {
         return ipcErr("invalid-args", error.message);
       }
       const grant = grantFailure(error);

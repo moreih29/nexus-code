@@ -41,6 +41,7 @@ export interface AccountCallDeps {
   sessionOf: (id: string) => VoiceSessions;
   peerFiles: PeerFileReads;
   roomState: () => RoomState;
+  reconnect: () => void;
   announce: () => void;
 }
 
@@ -60,6 +61,7 @@ export function accountCalls({
   sessionOf,
   peerFiles,
   roomState,
+  reconnect,
   announce,
 }: AccountCallDeps) {
   return {
@@ -113,6 +115,7 @@ export function accountCalls({
       ).then((result) => (result.ok ? result.value : result));
     },
     room: async () => ipcOk(roomState()),
+    reconnect: async () => ipcOk(reconnect()),
     allowControl: async () => ipcOk(options.allowControl.get()),
     setAllowControl: async (args: unknown) => {
       const { allowed } = validateArgs(c.setAllowControl.args, args);

@@ -1566,6 +1566,33 @@ describe("what goes in a frame", () => {
     const failure = await a.room.request("b", "sessions.list", {}).catch((e: RpcFailure) => e);
     expect(failure).toMatchObject({ code: RpcErrorCode.InternalError });
     expect((failure as RpcFailure).message).toContain("too large");
+    const logs = mainWarnMock.mock.calls.map(([message]) => String(message));
+    expect(logs).toContainEqual(
+      expect.stringMatching(
+        /^Remote answer too large to send method=sessions\.list peer=a bytes=\d+$/,
+      ),
+    );
+  });
+
+  test("a refused request is logged on both sides by its method and code, without its words", async () => {
+    const relay = new MockRelay();
+    const key = await roomKey();
+    const a = device(relay, "a", key);
+    const b = device(relay, "b", key, {
+      serve: async () => {
+        throw new RpcFailure(RpcErrorCode.NotFound, "no file /home/hong/secret.txt");
+      },
+    });
+    a.room.start();
+    b.room.start();
+    await flushRelay();
+    mainWarnMock.mockClear();
+    await a.room.request("b", "sessions.list", {}).catch(() => {});
+    const logs = mainWarnMock.mock.calls.map(([message]) => String(message));
+    expect(logs).toEqual([
+      `Remote request failed way=served method=sessions.list peer=a code=${RpcErrorCode.NotFound}`,
+      `Remote request failed way=sent method=sessions.list peer=b code=${RpcErrorCode.NotFound}`,
+    ]);
   });
 
   test("a request too large to send fails at once", async () => {

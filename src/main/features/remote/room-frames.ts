@@ -150,6 +150,10 @@ export abstract class RemoteRoomFrames extends RemoteRoomRequests {
     );
     if (inbox !== this.inbox) return;
     if (!envelope) {
+      this.warnOccasionally(
+        "message-unreadable",
+        `Could not open a remote message peer=${shortId(frame.from)} sameKey=${frame.kid === this.deps.room.kid}`,
+      );
       if (frame.kid > this.deps.room.kid) this.foreignKey(frame.kid);
       return;
     }

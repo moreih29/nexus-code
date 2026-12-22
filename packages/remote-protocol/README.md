@@ -206,6 +206,16 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.51.0: asking again without doing it twice
+
+- `chat.new`, `chat.fork` and `terminal.open` take an optional `key` of 8 to 64 characters. A host answers the same sender's same method and key with what it made the first time, so a request whose answer was lost can be sent again. A failed one is forgotten. The host remembers its last 200 keys until its app closes.
+- `notes.create` gives the same note for the same sender and key after the host's app was started again too.
+- `notes.recording.add` answers `lines`, how many the recording holds there once it is stored. Fewer than were sent means an earlier send of the same id was the one stored: keep the rest, or send them as another recording.
+- `recording.audioOnly: true` stores a recording that has no lines, for its sound to follow with `notes.recording.audio`. Without it a recording with no lines is refused, as before.
+- `NotFound` from the `notes.*` writes carries `data.missing`: `"workspace"` or `"note"`.
+
+An older host drops `key` and `audioOnly`, and answers neither `lines` nor `missing`. No capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.50.0: sending only what is new
 
 - For a watcher that sends `work: true`, `chat.update` tells a subagent's new messages in `agentItemChanges`, by the call that started it: `total` is how many it has now and `items` holds the new and changed ones with their place. A subagent not told before still comes whole in `agentItems`. `patchAgentItems(items, change)` applies one; it gives null when the reader does not hold the list up to there, and the reader then leaves its list as it is.

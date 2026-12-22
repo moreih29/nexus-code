@@ -12,6 +12,7 @@ import { base64Of } from "../../services/chat/picked-attachment";
 import type { QueuedMessage } from "../../services/chat/transport/queue";
 import { chatNoteTarget, sendWithNoteMentions } from "../../services/notes/chat-link";
 import type { useChatNotes } from "../../services/notes/chat-notes";
+import { UnconfirmedError } from "../../services/remote/peer-composer-controller";
 import { showToast } from "../ui/toast";
 import { showError } from "./composer-chips";
 import {
@@ -234,6 +235,7 @@ export function useTakeBack({
         putBack(item, into === "before");
       }
     } catch (err) {
+      if (err instanceof UnconfirmedError && into !== "nowhere") putBack(item, into === "before");
       showError(err as Error);
     } finally {
       withdrawing.current.delete(uuid);

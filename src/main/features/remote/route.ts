@@ -6,6 +6,8 @@ export const PROXY_DOWN_MS = 5 * 60_000;
 
 export const RETURN_CHECK_MS = 60_000;
 
+export const RETURN_BUSY_MAX_MS = 10 * 60_000;
+
 const RETURN_PROBE_TIMEOUT_MS = 5_000;
 
 interface Way {
@@ -64,6 +66,7 @@ export function returnToProxy(options: {
   route: ServerRoute;
   via: () => { readonly origin: string; readonly openedAt: number } | null;
   reconnect: () => void;
+  busy?: () => boolean;
   fetch?: typeof fetch;
   now?: () => number;
 }): { check(): Promise<void>; stop(): void } {
@@ -72,6 +75,7 @@ export function returnToProxy(options: {
   const now = options.now ?? (() => performance.now());
   const lifetime = new AbortController();
   let asking = false;
+  let postponedAt: number | undefined;
 
   async function check(): Promise<void> {
     if (lifetime.signal.aborted || asking) return;
@@ -94,8 +98,16 @@ export function returnToProxy(options: {
     }
 
     if (lifetime.signal.aborted || options.via() !== connection || route.base() !== back) return;
-    if (reachable) options.reconnect();
-    else route.unreachable(back);
+    if (!reachable) {
+      route.unreachable(back);
+      return;
+    }
+    if (options.busy?.()) {
+      postponedAt ??= now();
+      if (now() - postponedAt < RETURN_BUSY_MAX_MS) return;
+    }
+    postponedAt = undefined;
+    options.reconnect();
   }
 
   const timer = setInterval(() => void check(), RETURN_CHECK_MS);

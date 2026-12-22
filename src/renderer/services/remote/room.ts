@@ -206,6 +206,8 @@ export type PeerSessions =
 
 export const PEER_POLL_MS = 5000;
 
+export const PEER_WATCH_RENEW_MS = 30_000;
+
 const askAgain = createListenerBus<string>();
 
 export function refreshPeerSessions(deviceId: string): void {
@@ -232,6 +234,7 @@ function watchPeerSessionList(
   let live = true;
   let watching: string | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
+  let renewal: ReturnType<typeof setTimeout> | undefined;
   let accepted = 0;
   let refreshQueued = false;
   const off = ipcListen("remote", "peerSessionsUpdate", ({ deviceId: from, update }) => {
@@ -260,26 +263,38 @@ function watchPeerSessionList(
   });
   const unwatch = (watchId: string) =>
     void ipcCallResult("remote", "peerSessionsUnwatch", { deviceId, watchId });
-  const requested = ++sessionsReadSequence;
-  void ipcCallResult("remote", "peerSessionsWatch", { deviceId }).then((result) => {
-    if (!live) {
-      if (result.ok) unwatch(result.value.watchId);
-      return;
-    }
-    if (!result.ok) {
-      ask();
-      timer = setInterval(ask, PEER_POLL_MS);
-      return;
-    }
-    const { watchId, ...list } = result.value;
-    watching = watchId;
-    read(list, requested);
-  });
+  const begin = () => {
+    const requested = ++sessionsReadSequence;
+    void ipcCallResult("remote", "peerSessionsWatch", { deviceId }).then((result) => {
+      if (!live) {
+        if (result.ok) unwatch(result.value.watchId);
+        return;
+      }
+      renewal = setTimeout(renew, PEER_WATCH_RENEW_MS);
+      if (!result.ok) {
+        ask();
+        timer ??= setInterval(ask, PEER_POLL_MS);
+        return;
+      }
+      clearInterval(timer);
+      timer = undefined;
+      const { watchId, ...list } = result.value;
+      watching = watchId;
+      read(list, requested);
+    });
+  };
+  const renew = () => {
+    if (watching) unwatch(watching);
+    watching = undefined;
+    begin();
+  };
+  begin();
   return () => {
     live = false;
     off();
     offAgain();
     clearInterval(timer);
+    clearTimeout(renewal);
     if (watching) unwatch(watching);
   };
 }

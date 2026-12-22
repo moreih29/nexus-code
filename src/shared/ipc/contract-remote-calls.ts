@@ -43,6 +43,7 @@ export const remoteAccountCalls = {
     z.void(),
   ),
   room: call(z.void(), RoomStateSchema),
+  reconnect: call(z.void(), z.void()),
   peerSessions: call(
     z.object({ deviceId: z.string().min(1).max(64) }),
     RPC_METHODS["sessions.list"].result,

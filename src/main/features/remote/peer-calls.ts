@@ -271,11 +271,11 @@ export function peerCalls({
     },
     peerChatUnqueue: (args: unknown) => {
       const { deviceId, ...params } = validateArgs(c.peerChatUnqueue.args, args);
-      return askPeer(() => inRoom().request(deviceId, "chat.unqueue", params));
+      return askPeer(() => inRoom().request(deviceId, "chat.unqueue", params), true);
     },
     peerChatWithdraw: (args: unknown) => {
       const { deviceId, ...params } = validateArgs(c.peerChatWithdraw.args, args);
-      return askPeer(() => inRoom().request(deviceId, "chat.withdraw", params));
+      return askPeer(() => inRoom().request(deviceId, "chat.withdraw", params), true);
     },
     peerChatHurry: (args: unknown) => {
       const { deviceId, ...params } = validateArgs(c.peerChatHurry.args, args);

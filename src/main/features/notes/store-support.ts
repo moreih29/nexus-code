@@ -159,6 +159,10 @@ export function newNoteId(now = Date.now()): string {
   return `n${now.toString(36)}${randomBytes(3).toString("hex")}`;
 }
 
+export function noteIdOf(key: string): string {
+  return `n${createHash("sha256").update(key).digest("hex").slice(0, 20)}`;
+}
+
 export function newSketchId(now = Date.now()): string {
   return `s${now.toString(36)}${randomBytes(2).toString("hex")}`;
 }

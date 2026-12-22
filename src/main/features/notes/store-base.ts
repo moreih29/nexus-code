@@ -69,9 +69,8 @@ export abstract class NotesStoreBase {
     return out.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  async create(location: NoteLocation, title = ""): Promise<NoteContent> {
+  async create(location: NoteLocation, title = "", id = newNoteId()): Promise<NoteContent> {
     const now = Date.now();
-    const id = newNoteId(now);
     const dir = this.noteDir(location, id);
     await fs.mkdir(dir, { recursive: true });
     await this.touchLocation(location);

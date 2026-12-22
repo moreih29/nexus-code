@@ -239,6 +239,8 @@ export const SessionsSchema = z.object({
 
 export const TabRef = { workspaceId: z.string(), tabId: z.string() };
 
+export const RequestKeySchema = z.string().min(8).max(64);
+
 export const AgentSenderSchema = z.object({
   kind: z.enum(["tab", "terminal", "manager"]),
   agent: z.string().min(1).max(40).optional(),

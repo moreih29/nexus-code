@@ -249,6 +249,7 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
     route: account.route,
     via: () => relay?.onlineRoute() ?? null,
     reconnect: () => relay?.reconnect(),
+    busy: () => room?.busy() ?? false,
   });
   function syncRoom(): void {
     if (disposed) return;
@@ -410,6 +411,7 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
         peerFiles,
         roomState: () => roomState,
         announce: () => room?.announce(),
+        reconnect: () => relay?.resume(),
       }),
       ...peerCalls({
         inRoom,
