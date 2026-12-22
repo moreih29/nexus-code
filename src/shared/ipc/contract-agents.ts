@@ -204,6 +204,7 @@ export const agentContracts = {
       clear: call(z.object({ profile: BrowserProfileIdSchema.optional() }), z.void()),
       chromeProfiles: call(z.void(), z.array(ChromeProfileSchema)),
       chromeBlocked: call(z.void(), z.boolean()),
+      openChromeAccessSettings: call(z.void(), z.void()),
       importChrome: call(
         z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
         BrowserPlaceCountsSchema,
