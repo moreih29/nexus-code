@@ -1,4 +1,4 @@
-import type { ModelInfo } from "../model";
+import { type ModelInfo, modelRunning } from "../model";
 import { compareVersions } from "../versions";
 
 export type ConfigGroup = "conversation" | "work" | "other";
@@ -323,6 +323,6 @@ export function effortModelOf(
   if (!running) return undefined;
   return {
     id: running,
-    info: models.find((m) => m.resolvedModel === running || m.value === running),
+    info: models.find((m) => m.value === running) ?? modelRunning(models, running),
   };
 }
