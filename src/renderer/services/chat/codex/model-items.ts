@@ -1,7 +1,7 @@
 import type { AssistantBlock, AssistantItem, ImageBlock, ToolCall, UserItem } from "../model";
 import { clearInterrupt, num, rec, str } from "../model-draft";
+import { pushNotice } from "../notices";
 import type { CodexDraft, CodexModel, Rec } from "./model";
-import { pushCompacted } from "./model-notifications";
 import { hunksOf, shellName, shownCommand, userInputOf, withoutMoveTail } from "./model-requests";
 import { applyNativeAgent } from "./model-responses";
 
@@ -65,12 +65,12 @@ export function applyItem(
         if (phase === "started") m.turn = { ...m.turn, status: "compacting" };
         else if (m.turn.status === "compacting") m.turn = { ...m.turn, status: undefined };
       }
-      if (phase === "completed") pushCompacted(draft, `n${tag}`, at);
+      if (phase === "completed") pushNotice(draft, { key: `n${tag}`, code: "compacted", at });
       return;
     case "enteredReviewMode":
       m.reviewTurn = turnId;
       if (!m.items.some((i) => i.key === `r${id}`)) {
-        draft.push({ kind: "notice", key: `r${id}`, code: "review", detail: str(item.review), at });
+        pushNotice(draft, { key: `r${id}`, code: "review", detail: str(item.review), at });
       }
       return;
   }

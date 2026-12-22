@@ -1,5 +1,6 @@
 import type { AccountInfo, CommandInfo, ImageBlock, ModelInfo, ToolResult } from "../model";
 import { clearInterrupt, type Draft, type Rec, rec, str } from "../model-draft";
+import { pushNotice } from "../notices";
 import { appliedEffort, settingsChoice, settingsModel } from "./settings-defaults";
 import { usageLimitsOf } from "./usage-limits";
 
@@ -55,7 +56,7 @@ export function applyControlResponse(
     if (subtype === "set_permission_mode" && request.mode === "bypassPermissions") {
       m.bypassBlocked = error;
     }
-    draft.push({ kind: "notice", key: `n${seq}`, code: "error", detail: error, at });
+    pushNotice(draft, { key: `n${seq}`, code: "error", detail: error, at });
     return;
   }
   const body = rec(response?.response) ?? {};

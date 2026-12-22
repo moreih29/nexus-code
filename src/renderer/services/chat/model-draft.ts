@@ -1,5 +1,6 @@
 import { terminalText } from "../editor/preview/notebook";
-import type { ChatItem, ChatModel, TaskInfo, ToolCall } from "./model";
+import type { ChatItem, ChatModel, ResultInfo, TaskInfo, ToolCall } from "./model";
+import { pushNotice } from "./notices";
 
 export type Rec = Record<string, unknown>;
 
@@ -64,7 +65,7 @@ export function applySys(draft: Draft, message: Rec, seq: number, at: number | u
     case "start":
       if (m.process === "none" && m.items.length === 0) m.resumed = message.resumed === true;
       if (message.connectionChanged === true) {
-        draft.push({ kind: "notice", key: `n${seq}`, code: "connection_restarted", at });
+        pushNotice(draft, { key: `n${seq}`, code: "connection_restarted", at });
         m.init = undefined;
         m.slashCommands = undefined;
         m.model = undefined;
@@ -72,17 +73,14 @@ export function applySys(draft: Draft, message: Rec, seq: number, at: number | u
         m.effort = undefined;
         m.contextUsage = undefined;
       } else if (m.process === "exited")
-        draft.push({ kind: "notice", key: `n${seq}`, code: "restarted", at });
+        pushNotice(draft, { key: `n${seq}`, code: "restarted", at });
       m.process = "running";
       m.confirmedPermissionMode = undefined;
       m.processCostUsd = 0;
       m.exit = undefined;
       m.outgoing = {};
       m.permissions = [];
-      m.running = false;
-      m.turn = null;
-      m.streaming = null;
-      clearInterrupt(m);
+      stopTurn(m);
       return;
     case "exit": {
       const code = num(message.code) ?? null;
@@ -93,20 +91,17 @@ export function applySys(draft: Draft, message: Rec, seq: number, at: number | u
       m.confirmedPermissionMode = undefined;
       finishSubmittedTurn(draft, m.turn?.id, "the program exited");
       m.exit = { code, ...(signal ? { signal } : {}), ...(stderrTail ? { stderrTail } : {}) };
-      m.running = false;
-      m.turn = null;
-      m.streaming = null;
-      clearInterrupt(m);
+      stopTurn(m);
       m.permissions = [];
       m.outgoing = {};
       stopRunningTools(draft);
       stopRunningTasks(draft, at);
-      draft.push({ kind: "notice", key: `n${seq}`, code: "exited", detail: stderrTail, at });
+      pushNotice(draft, { key: `n${seq}`, code: "exited", detail: stderrTail, at });
       return;
     }
     case "dropped":
       m.confirmedPermissionMode = undefined;
-      draft.push({ kind: "notice", key: `n${seq}`, code: "dropped", at });
+      pushNotice(draft, { key: `n${seq}`, code: "dropped", at });
       return;
   }
 }
@@ -136,6 +131,21 @@ export function finishSubmittedTurn(
     if (item.turnId === turnId) draft.replaceItem(index, { ...item, turnResult });
     else if (item.turnResult) break;
   }
+}
+
+export function stopTurn(model: ChatModel): void {
+  model.running = false;
+  model.turn = null;
+  model.streaming = null;
+  clearInterrupt(model);
+}
+
+export function endTurn(draft: Draft, result: ResultInfo, key: string): void {
+  const { error, ...rest } = result;
+  const failed = result.outcome === "error";
+  draft.next.lastResult = { ...rest, ...(failed ? { error } : {}) };
+  if (failed) pushNotice(draft, { key, code: "error", detail: error, at: result.at });
+  finishSubmittedTurn(draft, result.turnId, failed ? error : undefined);
 }
 
 export function clearInterrupt(model: ChatModel, requestId?: string): void {

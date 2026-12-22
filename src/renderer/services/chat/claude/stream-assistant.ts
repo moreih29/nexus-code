@@ -1,13 +1,9 @@
 import type { AssistantBlock, ChatModel } from "../model";
 import { type Draft, num, type Rec, rec, str } from "../model-draft";
+import { pushNotice } from "../notices";
 import { userContent } from "./stream-control";
 import { time } from "./stream-model";
-import {
-  applyGoalCommand,
-  isApiErrorMessage,
-  pushErrorNotice,
-  takeLimitParams,
-} from "./stream-user";
+import { applyGoalCommand, isApiErrorMessage, takeLimitParams } from "./stream-user";
 
 export function applyAssistant(
   draft: Draft,
@@ -26,7 +22,12 @@ export function applyAssistant(
   if (!parent && isApiErrorMessage(message)) {
     const detail = userContent(content).text.trim();
     takeLimitParams(m, message);
-    pushErrorNotice(draft, detail || str(message.error) || "API error", `n${seq}`, when);
+    pushNotice(draft, {
+      key: `n${seq}`,
+      code: "error",
+      detail: detail || str(message.error) || "API error",
+      at: when,
+    });
     return;
   }
 

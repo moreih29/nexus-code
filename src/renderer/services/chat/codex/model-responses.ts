@@ -1,5 +1,6 @@
 import { noteTurnActivity, type TaskInfo } from "../model";
 import { clearInterrupt, num, rec, str } from "../model-draft";
+import { pushNotice } from "../notices";
 import { collaborationPresetsOf } from "./collaboration";
 import {
   appendCodexForkPage,
@@ -65,8 +66,7 @@ export function applyResponse(
     }
     if (sent.subtype === "thread/resume") {
       if (!m.items.some((i) => i.kind !== "notice")) return;
-      draft.push({
-        kind: "notice",
+      pushNotice(draft, {
         key: `n${seq}`,
         code: "not_resumed",
         detail: str(error.message),
@@ -83,7 +83,7 @@ export function applyResponse(
       clearInterrupt(m);
     }
     const detail = str(error.message) ?? sent.subtype;
-    draft.push({ kind: "notice", key: `n${seq}`, code: "error", detail, at });
+    pushNotice(draft, { key: `n${seq}`, code: "error", detail, at });
     return;
   }
   const result = rec(message.result) ?? {};

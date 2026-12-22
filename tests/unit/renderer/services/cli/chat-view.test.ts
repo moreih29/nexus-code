@@ -191,7 +191,7 @@ describe("chatInfoOf", () => {
         { kind: "user", key: "u1", text: "go", images: [], state: "taken" },
         { kind: "notice", key: "n1", code: "error", detail: "API Error: 529 overloaded" },
       ],
-      lastResult: { subtype: "error_during_execution", isError: true },
+      lastResult: { subtype: "error_during_execution", outcome: "error" },
     });
     expect(chatInfoOf("claude", failed, false)).toEqual({
       agent: "claude",

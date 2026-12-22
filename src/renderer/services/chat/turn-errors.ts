@@ -2,8 +2,7 @@ import { reportError } from "../recent-errors/report";
 import type { ResultInfo } from "./model";
 
 export function failedTurn(result: ResultInfo | undefined): boolean {
-  if (!result) return false;
-  return result.outcome !== undefined ? result.outcome === "error" : result.isError;
+  return result?.outcome === "error";
 }
 
 export function reportTurnError(agent: "claude" | "codex", result: ResultInfo | undefined): void {

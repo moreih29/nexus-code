@@ -309,13 +309,12 @@ export interface AccountInfo {
 
 export interface ResultInfo {
   subtype: string;
-  isError: boolean;
   turnId?: string;
   durationMs?: number;
   numTurns?: number;
   costUsd?: number;
   terminalReason?: string;
-  outcome?: ClaudeTurnResult["outcome"];
+  outcome: ClaudeTurnResult["outcome"];
   error?: string;
   failure?: TurnFailure;
   at?: number;

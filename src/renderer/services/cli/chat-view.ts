@@ -10,7 +10,7 @@ import type {
 } from "../../../shared/cli/ui";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { cutText } from "../../../shared/util/cut-text";
-import { lastAnswer } from "../agent-sessions/codex-state";
+import { lastAnswer } from "../agent-sessions/chat-state";
 import { chatRowFacts, inputTarget } from "../agent-sessions/rows";
 import { shownGoalOf } from "../chat/goal";
 import { type ChatItem, type ChatModel, isWaiting, opensTurn, type ToolCall } from "../chat/model";
@@ -57,7 +57,7 @@ function requestOf(model: ChatModel): CliChatRequest | undefined {
 }
 
 function turnError(model: ChatModel): string | undefined {
-  if (!model.lastResult?.isError) return undefined;
+  if (model.lastResult?.outcome !== "error") return undefined;
   for (let i = model.items.length - 1; i >= 0; i--) {
     const item = model.items[i];
     if (opensTurn(item)) return undefined;

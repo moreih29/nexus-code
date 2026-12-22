@@ -3,7 +3,7 @@ import type { ClaudeStatus } from "../../../shared/claude/status";
 import { useSessionSeenStore } from "../../state/stores/session-seen";
 import { type Tab, useTabsStore } from "../../state/stores/tabs";
 import { chatKey, useChatStore } from "../chat/store";
-import { claudeChatStateOf, codexStateOf, workspaceCodexState } from "./codex-state";
+import { chatStateOf, claudeChatStateOf, workspaceCodexState } from "./chat-state";
 import { useViewingKey } from "./viewing";
 
 export function useChatTabStatus(workspaceId: string, tab: Tab): ClaudeStatus | undefined {
@@ -12,7 +12,7 @@ export function useChatTabStatus(workspaceId: string, tab: Tab): ClaudeStatus | 
   const seenAt = useSessionSeenStore((s) => s.byWorkspace[workspaceId]?.[tab.id]);
   return useChatStore((s) => {
     if (tab.type === "claude") return claudeChatStateOf(s.tabs[key], seenAt, viewing)?.state;
-    if (tab.type === "codex") return codexStateOf(s.tabs[key], seenAt, viewing).state;
+    if (tab.type === "codex") return chatStateOf(s.tabs[key], seenAt, viewing).state;
     return undefined;
   });
 }

@@ -23,7 +23,7 @@ afterEach(() => {
 
 const result = (over: Partial<ResultInfo>): ResultInfo => ({
   subtype: "success",
-  isError: false,
+  outcome: "completed",
   ...over,
 });
 
@@ -32,7 +32,6 @@ describe("a turn that ended", () => {
     reportTurnError(
       "claude",
       result({
-        isError: true,
         outcome: "error",
         error: "the user's prompt was too long",
         failure: { kind: "transient", status: 529 },
@@ -40,9 +39,9 @@ describe("a turn that ended", () => {
     );
     reportTurnError(
       "codex",
-      result({ subtype: "failed", isError: true, failure: { kind: "request", status: 400 } }),
+      result({ subtype: "failed", outcome: "error", failure: { kind: "request", status: 400 } }),
     );
-    reportTurnError("codex", result({ subtype: "failed", isError: true }));
+    reportTurnError("codex", result({ subtype: "failed", outcome: "error" }));
     expect(calls).toEqual([
       ["system", "recordError", { area: "agent", code: "claude:transient", status: 529 }],
       ["system", "recordError", { area: "agent", code: "codex:request", status: 400 }],
@@ -52,9 +51,9 @@ describe("a turn that ended", () => {
   });
 
   test("well, or stopped by the user, records nothing", () => {
-    reportTurnError("claude", result({ outcome: "success" }));
-    reportTurnError("claude", result({ isError: true, outcome: "interrupted" }));
-    reportTurnError("codex", result({ subtype: "interrupted" }));
+    reportTurnError("claude", result({ outcome: "completed" }));
+    reportTurnError("claude", result({ outcome: "interrupted" }));
+    reportTurnError("codex", result({ subtype: "interrupted", outcome: "interrupted" }));
     reportTurnError("codex", undefined);
     expect(calls).toEqual([]);
   });

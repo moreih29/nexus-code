@@ -12,7 +12,7 @@ import { shortId } from "../../../shared/util/short-id";
 import type { Tab } from "../../state/stores/tabs";
 import type { ChatTabState } from "../chat/store";
 import { remoteDisplayName, remoteTitle } from "../remote/display-name";
-import { claudeChatStateOf, codexStateOf } from "./codex-state";
+import { chatStateOf, claudeChatStateOf } from "./chat-state";
 
 export type SessionPhase = "attention" | "running" | "done" | "idle";
 
@@ -216,7 +216,7 @@ export function sessionsOf(input: SessionsInput, workspace: WorkspaceMeta): Agen
       continue;
     }
     if (tab.type === "codex") {
-      const codex = codexStateOf(chat, seen[tab.id], key === input.viewing);
+      const codex = chatStateOf(chat, seen[tab.id], key === input.viewing);
       sessions.push({
         key,
         workspaceId: workspace.id,
