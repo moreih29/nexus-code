@@ -17,6 +17,7 @@ import {
   useAgentInstructionsStore,
 } from "../../state/stores/agent-instructions";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
+import { useMovedConversationsStore } from "../../state/stores/moved-conversations";
 import { useTabsStore } from "../../state/stores/tabs";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { notesApi } from "../notes/api";
@@ -51,6 +52,10 @@ function saveLiveAnswer(workspaceId: string, tabId: string, model: ChatModel): v
     .catch((error) => log.warn(`Live note card not updated: ${String(error)}`));
 }
 
+function rememberCopy(from: string, to: string, at: number): void {
+  useMovedConversationsStore.getState().add({ from, to, at });
+}
+
 export function claudeTabHooks(workspaceId: string, tabId: string): ChatTabHooks {
   const tabs = () => useTabsStore.getState();
   return {
@@ -65,6 +70,7 @@ export function claudeTabHooks(workspaceId: string, tabId: string): ChatTabHooks
       tabs().setClaudeSession(workspaceId, tabId, sessionId);
       syncNoteLinks(workspaceId, tabId);
     },
+    onCopied: rememberCopy,
     onTarget: (target) => {
       if (target.sessionId) rememberSessionInstructions(workspaceId, tabId, target.sessionId);
       tabs().setClaudeTarget(workspaceId, tabId, target);
@@ -112,6 +118,7 @@ export function codexTabHooks(workspaceId: string, tabId: string): CodexTabHooks
       tabs().setCodexThread(workspaceId, tabId, threadId, temporary);
       syncNoteLinks(workspaceId, tabId);
     },
+    onCopied: rememberCopy,
     onFirstMessage: (text) => tabs().setProcessTitle(workspaceId, tabId, titleOf(text)),
     onTitle: (title) => {
       tabs().setProcessTitle(workspaceId, tabId, clipTitle(title));

@@ -2,12 +2,14 @@ import i18next from "i18next";
 import { profileOf, profilesOf } from "../../../shared/agent-profiles/profiles";
 import { chatPropsWithProfile } from "../../state/operations/tabs";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
+import { useMovedConversationsStore } from "../../state/stores/moved-conversations";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { agentTabController } from "../chat/agent-tab";
 import type { ForkPoint } from "../chat/claude/controller";
 import { firstVersionOf } from "../chat/claude/versions";
 import { CodexConfigRefusal } from "../chat/codex/config";
 import type { UserItem } from "../chat/model";
+import { movedOriginals } from "../chat/moved-originals";
 import { scopesOf } from "../chat/permission-scopes";
 import { sameProfile } from "../chat/profile-moves";
 import { chatKey, useChatStore } from "../chat/store";
@@ -270,7 +272,12 @@ export const sessionHandlers = {
             );
     const name = (profileId: string) => cliProfileName(profileOf(config, agent, profileId));
     const openIn = (sessionId: string) => tabWithSession(workspaceId, agent, sessionId);
-    const shown = hideAgentOpened ? listed.filter((s) => !s.openedByAgent) : listed;
+    const moved = hideAgentOpened
+      ? movedOriginals(listed, useMovedConversationsStore.getState().moves)
+      : undefined;
+    const shown = moved
+      ? listed.filter((s) => !s.openedByAgent && !moved.has(s.sessionId))
+      : listed;
     return { sessions: pastSessionsOf(shown, cwd, name, query, limit, openIn) };
   },
 

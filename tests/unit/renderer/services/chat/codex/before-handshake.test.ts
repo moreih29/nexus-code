@@ -575,6 +575,26 @@ test("lists exactly the requested folder and its canonical path from the workspa
   ]);
 });
 
+test("threads other tabs opened do not crowd the user's own out of the list", async () => {
+  const relayed = '[nexus] The "Plan" tab (Claude) sent this, not the user.\n\nDo it';
+  const c = tab((message) => {
+    if (message.method !== "thread/list") return;
+    const { cursor } = message.params as { cursor?: string };
+    return cursor
+      ? { data: [{ id: "mine", preview: "my own", updatedAt: 1 }], nextCursor: null }
+      : {
+          data: Array.from({ length: 50 }, (_, i) => ({
+            id: `child-${i}`,
+            preview: relayed,
+            updatedAt: 100 + i,
+          })),
+          nextCursor: "next",
+        };
+  });
+  const own = (await c.listThreads()).filter((t) => !t.openedByAgent);
+  expect(own.map((t) => t.sessionId)).toEqual(["mine"]);
+});
+
 test("an isolated profile catalog passes all chat IPC schemas and uses the canonical cwd", async () => {
   hostFolder = { canonicalCwd: "/host/physical/project" };
   const prototype = CodexController.prototype as unknown as {

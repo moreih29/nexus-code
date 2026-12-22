@@ -177,8 +177,11 @@ export class ChatController extends ChatControllerPanel {
     if (model.sessionId && model.sessionId !== this.sessionId) {
       const name = this.pendingName ?? this.target.fork?.title ?? this.ownName;
       if (this.sessionId && !this.changingSession) this.sandboxSessionId = crypto.randomUUID();
+      const copied = this.forkProfile() !== undefined ? this.target.fork : undefined;
       this.sessionId = model.sessionId;
       this.target = { ...this.target, fork: undefined };
+      if (copied && copied.at === undefined)
+        this.hooks.onCopied?.(copied.sessionId, model.sessionId, this.copyReadAt);
       if (!this.changingSession) {
         this.hooks.onSession?.(model.sessionId);
         if (name) void this.renameSession(name).catch(() => {});

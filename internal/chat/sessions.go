@@ -20,6 +20,7 @@ import (
 const (
 	sessionsDefaultLimit = 50
 	sessionsMaxLimit     = 200
+	sessionsReadPerShown = 6
 	sessionReadBytes     = 64 << 10
 	sessionTextMax       = 200
 	projectNameMax       = 200
@@ -77,8 +78,9 @@ func listSessions(projects, cwd string, limit int) []ClaudeSession {
 		return files[i].id < files[j].id
 	})
 	sessions := []ClaudeSession{}
+	byUser := 0
 	for _, f := range files {
-		if len(sessions) >= limit {
+		if byUser >= limit || len(sessions) >= limit*sessionsReadPerShown {
 			break
 		}
 		info, ok := readClaudeSession(projects, f.path, f.info)
@@ -89,6 +91,9 @@ func listSessions(projects, cwd string, limit int) []ClaudeSession {
 		info.LastModified = f.info.ModTime().UnixMilli()
 		info.Size = f.info.Size()
 		sessions = append(sessions, info)
+		if !info.OpenedByAgent {
+			byUser++
+		}
 	}
 	return sessions
 }
@@ -150,6 +155,7 @@ func readClaudeSession(projects, path string, want os.FileInfo) (ClaudeSession, 
 		}
 	}
 	info.CustomTitle = lastField(tail, head, "customTitle")
+	info.OpenedByAgent = info.OpenedByAgent && info.CustomTitle == ""
 	if branch := lastField(tail, nil, "gitBranch"); branch != "HEAD" {
 		info.GitBranch = branch
 	}

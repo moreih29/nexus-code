@@ -45,6 +45,7 @@ import { useInactivePanelDimStore } from "./state/stores/inactive-panel-dim";
 import { useKeybindingsStore } from "./state/stores/keybindings";
 import { useLanguageStore } from "./state/stores/language";
 import { useLspSettingsStore } from "./state/stores/lsp-settings";
+import { useMovedConversationsStore } from "./state/stores/moved-conversations";
 import { useNoteSummarySettings } from "./state/stores/note-summary";
 import { useNotificationsStore } from "./state/stores/notifications";
 import { usePeerWorkspaceStore } from "./state/stores/peer-workspace";
@@ -203,6 +204,7 @@ async function bootstrapAppState(): Promise<void> {
   useVoiceStore.getState().hydrate(state);
   useAgentCliStore.getState().hydrate(state);
   useAgentListViewStore.getState().hydrate(state);
+  useMovedConversationsStore.getState().hydrate(state);
   usePreviewDefaultsStore.getState().hydrate(state.previewViewDefaults);
 
   useBrowserPermissionsStore.getState().hydrate(state.browserPermissionGrants);

@@ -206,6 +206,13 @@ describe("codex threads to go on with", () => {
     expect(fromApp).not.toHaveProperty("openedByAgent");
   });
 
+  test("a thread with a name stays in the list even when another tab sent its first message", () => {
+    const preview = '[nexus] The "Plan" tab (Claude) sent this, not the user.\n\nA summary';
+    const [named] = threadsOf([{ id: "t1", name: "moon", preview, updatedAt: 1 }]);
+    expect(named?.title).toBe("moon");
+    expect(named).not.toHaveProperty("openedByAgent");
+  });
+
   test("a thread with nothing to call it by, or no id, is left out", () => {
     expect(threadsOf([{ id: "t1", preview: "  " }, { preview: "no id" }, null])).toEqual([]);
     expect(threadsOf(undefined)).toEqual([]);
