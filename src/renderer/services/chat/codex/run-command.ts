@@ -49,13 +49,10 @@ function codexCommands(ctx: CodexCommandContext): CommandAgent {
     fork: () => {
       if (!controller.currentThread() || controller.model.items.length === 0) return null;
       const shown = useTabsStore.getState().byWorkspace[ctx.workspaceId]?.[ctx.tabId]?.title;
-      const chosen = controller.inheritedChoice();
       return openCodexTab(ctx.workspaceId, {
         cwd: ctx.cwd,
-        ...controller.inheritedInstructions(),
+        ...controller.inherited(),
         fork: { ...controller.forkPoint(), ...(shown ? { title: shown } : {}) },
-        profileId: controller.profileId,
-        ...(chosen ? { chosen } : {}),
       }).id;
     },
   };

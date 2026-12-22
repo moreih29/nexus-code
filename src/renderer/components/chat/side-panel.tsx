@@ -20,24 +20,11 @@ import { IconButton } from "../ui/icon-button";
 import { Switch } from "../ui/switch";
 import { showToast } from "../ui/toast";
 import { ConversationChildren } from "./conversation-tree";
+import { usePanelAsk } from "./panel-ask";
 import { Row, Section } from "./panel-section";
-import {
-  type RemotePanelAsk,
-  type RemotePanelPart,
-  SessionSidePanel,
-  TextButton,
-} from "./session-side-panel";
+import { type RemotePanelPart, SessionSidePanel, TextButton } from "./session-side-panel";
 
 const log = createLogger("chat-side-panel");
-
-const PANEL_PARTS: ReadonlySet<string> = new Set<RemotePanelPart>([
-  "status",
-  "context",
-  "usage",
-  "jobs",
-  "changes",
-  "mcp",
-]);
 
 interface SidePanelProps {
   conversationTabId?: string;
@@ -94,9 +81,7 @@ export const SidePanel = memo(function SidePanel({
       }),
     [controller, stopFailed],
   );
-  const onRevealed = useCallback((seq: number) => takeReveal(controller.key, seq), [controller]);
-  const reveal =
-    state.reveal && PANEL_PARTS.has(state.reveal.part) ? (state.reveal as RemotePanelAsk) : null;
+  const { reveal, onRevealed } = usePanelAsk(controller.key, state);
   const goal = goalViewOf(model);
   return (
     <SessionSidePanel

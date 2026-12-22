@@ -100,7 +100,7 @@ export abstract class CodexControllerBase extends AgentController<
     return this.limitsReadable && this.state.phase === "ready" && this.model.process === "running";
   }
 
-  protected conversationId(): string | undefined {
+  conversationId(): string | undefined {
     return this.currentThread();
   }
 

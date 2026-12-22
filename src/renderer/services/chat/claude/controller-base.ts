@@ -2,7 +2,7 @@ import type { RelaySender } from "../../../../shared/chat/relay";
 import type { ChatChosen } from "../../../../shared/types/layout";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { AgentController } from "../controller/agent-controller";
-import { nextId, type PermissionAnswer } from "../controller/support";
+import { choiceOf, nextId, type PermissionAnswer } from "../controller/support";
 import type { ChatModel, PermissionRequest } from "../model";
 import { emptyModel } from "../model";
 import { addLineReceiver } from "../transport/receivers";
@@ -98,20 +98,6 @@ export abstract class ChatControllerBase extends AgentController<
     return claudeModelCatalogKey(this.target.workspaceId, this.target.profileId);
   }
 
-  inherited(): { profileId: string; chosen?: ChatChosen; instructions?: string } {
-    const effort = typeof this.flags.effortLevel === "string" ? this.flags.effortLevel : undefined;
-    const chosen: ChatChosen = {
-      ...(this.chosenModel ? { model: this.chosenModel } : {}),
-      ...(effort ? { effort } : {}),
-    };
-    const instructions = this.hooks.instructions?.(this.sessionId);
-    return {
-      profileId: this.profileId,
-      ...(instructions ? { instructions } : {}),
-      ...(chosen.model || chosen.effort ? { chosen } : {}),
-    };
-  }
-
   constructor(
     target: ChatTabTarget,
     hooks: ChatTabHooks = {},
@@ -122,6 +108,13 @@ export abstract class ChatControllerBase extends AgentController<
     this.sessionId = target.sessionId;
     this.chosenModel = target.chosen?.model;
     if (target.chosen?.effort) this.flags = { effortLevel: target.chosen.effort };
+  }
+
+  pickedChoice(): ChatChosen | undefined {
+    const model = this.chosenModel;
+    const { effortLevel } = this.flags;
+    const effort = typeof effortLevel === "string" ? effortLevel : undefined;
+    return choiceOf(model, effort);
   }
 
   protected planUsageReady(): boolean {
@@ -214,7 +207,7 @@ export abstract class ChatControllerBase extends AgentController<
   protected abstract askPanel(part: "context" | "usage" | "mcp", subtype: string): void;
   protected abstract lineCanAsk(): boolean;
   protected abstract panelParams(part: "context" | "usage" | "mcp"): Record<string, unknown>;
-  protected conversationId(): string | undefined {
+  conversationId(): string | undefined {
     return this.sessionId;
   }
 

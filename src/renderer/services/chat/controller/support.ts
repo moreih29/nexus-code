@@ -72,6 +72,15 @@ export interface HeldMessage {
   afterTurn?: true;
 }
 
+export function choiceOf(
+  model: string | undefined,
+  effort: string | undefined,
+): ChatChosen | undefined {
+  return model || effort
+    ? { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
+    : undefined;
+}
+
 let counter = 0;
 
 export function nextId(): string {

@@ -18,13 +18,14 @@ import {
 } from "../../state/stores/agent-instructions";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { useMovedConversationsStore } from "../../state/stores/moved-conversations";
-import { useTabsStore } from "../../state/stores/tabs";
+import { type ClaudeTabProps, type CodexTabProps, useTabsStore } from "../../state/stores/tabs";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { notesApi } from "../notes/api";
 import { tabLinkTarget } from "../notes/conversation";
 import { liveAnswerOf } from "../notes/live-answer";
 import { type ChatController, type ChatTabHooks, chatController } from "./claude/controller";
 import { type CodexController, type CodexTabHooks, codexController } from "./codex/controller";
+import type { AgentHooks, AgentTarget } from "./controller/support";
 import type { ChatModel } from "./model";
 import { relayedOf } from "./relayed";
 import { clipTitle, titleOf } from "./tab-title";
@@ -56,10 +57,41 @@ function rememberCopy(from: string, to: string, at: number): void {
   useMovedConversationsStore.getState().add({ from, to, at });
 }
 
-export function claudeTabHooks(workspaceId: string, tabId: string): ChatTabHooks {
+function commonHooks(workspaceId: string, tabId: string, agent: ChatAgent) {
   const tabs = () => useTabsStore.getState();
   return {
-    instructions: (sessionId) => currentSessionInstructions(workspaceId, tabId, sessionId),
+    instructions: (conversationId) =>
+      currentSessionInstructions(workspaceId, tabId, conversationId),
+    onCopied: rememberCopy,
+    onFirstMessage: (text) => tabs().setProcessTitle(workspaceId, tabId, titleOf(text)),
+    onTitle: (title) => {
+      tabs().setProcessTitle(workspaceId, tabId, clipTitle(title));
+      syncNoteLinks(workspaceId, tabId);
+    },
+    onProfile: (profileId) =>
+      tabs().setChatProfile(
+        workspaceId,
+        tabId,
+        isDefaultProfileId(profileId) ? undefined : profileId,
+      ),
+    onMoves: (moves) => tabs().setChatMoves(workspaceId, tabId, moves),
+    onRelayed: (record) => tabs().addChatRelayed(workspaceId, tabId, record),
+    onChosen: (chosen) => tabs().setChatChosen(workspaceId, tabId, chosen),
+    onTurnEnd: (model) => {
+      saveLiveAnswer(workspaceId, tabId, model);
+      reportTurnError(agent, model.lastResult);
+    },
+  } satisfies AgentHooks;
+}
+
+function claudeTabHooks(workspaceId: string, tabId: string): ChatTabHooks {
+  const tabs = () => useTabsStore.getState();
+  const claudeProps = () => {
+    const tab = tabs().byWorkspace[workspaceId]?.[tabId];
+    return tab?.type === "claude" ? tab.props : undefined;
+  };
+  return {
+    ...commonHooks(workspaceId, tabId, "claude"),
     mergedInstructions: (profileId, session) =>
       mergeAgentInstructions(
         useAgentInstructionsStore.getState().config,
@@ -70,74 +102,69 @@ export function claudeTabHooks(workspaceId: string, tabId: string): ChatTabHooks
       tabs().setClaudeSession(workspaceId, tabId, sessionId);
       syncNoteLinks(workspaceId, tabId);
     },
-    onCopied: rememberCopy,
     onTarget: (target) => {
       if (target.sessionId) rememberSessionInstructions(workspaceId, tabId, target.sessionId);
       tabs().setClaudeTarget(workspaceId, tabId, target);
       if (target.sessionId) syncNoteLinks(workspaceId, tabId);
     },
-    onFirstMessage: (text) => tabs().setProcessTitle(workspaceId, tabId, titleOf(text)),
-    onTitle: (title) => {
-      tabs().setProcessTitle(workspaceId, tabId, clipTitle(title));
-      syncNoteLinks(workspaceId, tabId);
-    },
     onRename: (title) => tabs().renameTab(workspaceId, tabId, title),
-    onProfile: (profileId) =>
-      tabs().setChatProfile(
-        workspaceId,
-        tabId,
-        isDefaultProfileId(profileId) ? undefined : profileId,
-      ),
-    onMoves: (moves) => tabs().setChatMoves(workspaceId, tabId, moves),
-    onRelayed: (record) => tabs().addChatRelayed(workspaceId, tabId, record),
-    relayedFrom: (id) => {
-      const tab = tabs().byWorkspace[workspaceId]?.[tabId];
-      if (tab?.type !== "claude") return undefined;
-      return relayedOf(tab.props)?.find((record) => record.id === id)?.from;
-    },
+    relayedFrom: (id) => relayedOf(claudeProps() ?? {})?.find((record) => record.id === id)?.from,
     onPeerWritten: (id) => {
-      const tab = tabs().byWorkspace[workspaceId]?.[tabId];
-      const submission = tab?.type === "claude" ? tab.props.peerSubmissions?.[id] : undefined;
+      const submission = claudeProps()?.peerSubmissions?.[id];
       if (submission)
         tabs().addChatPeerSubmission(workspaceId, tabId, id, { ...submission, written: true });
-    },
-    onChosen: (chosen) => tabs().setChatChosen(workspaceId, tabId, chosen),
-    onTurnEnd: (model) => {
-      saveLiveAnswer(workspaceId, tabId, model);
-      reportTurnError("claude", model.lastResult);
     },
   };
 }
 
-export function codexTabHooks(workspaceId: string, tabId: string): CodexTabHooks {
-  const tabs = () => useTabsStore.getState();
+function codexTabHooks(workspaceId: string, tabId: string): CodexTabHooks {
   return {
-    instructions: (threadId) => currentSessionInstructions(workspaceId, tabId, threadId),
+    ...commonHooks(workspaceId, tabId, "codex"),
     onThread: (threadId, temporary) => {
       rememberSessionInstructions(workspaceId, tabId, threadId);
-      tabs().setCodexThread(workspaceId, tabId, threadId, temporary);
+      useTabsStore.getState().setCodexThread(workspaceId, tabId, threadId, temporary);
       syncNoteLinks(workspaceId, tabId);
-    },
-    onCopied: rememberCopy,
-    onFirstMessage: (text) => tabs().setProcessTitle(workspaceId, tabId, titleOf(text)),
-    onTitle: (title) => {
-      tabs().setProcessTitle(workspaceId, tabId, clipTitle(title));
-      syncNoteLinks(workspaceId, tabId);
-    },
-    onProfile: (profileId) =>
-      tabs().setChatProfile(
-        workspaceId,
-        tabId,
-        isDefaultProfileId(profileId) ? undefined : profileId,
-      ),
-    onMoves: (moves) => tabs().setChatMoves(workspaceId, tabId, moves),
-    onRelayed: (record) => tabs().addChatRelayed(workspaceId, tabId, record),
-    onChosen: (chosen) => tabs().setChatChosen(workspaceId, tabId, chosen),
-    onTurnEnd: (model) => {
-      saveLiveAnswer(workspaceId, tabId, model);
-      reportTurnError("codex", model.lastResult);
     },
   };
+}
+
+function targetOf(
+  workspaceId: string,
+  tabId: string,
+  { cwd, profileId, moves, chosen }: ClaudeTabProps | CodexTabProps,
+): AgentTarget {
+  return {
+    workspaceId,
+    tabId,
+    cwd,
+    ...(profileId ? { profileId } : {}),
+    ...(moves ? { moves } : {}),
+    ...(chosen ? { chosen } : {}),
+  };
+}
+
+export function claudeTabController(
+  workspaceId: string,
+  tabId: string,
+  props: ClaudeTabProps,
+): ChatController {
+  const { sessionId, fork } = props;
+  return chatController(
+    { ...targetOf(workspaceId, tabId, props), sessionId, fork },
+    claudeTabHooks(workspaceId, tabId),
+  );
+}
+
+export function codexTabController(
+  workspaceId: string,
+  tabId: string,
+  props: CodexTabProps,
+): CodexController {
+  const { threadId, fork } = props;
+  return codexController(
+    { ...targetOf(workspaceId, tabId, props), threadId, fork },
+    codexTabHooks(workspaceId, tabId),
+  );
 }
 
 export function instructionProfileOf(
@@ -170,44 +197,10 @@ export type AgentTabController =
 
 export function agentTabController(workspaceId: string, tabId: string): AgentTabController | null {
   const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
-  if (tab?.type === "claude") {
-    const { cwd, sessionId, fork, profileId, moves, chosen } = tab.props;
-    return {
-      agent: "claude",
-      controller: chatController(
-        {
-          workspaceId,
-          tabId,
-          cwd,
-          sessionId,
-          fork,
-          ...(profileId ? { profileId } : {}),
-          ...(moves ? { moves } : {}),
-          ...(chosen ? { chosen } : {}),
-        },
-        claudeTabHooks(workspaceId, tabId),
-      ),
-    };
-  }
-  if (tab?.type === "codex") {
-    const { cwd, threadId, fork, profileId, moves, chosen } = tab.props;
-    return {
-      agent: "codex",
-      controller: codexController(
-        {
-          workspaceId,
-          tabId,
-          cwd,
-          threadId,
-          fork,
-          ...(profileId ? { profileId } : {}),
-          ...(moves ? { moves } : {}),
-          ...(chosen ? { chosen } : {}),
-        },
-        codexTabHooks(workspaceId, tabId),
-      ),
-    };
-  }
+  if (tab?.type === "claude")
+    return { agent: "claude", controller: claudeTabController(workspaceId, tabId, tab.props) };
+  if (tab?.type === "codex")
+    return { agent: "codex", controller: codexTabController(workspaceId, tabId, tab.props) };
   return null;
 }
 

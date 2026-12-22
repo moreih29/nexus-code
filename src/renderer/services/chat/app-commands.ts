@@ -113,6 +113,7 @@ export function parseAppCommand(
 }
 
 const SHOWN_WHEN_BARE: Readonly<Record<string, RevealPart>> = {
+  status: "status",
   context: "context",
   usage: "usage",
   mcp: "mcp",
@@ -121,11 +122,10 @@ const SHOWN_WHEN_BARE: Readonly<Record<string, RevealPart>> = {
   changes: "changes",
 };
 
-export function revealOf(text: string, parts?: readonly RevealPart[]): RevealPart | null {
+export function revealOf(text: string): RevealPart | null {
   const typed = typedCommandOf(text);
   if (!typed || typed.args) return null;
-  const part = SHOWN_WHEN_BARE[typed.name];
-  return part && (!parts || parts.includes(part)) ? part : null;
+  return SHOWN_WHEN_BARE[typed.name] ?? null;
 }
 
 export function answersOf(items: readonly ChatItem[]): string[] {

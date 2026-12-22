@@ -41,7 +41,6 @@ export abstract class AgentControllerProgram<
   );
 
   protected abstract emptyModel(): Model;
-  protected abstract conversationId(): string | undefined;
   protected abstract writing(): boolean;
   protected abstract startAgain(connectionChanged?: boolean): Promise<boolean>;
   protected abstract reopened(running: boolean, truncated: boolean): Promise<void>;

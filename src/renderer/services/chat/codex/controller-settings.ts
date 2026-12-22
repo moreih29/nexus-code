@@ -1,4 +1,5 @@
 import type { ChatChosen } from "../../../../shared/types/layout";
+import { choiceOf } from "../controller/support";
 import type { QueuedMessage } from "../transport/queue";
 import {
   CODEX_CONFIG_PROFILE_KEY,
@@ -105,16 +106,9 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
     return undefined;
   }
 
-  inheritedInstructions(): { instructions?: string } {
-    const instructions = this.hooks.instructions?.(this.currentThread());
-    return instructions ? { instructions } : {};
-  }
-
-  inheritedChoice(): ChatChosen | undefined {
+  pickedChoice(): ChatChosen | undefined {
     const { model, effort } = { ...picksOf(this.model), ...this.next };
-    return model || effort
-      ? { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
-      : undefined;
+    return choiceOf(model, effort);
   }
 
   protected showPicks(): void {

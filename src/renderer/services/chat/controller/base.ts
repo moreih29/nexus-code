@@ -2,6 +2,7 @@ import type { ProfileConnection } from "../../../../shared/agent-profiles/connec
 import { defaultProfileId } from "../../../../shared/agent-profiles/profiles";
 import type { Logger } from "../../../../shared/log/types";
 import type { ChatAgent } from "../../../../shared/sessions/task-agent";
+import type { ChatChosen } from "../../../../shared/types/layout";
 import { ipcCallResult } from "../../../ipc/client";
 import type { ChatLine, ChatModel, PermissionRequest } from "../model";
 import { planUsageKeyFor, registerPlanSource } from "../plan-usage";
@@ -113,6 +114,19 @@ export abstract class AgentControllerBase<
   get sandboxSession(): string | null {
     this.flushNow();
     return this.disposed || this.changing ? null : this.sandboxSessionId;
+  }
+
+  abstract conversationId(): string | undefined;
+  abstract pickedChoice(): ChatChosen | undefined;
+
+  inherited(): { profileId: string; chosen?: ChatChosen; instructions?: string } {
+    const instructions = this.hooks.instructions?.(this.conversationId());
+    const chosen = this.pickedChoice();
+    return {
+      profileId: this.profileId,
+      ...(instructions ? { instructions } : {}),
+      ...(chosen ? { chosen } : {}),
+    };
   }
 
   usageKey(): string {
