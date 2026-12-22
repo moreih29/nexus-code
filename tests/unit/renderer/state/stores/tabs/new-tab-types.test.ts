@@ -363,6 +363,7 @@ test("closing flushes queued tab, split and browser URL changes after an older s
   const close = new ClosePersistence(
     (warning) => warnings.push(warning),
     async () => true,
+    { working: () => 0, outliveWindow: () => false },
     fakeTimer(),
   );
   registerWindowChannel(close);

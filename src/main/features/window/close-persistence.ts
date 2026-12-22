@@ -50,6 +50,7 @@ export class ClosePersistence {
   constructor(
     private readonly warn: (message: string) => void,
     private readonly ask: AskToClose,
+    private readonly chats: { working(): number; outliveWindow(): boolean },
     scheduler?: TimerScheduler,
     private readonly now: () => number = () => performance.now(),
   ) {
@@ -84,7 +85,8 @@ export class ClosePersistence {
 
   interceptQuit(event: CloseEvent, windows: CloseWindow[], quit: () => void): void {
     this.startedQuitAt ??= this.now();
-    if (this.quitPhase === "closing" || windows.length === 0) return;
+    if (this.quitPhase === "closing") return;
+    if (windows.length === 0 && (!this.asks || this.chats.working() === 0)) return;
     event.preventDefault();
     if (this.quitPhase === "flushing") return;
 
@@ -132,7 +134,11 @@ export class ClosePersistence {
       notesUnsaved: answers.some((answer) => answer?.notesUnsaved),
       recording: answers.some((answer) => answer?.recording === "on"),
       working:
-        reason === "reload" ? 0 : answers.reduce((sum, answer) => sum + (answer?.working ?? 0), 0),
+        reason === "reload" || (reason === "close" && this.chats.outliveWindow())
+          ? 0
+          : windows.length === 0
+            ? this.chats.working()
+            : answers.reduce((sum, answer) => sum + (answer?.working ?? 0), 0),
     };
     const loses = losses.notesUnsaved || losses.recording || losses.working > 0;
     if (loses && this.asks && !(await this.ask(reason, losses))) return false;
