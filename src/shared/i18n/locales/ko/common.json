@@ -2053,6 +2053,8 @@
       "offline": "{{device}} 오프라인",
       "disconnected": "서버에 연결되지 않음",
       "outdated": "이 버전으로는 연결할 수 없습니다",
+      "replaced": "같은 계정 정보를 쓰는 다른 앱이 연결되어 멈춤",
+      "reconnect": "다시 연결",
       "offlineLast": "{{device}} 오프라인 · 마지막으로 받은 내용",
       "disconnectedLast": "서버에 연결되지 않았습니다. 마지막으로 받은 내용을 보여 줍니다.",
       "offlineTag": "오프라인",

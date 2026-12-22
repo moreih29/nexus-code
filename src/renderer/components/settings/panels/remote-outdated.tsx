@@ -63,3 +63,23 @@ export function OutdatedLine({ dismiss }: { dismiss: BannerDismiss }) {
     </div>
   );
 }
+
+export function ReplacedLine() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="flex items-center gap-1.5 px-2 py-1">
+      <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-(--state-warning-fg)" />
+      <span className="min-w-0 flex-1 text-app-ui-sm text-muted-foreground">
+        {t("agentView.remote.replaced")}
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-6 shrink-0 px-2 text-app-micro"
+        onClick={() => void ipcCallResult("remote", "reconnect", undefined)}
+      >
+        {t("agentView.remote.reconnect")}
+      </Button>
+    </div>
+  );
+}

@@ -2053,6 +2053,8 @@
       "offline": "{{device}} is offline",
       "disconnected": "Not connected to the server",
       "outdated": "This version can't connect",
+      "replaced": "Stopped: another app with this computer's sign-in connected",
+      "reconnect": "Reconnect",
       "offlineLast": "{{device}} is offline. Showing what it last sent.",
       "disconnectedLast": "Not connected to the server. Showing what came last.",
       "offlineTag": "Offline",

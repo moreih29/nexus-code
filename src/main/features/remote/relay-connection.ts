@@ -15,7 +15,6 @@ import {
   defaultBackoff,
   FLOOD_RETRY_INITIAL_MS,
   FLOOD_RETRY_MAX_MS,
-  FLOOD_RETRY_RESET_MS,
   HEARTBEAT_EVERY_MS,
   type LocalCloseReason,
   log,
@@ -26,6 +25,7 @@ import {
   RECOVERY_LOG_INTERVAL_MS,
   RELAY_PING,
   RELAY_PONG,
+  REPLACED_RETRY_MS,
   type RelayConnectionDeps,
   type RelayRecoveryReason,
   type RelayStatus,
@@ -34,8 +34,10 @@ import {
   SEND_BUFFER_CHECK_MS,
   SEND_BUFFER_STALL_MS,
   SERVER_CLOSE_REASONS,
+  SETTLED_CONNECTION_MS,
   SOCKET_OPEN_TIMEOUT_MS,
   type Socket,
+  signedOutRetryMs,
   WAKE_PONG_WAIT_MS,
 } from "./relay-support";
 import { retryAfterSeconds, SocketRetryAfter } from "./retry-after";
@@ -46,6 +48,9 @@ export class RelayConnection {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private floodBackoffMs = 0;
+  private replacedRetries = 0;
+  private signedOutRetries = 0;
+  private waitingFor: ConnectReason | null = null;
   private running = false;
   private status: RelayStatus = "stopped";
   private quickAt = Number.NEGATIVE_INFINITY;
@@ -66,12 +71,18 @@ export class RelayConnection {
     this.retryAfter = deps.retryAfter ?? new SocketRetryAfter();
   }
 
-  start(): void {
+  start(reason: ConnectReason = "start"): void {
     if (this.running) return;
     this.running = true;
     this.attempt = 0;
     this.floodBackoffMs = 0;
-    void this.connect("start");
+    this.replacedRetries = 0;
+    this.signedOutRetries = 0;
+    void this.connect(reason);
+  }
+
+  resume(reason: ConnectReason = "user"): void {
+    if (this.status === "replaced") this.start(reason);
   }
 
   stop(reason: RelayStopReason = "user"): void {
@@ -90,6 +101,16 @@ export class RelayConnection {
   }
 
   wake(): void {
+    if (this.status === "replaced") {
+      this.resume("wake");
+      return;
+    }
+    if (this.status === "waiting" && this.waitingFor !== "flooding") {
+      this.attempt = 0;
+      this.replacedRetries = 0;
+      void this.connect("wake");
+      return;
+    }
     const connection = this.writable();
     if (!connection) return;
     this.clearPongTimer();
@@ -311,12 +332,22 @@ export class RelayConnection {
       this.stopHeartbeat();
       this.clearOpenTimer();
       this.stopWriteMonitor();
-      if (performance.now() - connection.openedAt >= FLOOD_RETRY_RESET_MS) {
+      if (performance.now() - connection.openedAt >= SETTLED_CONNECTION_MS) {
         this.floodBackoffMs = 0;
+        this.replacedRetries = 0;
+        this.signedOutRetries = 0;
       }
-      if (event.code === CLOSE_REPLACED) this.giveUp("replaced");
-      else if (event.code === CLOSE_SIGNED_OUT) {
-        this.giveUp("stopped");
+      if (event.code === CLOSE_REPLACED) {
+        const delay = REPLACED_RETRY_MS[this.replacedRetries++];
+        this.deps.failed?.("replaced");
+        if (delay === undefined) {
+          log.warn("Relay stopped: another connection keeps taking this device's place");
+          this.giveUp("replaced");
+        } else this.retry(owner, "replaced", delay);
+      } else if (event.code === CLOSE_SIGNED_OUT) {
+        const delay = signedOutRetryMs(this.signedOutRetries++);
+        log.warn(`Relay says this device is signed out, checking retryMs=${delay}`);
+        this.retry(owner, "signed-out", delay);
         this.deps.onSignedOut();
       } else if (event.code === CLOSE_FLOODING) {
         this.deps.failed?.("flooding");
@@ -401,14 +432,15 @@ export class RelayConnection {
     return true;
   }
 
-  private retry(owner: AbortController, reason: ConnectReason, floodDelay?: number): void {
+  private retry(owner: AbortController, reason: ConnectReason, fixedDelay?: number): void {
     if (!this.owns(owner)) return;
-    const backoff = floodDelay ?? (this.deps.backoff ?? defaultBackoff)(this.attempt++);
+    const backoff = fixedDelay ?? (this.deps.backoff ?? defaultBackoff)(this.attempt++);
     this.schedule(owner, reason, Math.max(backoff, this.retryAfter.remaining()));
   }
 
   private schedule(owner: AbortController, reason: ConnectReason, delay: number): void {
     if (!this.owns(owner)) return;
+    this.waitingFor = reason;
     this.set("waiting");
     if (!this.owns(owner)) return;
     log.info(`Relay retry scheduled reason=${reason} delayMs=${delay}`);

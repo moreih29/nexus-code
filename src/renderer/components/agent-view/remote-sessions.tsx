@@ -20,7 +20,7 @@ import {
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
 import { cn } from "../../utils/cn";
-import { OutdatedLine } from "../settings/panels/remote-outdated";
+import { OutdatedLine, ReplacedLine } from "../settings/panels/remote-outdated";
 import { type ShownSignInFailure, SignInNotice } from "../settings/panels/sign-in-notice";
 import { BannerDismissButton } from "../ui/banner";
 import { Button } from "../ui/button";
@@ -111,6 +111,7 @@ function AccountRemoteSessions({
   const seen = useShownRoom(room);
   const roomStatus = seen?.status;
   const outdated = roomStatus === "outdated";
+  const replaced = roomStatus === "replaced";
   const signInFailure = NOTICE_FAILURES.find((failure) => failure === signedOut?.failure);
   const signInNotice = useBannerDismissal(
     ["remote-sessions-sign-in"],
@@ -245,7 +246,7 @@ function AccountRemoteSessions({
       : outdated
         ? !outdatedNotice.dismissed
         : accountKey !== null &&
-          (connected || connecting) &&
+          (connected || connecting || replaced) &&
           (!renderStatus || !connected || statusPeers.length > 0));
   const status = !connected
     ? roomStatus === "waiting" || lastOnline.current
@@ -310,6 +311,8 @@ function AccountRemoteSessions({
             </div>
           ) : outdated ? (
             <OutdatedLine dismiss={outdatedNotice.dismiss} />
+          ) : replaced ? (
+            <ReplacedLine />
           ) : (
             <>
               {status && (

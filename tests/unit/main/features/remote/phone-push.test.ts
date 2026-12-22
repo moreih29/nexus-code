@@ -465,7 +465,7 @@ describe("consent notifications", () => {
     expect(app.send).toHaveBeenCalledTimes(2);
   });
 
-  test("retries a network failure just once with the same ID and the remaining TTL", async () => {
+  test("retries a network failure at once, then later, with the same ID and the remaining TTL", async () => {
     const app = setup();
     await tick();
     app.setAway(true);
@@ -484,8 +484,42 @@ describe("consent notifications", () => {
     const [first, retry] = app.send.mock.calls.map(([body]) => body);
     expect(first).toMatchObject({ kind: "consent", ttl: 88 });
     expect(retry).toEqual({ ...first, ttl: 85 });
-    await tick(10_000);
+    await tick(4_999);
     expect(app.send).toHaveBeenCalledTimes(2);
+    await tick(1);
+    expect(app.send).toHaveBeenCalledTimes(3);
+    expect(app.send.mock.calls[2]?.[0]).toEqual({ ...first, ttl: 80 });
+    await tick(60_000);
+    expect(app.send).toHaveBeenCalledTimes(3);
+  });
+
+  test.each([
+    ["the server is unavailable", new ServerError(503, "push_unavailable", "push")],
+    ["no phone got it", { sent: 0, skipped: 1, reasons: { failed: 1 } }],
+  ])("sends again with growing waits while %s, until it expires", async (_, answer) => {
+    const app = setup();
+    await tick();
+    app.setAway(true);
+    const at: number[] = [];
+    app.send.mockImplementation(async () => {
+      at.push(Date.now());
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    app.consent();
+    await tick(120_000);
+    expect(at.map((time) => time - (at[0] ?? 0))).toEqual([0, 5_000, 20_000, 65_000]);
+    expect(new Set(app.send.mock.calls.map(([body]) => body.id)).size).toBe(1);
+  });
+
+  test("a push no phone wants is not sent again", async () => {
+    const app = setup();
+    await tick();
+    app.setAway(true);
+    app.send.mockResolvedValue({ sent: 0, skipped: 1, reasons: { kind: 1 } });
+    app.consent();
+    await tick(60_000);
+    expect(app.send).toHaveBeenCalledTimes(1);
   });
 
   test("does not retry after the prompt resolves or loses enough TTL", async () => {
@@ -527,7 +561,6 @@ describe("consent notifications", () => {
   test.each([
     [400, "bad_request"],
     [403, "not_a_computer"],
-    [503, "push_unavailable"],
   ])("consumes the event on HTTP %i", async (status, code) => {
     const app = setup();
     await tick();
@@ -809,7 +842,7 @@ describe("a push the server is still sending", () => {
       .mockRejectedValueOnce(new UnreachableError("offline again"));
     app.chat("flaky request");
     await tick(60_000);
-    expect(app.send).toHaveBeenCalledTimes(3);
+    expect(app.send).toHaveBeenCalledTimes(4);
     expect(new Set(app.send.mock.calls.map(([body]) => body.id)).size).toBe(1);
   });
 
