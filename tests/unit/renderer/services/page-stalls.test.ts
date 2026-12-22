@@ -37,11 +37,14 @@ test("short, slept-through and doubled entries are left out", () => {
   const lines: string[] = [];
   const log = { log: (_level: string, _key: string, line: string) => void lines.push(line) };
   const task: SlowEntry = { entryType: "longtask", startTime: 0, duration: 3000 };
+  const reported: string[] = [];
+  const report = (line: string) => void reported.push(line);
   const visible = () => ({ hidden: false, tabs: 1 });
-  noteStalls([{ ...FRAME, duration: STALL_MS - 1 }], log, visible);
-  noteStalls([{ ...FRAME, duration: 500_000 }], log, visible);
-  noteStalls([task], log, visible);
+  noteStalls([{ ...FRAME, duration: STALL_MS - 1 }], log, visible, report);
+  noteStalls([{ ...FRAME, duration: 500_000 }], log, visible, report);
+  noteStalls([task], log, visible, report);
   expect(lines).toEqual([]);
-  noteStalls([task], log, () => ({ hidden: true, tabs: 1 }));
+  noteStalls([task], log, () => ({ hidden: true, tabs: 1 }), report);
   expect(lines).toEqual(["the page was held for 3000ms (hidden=true, tabs=1)"]);
+  expect(reported).toEqual(lines);
 });

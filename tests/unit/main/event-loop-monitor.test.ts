@@ -23,11 +23,13 @@ function setup() {
     },
   };
   const warn = mock();
+  const recordState = mock();
   const stop = startEventLoopMonitor(
     { error: mock(), warn, info: mock(), debug: mock() },
     {
       sampler,
       cpuMs: () => cpu,
+      recordState,
       takeBusy: () => busy.splice(0),
       now: () => t,
       setInterval: (run) => {
@@ -45,6 +47,7 @@ function setup() {
     power,
     sampler,
     warn,
+    recordState,
     stop,
     work(ms: number, notes: string[] = []) {
       cpu += ms;
@@ -60,6 +63,15 @@ function setup() {
 }
 
 describe("event loop monitor", () => {
+  test("a hold goes to the bug report's list with the line the log has", () => {
+    const m = setup();
+    m.work(2000, ["git 1500ms"]);
+    m.check(LOOP_CHECK_MS, 150, 1600);
+    expect(m.recordState.mock.calls).toEqual([
+      ["app", "main_held", undefined, m.warn.mock.calls[0]?.[0]],
+    ]);
+  });
+
   test("below the limits writes nothing", () => {
     const m = setup();
     m.check(LOOP_CHECK_MS, 150, 900);

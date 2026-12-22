@@ -35,7 +35,7 @@ import {
   useChatPanelPlace,
   useShownAgent,
 } from "./chat-shell";
-import { ChatPhaseBanner } from "./chat-state-banner";
+import { ChatPhaseBanner, phaseStatusOf } from "./chat-state-banner";
 import { useInstructionsChip, useProfileActions } from "./chat-tab-actions";
 import {
   backgroundCall,
@@ -296,17 +296,10 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
     >
       <ChatPhaseBanner
         scope={bannerScope}
-        status={{
-          agent: "claude",
-          process: state.model.process,
-          phase: state.phase,
-          error: state.error,
-          version: state.version,
-          exit: state.model.exit,
-          phaseRevision: state.phaseRevision,
-        }}
+        status={phaseStatusOf("claude", state)}
         onRestart={() => void controller.restart()}
         onRetry={() => void controller.open()}
+        onNew={() => void controller.newSession().catch(() => {})}
         className="shrink-0 pt-1"
       />
       {props.openedBy && <ConversationParentChip opener={props.openedBy} />}

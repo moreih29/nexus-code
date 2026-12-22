@@ -12,6 +12,8 @@ import {
   revealInOSHandler,
 } from "./open-path";
 
+const STATE_CODES: ReadonlySet<string> = new Set(["page_held"]);
+
 export interface RegisterSystemChannelOptions {
   readonly openNewWindow?: () => unknown;
   readonly stats?: (args: unknown) => Promise<SystemStats | null>;
@@ -37,7 +39,8 @@ export function registerSystemChannel(options: RegisterSystemChannelOptions = {}
           ipcContract.system.call.recordError.args,
           args,
         );
-        (options.recordError ?? appErrors.record)(area, code, status, message);
+        const record = STATE_CODES.has(code) ? appErrors.recordState : appErrors.record;
+        (options.recordError ?? record)(area, code, status, message);
       },
     },
     listen: {},

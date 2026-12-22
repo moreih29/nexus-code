@@ -174,6 +174,26 @@ describe("a Claude tab switched to another profile", () => {
     expect(state.queue).toEqual([]);
   });
 
+  test("a new conversation keeps the profile and drops the one that is gone", async () => {
+    const { c, seen } = claude();
+    const before = c.profileId;
+    const targets: unknown[] = [];
+    c.setHooks({
+      onTitle: (title) => {
+        seen.title = title;
+      },
+      onTarget: (target) => targets.push(target),
+    });
+    await c.newSession();
+    expect(targets).toEqual([{}]);
+    expect(calls.map((call) => call.method)).toEqual(["stop", "start"]);
+    expect(calls[1]?.args.resume).toBeUndefined();
+    expect(c.profileId).toBe(before);
+    expect(c.currentSession()).toBeUndefined();
+    expect(c.state.phase).toBe("ready");
+    expect(seen).toEqual({ title: "" });
+  });
+
   test("the profile it has already does nothing", async () => {
     const { c, seen } = claude();
     await c.switchProfile(c.profileId);
