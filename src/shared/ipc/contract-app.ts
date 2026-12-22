@@ -183,7 +183,13 @@ export const appContracts = {
       toggleMaximize: call(z.void(), z.void()),
       close: call(z.void(), z.void()),
       closePrepared: call(
-        z.object({ attempt: PositiveIntegerSchema, saved: z.boolean() }),
+        z.object({
+          attempt: PositiveIntegerSchema,
+          saved: z.boolean(),
+          notesUnsaved: z.boolean().optional(),
+          recording: z.enum(["on", "paused"]).optional(),
+          working: z.int().check(z.gte(0)).optional(),
+        }),
         z.void(),
       ),
       isMaximized: call(z.void(), z.boolean()),
@@ -191,7 +197,9 @@ export const appContracts = {
     },
     listen: {
       maximizedChanged: listen(z.object({ maximized: z.boolean() })),
-      prepareClose: listen(z.object({ attempt: PositiveIntegerSchema })),
+      prepareClose: listen(
+        z.object({ attempt: PositiveIntegerSchema, endRecording: z.boolean().optional() }),
+      ),
     },
   },
 

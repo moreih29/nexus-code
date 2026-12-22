@@ -38,6 +38,7 @@ export const BrowserTabPropsSchema = BrowserTabPayloadSchema;
 export type BrowserTabProps = z.infer<typeof BrowserTabPropsSchema>;
 
 export const PROFILE_MOVES_KEPT = 20;
+export const FORK_TITLE_MAX = 200;
 
 export const ProfileMoveSchema = z.object({
   profileId: z.string().max(64),
@@ -100,7 +101,7 @@ export const ClaudeTabPropsSchema = z.object({
     .object({
       sessionId: z.string().max(128),
       at: z.string().max(128).optional(),
-      title: z.string().max(200).optional(),
+      title: z.string().max(FORK_TITLE_MAX).optional(),
       profileId: z.string().max(64).optional(),
     })
     .optional(),
@@ -125,7 +126,7 @@ export const CodexTabPropsSchema = z.object({
       threadId: z.string().max(128),
       beforeTurnId: z.string().max(128).optional(),
       lastTurnId: z.string().max(128).optional(),
-      title: z.string().max(200).optional(),
+      title: z.string().max(FORK_TITLE_MAX).optional(),
       profileId: z.string().max(64).optional(),
     })
     .optional(),
@@ -228,6 +229,20 @@ export const SerializedTabSchema = z.discriminatedUnion("type", [
   }),
 ]);
 export type SerializedTab = z.infer<typeof SerializedTabSchema>;
+
+export function validTabs(
+  tabs: readonly unknown[],
+  leftOut: (type: string, reason: string) => void,
+): SerializedTab[] {
+  return tabs.flatMap((tab) => {
+    const parsed = SerializedTabSchema.safeParse(tab);
+    if (parsed.success) return [parsed.data];
+    const type = typeof tab === "object" && tab && "type" in tab ? String(tab.type) : "unknown";
+    const [issue] = parsed.error.issues;
+    leftOut(type.slice(0, 40), `${issue?.path.join(".")}: ${issue?.message}`);
+    return [];
+  });
+}
 
 export const SplitOrientationSchema = z.enum(["horizontal", "vertical"]);
 export type SplitOrientation = z.infer<typeof SplitOrientationSchema>;

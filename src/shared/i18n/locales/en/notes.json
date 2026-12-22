@@ -275,6 +275,8 @@
       "description": "Its file moves to the Trash and its transcript is deleted.",
       "confirm": "Delete"
     },
+    "interrupted": "The recording stopped because the app stopped or quit. What was saved is still in the note.",
+    "openNote": "Open Note",
     "saveConflict": "This recording was changed elsewhere. Your latest changes could not be saved.",
     "saveFailed": "The transcript could not be saved: {{message}}",
     "passFailed": {

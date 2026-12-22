@@ -536,6 +536,29 @@ await Bun.sleep(10_000);`,
     expect(state.lspLanguages).toEqual({ typescript: { lowMemory: true } });
   });
 
+  it("leaves out only the tab a newer version made, not the workspace's layout", () => {
+    const filePath = path.join(tmpDir, "state.json");
+    const workspaceId = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+    const group = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
+    const known = {
+      id: "cccccccc-cccc-4ccc-cccc-cccccccccccc",
+      type: "terminal",
+      title: "Terminal",
+      props: { cwd: "/repo" },
+    };
+    const newer = { ...known, id: "dddddddd-dddd-4ddd-dddd-dddddddddddd", type: "whiteboard" };
+    const root = { kind: "leaf", id: group, tabIds: [known.id, newer.id], activeTabId: known.id };
+    const layout = { root, activeGroupId: group, tabs: [known, newer] };
+    const original = JSON.stringify({ layoutByWorkspace: { [workspaceId]: layout } });
+    fs.writeFileSync(filePath, original, "utf8");
+
+    const kept = openTestState(filePath).getState().layoutByWorkspace?.[workspaceId];
+
+    expect(kept?.tabs.map(({ id }) => id)).toEqual([known.id]);
+    expect(kept?.root).toEqual(root as never);
+    expect(fs.readFileSync(`${filePath}.invalid`, "utf8")).toBe(original);
+  });
+
   it("loads a saved workspace ID using the legacy UUID format", () => {
     const filePath = path.join(tmpDir, "state.json");
     const workspaceId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";

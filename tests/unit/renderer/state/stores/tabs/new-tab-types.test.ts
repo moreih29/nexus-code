@@ -40,10 +40,12 @@ const { closeTab } = await import("../../../../../../src/renderer/state/operatio
 const {
   flushStatePersistence,
   hydrateLayoutSnapshots,
-  installLayoutClosePersistence,
   registerStatePersistence,
   unregisterStatePersistence,
 } = await import("../../../../../../src/renderer/state/persistence");
+const { installClosePreparation } = await import(
+  "../../../../../../src/renderer/services/window-close"
+);
 const { useLayoutStore } = await import("../../../../../../src/renderer/state/stores/layout");
 const { useTabsStore } = await import("../../../../../../src/renderer/state/stores/tabs");
 const { ipcCallResult, mustSucceed } = await import("../../../../../../src/renderer/ipc/client");
@@ -358,9 +360,13 @@ test("closing flushes queued tab, split and browser URL changes after an older s
   const state = openTestState(stateFile);
   state.setState({ layoutByWorkspace: { [otherWorkspace.id]: otherSnapshot } });
   registerAppStateChannel(state, { listWorkspaces: () => [workspace, otherWorkspace] });
-  const close = new ClosePersistence((warning) => warnings.push(warning), fakeTimer());
+  const close = new ClosePersistence(
+    (warning) => warnings.push(warning),
+    async () => true,
+    fakeTimer(),
+  );
   registerWindowChannel(close);
-  const stopListening = installLayoutClosePersistence();
+  const stopListening = installClosePreparation();
   initBrowserRuntimeSubscriptions();
 
   try {
@@ -437,6 +443,29 @@ test("closing flushes queued tab, split and browser URL changes after an older s
   } finally {
     finishWrite.resolve();
     stopListening();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a tab the app cannot save is left out, and the rest of the layout is saved", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "layout-tabs-"));
+  const state = openTestState(join(dir, "state.json"));
+  connectRenderer();
+  registerAppStateChannel(state, { listWorkspaces: () => [workspace] });
+  await restore();
+  registerStatePersistence(fakeTimer());
+  try {
+    const editor = addTab({ type: "editor", props: { workspaceId, filePath: "/repo/kept.txt" } });
+    addTab({
+      type: "claude",
+      props: { cwd: "/repo", fork: { sessionId: "s", title: "x".repeat(300) } },
+    });
+    expect(await flushStatePersistence()).toBe(true);
+    const saved = state.getState().layoutByWorkspace?.[workspaceId];
+    expect(saved?.tabs.map(({ id }) => id)).toEqual([editor]);
+  } finally {
+    unregisterStatePersistence();
+    state.flushNow();
     rmSync(dir, { recursive: true, force: true });
   }
 });

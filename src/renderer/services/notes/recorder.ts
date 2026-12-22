@@ -20,6 +20,7 @@ import {
   IDLE,
   live,
   newRecordingId,
+  type RecorderPhase,
   recorderElapsedMs,
   recordingOf,
   refreshLiveNames,
@@ -403,6 +404,21 @@ export function stopRecording(): void {
     if (a.reconnect) endReconnect(a, a.reconnect, "stop");
     else endTake("stop");
   } else if (phase === "paused") void finishRecording(a);
+}
+
+export function finishOpenRecording(): Promise<void> {
+  return new Promise((done) => {
+    const settle = ({ phase }: { phase: RecorderPhase }) => {
+      if (phase === "recording" || phase === "paused") stopRecording();
+      if (useRecorderStore.getState().phase !== "idle") return;
+      stop();
+      done();
+    };
+    const stop = useRecorderStore.subscribe((state, before) => {
+      if (state.phase !== before.phase) settle(state);
+    });
+    settle(useRecorderStore.getState());
+  });
 }
 
 export function dropRecording(workspaceId: string, noteId: string): void {

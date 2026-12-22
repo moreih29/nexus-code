@@ -8,6 +8,7 @@ import {
   branchTitle,
   COMMAND_LINKS,
   directoryArg,
+  forkTitle,
   RESTART_AFTER,
   skillsOf,
   subtaskPrompt,
@@ -218,7 +219,7 @@ export async function runAppCommand(
       const name = branchTitle(command.args, shown);
       openClaudeTab(ctx.workspaceId, {
         cwd: ctx.cwd,
-        fork: { sessionId, ...(name ? { title: name } : {}) },
+        fork: { sessionId, ...forkTitle(name) },
         ...controller.inherited(),
       });
       return;

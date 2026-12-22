@@ -67,8 +67,11 @@ export function registerWindowChannel(closePersistence: ClosePersistence): void 
         },
       ),
       closePrepared: (args, ctx) => {
-        const { attempt, saved } = validateArgs(ipcContract.window.call.closePrepared.args, args);
-        if (ctx?.sender) closePersistence.acknowledge(ctx.sender.id, attempt, saved);
+        const { attempt, ...answer } = validateArgs(
+          ipcContract.window.call.closePrepared.args,
+          args,
+        );
+        if (ctx?.sender) closePersistence.acknowledge(ctx.sender.id, attempt, answer);
         return ipcOk(undefined);
       },
     },

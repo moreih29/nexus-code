@@ -6,6 +6,7 @@ import {
   directoryArg,
   exportFileName,
   exportRelPath,
+  forkTitle,
   parseAppCommand,
   skillsOf,
   terminalCommandOf,
@@ -20,6 +21,7 @@ import {
   sandboxOn,
 } from "../../../../../src/renderer/services/chat/claude/command-data";
 import type { ChatItem } from "../../../../../src/renderer/services/chat/model";
+import { FORK_TITLE_MAX } from "../../../../../src/shared/types/layout";
 
 const user = (key: string, text: string): ChatItem => ({
   kind: "user",
@@ -235,5 +237,7 @@ describe("the CLI's commands its headless mode lacks", () => {
     expect(branchTitle("  try sqlite ", "Fix the build")).toBe("try sqlite");
     expect(branchTitle("", "Fix the build")).toBe("Fix the build (Branch)");
     expect(branchTitle("", undefined)).toBeUndefined();
+    expect(forkTitle(undefined)).toEqual({});
+    expect(forkTitle("가".repeat(300)).title).toHaveLength(FORK_TITLE_MAX);
   });
 });

@@ -3,7 +3,7 @@ import {
   createNoteAutoSave,
   registerNoteSave,
 } from "../../../../../src/renderer/services/notes/save";
-import { installLayoutClosePersistence } from "../../../../../src/renderer/state/persistence";
+import { installClosePreparation } from "../../../../../src/renderer/services/window-close";
 import type { TimerScheduler } from "../../../../../src/shared/util/timer-scheduler";
 
 test.each([
@@ -29,7 +29,7 @@ test.each([
       },
     },
   } as unknown as typeof window;
-  const unlisten = installLayoutClosePersistence();
+  const unlisten = installClosePreparation();
   try {
     note.schedule({ title: "Pending title" });
     expect(save).not.toHaveBeenCalled();
@@ -39,7 +39,12 @@ test.each([
     expect(call).not.toHaveBeenCalled();
     if (saved) result.resolve();
     else result.reject(new Error("disk write failed"));
-    expect(await prepared.promise).toEqual({ attempt: 1, saved });
+    expect(await prepared.promise).toEqual({
+      attempt: 1,
+      saved,
+      working: expect.any(Number),
+      ...(!saved && { notesUnsaved: true }),
+    });
   } finally {
     note.discard();
     unregister();
