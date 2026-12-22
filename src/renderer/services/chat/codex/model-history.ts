@@ -1,5 +1,6 @@
 import { Draft, str } from "../model-draft";
 import { type CodexDraft, type CodexModel, emptyCodexModel, type Rec } from "./model";
+import { placeGoal } from "./model-goal";
 import { applyNativeAgent } from "./model-responses";
 import { applyAgentTranscript, applyTurns } from "./model-threads";
 
@@ -94,5 +95,6 @@ export function applyHistoryPage(
   m.tasks = { ...earlier.tasks, ...m.tasks };
   m.reviewTurn ??= earlier.reviewTurn;
   m.history = { threadId, nextCursor: nextCursorOf(result, turns), from: 0 };
+  placeGoal(draft);
   return true;
 }

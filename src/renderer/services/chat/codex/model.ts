@@ -24,6 +24,7 @@ import { applyNotification, settleCommands } from "./model-notifications";
 import { applyServerRequest, toolIdsOf, userInputOf } from "./model-requests";
 import { applyResponse } from "./model-responses";
 import { applySettings } from "./model-threads";
+import { pushTypedCommand } from "./model-typed";
 
 export { codexItemTools } from "./model-items";
 export {
@@ -278,6 +279,7 @@ function applyIn(draft: CodexDraft, message: Rec, seq: number, at: number | unde
     const params = rec(message.params) ?? {};
     if (key) m.outgoing = { ...m.outgoing, [key]: { subtype: method, request: params } };
     if (key && method === "thread/turns/list") codexHistoryRequested(m, params);
+    pushTypedCommand(draft, method, params, seq, at);
     switch (method) {
       case "turn/start":
       case "turn/steer": {

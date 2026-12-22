@@ -13,6 +13,7 @@ import { CodexControllerSessions } from "./controller-sessions";
 
 import { CodexReplyError, log, MODE_SETTINGS, nextId, turnIdOf } from "./controller-support";
 import { loseCodexLog, shownUserText } from "./model";
+import { isSaid } from "./model-typed";
 
 export abstract class CodexControllerTurn extends CodexControllerSessions {
   protected replay(afterSeq?: number): Promise<ReplayResult> {
@@ -199,7 +200,7 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
     ];
     if (!this.titled && text.trim()) {
       this.titled = true;
-      if (!this.model.items.some((item) => item.kind === "user")) {
+      if (!this.model.items.some(isSaid)) {
         this.hooks.onFirstMessage?.(shownUserText(text).trim());
       }
     }

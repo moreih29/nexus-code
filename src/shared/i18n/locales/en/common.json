@@ -1683,8 +1683,6 @@
         "help_intro": "The commands the Codex tab runs. Anything else that starts with `/` goes to Codex as typed.",
         "goal_no_thread": "Send a message first: there is no conversation to give a goal yet.",
         "goal_none": "This conversation has no goal. Set one with /goal <objective>.",
-        "goal_set": "The goal is set. Codex keeps working until it is met.",
-        "goal_cleared": "The goal is cleared.",
         "goal_paused": "The goal is paused.",
         "goal_resumed": "The goal goes on.",
         "goal_tokens": "{{used}} tokens used",

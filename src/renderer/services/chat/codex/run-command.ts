@@ -245,8 +245,9 @@ async function runGoal(ctx: CodexCommandContext, title: string, args: string): P
   }
   switch (goal.kind) {
     case "clear":
-      await controller.ask("thread/goal/clear", { threadId });
-      showToast({ kind: "info", message: t("chat.codex.commands.goal_cleared") });
+      if ((await controller.ask("thread/goal/clear", { threadId })).cleared === false) {
+        showToast({ kind: "info", message: t("chat.codex.commands.goal_none") });
+      }
       return;
     case "status":
       await controller.ask("thread/goal/set", { threadId, status: goal.status, origin: "user" });
@@ -266,7 +267,6 @@ async function runGoal(ctx: CodexCommandContext, title: string, args: string): P
         status: "active",
         origin: "user",
       });
-      showToast({ kind: "info", message: t("chat.codex.commands.goal_set") });
       return;
     case "show": {
       const id = controller.showCard({ title, loading: true });
