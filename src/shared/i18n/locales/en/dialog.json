@@ -20,6 +20,10 @@
     "reload": "Load Again",
     "quit": "Quit"
   },
+  "startFailed": {
+    "title": "NexusCode couldn't start",
+    "message": "This can happen when the disk is full or the app data folder can't be written. Check both, then start NexusCode again."
+  },
   "userDataUnavailable": {
     "title": "NexusCode can't start",
     "message": "NexusCode can't find the app data folder in your user profile, where it keeps its settings. Check that the folder exists and can be opened, then start NexusCode again."
