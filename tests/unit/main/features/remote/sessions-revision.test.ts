@@ -171,6 +171,7 @@ describe("reading the renderer for the sessions' list", () => {
         send: (_channel: string, _group: string, _event: string, body: { requestId: string }) =>
           requests.push(body.requestId),
       }) as unknown as WebContents;
+      bridge.listening(contents);
       return {
         contents,
         requests,

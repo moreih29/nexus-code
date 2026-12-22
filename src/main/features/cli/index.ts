@@ -197,7 +197,10 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       },
       sessionsChanged: async (args: unknown, ctx) => {
         const { revision } = validateArgs(ipcContract.cli.call.sessionsChanged.args, args);
-        if (ctx?.sender) sessionsRevision.saw(ctx.sender, revision);
+        if (ctx?.sender) {
+          sessionsRevision.saw(ctx.sender, revision);
+          bridge.listening(ctx.sender);
+        }
         return ipcOk(undefined);
       },
       activity: async () => ipcOk(activity.snapshot()),
