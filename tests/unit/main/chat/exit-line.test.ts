@@ -6,6 +6,7 @@ describe("chatExitLine", () => {
     expect(chatExitLine("ws:tab", { code: 0 }, 300)).toEqual({
       text: "a chat program exited (tab=ws:tab, code=0)",
       abnormal: false,
+      exit: "0",
     });
   });
 
@@ -13,6 +14,7 @@ describe("chatExitLine", () => {
     expect(chatExitLine("ws:tab", { code: null, signal: "SIGKILL" }, 493)).toEqual({
       text: "a chat program exited (tab=ws:tab, code=null, signal=SIGKILL, last seen holding 493 MB)",
       abnormal: true,
+      exit: "SIGKILL",
     });
   });
 
@@ -20,6 +22,7 @@ describe("chatExitLine", () => {
     expect(chatExitLine("ws:tab", { code: 4294967295 }, undefined)).toEqual({
       text: "a chat program exited (tab=ws:tab, code=-1)",
       abnormal: true,
+      exit: "-1",
     });
   });
 
@@ -27,6 +30,7 @@ describe("chatExitLine", () => {
     expect(chatExitLine("ws:tab", { code, stopped: true }, 300)).toEqual({
       text: `a chat program was stopped (tab=ws:tab, code=${code})`,
       abnormal: false,
+      exit: String(code),
     });
   });
 });

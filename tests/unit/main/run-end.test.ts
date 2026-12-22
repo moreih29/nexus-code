@@ -5,6 +5,7 @@ import {
   watchRunEnd,
   watchSessionEnd,
 } from "../../../src/main/infra/run-end";
+import { beginRun } from "../../../src/main/infra/run-log";
 
 type Listener = (...args: unknown[]) => void;
 
@@ -89,18 +90,39 @@ describe("watchRunEnd", () => {
 });
 
 describe("watchSessionEnd", () => {
-  test("logs why Windows ends the session and notes it as the reason", () => {
+  test("logs why Windows ends the session and ends the run with it as the reason", () => {
     const win = emitter();
-    const run = { because: mock() };
-    const logger = { warn: mock() };
+    const run = { because: mock(), quit: mock() };
+    const logger = { info: mock(), warn: mock() };
     watchSessionEnd(win as Parameters<typeof watchSessionEnd>[0], run, logger);
     win.emit("query-session-end", { reasons: ["close-app"] });
     expect(logger.warn).toHaveBeenCalledWith("Windows asks to end the session (close-app)");
     expect(run.because).not.toHaveBeenCalled();
+    expect(run.quit).not.toHaveBeenCalled();
     win.emit("session-end", { reasons: ["shutdown", "critical"] });
     expect(logger.warn).toHaveBeenCalledWith("Windows is ending the session (shutdown+critical)");
     expect(run.because).toHaveBeenCalledWith("Windows ended the session (shutdown+critical)");
+    expect(run.quit).toHaveBeenCalledWith(logger);
     win.emit("session-end", {});
     expect(run.because).toHaveBeenLastCalledWith("Windows ended the session (no reason given)");
   });
+});
+
+test("a run Windows ended with its session is not taken for a cut-short one at the next start", () => {
+  const files = new Map<string, string>();
+  const markerFs = {
+    read: (f: string) => files.get(f) ?? null,
+    write: (f: string, t: string) => void files.set(f, t),
+    remove: (f: string) => void files.delete(f),
+  };
+  const first = beginRun("m", "1.0.0", { warn: mock() }, () => 1000, markerFs);
+  const win = emitter();
+  const info = mock();
+  watchSessionEnd(win as Parameters<typeof watchSessionEnd>[0], first, { info, warn: mock() });
+  win.emit("session-end", { reasons: ["shutdown"] });
+  expect(String(info.mock.calls[0]?.[0])).toContain("(Windows ended the session (shutdown))");
+  const warn = mock();
+  const next = beginRun("m", "1.0.0", { warn }, () => 5000, markerFs);
+  expect(warn).not.toHaveBeenCalled();
+  expect(next.cutShortSince).toBeNull();
 });

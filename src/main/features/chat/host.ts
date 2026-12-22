@@ -273,7 +273,7 @@ export class ChatHost extends ChatHostLaunch {
       return;
     }
     log.warn(line.text);
-    const code = bugReportErrorCode("chat_exit", String(payload.signal ?? payload.code));
+    const code = bugReportErrorCode("chat_exit", line.exit);
     if (code) appErrors.record("agent", code);
   }
 
