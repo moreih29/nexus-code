@@ -146,7 +146,7 @@
     "signInsDone": "Imported sign-ins for {{sites}} sites.",
     "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
     "signInsFailed": "Could not import sign-ins from Chrome.",
-    "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security",
+    "blocked": "No access to the Chrome folder · Allow NexusCode in System Settings › Privacy & Security › Full Disk Access",
     "sync": "Keep in sync with Chrome",
     "syncDescription": "Chrome's bookmarks and history are applied automatically · Imported bookmarks follow Chrome",
     "signInsInto": "Profile to import into",
