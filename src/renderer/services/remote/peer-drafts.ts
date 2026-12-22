@@ -2,8 +2,10 @@ import { type Dispatch, type SetStateAction, useEffect, useMemo } from "react";
 import { create } from "zustand";
 import type { ComposerAttachment, ComposerContents } from "../../components/chat/composer-draft";
 import { canRestoreFailedDraft } from "../chat/composer-submit";
+import { draftFrom, draftToKeep } from "../chat/kept-chats";
 import type { ImageBlock } from "../chat/model";
 import type { ComposerDraft } from "../chat/store";
+import { type KeptWork, keptWork } from "../kept-work";
 
 interface PeerChat {
   deviceId: string;
@@ -19,6 +21,22 @@ const usePeerDrafts = create<{
   drafts: Readonly<Record<string, ComposerDraft>>;
   contents: Readonly<Record<string, ComposerContents>>;
 }>(() => ({ drafts: {}, contents: {} }));
+
+export function keepPeerDrafts(work: KeptWork = keptWork): () => void {
+  const kept = work.all("peer-draft").flatMap(([key, value]) => {
+    const draft = draftFrom(value);
+    return draft ? [[key, draft] as const] : [];
+  });
+  usePeerDrafts.setState((s) => ({ contents: { ...Object.fromEntries(kept), ...s.contents } }));
+  return usePeerDrafts.subscribe(({ contents }, { contents: before }) => {
+    for (const key of new Set([...Object.keys(contents), ...Object.keys(before)])) {
+      const draft = contents[key];
+      if (draft === before[key]) continue;
+      if (draft) work.keep("peer-draft", key, () => draftToKeep(draft));
+      else work.forget("peer-draft", key);
+    }
+  });
+}
 
 export function putPeerDraft(chat: PeerChat, text: string, images: ImageBlock[] = []): void {
   usePeerDrafts.setState((s) => ({

@@ -1184,6 +1184,7 @@
       "after_tool": "After the tool",
       "sending": "Sending…",
       "failed": "Delivery failed",
+      "restarted": "Not sent because the app restarted. Choose Edit to send it again.",
       "unconfirmed": "Delivery unconfirmed",
       "images_one": "{{count}} image",
       "images_other": "{{count}} images",

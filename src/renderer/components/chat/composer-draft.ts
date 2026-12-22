@@ -1,8 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ModeSet } from "../../../shared/sessions/chat-modes";
+import { draftFrom, draftToKeep } from "../../services/chat/kept-chats";
 import type { ImageBlock } from "../../services/chat/model";
 import type { QueuedMessage } from "../../services/chat/transport/queue";
+import { keptWork } from "../../services/kept-work";
 import type { NoteChoice } from "../../services/notes/choices";
 
 export interface ComposerController {
@@ -61,13 +63,20 @@ export interface LocalDraft extends ComposerContents {
 
 export const EMPTY_DRAFT: LocalDraft = { text: "", images: [], files: [], notes: [] };
 
-export function useLocalDraft() {
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
+export function useLocalDraft(key: string | undefined) {
+  const [draft, setDraft] = useState<LocalDraft>(() => {
+    const kept = key === undefined ? undefined : draftFrom(keptWork.get("draft", key));
+    return kept ? { ...EMPTY_DRAFT, ...kept } : EMPTY_DRAFT;
+  });
   const current = useRef(draft);
-  const update = useCallback((next: LocalDraft) => {
-    current.current = next;
-    setDraft(next);
-  }, []);
+  const update = useCallback(
+    (next: LocalDraft) => {
+      current.current = next;
+      setDraft(next);
+      if (key !== undefined) keptWork.keep("draft", key, () => draftToKeep(next));
+    },
+    [key],
+  );
   const setters = useMemo(() => {
     const setter =
       <K extends keyof LocalDraft>(field: K): Dispatch<SetStateAction<LocalDraft[K]>> =>

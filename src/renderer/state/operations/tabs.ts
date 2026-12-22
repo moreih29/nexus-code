@@ -344,9 +344,14 @@ export function closeTab(workspaceId: string, tabId: string): void {
   useTabsStore.getState().removeTab(workspaceId, tabId);
 }
 
+export function openUntitledTab(workspaceId: string, untitledIndex: number): Tab {
+  useUntitledCounterStore.getState().skipPast(workspaceId, untitledIndex);
+  return openTabRecord(workspaceId, { type: "untitled", props: { untitledIndex } });
+}
+
 export function openNewUntitledTab(workspaceId: string): Tab {
   const index = useUntitledCounterStore.getState().claimNext(workspaceId);
-  const tab = openTabRecord(workspaceId, { type: "untitled", props: { untitledIndex: index } });
+  const tab = openUntitledTab(workspaceId, index);
   requestTabFocus(tab.id);
   return tab;
 }
