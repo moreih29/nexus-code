@@ -1,6 +1,7 @@
+import { withoutRelayHeader } from "../../../../shared/chat/relay";
 import type { TranscriptPageResult } from "../../../../shared/ipc/contract";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
-import { type ChatModel, opensTurn } from "../model";
+import { type ChatModel, isSaid, opensTurn } from "../model";
 import { sameProfile } from "../profile-moves";
 import { ChatControllerBase } from "./controller-base";
 import {
@@ -303,10 +304,10 @@ export abstract class ChatControllerTranscript extends ChatControllerBase {
       this.titled = true;
       this.hooks.onTitle?.(title);
     } else if (!this.titled && (!pages || !this.earlierHistoryUnknown)) {
-      const first = history.items.find((item) => item.kind === "user" && item.text.trim());
-      if (first?.kind === "user") {
+      const first = history.items.filter(isSaid).find((item) => item.text.trim());
+      if (first) {
         this.titled = true;
-        this.hooks.onFirstMessage?.(first.text.trim());
+        this.hooks.onFirstMessage?.(withoutRelayHeader(first.text).trim());
       }
     }
     this.update((prev) => {

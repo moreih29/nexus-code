@@ -40,6 +40,7 @@ mock.module("../../../../../src/renderer/ipc/client", () => ({
       return Promise.resolve({ ok: true, value: undefined });
     }
     calls.push({ method, args });
+    if (method === "replay") return Promise.resolve({ ok: true, value: { found: false } });
     if (method === "start" || method === "codexStart") onStart?.();
     if (method === "stop") {
       if (stopFails) return Promise.resolve(ipcErr("chat.stop-failed", "stop refused"));

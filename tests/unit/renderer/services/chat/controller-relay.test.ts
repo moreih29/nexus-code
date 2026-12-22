@@ -80,23 +80,23 @@ describe("a message another agent sends a Claude tab", () => {
 });
 
 test.each([
-  ["read", false],
-  ["known to go on further back", true],
-] as const)("a conversation %s keeps its title when it goes on after a restart", async (_name, unknown) => {
+  ["read", [{ kind: "user", key: "h", text: "First", images: [], state: "taken" }]],
+  ["other agents wrote", [{ kind: "received", key: "h", text: "First", from: { kind: "peer" } }]],
+  ["known to go on further back", undefined],
+] as const)("a conversation %s keeps its title when it goes on after a restart", async (_name, said) => {
   const titles: string[] = [];
   const c = new ChatController(
     { workspaceId: "ws-relay", tabId: `t${++seq}`, cwd: "/p", sessionId: "s" },
     { onFirstMessage: (text) => titles.push(text), onTitle: (title) => titles.push(title) },
   );
   live.push(c);
-  const said = { kind: "user", key: "h", text: "First", images: [], state: "taken" } as const;
   useChatStore.getState().update(c.key, (prev) => ({
     ...prev,
     phase: "ready",
-    history: { ...prev.model, items: unknown ? [] : [said] },
+    history: { ...prev.model, items: said ? said.map((item) => ({ ...item, images: [] })) : [] },
     model: { ...prev.model, process: "running" },
   }));
-  (c as unknown as { earlierHistoryUnknown: boolean }).earlierHistoryUnknown = unknown;
+  (c as unknown as { earlierHistoryUnknown: boolean }).earlierHistoryUnknown = !said;
   await c.send("Go on", []);
   expect(titles).toEqual([]);
 });

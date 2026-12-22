@@ -209,8 +209,10 @@ export abstract class AgentControllerProgram<
 
   protected async ensureRunning(): Promise<boolean> {
     if (this.disposed || this.replacing) return false;
-    if (this.opening) {
-      await this.opening;
+    const neverOpened = this.state.phase === "idle" && !this.startup.pending;
+    const opening = this.opening ?? (neverOpened ? this.open() : null);
+    if (opening) {
+      await opening;
       if (this.state.phase === "failed") return false;
     }
     this.flushNow();

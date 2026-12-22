@@ -8,6 +8,7 @@ mock.module("../../../../../../src/renderer/ipc/client", () => ({
   ...realIpc,
   ipcCallResult: (_channel: string, method: string, args: { message?: Message }) => {
     if (method === "send" && args.message) sent.push(args.message);
+    if (method === "replay") return Promise.resolve({ ok: true, value: { found: false } });
     if (method === "start") {
       return Promise.resolve({
         ok: true,

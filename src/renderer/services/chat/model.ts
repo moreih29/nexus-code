@@ -169,7 +169,8 @@ export type ChatItem =
 
 export const TYPED_COMMAND_KEY = "typed-";
 
-export function isSaid(item: ChatItem): item is UserItem {
+export function isSaid(item: ChatItem): item is UserItem | ReceivedItem {
+  if (item.kind === "received") return true;
   return item.kind === "user" && !item.key.startsWith(TYPED_COMMAND_KEY);
 }
 

@@ -62,7 +62,7 @@ mock.module("../../../../../src/renderer/services/editor/model/file-loader", () 
   relPathForInput: mock((_input: unknown) => "src/a.ts"),
 }));
 
-const showConflictResolutionMock = mock((_filename: string) =>
+const showConflictResolutionMock = mock((_filename: string, _deleted: boolean) =>
   Promise.resolve("cancel" as "overwrite" | "reload" | "cancel"),
 );
 
@@ -435,7 +435,7 @@ describe("saveModelInteractive — conflict, user chooses overwrite", () => {
     const result = await saveModelInteractive(INPUT);
 
     expect(result.kind).toBe("saved");
-    expect(showConflictResolutionMock).toHaveBeenCalledTimes(1);
+    expect(showConflictResolutionMock.mock.calls).toEqual([[expect.any(String), false]]);
     expect(clearDiskDivergedMock).toHaveBeenCalledWith(INPUT);
     expect(ipcCallMock.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
@@ -463,6 +463,7 @@ describe("saveModelInteractive — conflict, user chooses overwrite", () => {
     const result = await saveModelInteractive(INPUT);
 
     expect(result.kind).toBe("saved");
+    expect(showConflictResolutionMock.mock.calls).toEqual([[expect.any(String), true]]);
     expect(clearDiskDivergedMock).toHaveBeenCalledWith(INPUT);
   });
 });
