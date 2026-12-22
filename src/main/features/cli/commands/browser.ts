@@ -4,6 +4,7 @@ import { loopbackPort, portUrl } from "../../../../shared/pty/ports";
 import type { WorkspaceMeta } from "../../../../shared/types/workspace";
 import { shortId } from "../../../../shared/util/short-id";
 import { CliUsageError, exactArgs } from "../args";
+import { LEAVE_ASKED } from "../browser/dialog";
 import type { PageInfo } from "../browser/driver";
 import {
   type CliContext,
@@ -279,10 +280,13 @@ function historyCommand(action: Exclude<CliBrowserAction, "goto">, summary: stri
       const tab = await resolveBrowser(ctx, workspace, flags.tab as string | undefined);
       await mayChange(ctx, workspace, { kind: "browserNavigate", detail: tab.title });
       await navigateTab(ctx, workspace, tab, action);
-      const done = { back: "Went back", forward: "Went forward", reload: "Reloaded" }[action];
       const page = await ctx.services.browser.settle(tab.id);
+      const stayed = page?.unsettled === LEAVE_ASKED;
+      const done = stayed
+        ? { back: "Did not go back", forward: "Did not go forward", reload: "Did not reload" }
+        : { back: "Went back", forward: "Went forward", reload: "Reloaded" };
       return output(
-        `${done} in ${shortId(tab.id)}${page ? `; at ${page.url}` : ""}.${unsettledLine(page)}`,
+        `${done[action]} in ${shortId(tab.id)}${page ? `; at ${page.url}` : ""}.${unsettledLine(page)}`,
         {
           tabId: tab.id,
           workspaceId: workspace.id,

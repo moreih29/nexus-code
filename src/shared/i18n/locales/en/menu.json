@@ -48,6 +48,10 @@
     "reload": "Reload",
     "print": "Print…",
     "inspect": "Inspect",
-    "openLinkPrivate": "Open link in private tab"
+    "openLinkPrivate": "Open link in private tab",
+    "leaveTitle": "Leave this page?",
+    "leaveDetail": "Changes you made may not be saved.",
+    "leave": "Leave",
+    "stay": "Stay"
   }
 }

@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import type { BrowserWindow, Rectangle } from "electron";
 import {
+  ALLOW_CLIPBOARD,
+  REFUSE_CLIPBOARD,
+} from "../../../../../src/main/features/browser/clipboard-scripts";
+import {
   createIpcPair,
   mockGetAllWebContents,
   mockIpcMain,
@@ -19,6 +23,15 @@ class FakeWebContents extends EventEmitter {
     webRequest: { onBeforeRequest: () => {} },
   });
   readonly capturePage = mock(async () => image);
+  readonly frameScripts: string[] = [];
+  readonly mainFrame = {
+    framesInSubtree: [
+      {
+        isDestroyed: () => false,
+        executeJavaScript: async (script: string) => void this.frameScripts.push(script),
+      },
+    ],
+  };
   readonly insertCSS = mock(async (_css: string) => "scrollbar-style");
   readonly loadURL = mock(async (_url: string) => {});
   readonly reload = mock(() => {});
@@ -711,11 +724,14 @@ describe("browser tabs in two windows", () => {
       expect(unseen.webContents.muted).toBe(true);
       expect(shown.webContents.muted).toBe(false);
       expect(registry.holdForCapture("unseen")).toBe(true);
+      expect(shown.webContents.frameScripts).toEqual([]);
+      expect(unseen.webContents.frameScripts).toEqual([REFUSE_CLIPBOARD]);
 
       expect(registry.showInWindow("unseen", second.win)).toBe(true);
       expect(host?.contentView.children).toEqual([]);
       expect(host?.destroyed).toBe(true);
       expect(unseen.webContents.muted).toBe(false);
+      expect(unseen.webContents.frameScripts.at(-1)).toBe(ALLOW_CLIPBOARD);
       expect(unseen.getBounds()).toEqual({ x: 0, y: 0, width: 0, height: 0 });
       expect(registry.showInWindow("unseen", second.win)).toBe(false);
     } finally {

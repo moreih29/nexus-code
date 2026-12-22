@@ -1,4 +1,6 @@
 import type { Rectangle, View, WebContents } from "electron";
+import { shortId } from "../../../../shared/util/short-id";
+import type { LeaveAsk } from "../../browser/leave-guard";
 import type { BrowserHostWindow } from "../../browser/registry-support";
 import { CliError } from "../context";
 import type { ConsoleEntry } from "./console-log";
@@ -40,7 +42,7 @@ export interface PageText extends PageInfo {
   readonly texts: readonly ElementText[];
 }
 
-export type { PageDialog } from "./dialog";
+export { LEAVE_ASKED, type PageDialog } from "./dialog";
 
 export interface RequestDetails {
   readonly entry: NetworkEntry;
@@ -58,7 +60,18 @@ export interface ActionResult extends PageInfo {
   readonly navigated: boolean;
 }
 
+export interface OpenedPage {
+  readonly tabId: string;
+  readonly url: string;
+  readonly headless: boolean;
+  readonly kept: boolean;
+}
+
 export interface PageMark {
+  readonly download: PageDownload | undefined;
+  readonly opened: number;
+  readonly ask: LeaveAsk | undefined;
+  readonly logged: ConsoleEntry | undefined;
   readonly url: string;
   readonly navigations: number;
 }
@@ -68,6 +81,7 @@ export type BrowserScroll =
       readonly kind: "by";
       readonly way: "up" | "down" | "left" | "right";
       readonly amount?: number;
+      readonly wheel?: true;
     }
   | { readonly kind: "end"; readonly end: "top" | "bottom" }
   | { readonly kind: "to"; readonly target: string };
@@ -98,7 +112,7 @@ export interface BrowserDriver {
   click(
     tabId: string,
     target: string,
-    options: { double: boolean; force: boolean },
+    options: { double: boolean; force: boolean; right?: boolean },
   ): Promise<ActionResult>;
   hover(tabId: string, target: string, options: { force: boolean }): Promise<ActionResult>;
   drag(tabId: string, from: string, to: string): Promise<ActionResult>;
@@ -109,6 +123,7 @@ export interface BrowserDriver {
   upload(tabId: string, target: string, files: readonly string[]): Promise<ActionResult>;
   dialog(tabId: string): Promise<PageDialog | null>;
   answerDialog(tabId: string, accept: boolean): Promise<ActionResult>;
+  answerPrompt(tabId: string, text: string): Promise<void>;
   screenshot(tabId: string, options: { full: boolean; element?: string }): Promise<string>;
   inspect(tabId: string, target: string): Promise<PickedElement>;
   evaluate(tabId: string, expression: string): Promise<unknown>;
@@ -166,7 +181,7 @@ export const TAKES_TEXT = `function () {
     const fixed = ["checkbox", "radio", "button", "submit", "reset", "image", "file", "hidden"];
     return !fixed.includes(this.type.toLowerCase()) && !this.disabled && !this.readOnly;
   }
-  return !!this.isContentEditable;
+  return !!this.isContentEditable || !!this.editContext;
 }`;
 
 export const TEXT_OF = `function () {
@@ -194,6 +209,7 @@ export const WATCH_START = `function () {
     count: 0,
     doc,
     el,
+    full: doc.fullscreenElement,
     focus,
     focusValue: focus ? focus.value : undefined,
     checked: el ? el.checked : undefined,
@@ -225,6 +241,7 @@ export const WATCH_CHANGED = `function (last) {
   const onClicked = !!w.el && !!focus && (w.el.contains(focus) || focus.contains(w.el));
   return (
     w.count > 0 ||
+    w.doc.fullscreenElement !== w.full ||
     (focus !== w.focus && (editable || !onClicked)) ||
     (!!focus && focus === w.focus && focus.value !== w.focusValue) ||
     (!!w.el && (w.el.checked !== w.checked || w.el.value !== w.value)) ||
@@ -246,65 +263,23 @@ export interface EvaluateResult {
   readonly exceptionDetails?: { readonly text: string; readonly exception?: RemoteObject };
 }
 
-export const PREPARE_FILL = `function (text) {
-  const el = this;
-  if (el instanceof HTMLSelectElement) {
-    const options = [...el.options];
-    const wanted = text.trim().toLowerCase();
-    const pick =
-      options.find((o) => o.value === text) ||
-      options.find((o) => o.label === text) ||
-      options.find((o) => o.label.trim().toLowerCase() === wanted);
-    if (!pick) return { error: "it has no option " + JSON.stringify(text) + "; it has " + options.map((o) => JSON.stringify(o.label)).join(", ") };
-    el.value = pick.value;
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-    return { kind: "set", value: pick.label };
-  }
-  if (el instanceof HTMLInputElement) {
-    const type = el.type.toLowerCase();
-    if (["checkbox", "radio", "button", "submit", "reset", "image", "file", "hidden"].includes(type)) {
-      return { error: "a " + type + " input takes no text; use nexus browser click" };
-    }
-    if (el.disabled || el.readOnly) return { error: "it is disabled or read-only" };
-    if (["date", "time", "datetime-local", "month", "week", "color", "range"].includes(type)) {
-      el.focus();
-      el.value = text;
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-      return { kind: "set", value: el.value };
-    }
-  }
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-    if (el.disabled || el.readOnly) return { error: "it is disabled or read-only" };
-    el.focus();
-    el.select();
-    return { kind: "text" };
-  }
-  if (el.isContentEditable) {
-    el.focus();
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const selection = getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    return { kind: "text" };
-  }
-  return { error: "it is not a text field, a select or an editable element" };
-}`;
+export const FOCUS = "function () { this.focus(); }";
+export const WHEEL_PX = 400;
 
 export const CONTAINS = `function (hit) {
-  for (let node = hit; node; node = node.parentNode || node.host) if (node === this) return true;
+  const start = hit.nodeType === undefined && hit.element ? hit.element : hit;
+  for (let node = start; node; node = node.parentNode || node.host) if (node === this) return true;
   return false;
 }`;
 
 export const DESCRIBE = `function () {
-  if (this.nodeType !== 1) return this.nodeName.toLowerCase();
-  const id = this.id ? "#" + this.id : "";
-  const cls = typeof this.className === "string" && this.className.trim()
-    ? "." + this.className.trim().split(/\\s+/).slice(0, 3).join(".")
+  const el = this.nodeType === undefined && this.element ? this.element : this;
+  if (el.nodeType !== 1) return String(el.nodeName || "something").toLowerCase();
+  const id = el.id ? "#" + el.id : "";
+  const cls = typeof el.className === "string" && el.className.trim()
+    ? "." + el.className.trim().split(/\\s+/).slice(0, 3).join(".")
     : "";
-  return "<" + this.localName + id + cls + ">";
+  return "<" + el.localName + id + cls + ">" + (el === this ? "" : this.type || "");
 }`;
 
 export const FILE_INPUT = `function () {
@@ -469,6 +444,14 @@ export function scrolledText(
   const how =
     scroll.kind === "by" ? `${scroll.way} ${Math.round(moved)}px` : `to the ${scroll.end}`;
   return `Scrolled ${how}; ${where}.`;
+}
+
+export function openedText(page: OpenedPage): string {
+  if (!page.kept) {
+    return `It opened ${page.url} in a new tab, which was closed: too many headless browser tabs are open; close one with nexus browser close.`;
+  }
+  const id = shortId(page.tabId);
+  return `It opened ${page.url} in a new ${page.headless ? "headless " : ""}tab, ${id}; drive it with --tab ${id}.`;
 }
 
 export function capital(text: string): string {

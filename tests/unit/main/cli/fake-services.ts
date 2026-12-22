@@ -314,6 +314,9 @@ function fakeBrowserDriver(state: FakeBrowser): BrowserDriver {
       record("upload", tabId, target, files);
       return acted(`Gave ${target} ${files.length} files.`);
     },
+    answerPrompt: async (tabId, text) => {
+      record("answerPrompt", tabId, text);
+    },
     dialog: async (tabId) => {
       record("dialog", tabId);
       return state.dialog ?? null;

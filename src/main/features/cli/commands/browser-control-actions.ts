@@ -194,6 +194,7 @@ export const browserClick: CliCommand = {
     "when nothing on the page changed within 1 s, as when a click missed.",
   flags: {
     double: { type: "boolean", description: "Double-click" },
+    right: { type: "boolean", description: "Click with the right button" },
     force: { type: "boolean", description: "Click its spot even when something covers it" },
     ...PAGE_FLAGS,
   },
@@ -203,6 +204,7 @@ export const browserClick: CliCommand = {
     const done = await ctx.services.browser.click(tab.id, target, {
       double: flags.double === true,
       force: flags.force === true,
+      ...(flags.right === true ? { right: true } : {}),
     });
     return output(done.text, {
       tabId: tab.id,
@@ -263,13 +265,19 @@ export const browserDrag: CliCommand = {
 const SCROLL_WAYS = ["up", "down", "left", "right"] as const;
 const SCROLL_ENDS = ["top", "bottom"] as const;
 
-function scrollOf(where: string, by: number | undefined): BrowserScroll {
+function scrollOf(where: string, by: number | undefined, wheel: boolean): BrowserScroll {
   const word = where.toLowerCase();
   const way = SCROLL_WAYS.find((w) => w === word);
   if (way) {
     if (by !== undefined && by <= 0) throw new CliUsageError("--by is a distance above 0");
-    return { kind: "by", way, ...(by === undefined ? {} : { amount: by }) };
+    return {
+      kind: "by",
+      way,
+      ...(by === undefined ? {} : { amount: by }),
+      ...(wheel ? { wheel } : {}),
+    };
   }
+  if (wheel) throw new CliUsageError("--wheel goes with up, down, left or right");
   if (by !== undefined) throw new CliUsageError("--by goes with up, down, left or right");
   const end = SCROLL_ENDS.find((e) => e === word);
   return end ? { kind: "end", end } : { kind: "to", target: where };
@@ -286,11 +294,15 @@ export const browserScroll: CliCommand = {
   flags: {
     by: { type: "number", value: "PX", description: "How far, in CSS pixels" },
     within: { type: "string", value: "ELEMENT", description: "Scroll this element" },
+    wheel: {
+      type: "boolean",
+      description: "Turn the mouse wheel there instead, as a map or canvas takes it",
+    },
     ...PAGE_FLAGS,
   },
   async run(ctx, { positionals, flags }) {
     const [where] = exactArgs(positionals, "where") as [string];
-    const scroll = scrollOf(where, flags.by as number | undefined);
+    const scroll = scrollOf(where, flags.by as number | undefined, flags.wheel === true);
     const within = flags.within as string | undefined;
     if (scroll.kind === "to" && within !== undefined) {
       throw new CliUsageError("--within goes with a way or an end, not an element");
@@ -392,18 +404,29 @@ export const browserUpload: CliCommand = {
 export const browserDialog: CliCommand = {
   path: ["browser", "dialog"],
   summary: "Show the dialog a browser tab's page opened, or answer it",
-  args: "[accept|dismiss]",
+  args: "[accept|dismiss|prompt] [text]",
   details:
     "An alert, a confirm, or a page asking before it is left holds the page up, and every\n" +
     "command on it, until it is answered: accept is OK, dismiss is Cancel. A click or a key\n" +
-    "that opens one says so. The user sees it too and may answer it first. Electron pages\n" +
-    "have no prompt().",
+    "that opens one says so. The user sees it too and may answer it first. A page that asks\n" +
+    "before it is left stays; accept then leaves it. Electron pages have no prompt(): give the\n" +
+    "answer first with prompt TEXT, and the page's next prompt() returns it.",
   flags: PAGE_FLAGS,
   async run(ctx, { positionals, flags }) {
+    if (positionals[0] === "prompt") {
+      const text = textOf(ctx, positionals.slice(1), "text");
+      const page = await pageOf(ctx, flags, true);
+      await ctx.services.browser.answerPrompt(page.tab.id, text);
+      return output(`The page's next prompt() returns ${JSON.stringify(text)}.`, {
+        tabId: page.tab.id,
+        workspaceId: page.workspace.id,
+        prompt: text,
+      });
+    }
     if (positionals.length > 1) throw new CliUsageError(`unexpected argument "${positionals[1]}"`);
     const [answer] = positionals;
     if (answer !== undefined && answer !== "accept" && answer !== "dismiss") {
-      throw new CliUsageError(`answer accept or dismiss, not "${answer}"`);
+      throw new CliUsageError(`answer accept, dismiss or prompt, not "${answer}"`);
     }
     const page = await pageOf(ctx, flags, answer !== undefined);
     if (answer === undefined) {

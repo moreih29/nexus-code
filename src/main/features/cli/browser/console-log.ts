@@ -1,4 +1,6 @@
 import type { WebContents } from "electron";
+import { CLIPBOARD_REFUSED } from "../../browser/clipboard-scripts";
+import { withoutControls } from "./pick";
 
 export type ConsoleLevel = "debug" | "info" | "warning" | "error";
 
@@ -39,6 +41,23 @@ export class ConsoleLog {
     if (clear) this.entries = [];
     return entries;
   }
+}
+
+const FAILURE_LENGTH = 300;
+
+export function failureText(
+  entries: readonly ConsoleEntry[],
+  since: ConsoleEntry | undefined,
+): string | null {
+  const fresh = entries.slice(since ? entries.lastIndexOf(since) + 1 : 0);
+  if (fresh.some(({ text }) => text.includes("prompt() is not supported"))) {
+    return "The page called prompt(), which got no answer. Give the answer first with nexus browser dialog prompt TEXT, then do this again.";
+  }
+  if (fresh.some(({ text }) => text === CLIPBOARD_REFUSED)) return CLIPBOARD_REFUSED;
+  const failed = fresh.find(({ level, text }) => level === "error" && text.startsWith("Uncaught "));
+  if (!failed) return null;
+  const line = withoutControls(failed.text.split("\n", 1)[0] ?? "");
+  return `The page logged an error: ${line.length > FAILURE_LENGTH ? `${line.slice(0, FAILURE_LENGTH)}…` : line}`;
 }
 
 export function watchConsole(contents: WebContents, now: () => number = Date.now): ConsoleLog {

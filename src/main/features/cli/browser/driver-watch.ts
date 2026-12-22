@@ -24,6 +24,9 @@ interface PageWatch {
 }
 
 export abstract class CdpDriverWatch extends CdpDriverFrames {
+  protected abstract mark(contents: WebContents): PageMark;
+  protected abstract failure(contents: WebContents, before: PageMark): string | null;
+
   protected async act(
     contents: WebContents,
     text: string,
@@ -55,19 +58,29 @@ export abstract class CdpDriverWatch extends CdpDriverFrames {
       }
     }
     const result = await this.after(contents, text, before);
+    const told = () => {
+      const now = this.mark(contents);
+      return (
+        now.download !== before.download ||
+        now.opened !== before.opened ||
+        now.ask !== before.ask ||
+        this.failure(contents, before) !== null
+      );
+    };
     if (this.choosers.has(contents)) {
       return {
         ...result,
         text: `${result.text}\nIt opened a file chooser, which was not shown; give the input files with nexus browser upload.`,
       };
     }
+    if (told()) return result;
     const quiet =
       watch !== null &&
       !result.navigated &&
-      !result.download &&
       !this.dialogs.has(contents) &&
       !contents.isLoading() &&
-      (await this.unchanged(contents, watch));
+      (await this.unchanged(contents, watch, told));
+    if (told()) return this.after(contents, text, before);
     return quiet ? { ...result, text: `${result.text}\n${UNCHANGED}` } : result;
   }
 
@@ -94,7 +107,11 @@ export abstract class CdpDriverWatch extends CdpDriverFrames {
     return { objectId, ...(session === undefined ? {} : { session }) };
   }
 
-  protected async unchanged(contents: WebContents, watch: PageWatch): Promise<boolean> {
+  protected async unchanged(
+    contents: WebContents,
+    watch: PageWatch,
+    told: () => boolean,
+  ): Promise<boolean> {
     const deadline = Date.now() + WATCH_MS;
     for (;;) {
       const last = Date.now() >= deadline;
@@ -105,7 +122,7 @@ export abstract class CdpDriverWatch extends CdpDriverFrames {
         [last],
         watch.session,
       ).catch(() => null);
-      if (changed !== false) {
+      if (changed !== false || told()) {
         if (!last) {
           await this.call(contents, watch.objectId, WATCH_CHANGED, [true], watch.session).catch(
             () => {},

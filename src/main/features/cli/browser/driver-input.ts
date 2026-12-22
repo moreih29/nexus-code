@@ -1,4 +1,5 @@
 import type { WebContents } from "electron";
+import { holdPageMenu } from "../../browser/page-menu";
 import { CliError } from "../context";
 import { CdpDriverLocate } from "./driver-locate";
 import {
@@ -10,41 +11,54 @@ import {
   DRAG_STEPS,
   ELEMENT_CLIP,
   type EvaluateResult,
+  FOCUS,
   type Located,
   MAX_FULL_HEIGHT,
   OBJECT_GROUP,
-  PREPARE_FILL,
+  type PageMark,
   SCROLL,
   type Scrolled,
   scrolledText,
   TAKES_TEXT,
+  WHEEL_PX,
 } from "./driver-support";
 import { type KeyPress, parseBrowserKey } from "./keys";
+import { DISABLED, PREPARE_FILL } from "./page-scripts";
 import type { Box } from "./pick";
 
 export abstract class CdpDriverInput extends CdpDriverLocate {
   click(
     tabId: string,
     target: string,
-    options: { double: boolean; force: boolean },
+    options: { double: boolean; force: boolean; right?: boolean },
   ): Promise<ActionResult> {
     this.notPicking(tabId);
     return this.withDrawn(tabId, async (contents, state) => {
       const el = await this.locate(contents, state, target);
       await this.paint(tabId, contents);
       const before = this.mark(contents);
-      const what = `${options.double ? "Double-clicked" : "Clicked"} ${el.label}.`;
+      const verb = options.right ? "Right-clicked" : options.double ? "Double-clicked" : "Clicked";
+      const off = await this.call<boolean>(contents, el.objectId, DISABLED, [], el.session);
+      const release = holdPageMenu(contents);
       return this.act(
         contents,
-        what,
+        `${verb} ${el.label}${off ? ", which is disabled" : ""}.`,
         before,
         async () => {
-          const at = await this.pointerOn(contents, el);
+          const at = await this.pointerOn(contents, el).catch(async (error: unknown) => {
+            const typed =
+              error instanceof CliError &&
+              (await this.call<boolean>(contents, el.objectId, TAKES_TEXT, [], el.session));
+            throw typed
+              ? new CliError(`${error.message}; it takes text, so use fill or type --into`)
+              : error;
+          });
           if (!options.force) await this.checkHit(contents, el, at);
-          await this.mouseClick(contents, at, options.double ? 2 : 1, el.session);
+          const button = options.right ? "right" : "left";
+          await this.mouseClick(contents, at, options.double ? 2 : 1, el.session, button);
         },
         el,
-      );
+      ).finally(release);
     });
   }
 
@@ -53,6 +67,7 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
     at: { x: number; y: number },
     times = 1,
     session?: string,
+    button: "left" | "right" = "left",
   ): Promise<void> {
     for (let count = 1; count <= times; count++) {
       for (const type of ["mousePressed", "mouseReleased"]) {
@@ -62,8 +77,8 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
           {
             type,
             ...at,
-            button: "left",
-            buttons: type === "mousePressed" ? 1 : 0,
+            button,
+            buttons: type === "mousePressed" ? (button === "right" ? 2 : 1) : 0,
             clickCount: count,
           },
           ANSWER_MS,
@@ -76,7 +91,10 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
   protected async focusInFrame(contents: WebContents, el: Located): Promise<void> {
     if (!el.framed) return;
     const typed = await this.call<boolean>(contents, el.objectId, TAKES_TEXT, [], el.session);
-    if (typed) await this.mouseClick(contents, await this.pointerOn(contents, el), 1, el.session);
+    if (!typed) return;
+    const at = await this.pointerOn(contents, el).catch(() => null);
+    if (at) await this.mouseClick(contents, at, 1, el.session);
+    else await this.call(contents, el.objectId, FOCUS, [], el.session);
   }
 
   hover(tabId: string, target: string, options: { force: boolean }): Promise<ActionResult> {
@@ -176,6 +194,11 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
         );
         return this.after(contents, `Scrolled ${el.label} into view.`, before);
       }
+      if (scroll.kind === "by" && scroll.wheel) {
+        const el = within === undefined ? null : await this.locate(contents, state, within);
+        if (el) await this.paint(tabId, contents);
+        return this.wheel(contents, scroll, el, before);
+      }
       const box: Pick<Located, "objectId" | "label" | "session"> =
         within === undefined
           ? { objectId: await this.documentObject(contents), label: "the page" }
@@ -184,6 +207,41 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
       const done = await this.call<Scrolled>(contents, box.objectId, SCROLL, [how], box.session);
       return this.after(contents, scrolledText(box.label, scroll, done), before);
     });
+  }
+
+  protected async wheel(
+    contents: WebContents,
+    scroll: Extract<BrowserScroll, { kind: "by" }>,
+    el: Located | null,
+    before: PageMark,
+  ): Promise<ActionResult> {
+    const { way, amount = WHEEL_PX } = scroll;
+    const across = way === "left" || way === "right";
+    const by = way === "up" || way === "left" ? -amount : amount;
+    const over = el ? ` over ${el.label}` : "";
+    return this.act(
+      contents,
+      `Turned the mouse wheel ${way} ${amount}px${over}.`,
+      before,
+      async () => {
+        const at = el ? await this.pointerOn(contents, el) : await this.middle(contents);
+        await this.send(
+          contents,
+          "Input.dispatchMouseEvent",
+          { type: "mouseWheel", ...at, deltaX: across ? by : 0, deltaY: across ? 0 : by },
+          ANSWER_MS,
+          el?.session,
+        );
+      },
+      el ?? undefined,
+    );
+  }
+
+  protected async middle(contents: WebContents): Promise<{ x: number; y: number }> {
+    const { cssVisualViewport: view } = await this.send<{
+      cssVisualViewport: { clientWidth: number; clientHeight: number };
+    }>(contents, "Page.getLayoutMetrics");
+    return { x: Math.round(view.clientWidth / 2), y: Math.round(view.clientHeight / 2) };
   }
 
   protected async pointerOn(contents: WebContents, el: Located): Promise<{ x: number; y: number }> {
@@ -270,15 +328,16 @@ export abstract class CdpDriverInput extends CdpDriverLocate {
       ).catch(() => {});
       await this.focusInFrame(contents, el);
       const before = this.mark(contents);
-      const ready = await this.call<{ kind?: "set" | "text"; value?: string; error?: string }>(
-        contents,
-        el.objectId,
-        PREPARE_FILL,
-        [text],
-        el.session,
-      );
+      const ready = await this.call<{
+        kind?: "set" | "text" | "keys";
+        value?: string;
+        error?: string;
+      }>(contents, el.objectId, PREPARE_FILL, [text], el.session);
       if (ready.error) throw new CliError(`cannot fill ${el.label}: ${ready.error}`);
-      if (ready.kind === "text") {
+      if (ready.kind === "keys") {
+        await this.pressKey(contents, parseBrowserKey(this.mac ? "cmd-a" : "ctrl-a", this.mac));
+      }
+      if (ready.kind === "text" || ready.kind === "keys") {
         if (text === "") await this.pressKey(contents, parseBrowserKey("Delete", this.mac));
         else await this.send(contents, "Input.insertText", { text });
       }

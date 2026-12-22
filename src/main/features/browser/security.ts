@@ -87,7 +87,7 @@ export function installPermissionHandler(
     typeof workspace === "string" ? workspace : workspace(webContents);
 
   session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
-    if (headless(webContents)) return false;
+    if (headless(webContents)) return permission === "fullscreen";
     const origin = safeGetOrigin(webContents, requestingOrigin, details);
     if (origin === null || webContents === null) return false;
 
@@ -103,6 +103,10 @@ export function installPermissionHandler(
 
   session.setPermissionRequestHandler((webContents, permission, callback, details) => {
     if (headless(webContents)) {
+      if (permission === "fullscreen") {
+        callback(true);
+        return;
+      }
       logger.warn(`[permission] denied in a headless tab: ${permission}`);
       callback(false);
       return;
@@ -221,7 +225,8 @@ export function installNavigationGuards(
       logger.warn("[window-open] blocked without user input");
       return { action: "deny" };
     }
-    const adopt = opensInTab(disposition) && isPopupNavigationAllowed(url) ? asTab?.(url) : null;
+    const adopt =
+      (opensInTab(disposition) || unseen()) && isPopupNavigationAllowed(url) ? asTab?.(url) : null;
     if (adopt) {
       return {
         action: "allow",

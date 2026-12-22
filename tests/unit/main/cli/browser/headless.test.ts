@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { LEAVE_ASKED } from "../../../../../src/main/features/cli/browser/dialog";
 import { CLI_COMMANDS } from "../../../../../src/main/features/cli/commands";
 import type { CliServices } from "../../../../../src/main/features/cli/context";
 import { runCli } from "../../../../../src/main/features/cli/registry";
@@ -58,6 +59,19 @@ describe("headless browser tabs", () => {
     await nexus(app, ["browser", "reload"]);
     expect(fake.moves).toEqual(["goto https://example.org/", "reload"]);
     expect(app.uiCalls.some((call) => call.op === "browser.navigate")).toBe(false);
+  });
+
+  test("a reload the page stopped is not told as done", async () => {
+    const { app } = appWithPages();
+    await openHeadless(app);
+    app.browser.settled = {
+      url: "https://example.org/form",
+      title: "Form",
+      unsettled: LEAVE_ASKED,
+    };
+    const { stdout } = await nexus(app, ["browser", "reload"]);
+    expect(stdout).toStartWith("Did not reload in ");
+    expect(stdout).toContain(LEAVE_ASKED);
   });
 
   test("has no developer tools, and closes", async () => {
