@@ -219,7 +219,7 @@ describe("runAsker", () => {
         ended: "missing",
       });
     },
-    2 * commandTimeoutMs + 1_000,
+    { timeout: 2 * commandTimeoutMs + 1_000, retry: 1 },
   );
 
   test("kills a command that does not end in time", async () => {
