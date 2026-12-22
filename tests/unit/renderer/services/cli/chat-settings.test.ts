@@ -117,10 +117,14 @@ describe("planChatSettings", () => {
       { value: "opus", displayName: "Opus", resolvedModel: "claude-opus-5-6" },
     ];
     const byId = { model: "claude-opus-5-6" };
-    expect(planChatSettings("claude", withModels(models), byId, true)).toEqual({ model: "opus" });
-    expect(planChatSettings("claude", withModels(models.slice(0, 1)), byId, true)).toEqual({
-      model: "default",
+    expect(planChatSettings("claude", withModels(models, "haiku"), byId, true)).toEqual({
+      model: "opus",
     });
+    expect(planChatSettings("claude", withModels(models.slice(0, 1), "haiku"), byId, true)).toEqual(
+      {
+        model: "default",
+      },
+    );
   });
 
   it("takes the displayed profile default name and the hidden default's old names", () => {
