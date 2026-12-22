@@ -57,6 +57,7 @@ import {
   unqueueChat,
   withdrawChat,
 } from "./serving/chat-send";
+import { chatWork, chatWorkItem } from "./serving/chat-work";
 import { unavailable, workspaceOf } from "./serving/common";
 import { serveFileGrant, serveFileResolve } from "./serving/file-links";
 import { serveFileDestination, serveFileRead, serveFileSearch } from "./serving/files";
@@ -268,6 +269,10 @@ export async function routeMore(route: Route) {
       return chatOriginal(s, request.params as RpcParams<"chat.original">);
     case "chat.panel":
       return chatPanel(s, request.params as RpcParams<"chat.panel">);
+    case "chat.work":
+      return chatWork(s, request.params as RpcParams<"chat.work">);
+    case "chat.workItem":
+      return chatWorkItem(s, request.params as RpcParams<"chat.workItem">);
     case "chat.stopTask":
       return stopChatTask(s, request.params as RpcParams<"chat.stopTask">);
     case "chat.runs":

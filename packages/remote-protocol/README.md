@@ -206,6 +206,21 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.49.0: a chat's work, a page at a time
+
+A chat's side panel listed every background task and subagent, and came whole each time any of it changed. A watcher that sends `work: true` in `chat.watch` gets a panel that stays small instead:
+
+- `tasks` and `agents` hold everything that is running and the `PANEL_ENDED_WORK` (5) that ended last, in the order they started. `tasksTotal` and `agentsTotal` count all of them. An agent's `prompt` is left out.
+- `chat.update` carries `panelPatch` instead of `panel`: `set` holds the panel's fields that changed, each whole, and `gone` names the fields it no longer has. `patchPanel(panel, patch)` applies one. A field that is `undefined` in `set` says nothing.
+
+`chat.work` reads the rest: `kind` is `tasks` or `agents`, `before` and `limit` work as in `chat.read`, and the answer has `start`, `total` and the rows, in `tasks` or in `agents`. A page may hold fewer rows than `limit`; read on with `before: start` while `start` is above 0. The panel's rows are in these pages too, so a reader joins them by `taskId` or `toolUseId`. An item that was running and is missing from a later panel has ended: read it again.
+
+`chat.workItem` reads one of them whole, with an agent's `prompt`, by its `taskId` or `toolUseId`. An unknown id is NotFound. `truncated` marks one whose texts had to be cut to fit a message.
+
+Rows, in the panel and in `chat.work`, keep the first 400 and last 100 characters of a long description, summary or activity.
+
+A host before 0.49.0 drops `work` and sends the whole panel, without `tasksTotal` and `agentsTotal`: a reader that finds no totals has everything and does not call the new methods. A watcher that leaves `work` out gets the whole panel, as before. Both methods need `chat.read`; no capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.48.0: deleting a note from another device
 
 A host that lists the capability `notes.delete` takes `notes.delete`: it deletes the note as its user would on that computer, with its recordings, their sound and its files, and closes it where it is open. A note already gone is NotFound, which the sender takes as deleted. An older host does not list the capability. No other method or capability changes. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
@@ -1340,6 +1355,10 @@ Counts the watch's updates from 1, so one lost shows.
 
 Only for a watch that asked for them (chat.watch's `appends`), as streamAppends.
 
+**`ChatUpdateSchema.panelPatch`**
+
+What changed in the side panel, for a watch that asked for `work`.
+
 **`ChatUpdateSchema.panel`**
 
 The side panel, when it changed.
@@ -1657,6 +1676,20 @@ The chat's last page now; then a chat.update each time it changes, until chat.un
 The watcher takes text added to an assistant item's block, and to
 the reply being written, as `appends` and `streamAppends` in its
 chat.update; without it, the whole item or status comes.
+
+**`RPC_METHODS."chat.watch".params.work`**
+
+The watcher takes a panel with only the current tasks and agents, and
+its changes as `panelPatch`. Since 0.49.0.
+
+**`RPC_METHODS."chat.work"`**
+
+A page of the chat's background tasks or subagents, oldest first: the
+last `limit`, or those before `before`. Since 0.49.0.
+
+**`RPC_METHODS."chat.workItem"`**
+
+One background task or subagent, whole. Since 0.49.0.
 
 **`RPC_METHODS."chat.settings"`**
 

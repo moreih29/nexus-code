@@ -20,6 +20,7 @@ import {
   recoverPeerSubmission,
   usePeerSubmissions,
 } from "../../services/remote/peer-submissions";
+import { taskOpener, usePeerAgentPrompt, usePeerWork } from "../../services/remote/peer-work";
 import {
   peerWorkspaceId,
   setPeerRoot,
@@ -151,13 +152,15 @@ export function RemoteChatView({
     if (panelAsk) shell.openPanel();
   }, [panelAsk?.seq]);
 
+  const { panel: full, rest } = usePeerWork({ deviceId, workspaceId, tabId }, page.panel);
   const runs = usePeerRuns({ deviceId, workspaceId, tabId }, visible && reach === "online");
   const runRows = useMemo(() => peerRunRows(runs), [runs]);
   const agents = useMemo(
-    () => [...remoteAgentsOf(page.panel, model), ...runRows],
-    [page.panel, model, runRows],
+    () => [...remoteAgentsOf(full, model), ...runRows],
+    [full, model, runRows],
   );
-  const { shown, showAgent, onKeyDown } = useShownAgent(agents, shell);
+  const { shown: picked, showAgent, onKeyDown } = useShownAgent(agents, shell);
+  const shown = usePeerAgentPrompt({ deviceId, workspaceId, tabId }, picked, full);
   const taskShower = useRef<NonNullable<MessageActions["taskShower"]>>(() => undefined);
   taskShower.current = (item) => {
     const toolUseId =
@@ -167,9 +170,8 @@ export function RemoteChatView({
     if (toolUseId && agents.some((a) => a.toolUseId === toolUseId)) {
       return () => showAgent(toolUseId);
     }
-    return claude && page.panel?.tasks.some((job) => job.taskId === item.taskId)
-      ? () => askPanel("jobs", item.taskId)
-      : undefined;
+    if (!claude) return undefined;
+    return taskOpener(full, rest, item, (id) => askPanel("jobs", id));
   };
   const [callAsk, setCallAsk] = useState<CallReveal | null>(null);
   const showCall = (toolUseId: string) => {
@@ -178,7 +180,7 @@ export function RemoteChatView({
   };
   const ref = { deviceId, workspaceId, tabId };
   const reachable = controls && reach === "online";
-  const bannerScope = ["remote-chat", deviceId, workspaceId, tabId, page.panel?.session?.id];
+  const bannerScope = ["remote-chat", deviceId, workspaceId, tabId, full?.session?.id];
   const unreachableNotice = useBannerDismissal(
     [...bannerScope, "unreachable"],
     reach !== "online" ? [reach] : undefined,
@@ -194,7 +196,7 @@ export function RemoteChatView({
   const hasCodexCommands = usePeerSpeaks(deviceId, "0.13.0");
 
   const running = model.running;
-  const can = reachable ? page.panel?.can : undefined;
+  const can = reachable ? full?.can : undefined;
   const [rewinding, setRewinding] = useState<UserItem | null>(null);
   const rewinder = useMemo(
     () => peerRewinder({ deviceId, workspaceId, tabId }),
@@ -244,7 +246,7 @@ export function RemoteChatView({
     [running, canFork, canRewind, canBackground, claude, asking, deviceId, workspaceId, tabId],
   );
 
-  const movedThere = page.panel?.moves;
+  const movedThere = full?.moves;
   const moves = useMemo<ShownMove[] | undefined>(
     () =>
       movedThere?.map((move) => ({
@@ -276,7 +278,7 @@ export function RemoteChatView({
   );
   const peerWorkspace = peerWorkspaceId(deviceId, workspaceId);
   useEffect(() => setPeerRoot(peerWorkspace, target.path), [peerWorkspace, target.path]);
-  usePeerChatFileChanges(peerWorkspace, page.panel?.changedFiles ?? NO_CHANGES, model.tools);
+  usePeerChatFileChanges(peerWorkspace, full?.changedFiles ?? NO_CHANGES, model.tools);
   const [look, setLook] = useState<(QuickLookList & { runId?: string }) | null>(null);
   const links = useRemoteLinks(target, { model }, files, setLook, host?.openFileBeside);
   useEffect(() => {
@@ -286,7 +288,7 @@ export function RemoteChatView({
   }, [visible, runId]);
 
   const { goalNow, goalBar } = useRemoteGoalBar({
-    view: page.panel?.goal,
+    view: full?.goal,
     claude,
     sessionKey,
     model,
@@ -296,7 +298,7 @@ export function RemoteChatView({
   });
 
   const signInThere = () => runInPeerTerminal(target, CODEX_SIGN_IN, open);
-  const twin = page.panel ? (page.panel.twin?.tabId ?? null) : undefined;
+  const twin = full ? (full.twin?.tabId ?? null) : undefined;
   const twinSession = twin
     ? list?.sessions.find(
         (s) => s.workspaceId === workspaceId && s.tabId === twin && s.kind === "terminal",
@@ -321,7 +323,8 @@ export function RemoteChatView({
   const panel = (className: string) => (
     <RemoteSidePanel
       target={target}
-      panel={page.panel}
+      panel={full}
+      rest={rest}
       model={model}
       runs={runRows}
       controls={reachable}
@@ -335,7 +338,7 @@ export function RemoteChatView({
           !page.status.signedOut,
         refreshesMcp:
           Boolean(can?.mcpStatus) && page.status.phase === "ready" && model.process === "running",
-        remoteControl: reachable && Boolean(page.panel?.remoteControl),
+        remoteControl: reachable && Boolean(full?.remoteControl),
       })}
       signedOut={page.status.signedOut}
       {...(canFork ? { onForkSession: () => forkFrom.current() } : {})}
@@ -381,7 +384,7 @@ export function RemoteChatView({
               agents={agents}
               shown={shown}
               onShowAgent={showAgent}
-              summaryCounts={() => panelSummaryCounts(page.panel, agents)}
+              summaryCounts={() => panelSummaryCounts(full, agents)}
               panel={panel}
             >
               {shown?.run ? (

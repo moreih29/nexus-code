@@ -130,6 +130,14 @@ export function peerCalls({
       const { deviceId, ...params } = validateArgs(c.peerChatCheckSignIn.args, args);
       return askPeer(() => inRoom().request(deviceId, "chat.checkSignIn", params));
     },
+    peerChatWork: (args: unknown) => {
+      const { deviceId, ...params } = validateArgs(c.peerChatWork.args, args);
+      return askPeer(() => inRoom().request(deviceId, "chat.work", params));
+    },
+    peerChatWorkItem: (args: unknown) => {
+      const { deviceId, ...params } = validateArgs(c.peerChatWorkItem.args, args);
+      return askPeer(() => inRoom().request(deviceId, "chat.workItem", params));
+    },
     peerChatRuns: (args: unknown) => {
       const { deviceId, ...params } = validateArgs(c.peerChatRuns.args, args);
       return askPeer(() => inRoom().request(deviceId, "chat.runs", params));

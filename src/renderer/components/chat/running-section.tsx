@@ -8,12 +8,15 @@ import {
   type JobLike,
   sameEndedRows,
 } from "../../services/chat/running";
+import type { RestOfWork } from "../../services/remote/peer-work";
 import { Section, useFold } from "./panel-section";
 
 import { EndedFold, Fold, type RunningReveal, RunningRow } from "./running-rows";
 
 export interface ActivitySectionsProps {
   activity: Activity;
+  rest?: RestOfWork;
+  agentsHidden?: number;
   foldKey: string;
   reveal?: RunningReveal;
   onRevealed?: (seq: number) => void;
@@ -24,13 +27,22 @@ export interface ActivitySectionsProps {
   jobDetail: (job: JobLike) => React.ReactNode;
 }
 
-export function ActivitySections({ activity, reveal, ...rest }: ActivitySectionsProps) {
+export function ActivitySections({
+  activity,
+  reveal,
+  rest,
+  agentsHidden,
+  ...props
+}: ActivitySectionsProps) {
   const { t } = useTranslation();
   const running = useShownRunning(activity.running);
   const parts = useMemo(
     () => activityParts({ running, ended: activity.ended }),
     [running, activity.ended],
   );
+  const load = rest?.load;
+  const loadCommands = useMemo(() => load && (() => void load("tasks")), [load]);
+  const loadAgents = useMemo(() => load && (() => void load("agents")), [load]);
   return (
     <>
       <ActivitySection
@@ -38,13 +50,18 @@ export function ActivitySections({ activity, reveal, ...rest }: ActivitySections
         title={t("chat.panel.jobs.title")}
         activity={parts.commands}
         reveal={reveal}
-        {...rest}
+        missing={rest?.missing.tasks}
+        loadRest={loadCommands}
+        {...props}
       />
       <ActivitySection
         part="agents"
         title={t("chat.panel.agents.title")}
         activity={parts.agents}
-        {...rest}
+        missing={rest?.missing.agents}
+        hidden={agentsHidden}
+        loadRest={loadAgents}
+        {...props}
       />
     </>
   );
@@ -82,7 +99,13 @@ const ActivitySection = memo(function ActivitySection({
   stopNote,
   onBackground,
   jobDetail,
-}: Omit<ActivitySectionsProps, "activity"> & {
+  missing,
+  hidden,
+  loadRest,
+}: Omit<ActivitySectionsProps, "activity" | "rest" | "agentsHidden"> & {
+  missing?: number;
+  hidden?: number;
+  loadRest?: () => void;
   part: "commands" | "agents";
   title: string;
   activity: Activity;
@@ -139,6 +162,9 @@ const ActivitySection = memo(function ActivitySection({
           onRevealed={onRevealed}
           onOpen={onOpen}
           jobDetail={jobDetail}
+          missing={missing}
+          hidden={hidden}
+          loadRest={loadRest}
         />
       </div>
     </Section>

@@ -2,7 +2,9 @@ import { useCallback, useRef, useState } from "react";
 import {
   type ChatPage,
   type ChatPanel,
+  type ChatUpdate,
   MAX_READ_ITEMS,
+  patchPanel,
 } from "../../../../packages/remote-protocol/src";
 import { ipcCallResult } from "../../ipc/client";
 import {
@@ -43,6 +45,11 @@ interface ChatWatch {
   id: string;
   rev: number;
   start: number;
+}
+
+function panelAfter(panel: ChatPanel | undefined, update: ChatUpdate): ChatPanel | undefined {
+  if (update.panel) return update.panel;
+  return panel && update.panelPatch ? patchPanel(panel, update.panelPatch) : panel;
 }
 
 export function usePeerChat(ref: ChatRef, shown: boolean): PeerChat {
@@ -148,8 +155,9 @@ export function usePeerChat(ref: ChatRef, shown: boolean): PeerChat {
           setRead((now) => {
             if (now.status !== "ready") return now;
             const former = now.value.panel?.session?.id;
-            const next = update.panel?.session?.id;
-            if (former && update.panel && former !== next) {
+            const told = update.panel ?? update.panelPatch;
+            const panel = panelAfter(now.value.panel, update);
+            if (former && told && former !== panel?.session?.id) {
               queueMicrotask(session.again);
               return { status: "loading" };
             }
@@ -161,15 +169,10 @@ export function usePeerChat(ref: ChatRef, shown: boolean): PeerChat {
               return now;
             }
             if (update.total < w.start) w.start = value.start;
-            const panel = update.panel ?? now.value.panel;
-            if (update.items.length || update.panel) {
+            if (update.items.length || told) {
               queueMicrotask(() => {
                 if (session.live())
-                  observePeerEchoes(
-                    ref,
-                    update.items,
-                    update.panel ? (update.panel.held ?? []) : undefined,
-                  );
+                  observePeerEchoes(ref, update.items, told ? (panel?.held ?? []) : undefined);
               });
             }
             return { status: "ready", value: panel ? { ...value, panel } : value };
