@@ -34,6 +34,7 @@ interface Census {
     pid: number;
     rssBytes: number;
     processes: number;
+    programs?: Array<{ name: string; count: number; rssBytes: number }>;
   }>;
 }
 
@@ -57,7 +58,15 @@ async function agentNotes(agents: LiveAgents): Promise<AgentNote[]> {
           mb: mb(census.agent.rssBytes),
           heapMb: mb(census.agent.heapBytes),
           goroutines: census.agent.goroutines,
-          trees: census.trees.map(({ rssBytes, ...tree }) => ({ ...tree, mb: mb(rssBytes) })),
+          trees: census.trees.map(({ rssBytes, programs, ...tree }) => ({
+            ...tree,
+            mb: mb(rssBytes),
+            programs: programs?.map(({ name, count, rssBytes }) => ({
+              name,
+              count,
+              mb: mb(rssBytes),
+            })),
+          })),
         },
       ];
     } catch {

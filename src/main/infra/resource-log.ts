@@ -7,6 +7,13 @@ export const SUMMARY_EVERY = 10;
 export const LOW_MEMORY_SHARE = 0.05;
 export const WARN_FROM_MB = { tree: 2048, agent: 1024, main: 1536, app: 4096 } as const;
 const TOP_TREES = 3;
+export const PROGRAMS_FROM_MB = 1024;
+
+export interface ProgramNote {
+  readonly name: string;
+  readonly count: number;
+  readonly mb: number;
+}
 
 export interface TreeNote {
   readonly kind: string;
@@ -16,6 +23,7 @@ export interface TreeNote {
   readonly pid: number;
   readonly mb: number;
   readonly processes: number;
+  readonly programs?: readonly ProgramNote[];
 }
 
 export interface AgentNote {
@@ -43,6 +51,11 @@ const shortId = (id: string | undefined): string => (id ?? "").slice(0, 8);
 export function treeLabel(tree: TreeNote): string {
   const what = tree.name ? `${tree.kind} ${tree.name}` : tree.kind;
   return tree.tabId ? `${what} ${shortId(tree.tabId)}` : what;
+}
+
+function programsText(tree: TreeNote): string {
+  if (!tree.programs?.length) return "";
+  return `: ${tree.programs.map(({ name, count, mb }) => `${name} x${count} ${mb} MB`).join(", ")}`;
 }
 
 function localTrees(sample: ResourceSample): TreeNote[] {
@@ -74,6 +87,7 @@ export function sampleLine(sample: ResourceSample): string {
         pid: tree.pid,
         mb: tree.mb,
         processes: tree.processes,
+        ...(tree.programs && tree.mb >= PROGRAMS_FROM_MB ? { programs: tree.programs } : {}),
       })),
     })),
   });
@@ -147,7 +161,7 @@ export class ResourceWatch {
         check(`tree:${agent.workspaceId}:${tree.pid}`, tree.mb, WARN_FROM_MB.tree, () => {
           return (
             `${treeLabel(tree)} holds ${tree.mb} MB in ${tree.processes} processes ` +
-            `(workspace=${workspace}, where=${agent.where}, pid=${tree.pid})`
+            `(workspace=${workspace}, where=${agent.where}, pid=${tree.pid})${programsText(tree)}`
           );
         });
       }

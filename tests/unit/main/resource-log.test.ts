@@ -84,6 +84,38 @@ describe("resource log", () => {
     );
   });
 
+  test("a large tree names its programs in the warning and the line, a small one does not", () => {
+    const withTree = (mb: number) =>
+      sample({
+        agents: [
+          {
+            ...sample().agents[0],
+            trees: [
+              {
+                kind: "chat",
+                name: "codex",
+                pid: 11,
+                mb,
+                processes: 13,
+                programs: [
+                  { name: "node", count: 12, mb: 1800 },
+                  { name: "codex", count: 1, mb: 300 },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    expect(new ResourceWatch().note(withTree(2100)).warnings).toEqual([
+      "chat codex holds 2100 MB in 13 processes (workspace=8dd9f4b1, where=local, pid=11): " +
+        "node x12 1800 MB, codex x1 300 MB",
+    ]);
+    const programs = (mb: number) =>
+      JSON.parse(sampleLine(withTree(mb))).agents[0].trees[0].programs;
+    expect(programs(2100)).toHaveLength(2);
+    expect(programs(900)).toBeUndefined();
+  });
+
   test("a tree is warned about once per doubling, and again after it is gone and back", () => {
     const watch = new ResourceWatch();
     const withTree = (mb: number) =>

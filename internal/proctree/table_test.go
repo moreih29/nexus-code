@@ -12,13 +12,16 @@ func TestParseProcStatCountsFieldsFromTheLastParenthesis(t *testing.T) {
 	if entry.PPID != 4200 || entry.RSS != 250*4096 {
 		t.Fatalf("parseProcStat() = %+v, want ppid 4200 and 250 pages", entry)
 	}
+	if entry.Name != "node) worker" {
+		t.Fatalf("name = %q", entry.Name)
+	}
 }
 
 func TestParsePSOutput(t *testing.T) {
-	out := "    1     0  1024\n  500     1  2048\nnot a row\n"
+	out := "    1     0  1024\n  500     1  2048 Some Helper\nnot a row\n"
 
 	table := parsePSOutput([]byte(out))
-	if len(table) != 2 || table[500] != (Entry{PPID: 1, RSS: 2048 * 1024}) {
+	if len(table) != 2 || table[500] != (Entry{PPID: 1, RSS: 2048 * 1024, Name: "Some Helper"}) {
 		t.Fatalf("parsePSOutput() = %+v", table)
 	}
 }
@@ -49,10 +52,14 @@ func TestTreeSizesCountsTheProcessesOfEachTree(t *testing.T) {
 		20: {PPID: 1, RSS: 400},
 	}
 	sizes := TreeSizes(table, []int{10, 20, 99})
-	if sizes[10] != (Size{RSS: 600, Processes: 3}) || sizes[20] != (Size{RSS: 400, Processes: 1}) {
+	if !sameSize(sizes[10], Size{RSS: 600, Processes: 3}) || !sameSize(sizes[20], Size{RSS: 400, Processes: 1}) {
 		t.Fatalf("TreeSizes() = %v", sizes)
 	}
 	if _, ok := sizes[99]; ok {
 		t.Fatal("TreeSizes() reported a process that is not running")
 	}
+}
+
+func sameSize(got, want Size) bool {
+	return got.RSS == want.RSS && got.Processes == want.Processes
 }

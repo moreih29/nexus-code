@@ -5,7 +5,6 @@ import { EMPTY_AGENT_PROFILES } from "../shared/agent-profiles/profiles";
 import { logLinkTextStops } from "../shared/chat/link-text-scan";
 import { limitLog } from "../shared/log/limit";
 import { createLogger, initMainLogger } from "../shared/log/main";
-import { asTaskAgent, chatAgentOf, DEFAULT_TASK_AGENT } from "../shared/sessions/task-agent";
 import type { WorkspaceConnectionEventStatus } from "../shared/types/workspace";
 import { pruneProfileKeys } from "./features/agent-profiles/connection-save";
 import { registerAppStateChannel } from "./features/app-state";
@@ -40,7 +39,6 @@ import { registerRememberedVoices } from "./features/notes/remembered-voices";
 import { registerPanelChannel } from "./features/panel";
 import { startAgentPtyHost } from "./features/pty/agent-host";
 import { registerPtyChannel } from "./features/pty/ipc";
-import { installWindowsAgentFiles } from "./features/pty/windows-shell-shim";
 import { registerRemoteChannel } from "./features/remote";
 import { registerSystemChannel } from "./features/shell/ipc";
 import { registerSshAuthPromptIpcChannels, SshAuthPromptHub } from "./features/ssh/auth-prompt";
@@ -78,6 +76,7 @@ import { keepLogsApart } from "./infra/platform/logs-dir";
 import { syncUserShellPath } from "./infra/platform/shell-path";
 import { hasUserData, userDataUnavailableText } from "./infra/platform/user-data-check";
 import { startLine } from "./infra/run-log";
+import { startupSteps } from "./infra/startup-steps";
 import { GlobalStorage } from "./infra/storage/global-storage";
 import { StateService } from "./infra/storage/state-service";
 import { WorkspaceStorage } from "./infra/storage/workspace-storage";
@@ -87,6 +86,7 @@ import { appStateHooks } from "./startup/app-state";
 import { chatChannelOptions } from "./startup/chat";
 import { cliFeatureOptions } from "./startup/cli";
 import type { MainContext } from "./startup/context";
+import { ptyChannelOptions } from "./startup/pty";
 import { installQuitHandlers } from "./startup/quit";
 import { remoteChannelOptions } from "./startup/remote";
 import { startRunRecord } from "./startup/run-record";
@@ -326,6 +326,7 @@ live.updatesHandle = installUpdatesDomain({
 });
 
 app.whenReady().then(async () => {
+  const steps = startupSteps(logger);
   live.currentRun = startRunRecord(userData, logger, workspaceManager);
   live.stopLoopMonitor = startEventLoopMonitor(logger, { power: powerMonitor });
   logger.info(
@@ -380,7 +381,9 @@ app.whenReady().then(async () => {
 
   void sweepStaleControlDirs();
 
+  steps.mark("menu and updates");
   await workspaceManager.init();
+  steps.mark("workspaces");
 
   installNexusWorkspaceProtocol(
     workspaceManager,
@@ -390,6 +393,7 @@ app.whenReady().then(async () => {
   installNexusPreviewProtocol(previewDocuments);
 
   await startGit(ctx);
+  steps.mark("git");
 
   live.agentPtyHost = startAgentPtyHost(workspaceManager, {
     knownTerminalTabs: (workspaceId) =>
@@ -416,12 +420,14 @@ app.whenReady().then(async () => {
   live.disposeClaudeFeature = claudeSetup.dispose;
 
   const { ports, forwards } = startPorts(ctx, live.agentPtyHost);
+  steps.mark("agent hosts");
 
   const { keychain, profileConnections } = await startKeychain(
     ctx,
     agentProfilesChanged,
     pruneDeletedProfileKeys,
   );
+  steps.mark("keychain");
 
   live.remote = await registerRemoteChannel(
     remoteChannelOptions({
@@ -435,6 +441,7 @@ app.whenReady().then(async () => {
     return null;
   });
 
+  steps.mark("remote");
   startNotes(ctx, lang);
 
   live.rememberedVoices = registerRememberedVoices(app.getPath("userData"), stateService, keychain);
@@ -451,28 +458,15 @@ app.whenReady().then(async () => {
     }),
   );
 
-  registerPtyChannel({
-    agentHost: live.agentPtyHost,
-    workspaceManager,
-    isActiveTab: claudeSetup.isActiveTab,
-    notificationsEnabled,
-    onInput: (workspaceId, tabId, data) => {
-      claudeSetup.noteInput(workspaceId, tabId, data);
-      live.cliFeature?.noteInput(workspaceId, tabId);
-    },
-    onResize: (workspaceId, tabId) => live.cliFeature?.noteResize(workspaceId, tabId),
-    ports,
-    forwards,
-    profileEnv: async (workspaceId, profileId) =>
-      (await live.chatHost?.terminalProfileEnv(
-        workspaceId,
-        profileId,
-        chatAgentOf(asTaskAgent(stateService.getState().taskAgent) ?? DEFAULT_TASK_AGENT),
-      )) ?? null,
-    getDefaultShell: () => stateService.getState().terminalShell,
-    getCustomShells: () => stateService.getState().terminalShells,
-    ...(isWindows() ? { windowsAgentFiles: installWindowsAgentFiles } : {}),
-  });
+  registerPtyChannel(
+    ptyChannelOptions(ctx, claudeSetup, {
+      agentHost: live.agentPtyHost,
+      notificationsEnabled,
+      ports,
+      forwards,
+    }),
+  );
+  steps.mark("cli and terminals");
 
   live.chatHost = registerChatChannel(
     chatChannelOptions({ workspaceManager, stateService, claudeSetup }),
@@ -483,10 +477,13 @@ app.whenReady().then(async () => {
   );
 
   startLsp(ctx);
+  steps.mark("chat and lsp");
 
   openAppWindow();
+  steps.mark("window");
 
   startBrowser(ctx);
+  steps.done("browser");
 
   live.reopenAppWindow = () => {
     if (live.quitStarted || hasAppWindow()) return;

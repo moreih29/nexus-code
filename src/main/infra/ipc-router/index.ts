@@ -11,6 +11,7 @@ import {
   validationErrorMessage,
   validationErrorOptions,
 } from "../../../shared/validation/error-message";
+import { timed } from "../busy-notes";
 import { agentCallError } from "./agent-errors";
 import { fsCallError } from "./fs-errors";
 import { noteIpcResult, noteIpcThrow } from "./recent-failures";
@@ -86,7 +87,7 @@ export function setupRouter(): void {
       );
       const procedure = `${channelName}.${method}`;
       try {
-        const result = await handler(args, callContext.ctx);
+        const result = await timed(`ipc ${procedure}`, () => handler(args, callContext.ctx));
         if (isIpcErrResult(result)) noteIpcResult(channelName, method, result);
         if (isIpcErrResult(result) && result.category === "bug") {
           return {
