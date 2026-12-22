@@ -19,9 +19,11 @@ type AgentStats struct {
 }
 
 type ProgramStats struct {
-	Name     string `json:"name"`
-	Count    int    `json:"count"`
-	RSSBytes uint64 `json:"rssBytes"`
+	Name      string `json:"name"`
+	Under     string `json:"under,omitempty"`
+	Count     int    `json:"count"`
+	OldestSec int64  `json:"oldestSec"`
+	RSSBytes  uint64 `json:"rssBytes"`
 }
 
 type TreeStats struct {

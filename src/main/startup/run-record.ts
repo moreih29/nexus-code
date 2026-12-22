@@ -10,6 +10,7 @@ import {
   type AgentNote,
   appendResourceLine,
   memoryNote,
+  quietMinutes,
   type ResourceSample,
   resourceWatch,
   sampleLine,
@@ -34,7 +35,13 @@ interface Census {
     pid: number;
     rssBytes: number;
     processes: number;
-    programs?: Array<{ name: string; count: number; rssBytes: number }>;
+    programs?: Array<{
+      name: string;
+      under?: string;
+      count: number;
+      rssBytes: number;
+      oldestSec: number;
+    }>;
   }>;
 }
 
@@ -61,8 +68,11 @@ async function agentNotes(agents: LiveAgents): Promise<AgentNote[]> {
           trees: census.trees.map(({ rssBytes, programs, ...tree }) => ({
             ...tree,
             mb: mb(rssBytes),
-            programs: programs?.map(({ name, count, rssBytes }) => ({
+            quietMin: quietMinutes(workspaceId, tree.tabId),
+            programs: programs?.map(({ name, under, count, rssBytes, oldestSec }) => ({
               name,
+              ...(under ? { under } : {}),
+              oldestMin: Math.round(oldestSec / 60),
               count,
               mb: mb(rssBytes),
             })),

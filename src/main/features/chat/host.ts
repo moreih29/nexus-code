@@ -1,7 +1,7 @@
 import { isPrintRunReader } from "../../../shared/chat/print-run-reader";
 import { claudeTurnResult } from "../../../shared/claude/turn-result";
 import type { AgentChannel, ChannelLifecycleEvent } from "../../infra/agent/channel";
-import { resourceWatch } from "../../infra/resource-log";
+import { forgetChatOutput, noteChatOutput, resourceWatch } from "../../infra/resource-log";
 import { closeAgentPagesOf } from "../browser/agent-pages";
 import { ChatHostLaunch } from "./host-launch";
 import {
@@ -284,11 +284,13 @@ export class ChatHost extends ChatHostLaunch {
     if (event === "exit") {
       const key = `${workspaceId}:${tabId}`;
       if (!this.promptStarting.has(key)) void this.removePromptFile(key);
+      forgetChatOutput(workspaceId, tabId);
       if (payload.replay !== true) this.logExit(workspaceId, tabId, payload);
       this.options.onProgramExit?.(workspaceId, tabId);
       return;
     }
     if (payload.dir !== "out") return;
+    if (payload.replay !== true) noteChatOutput(workspaceId, tabId);
     const message = payload.message as Record<string, unknown> | null | undefined;
     if (
       message?.type === "system" &&
