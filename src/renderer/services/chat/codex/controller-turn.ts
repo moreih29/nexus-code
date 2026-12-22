@@ -2,7 +2,12 @@ import { connectionReasoningLevels } from "../../../../shared/agent-profiles/con
 import { type RelaySender, relayedText } from "../../../../shared/chat/relay";
 import type { ImageBlock } from "../model";
 import { heldTab, type ReplayResult, replayTab } from "../tab-core";
-import { isChatWriteRejected, type QueuedMessage, unconfirmedMessage } from "../transport/queue";
+import {
+  ChatNotSentError,
+  isChatWriteRejected,
+  type QueuedMessage,
+  unconfirmedMessage,
+} from "../transport/queue";
 import { CodexControllerSessions } from "./controller-sessions";
 
 import { CodexReplyError, log, MODE_SETTINGS, nextId, turnIdOf } from "./controller-support";
@@ -146,9 +151,11 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
   ): Promise<{ heldId: string; afterTurn?: true } | undefined> {
     const collaboration = this.collaborationChange;
     if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
-    if (!(await this.ensureRunning())) throw new Error(this.state.error ?? "Codex is not running");
-    if (!(await this.ready)) throw new Error(this.state.error ?? "Codex has no thread to send to");
+      throw new ChatNotSentError("Codex is changing the conversation");
+    if (!(await this.ensureRunning()))
+      throw new ChatNotSentError(this.state.error ?? "Codex is not running");
+    if (!(await this.ready))
+      throw new ChatNotSentError(this.state.error ?? "Codex has no thread to send to");
     const pendingMode = collaboration ?? this.collaborationChange;
     if (pendingMode) await pendingMode;
     this.flushNow();
@@ -157,11 +164,11 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
     }
     const restart = this.connectionRestart.whenIdle();
     if (restart && !(await this.connectionRestart.wait(restart)))
-      throw new Error(this.state.error ?? "Codex is not running");
+      throw new ChatNotSentError(this.state.error ?? "Codex is not running");
     if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
+      throw new ChatNotSentError("Codex is changing the conversation");
     if (queued && !this.state.queue.some((entry) => entry.id === id && entry.status === "sending"))
-      throw new Error("The conversation changed while delivering a queued message");
+      throw new ChatNotSentError("The conversation changed while delivering a queued message");
     const { running, turnId } = this.model;
     if (queued && !this.canSendQueued(queued)) return { heldId: queued.id };
     if (!queued && ((this.startingTurn && !turnId) || (running && (!now || !turnId)))) {

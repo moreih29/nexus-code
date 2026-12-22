@@ -22,4 +22,11 @@ describe("chatExitLine", () => {
       abnormal: true,
     });
   });
+
+  test.each([143, 1])("a program the app stopped is not abnormal, code %d", (code) => {
+    expect(chatExitLine("ws:tab", { code, stopped: true }, 300)).toEqual({
+      text: `a chat program was stopped (tab=ws:tab, code=${code})`,
+      abnormal: false,
+    });
+  });
 });

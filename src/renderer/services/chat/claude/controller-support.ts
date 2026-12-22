@@ -70,6 +70,7 @@ export interface ChatTabHooks {
   instructions?: (sessionId?: string) => string;
   mergedInstructions?: (profileId: string | undefined, session: string) => string;
   onSession?: (sessionId: string) => void;
+  onCopied?: (from: string, to: string, at: number) => void;
   onTarget?: (target: { sessionId?: string; fork?: ForkPoint }) => void;
   onFirstMessage?: (text: string) => void;
   onTitle?: (title: string) => void;

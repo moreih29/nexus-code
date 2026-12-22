@@ -1,7 +1,7 @@
 {
   "name": "nexus-code",
   "productName": "NexusCode",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "description": "Multi-workspace VSCode-style editor. Monaco editor + terminal in one window.",
   "homepage": "https://nexuscode.gradiendo.com/",
   "license": "MIT",
@@ -32,8 +32,12 @@
     "gen:icons": "bun run scripts/generate-material-icons.ts",
     "check:agent-commands": "bun run scripts/check-agent-commands.ts"
   },
+  "overrides": {
+    "dompurify": "^3.5.0",
+    "lodash-es": "^4.18.1",
+    "nanoid": "^3.3.18"
+  },
   "dependencies": {
-    "@excalidraw/excalidraw": "^0.18.1",
     "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/vite": "^4.2.4",
     "@tanstack/react-virtual": "^3.13.24",
@@ -54,7 +58,7 @@
     "clsx": "^2.1.1",
     "culori": "^4.0.2",
     "electron-log": "^5.4.4",
-    "electron-updater": "6.8.3",
+    "electron-updater": "6.8.11",
     "i18next": "^26.3.0",
     "libsodium-wrappers-sumo": "^0.7.16",
     "lowlight": "^3.3.0",
@@ -81,13 +85,14 @@
     "vscode-languageserver-protocol": "^3.17.5",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.3.2",
-    "ws": "^8.23.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.6",
     "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.14",
     "@electron/rebuild": "^4.0.4",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@mixmark-io/domino": "2.2.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/culori": "^4.0.1",
@@ -102,7 +107,7 @@
     "bash-language-server": "5.8.1",
     "dockerfile-language-server-nodejs": "0.15.0",
     "docx-preview": "^0.4.1",
-    "electron": "^45.1.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.8.1",
     "electron-vite": "^5.0.0",
     "fflate": "^0.8.3",

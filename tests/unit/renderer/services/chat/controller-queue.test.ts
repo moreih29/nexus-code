@@ -26,7 +26,7 @@ const { ChatController } = await import(
 const { CodexController } = await import(
   "../../../../../src/renderer/services/chat/codex/controller"
 );
-const { clearObservedQueued, dispatchQueuedMessage } = await import(
+const { ChatNotSentError, clearObservedQueued, dispatchQueuedMessage } = await import(
   "../../../../../src/renderer/services/chat/transport/queue"
 );
 const { emptyTabState, useChatStore } = await import(
@@ -203,6 +203,29 @@ test("an unconfirmed queue entry keeps its payload until independently observed"
   ]);
   expect(clearObservedQueued(state, (id) => id === "different")).toBe(state);
   expect(clearObservedQueued(state, (id) => id === "uncertain").queue).toEqual([]);
+});
+
+test("a queued message that was never sent is failed, and the next one waits", async () => {
+  let state: ChatTabState = {
+    ...emptyTabState(),
+    queue: [{ id: "unsent", text: "hello", images: [] }],
+  };
+  const done = mock(() => {});
+  dispatchQueuedMessage(
+    state.queue,
+    (change) => {
+      state = change(state);
+    },
+    async () => {
+      throw new ChatNotSentError("Claude is not running");
+    },
+    () => false,
+    () => false,
+    done,
+  );
+  await Promise.resolve();
+  expect(state.queue[0]).toMatchObject({ status: "failed", error: "Claude is not running" });
+  expect(done).not.toHaveBeenCalled();
 });
 
 test("a confirmed queue send releases the held attachment payload", async () => {

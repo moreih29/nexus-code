@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { type ChromeSync, chromeSyncProfile } from "../../../shared/browser/chrome-sync";
+import { CHROME_BOOKMARK_FILES } from "./chrome-import";
 import type { BookmarkDraft, StoredPlace } from "./places";
 import type { PlacesBook } from "./places-book";
 
@@ -54,7 +55,7 @@ export class ChromeSyncer {
         last: null,
         settle: null,
         stop: watch(dir, (file) => {
-          if (file !== null && file !== "Bookmarks") return;
+          if (file !== null && !(CHROME_BOOKMARK_FILES as readonly string[]).includes(file)) return;
           if (link.settle) clearTimeout(link.settle);
           link.settle = setTimeout(() => {
             link.settle = null;

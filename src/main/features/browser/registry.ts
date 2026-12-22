@@ -5,8 +5,11 @@ import { sharedBrowserPartition } from "../../../shared/browser/partition";
 import { profileIdOf } from "../../../shared/browser/profiles";
 import { isTabLoadAllowed } from "../../../shared/security/navigation-allowlist";
 import { namePage } from "../window/page-health";
+import { AGENT_PAGE_SIZE } from "./agent-pages";
+import { allowClipboard, keepFromClipboard } from "./clipboard-guard";
 import { leaveDialogsToTheDriver, showDialogsOverWindow } from "./dialogs";
 import { drawEachPageUnseen } from "./first-frame";
+import { attemptLeave, guardLeaving } from "./leave-guard";
 import { installLocalFileReadGuard } from "./local-files";
 import { installAppScrollbarStyle } from "./page-style";
 import {
@@ -83,6 +86,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
     this.headlessPages.delete(entry.view.webContents);
     this.headlessSessions.delete(entry.view.webContents.session);
     this.leaveUnseenHost(tabId, entry);
+    allowClipboard(entry.view.webContents);
     for (const popup of this.takeUnseenPopups(tabId)) {
       popup.webContents.setAudioMuted(false);
       popup.show();
@@ -127,7 +131,10 @@ export class BrowserTabRegistry extends BrowserTabViews {
       this.destroy({ tabId });
     }
 
-    const webPreferences = buildBrowserTabWebPreferences(partition);
+    const webPreferences = {
+      ...buildBrowserTabWebPreferences(partition),
+      ...(headless ? { disableHtmlFullscreenWindowResize: true } : {}),
+    };
     const view = new WebContentsView(adopt ? { webContents: adopt } : { webPreferences });
 
     const entry: TabEntry = {
@@ -175,12 +182,11 @@ export class BrowserTabRegistry extends BrowserTabViews {
       false,
       () => this.headlessPages.has(view.webContents),
       (target) => {
-        if (this.headlessPages.has(view.webContents) || this.openedListeners.size === 0) {
-          return null;
-        }
+        if (this.openedListeners.size === 0) return null;
         return (page) => this.adopt(tabId, entry, page, target);
       },
     );
+    guardLeaving(view.webContents);
     installAppScrollbarStyle(view.webContents);
     showDialogsOverWindow(view.webContents, () => entry.win as BrowserWindow);
     view.webContents.setBackgroundThrottling(!headless);
@@ -197,6 +203,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
       view.setBounds({ x: 0, y: 0, ...headless });
       view.webContents.setAudioMuted(true);
       leaveDialogsToTheDriver(view.webContents, () => this.headlessPages.has(view.webContents));
+      keepFromClipboard(view.webContents, () => this.headlessPages.has(view.webContents));
       drawEachPageUnseen(
         view.webContents,
         () => this.headlessPages.has(view.webContents),
@@ -281,6 +288,7 @@ export class BrowserTabRegistry extends BrowserTabViews {
 
   private adopt(openerTabId: string, opener: TabEntry, page: WebContents, url: string): void {
     const tabId = randomUUID();
+    const unseen = this.headlessPages.has(opener.view.webContents);
     this.create({
       tabId,
       workspaceId: opener.workspaceId,
@@ -288,11 +296,14 @@ export class BrowserTabRegistry extends BrowserTabViews {
       partition: opener.partition,
       win: opener.win,
       adopt: page,
+      ...(unseen ? { headless: AGENT_PAGE_SIZE } : {}),
     });
-    this.unclaimed.add(tabId);
-    setTimeout(() => {
-      if (this.unclaimed.delete(tabId)) this.destroy({ tabId });
-    }, UNCLAIMED_TAB_MS).unref();
+    if (!unseen) {
+      this.unclaimed.add(tabId);
+      setTimeout(() => {
+        if (this.unclaimed.delete(tabId)) this.destroy({ tabId });
+      }, UNCLAIMED_TAB_MS).unref();
+    }
     for (const listener of this.openedListeners) listener(openerTabId, tabId, url);
   }
 
@@ -351,9 +362,12 @@ export class BrowserTabRegistry extends BrowserTabViews {
       !entry.view.webContents.isDestroyed();
     const loadNow = (target: string) => {
       const previousFailure = entry.loadFailure;
+      attemptLeave(entry.view.webContents, () => this.load(tabId, entry, url, label));
       entry.view.webContents.loadURL(target).catch((error: { code?: string; errno?: number }) => {
         if (!isCurrent() || error.errno === -3 || error.code === "ERR_ABORTED") return;
-        logger.warn(`[${label}] loadURL failed for ${tabId}`);
+        logger.warn(
+          `[${label}] loadURL failed for ${tabId}: ${error.code ?? error.errno ?? "unknown"}`,
+        );
         if (
           entry.loadFailure !== previousFailure ||
           error.errno === -2 ||

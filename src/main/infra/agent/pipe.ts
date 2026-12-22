@@ -1,6 +1,7 @@
 import { AGENT_PROTOCOL_VERSION } from "../../../shared/agent/envelope";
 import { PendingRequestMap } from "../../../shared/ipc/pending-request-map";
 import { redactLogSecrets } from "../../../shared/log/redact-secrets";
+import { timed } from "../busy-notes";
 import { heartbeatHistogramLine } from "./heartbeat-histogram";
 import {
   createLineSplitter,
@@ -41,7 +42,7 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
   const listeners = new Map<string, Set<NdjsonEventCallback>>();
   const onLineTooLong = () =>
     selfFail(createSshError("server.protocol-error", new AgentLineTooLongError()));
-  const stdoutLines = createLineSplitter(handleStdoutLine, onLineTooLong, {
+  const stdoutLines = createLineSplitter(handleTimedLine, onLineTooLong, {
     hwm: STDOUT_BACKPRESSURE_HWM,
     lwm: STDOUT_BACKPRESSURE_LWM,
     pause: () => deps.stdout.pause(),
@@ -136,6 +137,13 @@ export function createNdjsonPipe(deps: NdjsonPipeDependencies): NdjsonPipe {
     rejectReady(error);
     rejectPendingRequests(error);
     deps.onTerminalError(error, readyReceived);
+  }
+
+  function handleTimedLine(line: string): void {
+    timed(
+      () => `agent message of ${Math.round(line.length / 1024)} KB`,
+      () => handleStdoutLine(line),
+    );
   }
 
   function handleStdoutLine(line: string): void {

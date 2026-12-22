@@ -21,6 +21,7 @@ export interface AgentPage {
   readonly workspaceId: string;
   readonly owner: AgentPageOwner;
   readonly openedBy?: TerminalOpener;
+  readonly openedFrom?: string;
   readonly openedAt: number;
   usedAt: number;
 }
@@ -30,6 +31,7 @@ export interface AgentPageInfo {
   readonly workspaceId: string;
   readonly owner: AgentPageOwner;
   readonly openedBy?: TerminalOpener;
+  readonly openedFrom?: string;
   readonly url: string;
   readonly title: string;
 }
@@ -136,23 +138,42 @@ export class AgentPages {
       win,
       headless: AGENT_PAGE_SIZE,
     });
-    const contents = registry.get(id)?.view.webContents;
-    contents?.on("did-navigate", () => this.changed());
-    contents?.on("page-title-updated", () => this.changed());
-    const at = this.now();
-    this.pages.set(id, {
+    this.track({ id, workspaceId, owner, ...(openedBy ? { openedBy } : {}) });
+    return id;
+  }
+
+  adopt(openerId: string, id: string): boolean | null {
+    const opener = this.pages.get(openerId);
+    if (!opener) return null;
+    const live = this.live().filter((page) => page.id !== id);
+    if (
+      live.length >= AGENT_PAGES_IN_ALL ||
+      live.filter((page) => sameOwner(page.owner, opener.owner)).length >= AGENT_PAGES_PER_OPENER
+    ) {
+      setImmediate(() => this.registry()?.destroy({ tabId: id }));
+      return false;
+    }
+    const { workspaceId, owner, openedBy } = opener;
+    this.track({
       id,
       workspaceId,
       owner,
       ...(openedBy ? { openedBy } : {}),
-      openedAt: at,
-      usedAt: at,
+      openedFrom: openerId,
     });
+    return true;
+  }
+
+  private track(page: Omit<AgentPage, "openedAt" | "usedAt">): void {
+    const contents = this.registry()?.get(page.id)?.view.webContents;
+    contents?.on("did-navigate", () => this.changed());
+    contents?.on("page-title-updated", () => this.changed());
+    const at = this.now();
+    this.pages.set(page.id, { ...page, openedAt: at, usedAt: at });
     logger.info(
-      `opened a headless browser tab (tab=${id}, workspace=${workspaceId}, by=${owner.workspaceId}:${owner.tabId})`,
+      `opened a headless browser tab (tab=${page.id}, workspace=${page.workspaceId}, by=${page.owner.workspaceId}:${page.owner.tabId})`,
     );
     this.changed();
-    return id;
   }
 
   list(workspaceId?: string): AgentPageInfo[] {
@@ -166,6 +187,9 @@ export class AgentPages {
           workspaceId: page.workspaceId,
           owner: page.owner,
           ...(page.openedBy ? { openedBy: page.openedBy } : {}),
+          ...(page.openedFrom && this.pages.has(page.openedFrom)
+            ? { openedFrom: page.openedFrom }
+            : {}),
           url: contents?.getURL() ?? "",
           title: contents?.getTitle() ?? "",
         };
@@ -195,6 +219,9 @@ export class AgentPages {
     const page = this.pages.get(tabId);
     if (!page) return false;
     this.pages.delete(tabId);
+    for (const child of [...this.pages.values()]) {
+      if (child.openedFrom === tabId) this.close(child.id);
+    }
     const registry = this.registry();
     if (registry?.get(tabId)) registry.destroy({ tabId });
     logger.info(`closed a headless browser tab (tab=${tabId})`);

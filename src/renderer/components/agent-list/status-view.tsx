@@ -27,6 +27,7 @@ import { useAgentViewStore } from "../../state/stores/agent-view";
 import { useUIStore } from "../../state/stores/ui";
 import { Button } from "../ui/button";
 import { AgentRows } from "./agent-rows";
+import { LocalSessionMenu } from "./local-session-menu";
 import { RowAnswer } from "./row-answer";
 import { type AgentListSelection, isSessionSelected } from "./selection";
 import { SessionProfileMark } from "./session-profile";
@@ -190,68 +191,70 @@ const SessionRow = memo(function SessionRow({
     facts.subagents > 0 && `${t("agentList.list.subagents")} ${facts.subagents}`,
   ].filter(Boolean);
   return (
-    <div
-      ref={rowRef}
-      className={cn(
-        "group/row",
-        rowShellClass({
-          attention: group === "attention",
-          selected: selected && "bg-[var(--sidebar-item-selected-bg)]",
-        }),
-        selected && "border-[var(--state-selected-indicator)]",
-      )}
-      data-testid="agent-list-row"
-      data-session-key={session.key}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        aria-label={session.title}
-        onClick={(event) => onSelect(event.currentTarget)}
-        className="absolute inset-0 rounded-(--radius-raised) outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      />
-      <SessionRowLines
-        icon={<AgentMark session={session} />}
-        title={session.title}
-        titleHint={told.join(" · ")}
-        sign={
-          <>
-            <SessionProfileMark session={session} nameClassName="@max-xs/agents:hidden" />
-            <SessionSign session={session} facts={facts} />
-          </>
-        }
-        time={duration}
-        timeHint={stateLabel(session)}
-        urgent={group === "attention" && session.state !== "error"}
-        actions={
-          group === "done" && (
-            <ResultActions session={session} workspace={workspace} changed={changed} />
-          )
-        }
-        place={branch ? { kind: "branch", name: branch } : undefined}
-        placeTestId="agent-list-branch"
-        parent={parent}
-        preview={preview}
-        family={
-          count > 0 && (
-            <FamilyFold
-              session={session}
-              count={count}
-              collapsed={collapsed}
-              counts={node.counts}
-              testPrefix="agent-list"
-            />
-          )
-        }
-      />
-      {group === "attention" && <RowAnswer session={session} activity={activity} />}
-      <AgentRows
-        agents={activity?.agents ?? []}
-        selectedId={selectedAgentId}
-        onSelect={onSelectAgent}
-        className="relative mt-1"
-      />
-    </div>
+    <LocalSessionMenu session={session}>
+      <div
+        ref={rowRef}
+        className={cn(
+          "group/row",
+          rowShellClass({
+            attention: group === "attention",
+            selected: selected && "bg-[var(--sidebar-item-selected-bg)]",
+          }),
+          selected && "border-[var(--state-selected-indicator)]",
+        )}
+        data-testid="agent-list-row"
+        data-session-key={session.key}
+      >
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={session.title}
+          onClick={(event) => onSelect(event.currentTarget)}
+          className="absolute inset-0 rounded-(--radius-raised) outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
+        <SessionRowLines
+          icon={<AgentMark session={session} />}
+          title={session.title}
+          titleHint={told.join(" · ")}
+          sign={
+            <>
+              <SessionProfileMark session={session} nameClassName="@max-xs/agents:hidden" />
+              <SessionSign session={session} facts={facts} />
+            </>
+          }
+          time={duration}
+          timeHint={stateLabel(session)}
+          urgent={group === "attention" && session.state !== "error"}
+          actions={
+            group === "done" && (
+              <ResultActions session={session} workspace={workspace} changed={changed} />
+            )
+          }
+          place={branch ? { kind: "branch", name: branch } : undefined}
+          placeTestId="agent-list-branch"
+          parent={parent}
+          preview={preview}
+          family={
+            count > 0 && (
+              <FamilyFold
+                session={session}
+                count={count}
+                collapsed={collapsed}
+                counts={node.counts}
+                testPrefix="agent-list"
+              />
+            )
+          }
+        />
+        {group === "attention" && <RowAnswer session={session} activity={activity} />}
+        <AgentRows
+          agents={activity?.agents ?? []}
+          selectedId={selectedAgentId}
+          onSelect={onSelectAgent}
+          className="relative mt-1"
+        />
+      </div>
+    </LocalSessionMenu>
   );
 });
 

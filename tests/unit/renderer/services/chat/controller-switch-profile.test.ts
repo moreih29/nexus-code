@@ -174,6 +174,26 @@ describe("a Claude tab switched to another profile", () => {
     expect(state.queue).toEqual([]);
   });
 
+  test("a new conversation keeps the profile and drops the one that is gone", async () => {
+    const { c, seen } = claude();
+    const before = c.profileId;
+    const targets: unknown[] = [];
+    c.setHooks({
+      onTitle: (title) => {
+        seen.title = title;
+      },
+      onTarget: (target) => targets.push(target),
+    });
+    await c.newSession();
+    expect(targets).toEqual([{}]);
+    expect(calls.map((call) => call.method)).toEqual(["stop", "start"]);
+    expect(calls[1]?.args.resume).toBeUndefined();
+    expect(c.profileId).toBe(before);
+    expect(c.currentSession()).toBeUndefined();
+    expect(c.state.phase).toBe("ready");
+    expect(seen).toEqual({ title: "" });
+  });
+
   test("the profile it has already does nothing", async () => {
     const { c, seen } = claude();
     await c.switchProfile(c.profileId);
@@ -401,6 +421,7 @@ describe("a Codex tab switched to another profile", () => {
 describe("a Claude tab's conversation gone on with in another profile", () => {
   function claude(target: { sessionId?: string; fork?: { sessionId: string; at?: string } } = {}) {
     const seen: {
+      copied?: [string, string];
       profile?: string;
       title?: string;
       target?: unknown;
@@ -423,6 +444,9 @@ describe("a Claude tab's conversation gone on with in another profile", () => {
         },
         onTarget: (t) => {
           seen.target = t;
+        },
+        onCopied: (from, to) => {
+          seen.copied = [from, to];
         },
         onMoves: (moves) => {
           seen.moves = moves;
@@ -476,6 +500,19 @@ describe("a Claude tab's conversation gone on with in another profile", () => {
     expect(state.model.items).toEqual([]);
     expect(state.model.lastSeq).toBeGreaterThan(7);
     expect(state.queue).toEqual([]);
+  });
+
+  test("tells which conversation was left behind once its copy has an id", async () => {
+    const { c, seen } = claude();
+    await c.continueInProfile("work");
+    expect(seen.copied).toBeUndefined();
+    c.receive({
+      seq: ++claudeSeq,
+      dir: "out",
+      message: { type: "system", subtype: "init", session_id: "copy" },
+    } as never);
+    await Bun.sleep(50);
+    expect(seen.copied).toEqual(["old", "copy"]);
   });
 
   test("the exit of the program it stops is not part of the conversation", async () => {

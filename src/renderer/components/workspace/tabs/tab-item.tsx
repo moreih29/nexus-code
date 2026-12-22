@@ -22,6 +22,7 @@ import { tooltipProps } from "@/components/ui/tooltip";
 import { useDragSource } from "@/components/ui/use-drag-source";
 import { DND_TAB_ITEM_ATTR } from "@/components/workspace/dnd/markers";
 import { shortcutFor } from "@/keybindings/shortcut-labels";
+import { renameSessionTab } from "@/services/chat/rename-tab";
 import { cacheUriFor } from "@/services/editor/model/cache";
 import { isDirty, subscribeFileDirty } from "@/services/editor/model/dirty-tracker";
 import { isMissingOnDisk, subscribeMissingOnDisk } from "@/services/editor/model/missing-files";
@@ -257,7 +258,7 @@ const LocalTabItem = memo(function LocalTabItem({
   }, [isEditing]);
 
   function commitEdit(value: string): void {
-    useTabsStore.getState().renameTab(workspaceId, tab.id, value);
+    renameSessionTab(workspaceId, tab.id, value);
     useTabEditingStore.getState().cancelEditing();
   }
 

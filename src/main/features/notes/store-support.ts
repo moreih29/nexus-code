@@ -26,16 +26,7 @@ import {
   type RecordingSummary,
   RecordingSummarySchema,
 } from "../../../shared/notes/summary";
-import {
-  EMPTY_TRANSCRIPT,
-  numberSpeakers,
-  peopleIn,
-  RECORDING_ID_RE,
-  recordingMs,
-  type TranscriptFile,
-  TranscriptFileSchema,
-  type TranscriptRecording,
-} from "../../../shared/notes/transcript";
+import { RECORDING_ID_RE } from "../../../shared/notes/transcript";
 import {
   NOTE_DIRS,
   type NoteCounts,
@@ -353,35 +344,6 @@ export function summaryOf(note: NoteFile, recording?: NoteRecordingSummary): Not
     counts: countsOf(note.doc),
     excerpt: excerptOf(note.doc),
     ...(recording ? { recording } : {}),
-  };
-}
-
-export function sameRecording(
-  current?: TranscriptRecording,
-  expected?: TranscriptRecording,
-): boolean {
-  if (current && !current.speakerNumbers && expected?.speakerNumbers)
-    return isDeepStrictEqual(numberSpeakers(current), expected);
-  return isDeepStrictEqual(current, expected);
-}
-
-export const TRANSCRIPT_JSON = "transcript.json";
-export const TRANSCRIPT_MD = "transcript.md";
-
-export async function readTranscript(dir: string): Promise<TranscriptFile> {
-  const raw = await readJson<unknown>(path.join(dir, TRANSCRIPT_JSON)).catch(() => null);
-  if (raw === null) return EMPTY_TRANSCRIPT;
-  const parsed = TranscriptFileSchema.safeParse(raw);
-  return parsed.success ? parsed.data : EMPTY_TRANSCRIPT;
-}
-
-export async function recordingSummary(dir: string): Promise<NoteRecordingSummary | undefined> {
-  const file = await readTranscript(dir);
-  if (!file.recordings.length) return undefined;
-  return {
-    recordings: file.recordings.length,
-    ms: file.recordings.reduce((ms, r) => ms + recordingMs(r), 0),
-    people: file.recordings.reduce((most, r) => Math.max(most, peopleIn(r)), 0),
   };
 }
 

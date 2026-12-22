@@ -166,6 +166,12 @@ export function chatExitLine(
 ): { text: string; abnormal: boolean } {
   const signal = typeof payload.signal === "string" ? payload.signal : null;
   const code = typeof payload.code === "number" ? payload.code | 0 : null;
+  if (payload.stopped === true) {
+    return {
+      text: `a chat program was stopped (tab=${tab}, code=${String(code)})`,
+      abnormal: false,
+    };
+  }
   if (!signal && (code === 0 || code === null)) {
     return { text: `a chat program exited (tab=${tab}, code=${String(code)})`, abnormal: false };
   }

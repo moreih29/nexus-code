@@ -9,6 +9,7 @@ import type { PermissionHandlerDeps } from "./security";
 
 let registry: BrowserTabRegistry | null = null;
 const createListeners = new Set<(tabId: string, contents: WebContents) => void>();
+const openedListeners = new Set<(openerTabId: string, tabId: string, url: string) => void>();
 let addressResolver: BrowserAddressResolver | null = null;
 
 export interface BrowserFeatureDeps {
@@ -22,6 +23,7 @@ export interface BrowserFeatureDeps {
 export function initBrowserFeature(deps?: BrowserFeatureDeps): void {
   registry = new BrowserTabRegistry(deps?.permissionDeps);
   for (const listener of createListeners) registry.onCreate(listener);
+  for (const listener of openedListeners) registry.onOpened(listener);
   registry.setAddressResolver(addressResolver);
 
   let channelDeps: BrowserChannelDeps | undefined;
@@ -53,6 +55,17 @@ export function onBrowserTabCreated(
   const stop = registry?.onCreate(listener);
   return () => {
     createListeners.delete(listener);
+    stop?.();
+  };
+}
+
+export function onBrowserTabOpened(
+  listener: (openerTabId: string, tabId: string, url: string) => void,
+): () => void {
+  openedListeners.add(listener);
+  const stop = registry?.onOpened(listener);
+  return () => {
+    openedListeners.delete(listener);
     stop?.();
   };
 }

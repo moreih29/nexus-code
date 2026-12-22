@@ -42,6 +42,12 @@ export function isOwn(ctx: CliContext, tab: CliTabInfo): boolean {
   return owner?.workspaceId === ctx.caller.workspaceId && owner.tabId === ctx.caller.tabId;
 }
 
+function openedByPage(ctx: CliContext, tab: CliTabInfo): boolean {
+  return (
+    ctx.services.agentBrowsers?.list().find((page) => page.id === tab.id)?.openedFrom !== undefined
+  );
+}
+
 export function openerName(tab: CliTabInfo): string {
   const opener = tab.openedBy;
   const id = opener?.tabId ? shortId(opener.tabId) : "";
@@ -69,7 +75,7 @@ export async function resolveBrowser(
     ctx.services.agentBrowsers?.used(tab.id);
     return tab;
   }
-  const own = tabs.filter((t) => isOwn(ctx, t));
+  const own = tabs.filter((t) => isOwn(ctx, t) && !openedByPage(ctx, t));
   if (own.length === 1) {
     ctx.services.agentBrowsers?.used((own[0] as CliTabInfo).id);
     return own[0] as CliTabInfo;

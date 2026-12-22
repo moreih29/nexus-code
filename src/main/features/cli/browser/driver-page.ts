@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { WebContents } from "electron";
 import { firstMatch } from "../../../infra/security/bounded-match";
+import { answerLeave, leaveAsk } from "../../browser/leave-guard";
 import { CliError } from "../context";
 import type { ConsoleEntry } from "./console-log";
 import type { PageDialog } from "./dialog";
@@ -18,12 +19,15 @@ import {
   type EvaluateResult,
   FILE_INPUT,
   looksLikeText,
+  OBJECT_GROUP,
   PageSilent,
+  type RemoteObject,
   type RequestDetails,
   type ResponseBody,
   WAIT_POLL_MS,
 } from "./driver-support";
 import type { NetworkEntry } from "./network-log";
+import { ARM_PROMPT } from "./page-scripts";
 import type { PickedElement } from "./pick";
 
 export abstract class CdpDriverPage extends CdpDriverInput {
@@ -67,7 +71,10 @@ export abstract class CdpDriverPage extends CdpDriverInput {
       tabId,
       async (contents) => {
         await this.attach(contents);
-        return this.dialogs.get(contents) ?? null;
+        const open = this.dialogs.get(contents);
+        if (open) return open;
+        const ask = leaveAsk(contents);
+        return ask ? { type: "beforeunload", message: "", url: ask.url } : null;
       },
       { dialog: true },
     );
@@ -78,8 +85,20 @@ export abstract class CdpDriverPage extends CdpDriverInput {
       tabId,
       async (contents) => {
         const dialog = this.dialogs.get(contents);
-        if (!dialog) throw new CliError("the page shows no dialog");
+        const ask = dialog ? undefined : leaveAsk(contents);
+        if (!dialog && !ask) throw new CliError("the page shows no dialog");
         const before = this.mark(contents);
+        if (!dialog) {
+          answerLeave(contents, accept);
+          if (!accept) return this.after(contents, "Stayed on the page.", before);
+          return this.after(
+            contents,
+            ask?.retry
+              ? "Left the page."
+              : "The page may be left now; do again what was to leave it.",
+            before,
+          );
+        }
         await this.send(contents, "Page.handleJavaScriptDialog", { accept });
         this.dialogs.delete(contents);
         contents.emit("-cancel-dialogs");
@@ -98,6 +117,14 @@ export abstract class CdpDriverPage extends CdpDriverInput {
       },
       { dialog: true },
     );
+  }
+
+  answerPrompt(tabId: string, text: string): Promise<void> {
+    return this.with(tabId, async (contents) => {
+      await this.send(contents, "Runtime.evaluate", {
+        expression: `(${ARM_PROMPT})(${JSON.stringify(text)})`,
+      });
+    });
   }
 
   inspect(tabId: string, target: string): Promise<PickedElement> {
@@ -119,28 +146,41 @@ export abstract class CdpDriverPage extends CdpDriverInput {
 
   evaluate(tabId: string, expression: string): Promise<unknown> {
     return this.with(tabId, async (contents) => {
-      const res = await this.send<EvaluateResult>(
-        contents,
-        "Runtime.evaluate",
-        {
-          expression,
-          returnByValue: true,
-          awaitPromise: true,
-          userGesture: true,
-          replMode: true,
-        },
-        EVALUATE_MS,
-      ).catch((error: unknown) => {
-        if (!(error instanceof PageSilent)) throw error;
-        throw new CliError(
-          `the script did not finish in ${EVALUATE_MS / 1000} s; if it still runs, the page stays stuck until its tab is closed`,
+      const run = async (method: string, params: object): Promise<RemoteObject> => {
+        const res = await this.send<EvaluateResult>(contents, method, params, EVALUATE_MS).catch(
+          (error: unknown) => {
+            if (!(error instanceof PageSilent)) throw error;
+            throw new CliError(
+              `the script did not finish in ${EVALUATE_MS / 1000} s; if it still runs, the page stays stuck until its tab is closed`,
+            );
+          },
         );
+        if (res.exceptionDetails) {
+          const details = res.exceptionDetails;
+          throw new CliError(
+            `the page threw: ${details.exception?.description ?? String(details.exception?.value ?? details.text)}`,
+          );
+        }
+        return res.result;
+      };
+      const given = await run("Runtime.evaluate", {
+        expression,
+        objectGroup: OBJECT_GROUP,
+        awaitPromise: true,
+        userGesture: true,
+        replMode: true,
       });
-      if (res.exceptionDetails) {
-        const details = res.exceptionDetails;
-        throw new CliError(`the page threw: ${details.exception?.description ?? details.text}`);
-      }
-      const { result } = res;
+      const { objectId } = given;
+      const result =
+        objectId === undefined
+          ? given
+          : given.subtype === "promise"
+            ? await run("Runtime.awaitPromise", { promiseObjectId: objectId, returnByValue: true })
+            : await run("Runtime.callFunctionOn", {
+                objectId,
+                functionDeclaration: "function () { return this; }",
+                returnByValue: true,
+              });
       if (result.unserializableValue !== undefined) return result.unserializableValue;
       return result.value;
     });

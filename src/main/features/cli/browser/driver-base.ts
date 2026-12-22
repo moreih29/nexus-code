@@ -1,4 +1,5 @@
 import { BaseWindow, type WebContents } from "electron";
+import { attemptLeave } from "../../browser/leave-guard";
 import { CliError } from "../context";
 import { type ConsoleLog, watchConsole } from "./console-log";
 import type { PageDialog } from "./dialog";
@@ -17,6 +18,7 @@ import {
   HIDDEN_SIZE,
   NETWORK_BUFFERS,
   OBJECT_GROUP,
+  type OpenedPage,
   type PageDownload,
   type PageMark,
   PageSilent,
@@ -31,6 +33,8 @@ export abstract class CdpDriverBase {
   protected readonly states = new WeakMap<WebContents, TabState>();
 
   protected readonly consoles = new Map<string, { contents: WebContents; log: ConsoleLog }>();
+
+  protected readonly mainFrames = new WeakMap<WebContents, string>();
 
   protected readonly picking = new Map<string, PickControl>();
 
@@ -57,6 +61,8 @@ export abstract class CdpDriverBase {
   protected readonly watched = new WeakSet<WebContents>();
 
   protected readonly downloadSessions = new WeakSet<Electron.Session>();
+
+  protected readonly openedPages = new WeakMap<WebContents, readonly OpenedPage[]>();
 
   protected readonly frameSessions = new WeakMap<WebContents, Map<string, string>>();
 
@@ -114,6 +120,11 @@ export abstract class CdpDriverBase {
     if (!from || !this.watched.has(from)) return;
     const file = this.driven.drives(from) ? saveCommandDownload(item) : item.getFilename();
     this.downloads.set(from, { url: item.getURL(), file, type: item.getMimeType() });
+  }
+
+  noteOpened(openerTabId: string, page: OpenedPage): void {
+    const opener = this.pageOf(openerTabId)?.contents;
+    if (opener) this.openedPages.set(opener, [...(this.openedPages.get(opener) ?? []), page]);
   }
 
   protected contents(tabId: string): WebContents {
@@ -194,6 +205,12 @@ export abstract class CdpDriverBase {
       () => this.unanswered.delete(contents),
     );
     this.enabling.set(contents, enabling);
+    debug.sendCommand("Page.getFrameTree").then(
+      (res: { frameTree?: { frame?: { id?: string } } }) => {
+        if (res.frameTree?.frame?.id) this.mainFrames.set(contents, res.frameTree.frame.id);
+      },
+      () => {},
+    );
     debug.sendCommand("Network.enable", NETWORK_BUFFERS).catch(() => {});
   }
 
@@ -202,7 +219,10 @@ export abstract class CdpDriverBase {
     const onMessage = (_event: unknown, method: string, params: Record<string, unknown>) => {
       if (method === "Target.attachedToTarget" || method === "Target.detachedFromTarget") {
         this.noteTarget(contents, method, params);
+      } else if (method === "Page.frameRequestedNavigation") {
+        this.noteLeaving(contents, params);
       } else if (method === "Page.javascriptDialogOpening") {
+        if (params.type === "beforeunload") return;
         this.dialogs.set(contents, {
           type: String(params.type),
           message: String(params.message ?? ""),
@@ -222,6 +242,21 @@ export abstract class CdpDriverBase {
       debug.removeListener("message", onMessage);
       this.dialogs.delete(contents);
       this.unanswered.delete(contents);
+    });
+  }
+
+  protected noteLeaving(contents: WebContents, params: Record<string, unknown>): void {
+    const { frameId, url, reason, disposition } = params;
+    if (disposition !== "currentTab" || typeof url !== "string") return;
+    if (reason === "formSubmissionPost" || reason === "reload") return;
+    if (frameId !== this.mainFrames.get(contents)) return;
+    attemptLeave(contents, () => {
+      contents.debugger
+        .sendCommand("Runtime.evaluate", {
+          expression: `location.assign(${JSON.stringify(url)})`,
+          userGesture: true,
+        })
+        .catch(() => {});
     });
   }
 

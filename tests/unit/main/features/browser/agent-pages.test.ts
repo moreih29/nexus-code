@@ -85,4 +85,28 @@ describe("AgentPages", () => {
     expect(pages.closeOwnedBy(ME)).toBe(0);
     expect(pages.release(id)).toBe(false);
   });
+
+  test("a page one of them opened belongs to the same session, and closes with its opener", async () => {
+    const { pages, urls } = fakeAgentPages();
+    const owner = { workspaceId: "w", tabId: "t" };
+    const opener = pages.open("w", owner, "https://example.com/");
+    const child = "cccccccc-0000-4000-8000-000000000001";
+    urls.set(child, "https://example.com/child");
+    expect(pages.adopt(opener, child)).toBe(true);
+    expect(pages.list().find((page) => page.id === child)).toMatchObject({
+      owner,
+      openedFrom: opener,
+    });
+    pages.open("w", owner, "https://example.com/2");
+    pages.open("w", owner, "https://example.com/3");
+    const extra = "cccccccc-0000-4000-8000-000000000002";
+    urls.set(extra, "https://example.com/extra");
+    expect(pages.adopt(opener, extra)).toBe(false);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(urls.has(extra)).toBe(false);
+    expect(pages.adopt("not-headless", child)).toBeNull();
+    pages.close(opener);
+    expect(urls.has(child)).toBe(false);
+    expect(pages.list()).toHaveLength(2);
+  });
 });

@@ -3,7 +3,11 @@ import type { ChatStatus } from "../../../../packages/remote-protocol/src/view";
 import { type BannerScope, useBannerDismissal } from "../../hooks/use-banner-dismissal";
 import { MIN_CLAUDE_VERSION } from "../../services/chat/claude/versions";
 import { MIN_CODEX_VERSION } from "../../services/chat/codex/controller";
+import type { ChatTabState } from "../../services/chat/store";
 import { Banner } from "../ui/banner";
+
+const GONE =
+  /\bno rollout found for thread id\b|\bmissing source rollout\b|\bNo conversation found with session ID\b|^session \S+ is not in the profile that kept it$/;
 
 type ChatNoticeStatus = Pick<ChatStatus, "agent" | "process"> & {
   phase?: string | undefined;
@@ -14,17 +18,35 @@ type ChatNoticeStatus = Pick<ChatStatus, "agent" | "process"> & {
   signedOut?: boolean | undefined;
 };
 
+export function phaseStatusOf(
+  agent: ChatStatus["agent"],
+  state: Pick<ChatTabState, "phase" | "error" | "version" | "phaseRevision"> & {
+    model: Pick<ChatStatus, "process" | "exit">;
+  },
+): ChatNoticeStatus {
+  const { phase, error, version, phaseRevision, model } = state;
+  return { agent, process: model.process, phase, error, version, exit: model.exit, phaseRevision };
+}
+
+export function conversationGone(status: Pick<ChatNoticeStatus, "error" | "exit">): boolean {
+  return [status.error, status.exit?.stderrTail].some(
+    (text) => text !== undefined && GONE.test(text),
+  );
+}
+
 export function ChatPhaseBanner({
   scope,
   status,
   onRestart,
   onRetry = onRestart,
+  onNew,
   className,
 }: {
   scope: BannerScope;
   status: ChatNoticeStatus;
   onRestart?: () => void;
   onRetry?: () => void;
+  onNew?: () => void;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -48,6 +70,21 @@ export function ChatPhaseBanner({
   if (dismissed) return null;
   const wrap = (banner: React.ReactNode) =>
     className ? <div className={className}>{banner}</div> : banner;
+  if ((phase === "failed" || phase === "ended") && conversationGone(status)) {
+    const actions = [
+      ...(onNew ? [{ label: t("chat.phase.new"), onAction: onNew }] : []),
+      ...(retry ?? []),
+    ];
+    return wrap(
+      <Banner
+        variant="error"
+        message={t("chat.phase.gone")}
+        dismiss={dismiss}
+        details={status.exit?.stderrTail || status.error}
+        {...(actions.length > 0 ? { actions } : {})}
+      />,
+    );
+  }
   switch (phase) {
     case "starting":
       return wrap(<Banner variant="info" message={words("starting")} />);

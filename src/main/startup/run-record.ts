@@ -6,10 +6,13 @@ import { machineHost } from "../features/system-stats/local";
 import { vmStatUsed } from "../features/system-stats/parse";
 import type { LiveAgentChannel } from "../features/workspace/manager-base";
 import { noteCrashDumps } from "../infra/crash-dumps";
+import { appErrors } from "../infra/recent-errors";
+import { keepRecentErrors } from "../infra/recent-errors-file";
 import {
   type AgentNote,
   appendResourceLine,
   memoryNote,
+  quietMinutes,
   type ResourceSample,
   resourceWatch,
   sampleLine,
@@ -34,6 +37,13 @@ interface Census {
     pid: number;
     rssBytes: number;
     processes: number;
+    programs?: Array<{
+      name: string;
+      under?: string;
+      count: number;
+      rssBytes: number;
+      oldestSec: number;
+    }>;
   }>;
 }
 
@@ -57,7 +67,18 @@ async function agentNotes(agents: LiveAgents): Promise<AgentNote[]> {
           mb: mb(census.agent.rssBytes),
           heapMb: mb(census.agent.heapBytes),
           goroutines: census.agent.goroutines,
-          trees: census.trees.map(({ rssBytes, ...tree }) => ({ ...tree, mb: mb(rssBytes) })),
+          trees: census.trees.map(({ rssBytes, programs, ...tree }) => ({
+            ...tree,
+            mb: mb(rssBytes),
+            quietMin: quietMinutes(workspaceId, tree.tabId),
+            programs: programs?.map(({ name, under, count, rssBytes, oldestSec }) => ({
+              name,
+              ...(under ? { under } : {}),
+              oldestMin: Math.round(oldestSec / 60),
+              count,
+              mb: mb(rssBytes),
+            })),
+          })),
         },
       ];
     } catch {
@@ -89,7 +110,16 @@ async function takeSample(agents: LiveAgents): Promise<ResourceSample> {
 }
 
 export function startRunRecord(userData: string, logger: Logger, agents: LiveAgents): Run {
+  const kept = keepRecentErrors(
+    appErrors,
+    path.join(userData, "recent-errors.json"),
+    app.getVersion(),
+    (message) => logger.warn(message),
+  );
+  process.on("exit", () => kept.flush());
+  process.on("uncaughtException", () => kept.flush());
   const run = beginRun(path.join(userData, "running.json"), app.getVersion(), logger);
+  if (run.cutShortSince !== null) appErrors.record("app", "previous_run_cut_short");
   noteCrashDumps(app.getPath("crashDumps"), run.cutShortSince, logger);
   const resourceFile = path.join(app.getPath("logs"), "resources.log");
   watchRunEnd({
@@ -99,8 +129,11 @@ export function startRunRecord(userData: string, logger: Logger, agents: LiveAge
     memory: async () => {
       const sample = await takeSample(agents);
       appendResourceLine(resourceFile, sampleLine(sample));
-      const { warnings, summary } = resourceWatch.note(sample);
+      const { warnings, reports, summary } = resourceWatch.note(sample);
       for (const warning of warnings) logger.warn(warning);
+      for (const report of reports) {
+        appErrors.recordState("app", "memory_high", undefined, report);
+      }
       if (summary) logger.info(summary);
       return memoryNote(sample);
     },

@@ -1,5 +1,5 @@
 {
-  "version": "0.56.0",
-  "ko-kr": "• 휴대폰에서 컴퓨터의 노트를 지울 수 있습니다.\n• 에이전트가 앱 브라우저에서 iframe 안을 읽고 조작하며, 페이지의 글을 바로 읽습니다.\n• nexus 도움말이 짧아져 에이전트가 읽는 데 쓰는 토큰이 줄었습니다.",
-  "en-us": "• Notes on this computer can be deleted from a phone.\n• Agents can read and use what is inside a page's frames in the app's browser, and read a page's text directly.\n• nexus help is much shorter, so agents spend fewer tokens reading it."
+  "version": "0.57.0",
+  "ko-kr": "• 에이전트 목록에서 세션을 우클릭해 이름을 바꾸거나 닫을 수 있습니다.\n• Chrome에서 가져올 때 Google 계정에 저장된 북마크도 가져옵니다.\n• 앱을 켜는 동안 다른 기기에서 온 요청이 사라지던 문제를 고쳤습니다.\n• 기록이 사라진 대화의 탭에서 새 대화를 바로 시작할 수 있습니다.\n• 버그 신고에 멈춤과 메모리 경고도 붙일 수 있고, 앱을 다시 켜도 7일까지 남습니다.",
+  "en-us": "• Right-click a session in the agents list to rename or close it.\n• Importing from Chrome also brings the bookmarks saved in your Google account.\n• Requests from other devices are no longer lost while the app starts.\n• A tab whose conversation is gone lets you start a new one right there.\n• Bug reports can include freezes and memory warnings, kept for up to 7 days over restarts."
 }

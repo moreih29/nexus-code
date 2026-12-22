@@ -39,22 +39,34 @@ test("asks codesign about the bundle and keeps the hash of its requirement", asy
 
 test("asks again with a longer wait when codesign fails or times out the first time", async () => {
   const waits: number[] = [];
-  const signature = await appSignature("/A.app/Contents/MacOS/A", async (_args, timeoutMs) => {
-    waits.push(timeoutMs);
-    if (waits.length === 1) throw new Error("timed out");
-    return `designated => ${DEVELOPER_ID}\n`;
-  });
-  expect(waits).toEqual([...CODESIGN_TIMEOUTS_MS]);
+  const warnings: string[] = [];
+  const signature = await appSignature(
+    "/A.app/Contents/MacOS/A",
+    async (_args, timeoutMs) => {
+      waits.push(timeoutMs);
+      if (waits.length === 1) throw new Error("timed out");
+      return `designated => ${DEVELOPER_ID}\n`;
+    },
+    (message) => warnings.push(message),
+    1,
+  );
+  expect(waits).toEqual(CODESIGN_TIMEOUTS_MS.slice(0, 2));
   expect(CODESIGN_TIMEOUTS_MS[1]).toBeGreaterThan(CODESIGN_TIMEOUTS_MS[0]);
+  expect(warnings).toEqual(["codesign try 1 failed: timed out"]);
   expect(signature).toBe(HASH);
 });
 
 test("none once every try fails", async () => {
   let tries = 0;
-  const signature = await appSignature("/A.app/Contents/MacOS/A", async () => {
-    tries++;
-    throw new Error("not signed");
-  });
+  const signature = await appSignature(
+    "/A.app/Contents/MacOS/A",
+    async () => {
+      tries++;
+      throw new Error("not signed");
+    },
+    undefined,
+    1,
+  );
   expect(signature).toBeNull();
   expect(tries).toBe(CODESIGN_TIMEOUTS_MS.length);
 });

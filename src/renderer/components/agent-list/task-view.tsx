@@ -43,6 +43,7 @@ import {
 } from "../ui/dropdown-menu";
 import { tooltipProps } from "../ui/tooltip";
 import { AgentRows } from "./agent-rows";
+import { LocalSessionMenu } from "./local-session-menu";
 import type { AgentListSelection } from "./selection";
 import { PlaceTag } from "./session-row";
 import { SessionSign, stateColor, useDurationLabel } from "./session-status";
@@ -127,42 +128,44 @@ export function TaskView({
               renderRow={(node, collapsed) => {
                 const { session } = node;
                 return (
-                  <div className="border-t border-border">
-                    <TaskRow
-                      session={session}
-                      activity={activity}
-                      waitingOn={waitedOn(session, waits, sessions)}
-                      branch={
-                        session.workspaceId === id ? undefined : branchOf.get(session.workspaceId)
-                      }
-                      parent={<ParentCaption node={node} />}
-                      family={
-                        node.count > 0 && (
-                          <FamilyFold
-                            session={session}
-                            count={node.count}
-                            collapsed={collapsed}
-                            counts={node.counts}
-                            testPrefix="agent-list"
-                          />
-                        )
-                      }
-                      selected={selection?.key === session.key}
-                      onSelect={(from) => onSelect({ kind: "session", key: session.key }, from)}
-                    />
-                    <AgentRows
-                      agents={activity.get(session.key)?.agents ?? []}
-                      selectedId={
-                        selection?.kind === "agent" && selection.key === session.key
-                          ? selection.agentId
-                          : undefined
-                      }
-                      onSelect={(agentId, from) =>
-                        onSelect({ kind: "agent", key: session.key, agentId }, from)
-                      }
-                      className="pr-2 pb-1 pl-6"
-                    />
-                  </div>
+                  <LocalSessionMenu session={session}>
+                    <div className="border-t border-border">
+                      <TaskRow
+                        session={session}
+                        activity={activity}
+                        waitingOn={waitedOn(session, waits, sessions)}
+                        branch={
+                          session.workspaceId === id ? undefined : branchOf.get(session.workspaceId)
+                        }
+                        parent={<ParentCaption node={node} />}
+                        family={
+                          node.count > 0 && (
+                            <FamilyFold
+                              session={session}
+                              count={node.count}
+                              collapsed={collapsed}
+                              counts={node.counts}
+                              testPrefix="agent-list"
+                            />
+                          )
+                        }
+                        selected={selection?.key === session.key}
+                        onSelect={(from) => onSelect({ kind: "session", key: session.key }, from)}
+                      />
+                      <AgentRows
+                        agents={activity.get(session.key)?.agents ?? []}
+                        selectedId={
+                          selection?.kind === "agent" && selection.key === session.key
+                            ? selection.agentId
+                            : undefined
+                        }
+                        onSelect={(agentId, from) =>
+                          onSelect({ kind: "agent", key: session.key, agentId }, from)
+                        }
+                        className="pr-2 pb-1 pl-6"
+                      />
+                    </div>
+                  </LocalSessionMenu>
                 );
               }}
             />

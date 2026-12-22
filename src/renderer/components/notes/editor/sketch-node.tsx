@@ -16,6 +16,7 @@ const SketchCanvas = lazy(() => import("./sketch-canvas"));
 
 export const SKETCH_MIN_HEIGHT = 160;
 export const SKETCH_MAX_HEIGHT = 1200;
+const SKETCH_BAR_HEIGHT = 36;
 const SAVE_DELAY_MS = 600;
 
 declare module "@tiptap/core" {
@@ -307,9 +308,12 @@ function SketchEditor({
         "relative rounded-(--radius-control) border border-ring/70 shadow-[0_0_0_3px_var(--state-focus-ring,transparent)]",
         full && "fixed inset-3 z-50 bg-background shadow-2xl",
       )}
-      style={full ? undefined : { height: h }}
+      style={full ? undefined : { height: h + SKETCH_BAR_HEIGHT }}
     >
-      <div className="absolute inset-0 overflow-hidden rounded-(--radius-control)">
+      <div
+        className="absolute inset-x-0 bottom-0 overflow-hidden rounded-b-(--radius-control)"
+        style={{ top: SKETCH_BAR_HEIGHT }}
+      >
         {initial !== undefined && (
           <Suspense fallback={null}>
             <SketchCanvas
@@ -324,7 +328,10 @@ function SketchEditor({
           </Suspense>
         )}
       </div>
-      <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+      <div
+        className="absolute inset-x-0 top-0 flex items-center justify-end gap-1.5 border-b border-border px-1.5"
+        style={{ height: SKETCH_BAR_HEIGHT }}
+      >
         <button
           type="button"
           className="inline-flex size-7 items-center justify-center rounded-(--radius-control) border border-border bg-popover text-foreground hover:bg-[var(--state-hover-bg)]"

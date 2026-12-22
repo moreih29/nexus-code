@@ -1,7 +1,9 @@
 import { isPrintRunReader } from "../../../shared/chat/print-run-reader";
 import { claudeTurnResult } from "../../../shared/claude/turn-result";
+import { bugReportErrorCode } from "../../../shared/remote/bug-report";
 import type { AgentChannel, ChannelLifecycleEvent } from "../../infra/agent/channel";
-import { resourceWatch } from "../../infra/resource-log";
+import { appErrors } from "../../infra/recent-errors";
+import { forgetChatOutput, noteChatOutput, resourceWatch } from "../../infra/resource-log";
 import { closeAgentPagesOf } from "../browser/agent-pages";
 import { ChatHostLaunch } from "./host-launch";
 import {
@@ -266,8 +268,13 @@ export class ChatHost extends ChatHostLaunch {
       payload,
       resourceWatch.lastTreeMb(workspaceId, tabId),
     );
-    if (line.abnormal) log.warn(line.text);
-    else log.info(line.text);
+    if (!line.abnormal) {
+      log.info(line.text);
+      return;
+    }
+    log.warn(line.text);
+    const code = bugReportErrorCode("chat_exit", String(payload.signal ?? payload.code));
+    if (code) appErrors.record("agent", code);
   }
 
   protected noteForStatus(event: string, payload: Record<string, unknown>): void {
@@ -284,11 +291,13 @@ export class ChatHost extends ChatHostLaunch {
     if (event === "exit") {
       const key = `${workspaceId}:${tabId}`;
       if (!this.promptStarting.has(key)) void this.removePromptFile(key);
+      forgetChatOutput(workspaceId, tabId);
       if (payload.replay !== true) this.logExit(workspaceId, tabId, payload);
       this.options.onProgramExit?.(workspaceId, tabId);
       return;
     }
     if (payload.dir !== "out") return;
+    if (payload.replay !== true) noteChatOutput(workspaceId, tabId);
     const message = payload.message as Record<string, unknown> | null | undefined;
     if (
       message?.type === "system" &&

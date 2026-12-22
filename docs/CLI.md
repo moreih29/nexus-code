@@ -213,6 +213,7 @@ nexus chat resume 5f2a                                   # 지난 대화 이어�
 - 다른 컴퓨터에서도 `chat send --after` 를 쓸 수 있습니다. 수신 기기에서 에이전트 제어를 끄면 에이전트가 보류한 메시지는 취소됩니다.
 - `chat set` 은 입력창의 모델 · 강도 · 모드 메뉴와 같고, 다음 턴부터 적용됩니다. 플래그 없이 쓰면 지금 값과 고를 수 있는 모델 · 강도 · 모드를 보여줍니다. 모델은 메뉴에 보이는 값이나 이름, 강도는 그 모델이 받는 값 중 하나입니다. 프로그램이 꺼진 탭은 메시지를 보내 다시 켠 뒤에 바꿉니다. 고른 모델 · 강도는 탭에 남아 앱을 다시 켜도, 포크한 탭에도 이어집니다(Codex 탭은 그 값으로 턴을 보내기 전까지만 남고, 그 뒤로는 스레드가 기억합니다). 권한 모드는 남기지 않습니다.
 - `chat new --instructions-file` 과 `chat instructions --set-file` 은 명령을 실행한 곳의 UTF-8 파일을 읽습니다. 세션 지시를 고치면 다음 메시지부터 적용됩니다. `chat instructions`의 `--show`, `--set-file`, `--clear`는 모두 `--device`로 다른 기기에서도 쓸 수 있습니다.
+- `chat new` 는 명령을 실행한 폴더에서 탭을 엽니다. 그 폴더가 어떤 워크스페이스에도, git 체크아웃에도 속하지 않으면 워크스페이스 폴더에서 엽니다. 다른 폴더에서 열려면 `--cwd` 를 씁니다.
 - `chat new` 의 `--profile` 은 설정 › 에이전트 › Claude · Codex 의 프로필을 이름(대소문자 무시)이나 id 로 고릅니다. 이름을 붙이지 않은 기본 프로필은 `default` 입니다. 주지 않으면 워크스페이스별 프로필 규칙대로 열고, 없는 이름이면 탭을 열지 않고 있는 프로필을 알려줍니다.
 - `chat new` 의 `--model` · `--effort` · `--mode` 는 첫 프롬프트를 보내기 전에 적용됩니다. 적용하지 못하면 탭만 열고 프롬프트는 보내지 않은 채 이유를 알려줍니다(종료 코드 1).
 - 권한 모드는 Claude 가 `default` · `acceptEdits` · `plan` · `auto`, Codex 가 `readOnly` · `auto` 입니다. 확인된 로컬 채팅 탭은 자기 권한 수준까지 다른 탭에 부여할 수 있습니다. 더 넓은 모드를 부여할 때는 사용자에게 묻습니다. 제한 없는 모드(`bypassPermissions`, `fullAccess`)를 CLI로 부여할 수 있는 것은 이미 그 모드로 실행 중인 로컬 채팅 탭입니다. 자기 탭의 설정은 바꾸지 않습니다.
@@ -456,12 +457,15 @@ nexus browser text .figcaption    # 맞는 요소마다 그 글 (입력란은 �
 nexus browser fill e3 me@example.com
 nexus browser type " 추가" --into e3  # 있던 글 뒤에 이어 입력 (--into 없으면 포커스된 곳)
 nexus browser click e6
+nexus browser click e6 --right    # 오른쪽 버튼
 nexus browser press Enter
 nexus browser hover e4             # 마우스를 올려 둠 (메뉴 · 툴팁)
 nexus browser drag e7 e9           # e7 을 e9 위로 끌어다 놓기
 nexus browser scroll down          # up · down · left · right · top · bottom · 요소
+nexus browser scroll up --wheel --within "#map"  # 지도 · 캔버스에 마우스 휠
 nexus browser upload e5 photo.png  # 파일 입력에 파일 넣기 ("" 면 비움)
 nexus browser dialog accept        # 페이지의 alert · confirm 에 답하기 (dismiss 는 취소)
+nexus browser dialog prompt "홍길동"  # 다음 prompt() 의 답을 미리 주기
 nexus browser wait --text "Welcome"
 nexus browser screenshot --out shot.png
 nexus browser screenshot --element e6   # 요소 하나만
@@ -493,6 +497,8 @@ nexus browser list                # 이 워크스페이스의 브라우저 탭
   - `nexus browser show` 는 페이지를 그대로 둔 채 탭 바의 탭으로 바꿉니다. 그 뒤에는 보통 탭과 같아서 모든 세션이 조작할 수 있습니다. 앱에서는 연 세션의 탭을 우클릭해 같은 일을 합니다.
   - 카메라 · 위치 같은 권한 요청은 모두 거절합니다. `browser devtools` 와 `browser pick` 은 쓸 수 없습니다.
   - `nexus browser close` 로 닫습니다. 연 세션의 탭이 닫히거나 한 시간 동안 쓰지 않아도 닫힙니다. 세션마다 4개, 전체 12개까지 열 수 있습니다.
+  - 헤드리스 탭의 페이지가 연 새 창이나 새 탭은 이 세션의 헤드리스 탭이 됩니다. 명령이 그 id 를 알려주며, `--tab <id>` 로 다룹니다. 개수 제한에 들어가고, 연 탭을 닫으면 함께 닫힙니다.
+  - 클립보드 · 위치 · 카메라 같은 권한은 사용자에게 묻지 않고 거절합니다. 페이지의 복사 버튼이나 복사 · 붙여넣기 단축키도 사용자의 클립보드를 읽거나 바꾸지 않습니다. 전체 화면은 탭 안에서만 됩니다.
   - `browser list` 에 `headless` 로 표시되고, 앱에서는 연 세션의 탭 제목 옆에 개수가 보입니다.
 - `--tab` 을 생략하면 이 세션의 헤드리스 탭, 없으면 워크스페이스에 하나뿐인 탭이나 지금 보이는 탭을 씁니다.
 - `browser record start` 는 페이지가 그리는 화면과 내는 소리를 WebM(VP9 · Opus) 파일로 녹화합니다. `browser record stop`, 탭이 닫힐 때, `--max` 시간(기본 2분, 최대 10분)이 지날 때 끝납니다.
@@ -517,17 +523,19 @@ nexus browser list                # 이 워크스페이스의 브라우저 탭
 - `inspect` · `pick` 은 React · Vue · Svelte · Angular 앱의 개발 빌드에서 요소가 속한 컴포넌트(바깥 컴포넌트까지), 그 요소를 쓴 소스 파일, 컴포넌트 props 도 알려줍니다.
   - 줄 번호는 React 18 이하(JSX source)와 Svelte 에서만 나옵니다. React 19 는 브라우저가 실행한 파일까지만 알 수 있습니다(Vite 개발 서버면 그 소스 파일, 번들이면 번들 파일).
   - 프로덕션 빌드는 이름이 줄여져 있고 소스 위치가 없습니다.
-- 클릭은 실제 마우스 이벤트입니다. 다른 요소가 덮고 있으면 거절합니다(`--force` 로 그 자리를 그냥 클릭).
+- 클릭은 실제 마우스 이벤트입니다. 다른 요소가 덮고 있으면 거절합니다(`--force` 로 그 자리를 그냥 클릭). `--right` 는 오른쪽 버튼으로 클릭하며, 앱의 메뉴는 띄우지 않습니다.
   - `click` · `press` 뒤 1초 안에 페이지가 바뀌지 않으면(주소 · 문서 · 포커스 · 입력값 · 스크롤 모두 그대로) "Nothing on the page changed within 1 s." 를 덧붙입니다. 클릭이 빗나갔거나 페이지가 늦게 반응한다는 뜻입니다.
 - `hover` 는 마우스를 요소 위에 올려 두고, 다음 명령까지 그대로 둡니다. 열린 메뉴나 툴팁을 `snapshot` · `screenshot` 으로 볼 수 있습니다.
 - `drag <요소> <놓을 곳>` 은 실제 마우스로 누르고, 옮기고, 놓습니다. HTML 드래그 앤 드롭을 쓰는 페이지에는 그 이벤트(`dragstart` · `drop`)가, 마우스를 따라가는 페이지에는 마우스 이동이 갑니다.
 - `scroll` 은 `up` · `down` · `left` · `right` 로 화면의 80% 만큼(`--by` 로 픽셀 지정), `top` · `bottom` 으로 끝까지, 요소를 주면 그 요소가 보이게 스크롤합니다. 목록처럼 따로 스크롤되는 요소는 `--within <요소>` 로 고릅니다. 끝나면 현재 위치를 알려줍니다.
+  - `--wheel` 은 스크롤 대신 그 자리(`--within` 요소나 화면의 가운데)에서 마우스 휠을 돌립니다. 지도나 캔버스처럼 휠을 직접 받는 요소에 씁니다. 기본 400픽셀입니다.
 - `upload <요소> <파일...>` 은 `<input type="file">` 에 파일을 넣습니다. 상대 경로는 명령을 실행한 폴더 기준입니다. 파일 선택 창은 뜨지 않습니다.
   - 앱이 도는 컴퓨터의 파일만 넣을 수 있어서, SSH 워크스페이스의 터미널에서는 거절합니다.
   - `click` 이 파일 선택 창을 여는 버튼을 누르면 창을 띄우지 않고, 그 입력에 `upload` 하라고 알려줍니다.
 - 페이지가 `alert` · `confirm` · 떠나기 전 확인 창을 띄우면, 그 명령은 창의 내용을 출력하고 끝납니다. 답하기 전에는 그 탭의 다른 명령이 거절됩니다.
   - `dialog` 로 지금 떠 있는 창을 보고, `dialog accept` 로 확인, `dialog dismiss` 로 취소합니다.
-  - Electron 은 `prompt` 를 지원하지 않아서, 페이지의 `prompt()` 는 창 없이 오류를 냅니다.
+  - 떠나기 전 확인을 띄운 페이지는 그대로 머무르며, 다른 명령도 쓸 수 있습니다. `dialog accept` 는 하려던 이동을 이어서 하고, `dialog dismiss` 는 머무릅니다. 이어서 할 이동을 모르면(POST 폼 등) 같은 동작을 다시 하라고 알려줍니다.
+  - Electron 은 `prompt` 를 지원하지 않아서, 페이지의 `prompt()` 는 창 없이 오류를 냅니다. 먼저 `dialog prompt <글자>` 로 답을 주면 지금 페이지의 다음 `prompt()` 한 번이 그 글자를 돌려받습니다.
   - 명령으로 답하면 앱에 떠 있던 같은 확인 창도 닫힙니다. 사용자가 앱에서 먼저 답해도 됩니다.
   - 명령이 그 탭을 다루기 전에 페이지가 띄운 창은 명령으로 답할 수 없습니다. 그때 명령은 페이지가 응답하지 않는다고 알려주니, 앱에서 답하세요.
 - `console` 은 탭이 열린 뒤 페이지가 남긴 메시지를 최근 500개까지, 남긴 페이지 아래에 보여줍니다. 메시지가 없는 페이지는 빼고, `--page` 는 지금 페이지만 보여줍니다.

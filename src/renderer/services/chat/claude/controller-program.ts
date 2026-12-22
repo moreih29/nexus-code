@@ -20,6 +20,8 @@ import { effortToApply, remoteAtStartup } from "./settings-defaults";
 import { isSupportedClaude } from "./versions";
 
 export abstract class ChatControllerProgram extends ChatControllerTranscript {
+  protected copyReadAt = 0;
+
   protected start(resume: StartArgs): Promise<boolean> {
     return this.startup.run(() => this.startProgram(resume));
   }
@@ -181,6 +183,7 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
     if (!file.found || !file.path) {
       throw new Error(`session ${resume.resume} is not in the profile that kept it`);
     }
+    this.copyReadAt = Date.now();
     return { ...resume, resume: file.path };
   }
 

@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { CookiesSetDetails } from "electron";
+import { type CookiesSetDetails, shell } from "electron";
 import type { ChromeSync } from "../../../shared/browser/chrome-sync";
 import { BROWSER_PARTITION } from "../../../shared/browser/partition";
 import { profileIdOf, profilePartition } from "../../../shared/browser/profiles";
@@ -27,6 +27,9 @@ import {
 } from "./chrome-import";
 import { ChromeSyncer } from "./chrome-sync";
 import { PlacesBook } from "./places-book";
+
+const FILES_AND_FOLDERS_SETTINGS =
+  "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
 
 const c = ipcContract.browserPlaces.call;
 
@@ -128,6 +131,10 @@ export function registerBrowserPlacesChannel(deps: BrowserPlacesDeps): PlacesBoo
       },
       chromeProfiles: () => ipcOk(listChromeProfiles(dataDir())),
       chromeBlocked: () => ipcOk(isChromeFolderBlocked(dataDir())),
+      openChromeAccessSettings: async () => {
+        if (process.platform === "darwin") await shell.openExternal(FILES_AND_FOLDERS_SETTINGS);
+        return ipcOk(undefined);
+      },
       importChrome: (args: unknown) => {
         const { profile, into } = validateArgs(c.importChrome.args, args);
         const dir = dataDir();

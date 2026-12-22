@@ -18,7 +18,7 @@ import { redactLogSecrets } from "../../../shared/log/redact-secrets";
 import { shortId } from "../../../shared/util/short-id";
 import { tryGetMainT } from "../../i18n";
 import { register, validateArgs } from "../../infra/ipc-router/index";
-import { getBrowserRegistry, onBrowserTabCreated } from "../browser";
+import { getBrowserRegistry, onBrowserTabCreated, onBrowserTabOpened } from "../browser";
 import { AgentPages, setAgentPages } from "../browser/agent-pages";
 import { BrowserRecordings, setBrowserRecordings } from "../browser/recordings";
 import { appWindowOf } from "../window/app-windows";
@@ -157,6 +157,10 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
   const stopWatchingBrowsers = onBrowserTabCreated((tabId, contents) =>
     browser.watch(tabId, contents),
   );
+  const stopWatchingOpened = onBrowserTabOpened((openerTabId, tabId, url) => {
+    const kept = agentBrowsers.adopt(openerTabId, tabId);
+    browser.noteOpened(openerTabId, { tabId, url, headless: kept !== null, kept: kept !== false });
+  });
 
   const sessionsRevision = new SessionsRevisions(bridge, () => options.getWindow()?.webContents);
 
@@ -193,7 +197,10 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       },
       sessionsChanged: async (args: unknown, ctx) => {
         const { revision } = validateArgs(ipcContract.cli.call.sessionsChanged.args, args);
-        if (ctx?.sender) sessionsRevision.saw(ctx.sender, revision);
+        if (ctx?.sender) {
+          sessionsRevision.saw(ctx.sender, revision);
+          bridge.listening(ctx.sender);
+        }
         return ipcOk(undefined);
       },
       activity: async () => ipcOk(activity.snapshot()),
@@ -442,6 +449,7 @@ export function setupCliFeature(options: SetupCliFeatureOptions): CliFeature {
       offCancel();
       for (const controller of running.values()) controller.abort();
       stopWatchingBrowsers();
+      stopWatchingOpened();
       stopTellingBrowsers();
       setAgentPages(null);
       setBrowserRecordings(null);

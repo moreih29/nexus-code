@@ -146,7 +146,8 @@
     "signInsDone": "사이트 {{sites}}곳의 로그인 상태를 가져왔습니다.",
     "signInsDenied": "키체인 접근이 허용되지 않아 로그인 상태를 가져오지 못했습니다.",
     "signInsFailed": "Chrome에서 로그인 상태를 가져오지 못했습니다.",
-    "blocked": "Chrome 폴더 접근 권한 없음 · 시스템 설정의 개인정보 보호 및 보안에서 허용 필요",
+    "blocked": "Chrome 폴더 접근 권한 없음 · 파일 및 폴더 › NexusCode에서 Google Chrome 허용 후 앱 다시 시작",
+    "openSettings": "설정 열기",
     "sync": "Chrome과 자동 동기화",
     "syncDescription": "Chrome의 북마크와 방문 기록을 자동 반영 · 가져온 북마크는 Chrome 상태를 따름",
     "signInsInto": "가져온 항목을 저장할 프로필",
@@ -605,7 +606,7 @@
       "tooShort": "{{min}}자 이상",
       "length": "{{count}} / {{max}}",
       "includeErrors": "최근 오류 포함",
-      "includeErrorsDescription": "경로와 키를 가린 오류 메시지 · 앱을 끄면 지워짐",
+      "includeErrorsDescription": "멈춤, 메모리 경고, 비정상 종료 포함 · 경로와 키 가림 · 7일 뒤 삭제",
       "contact": "이메일로 답장 받기",
       "preview": "함께 보내는 정보",
       "facts": {

@@ -146,7 +146,8 @@
     "signInsDone": "Imported sign-ins for {{sites}} sites.",
     "signInsDenied": "Keychain access was not allowed, so sign-ins were not imported.",
     "signInsFailed": "Could not import sign-ins from Chrome.",
-    "blocked": "No access to the Chrome folder · Allow it in System Settings under Privacy & Security",
+    "blocked": "No access to the Chrome folder · Allow Google Chrome under Files & Folders › NexusCode, then restart the app",
+    "openSettings": "Open Settings",
     "sync": "Keep in sync with Chrome",
     "syncDescription": "Chrome's bookmarks and history are applied automatically · Imported bookmarks follow Chrome",
     "signInsInto": "Profile to import into",
@@ -605,7 +606,7 @@
       "tooShort": "At least {{min}} characters",
       "length": "{{count}} / {{max}}",
       "includeErrors": "Include recent errors",
-      "includeErrorsDescription": "Error messages with paths and keys hidden · Cleared when the app quits",
+      "includeErrorsDescription": "With freezes, memory warnings and crashes · Paths and keys hidden · Deleted after 7 days",
       "contact": "Reply by email",
       "preview": "What's sent",
       "facts": {

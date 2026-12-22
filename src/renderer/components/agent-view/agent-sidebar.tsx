@@ -5,6 +5,7 @@ import { useAgents } from "@/services/agent-view/use-agents";
 import { type AgentListGrouping, useAgentViewStore } from "@/state/stores/agent-view";
 import { useUIStore } from "@/state/stores/ui";
 import { cn } from "@/utils/cn";
+import { LocalSessionMenus } from "../agent-list/local-session-menu";
 import { SearchInput } from "../ui/search-input";
 import { SidebarResizeHandle } from "../workbench/sidebar-resize-handle";
 import { SystemStatsFooter } from "../workbench/system-stats";
@@ -80,38 +81,40 @@ export const AgentSidebar = memo(function AgentSidebar({ shown }: { shown: boole
           className="app-scrollbar min-h-0 flex-1 overflow-y-auto px-1.5 pb-3"
           onKeyDown={(event) => stepRows(event, searchRef.current)}
         >
-          <RemoteSessions
-            query={query}
-            shown={shown}
-            renderWorkspaces={
-              grouping === "workspace"
-                ? (remoteMatches) =>
-                    agents.families.length === 0 ? (
-                      <NoWorkspaces />
-                    ) : (
-                      <WorkspaceGroups
+          <LocalSessionMenus>
+            <RemoteSessions
+              query={query}
+              shown={shown}
+              renderWorkspaces={
+                grouping === "workspace"
+                  ? (remoteMatches) =>
+                      agents.families.length === 0 ? (
+                        <NoWorkspaces />
+                      ) : (
+                        <WorkspaceGroups
+                          agents={agents}
+                          activity={activity}
+                          query={query}
+                          remoteMatches={remoteMatches}
+                        />
+                      )
+                  : undefined
+              }
+              renderStatus={
+                grouping === "status"
+                  ? (remote, results) => (
+                      <StatusGroups
                         agents={agents}
                         activity={activity}
                         query={query}
-                        remoteMatches={remoteMatches}
+                        remote={remote}
+                        results={results}
                       />
                     )
-                : undefined
-            }
-            renderStatus={
-              grouping === "status"
-                ? (remote, results) => (
-                    <StatusGroups
-                      agents={agents}
-                      activity={activity}
-                      query={query}
-                      remote={remote}
-                      results={results}
-                    />
-                  )
-                : undefined
-            }
-          />
+                  : undefined
+              }
+            />
+          </LocalSessionMenus>
         </div>
         <SystemStatsFooter />
       </div>

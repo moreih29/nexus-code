@@ -85,4 +85,19 @@ describe("SealedFile", () => {
     store.clear();
     expect(existsSync(file)).toBe(false);
   });
+
+  test("saving over a file it could not read keeps that file until cleared", async () => {
+    const file = fileIn();
+    const store = new SealedFile(file, box(true), SavedAccountSchema);
+    await store.save(account);
+    writeFileSync(file, "garbage");
+    await store.load();
+    await store.save(account);
+    expect(await store.load()).toEqual(account);
+    expect(readFileSync(`${file}.unreadable`, "utf8")).toBe("garbage");
+    await store.save(account);
+    expect(readFileSync(`${file}.unreadable`, "utf8")).toBe("garbage");
+    store.clear();
+    expect(existsSync(`${file}.unreadable`)).toBe(false);
+  });
 });

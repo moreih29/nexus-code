@@ -165,3 +165,22 @@ func TestGetFileContentTextNotInUTF8IsBytes(t *testing.T) {
 		t.Fatalf("UTF-8: %#v", result)
 	}
 }
+
+func TestGetFileContentReportsUntrackedDotAndUnicodePathsAsMissing(t *testing.T) {
+	t.Parallel()
+	root := newRepo(t)
+	if err := os.Mkdir(filepath.Join(root, ".scratch"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	service := New(root)
+	for _, relPath := range []string{".scratch/note.md", "한글.md", "!note.md", "plain.md"} {
+		writeFile(t, filepath.Join(root, filepath.FromSlash(relPath)), "text\n")
+		res, err := service.GetFileContent(context.Background(), mustJSON(t, FileContentParams{Ref: "INDEX", RelPath: relPath}))
+		if err != nil {
+			t.Fatalf("%s: %v", relPath, err)
+		}
+		if got := res.(map[string]any)["kind"]; got != "missing" {
+			t.Fatalf("%s: kind = %v", relPath, got)
+		}
+	}
+}

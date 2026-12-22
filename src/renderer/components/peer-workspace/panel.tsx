@@ -20,6 +20,7 @@ import { useUIStore } from "../../state/stores/ui";
 import { copyTextViaIpc } from "../../utils/clipboard";
 import { cn } from "../../utils/cn";
 import { workspacePathParts } from "../../utils/path";
+import { useSessionRename } from "../agent-list/session-menu";
 import { RemoteNewMenu } from "../agent-view/remote-new-menu";
 import { type PeerSessionRef, renamePeerSession } from "../agent-view/remote-session-actions";
 import { RemoteStateGlyph } from "../agent-view/remote-session-row";
@@ -28,7 +29,6 @@ import { FileIcon } from "../files/file-tree/file-icon";
 import { Button } from "../ui/button";
 import { DropdownMenuItem } from "../ui/dropdown-menu";
 import { EmptyState } from "../ui/empty-state";
-import { PromptDialog } from "../ui/prompt-dialog";
 import { OverflowTabsMenu } from "../workspace/tabs/overflow-tabs-menu";
 import { TabItem } from "../workspace/tabs/tab-item";
 import { PeerCommitTabBody } from "./commit-tab";
@@ -67,8 +67,7 @@ export function PeerWorkspacePanel({
   const view = usePeerWorkspaceStore((s) => s.views[id] ?? EMPTY_PEER_VIEW);
   const select = usePeerWorkspaceStore((s) => s.selectTab);
   const close = usePeerWorkspaceStore((s) => s.closeTab);
-  const [renaming, setRenaming] = useState<PeerSessionRef | null>(null);
-  const [renameBusy, setRenameBusy] = useState(false);
+  const rename = useSessionRename<PeerSessionRef>(renamePeerSession);
   const banner =
     reach === "offline"
       ? t("peerWorkspace.offlineLast", { device: target.deviceName })
@@ -187,7 +186,7 @@ export function PeerWorkspacePanel({
         session &&
         reachable &&
         peerServes(peer, session.kind === "terminal" ? "terminal.control" : "chat.control")
-          ? () => setRenaming(session)
+          ? () => rename.start({ ...session, title: remoteTitle(session.title) })
           : undefined,
       close: () => close(id, face.key),
       closeOthers: () => closeAll(keys.filter((key) => key !== face.key)),
@@ -391,25 +390,7 @@ export function PeerWorkspacePanel({
         peer={peer}
         active={shown && reachable}
       />
-      <PromptDialog
-        request={
-          renaming && {
-            title: t("tabBar.rename_tab"),
-            defaultValue: remoteTitle(renaming.title),
-            confirmLabel: t("action.save"),
-          }
-        }
-        busy={renameBusy}
-        onCancel={() => setRenaming(null)}
-        onConfirm={(title) => {
-          if (!renaming) return;
-          setRenameBusy(true);
-          void renamePeerSession(renaming, title).then(() => {
-            setRenameBusy(false);
-            setRenaming(null);
-          });
-        }}
-      />
+      {rename.dialog}
     </div>
   );
 }

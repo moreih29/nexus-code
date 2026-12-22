@@ -39,8 +39,10 @@ function readJson(file: string): unknown {
   }
 }
 
+export const CHROME_BOOKMARK_FILES = ["AccountBookmarks", "Bookmarks"] as const;
+
 function hasPlaces(dir: string): boolean {
-  return fs.existsSync(path.join(dir, "Bookmarks")) || fs.existsSync(path.join(dir, "History"));
+  return [...CHROME_BOOKMARK_FILES, "History"].some((file) => fs.existsSync(path.join(dir, file)));
 }
 
 export function isChromeFolderBlocked(dataDir: string | null): boolean {
@@ -108,22 +110,24 @@ function bookmarkDrafts(nodes: unknown, depth: number): BookmarkDraft[] {
 }
 
 export function readChromeBookmarks(profileDir: string): BookmarkDraft[] {
-  const file = readJson(path.join(profileDir, "Bookmarks")) as {
-    roots?: Record<string, BookmarkNode | null>;
-  } | null;
-  const roots = file?.roots ?? {};
-  const drafts = bookmarkDrafts(roots.bookmark_bar?.children, 0);
-  for (const [key, root] of Object.entries(roots)) {
-    if (key === "bookmark_bar" || !root || typeof root !== "object") continue;
-    const children = bookmarkDrafts(root.children, 1);
-    if (children.length === 0) continue;
-    drafts.push({
-      title: typeof root.name === "string" ? root.name : key,
-      offBar: true,
-      children,
-    });
+  const bar: BookmarkDraft[] = [];
+  const offBar = new Map<string, { title: string; children: BookmarkDraft[] }>();
+  for (const name of CHROME_BOOKMARK_FILES) {
+    const file = readJson(path.join(profileDir, name)) as {
+      roots?: Record<string, BookmarkNode | null>;
+    } | null;
+    const roots = file?.roots ?? {};
+    bar.push(...bookmarkDrafts(roots.bookmark_bar?.children, 0));
+    for (const [key, root] of Object.entries(roots)) {
+      if (key === "bookmark_bar" || !root || typeof root !== "object") continue;
+      const children = bookmarkDrafts(root.children, 1);
+      if (children.length === 0) continue;
+      const known = offBar.get(key);
+      if (known) known.children.push(...children);
+      else offBar.set(key, { title: typeof root.name === "string" ? root.name : key, children });
+    }
   }
-  return drafts;
+  return [...bar, ...[...offBar.values()].map((root) => ({ ...root, offBar: true as const }))];
 }
 
 export function countBookmarkDrafts(drafts: readonly BookmarkDraft[]): number {

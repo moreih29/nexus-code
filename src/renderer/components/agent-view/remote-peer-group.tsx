@@ -1,5 +1,5 @@
 import { Monitor } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession } from "../../../../packages/remote-protocol/src/rpc";
 import type { RoomPeer } from "../../../shared/remote/room";
@@ -15,10 +15,10 @@ import { type PeerSessions, peerServes, peerSpeaks } from "../../services/remote
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import { cn } from "../../utils/cn";
 import { AgentRows } from "../agent-list/agent-rows";
+import { SessionMenu, useSessionRename } from "../agent-list/session-menu";
 import { StateGlyph } from "../agent-list/session-status";
 import { FoldChevron } from "../agent-list/session-tree-rows";
 import { GROUP_STATE, GROUP_TINT } from "../agent-list/state-look";
-import { PromptDialog, type PromptRequest } from "../ui/prompt-dialog";
 import { ConsentPages, PeerConsentCard, usePeerConsents } from "./remote-consents";
 import { RemoteNewMenu } from "./remote-new-menu";
 import { type PeerAction, PLATFORMS, RemotePeerActions } from "./remote-peer-actions";
@@ -41,7 +41,7 @@ import {
   tabIdOf,
   workspaceGroups,
 } from "./remote-session-lists";
-import { OpenRemoteSessionRow, SessionMenu } from "./remote-session-row";
+import { OpenRemoteSessionRow } from "./remote-session-row";
 import { HungTerminals, WorkspaceHeading } from "./remote-workspace-heading";
 import {
   hoverWorkspaceReorder,
@@ -83,8 +83,7 @@ export function PeerGroup({
   const searching = query.trim() !== "";
   const [terminalsIn, setTerminalsIn] = useState<ReadonlySet<string>>(() => new Set());
   const [worktreesIn, setWorktreesIn] = useState<ReadonlySet<string>>(() => new Set());
-  const [renaming, setRenaming] = useState<PeerSessionRef | null>(null);
-  const [renameBusy, setRenameBusy] = useState(false);
+  const rename = useSessionRename(renamePeerSession);
   const [pendingOrders, setPendingOrders] = useState<ReadonlyMap<string, readonly string[]>>(
     () => new Map(),
   );
@@ -179,15 +178,6 @@ export function PeerGroup({
       });
     };
   const headed = new Set(groups.map(([id]) => id));
-  const renameRequest = useMemo<PromptRequest | null>(
-    () =>
-      renaming && {
-        title: t("tabBar.rename_tab"),
-        defaultValue: renaming.title,
-        confirmLabel: t("action.save"),
-      },
-    [renaming, t],
-  );
   const rowOf = (
     workspaceId: string,
     session: RemoteSession,
@@ -219,7 +209,10 @@ export function PeerGroup({
     return (
       <Fragment key={session.tabId}>
         {controls ? (
-          <SessionMenu onRename={() => setRenaming(ref)} onClose={() => void closePeerSession(ref)}>
+          <SessionMenu
+            onRename={() => rename.start(ref)}
+            onClose={() => void closePeerSession(ref)}
+          >
             {row}
           </SessionMenu>
         ) : (
@@ -426,19 +419,7 @@ export function PeerGroup({
           )}
         </div>
       )}
-      <PromptDialog
-        request={renameRequest}
-        busy={renameBusy}
-        onCancel={() => setRenaming(null)}
-        onConfirm={(title) => {
-          if (!renaming) return;
-          setRenameBusy(true);
-          void renamePeerSession(renaming, title).then(() => {
-            setRenameBusy(false);
-            setRenaming(null);
-          });
-        }}
-      />
+      {rename.dialog}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { WebContentsView } from "electron";
 import { excludeFromBroadcast } from "../../infra/ipc-router";
+import { attemptLeave } from "./leave-guard";
 import { BrowserTabRegistryBase } from "./registry-base";
 import { type CssBounds, logger, type SuspendSnapshot, type TabEntry } from "./registry-support";
 
@@ -115,6 +116,7 @@ export abstract class BrowserTabViews extends BrowserTabRegistryBase {
     }
     if (entry.view.webContents.navigationHistory.canGoBack()) {
       entry.navigationRequest++;
+      attemptLeave(entry.view.webContents, () => this.goBack(args));
       entry.view.webContents.navigationHistory.goBack();
     }
   }
@@ -127,6 +129,7 @@ export abstract class BrowserTabViews extends BrowserTabRegistryBase {
     }
     if (entry.view.webContents.navigationHistory.canGoForward()) {
       entry.navigationRequest++;
+      attemptLeave(entry.view.webContents, () => this.goForward(args));
       entry.view.webContents.navigationHistory.goForward();
     }
   }
@@ -143,6 +146,7 @@ export abstract class BrowserTabViews extends BrowserTabRegistryBase {
       return;
     }
     entry.navigationRequest++;
+    attemptLeave(entry.view.webContents, () => this.reload(args));
     if (ignoreCache) {
       entry.view.webContents.reloadIgnoringCache();
     } else {

@@ -91,6 +91,7 @@ type process struct {
 	stderrTruncated bool
 
 	stopOnce sync.Once
+	stopped  atomic.Bool
 
 	tree tree
 }
@@ -774,6 +775,7 @@ drain:
 	exit := exitPayload(sess.key, state, err)
 	exit.StderrTail = proc.stderr()
 	exit.ProcessGeneration = proc.generation
+	exit.Stopped = proc.stopped.Load()
 	proc.writeMu.Lock()
 	defer proc.writeMu.Unlock()
 	sess.mu.Lock()
@@ -840,6 +842,7 @@ func (p *process) kill() {
 
 func (p *process) stop() {
 	p.stopOnce.Do(func() {
+		p.stopped.Store(true)
 		_ = p.signalTerm()
 		timer := time.NewTimer(stopGrace)
 		go func() {

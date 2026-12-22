@@ -12,6 +12,7 @@ import { cn } from "@/utils/cn";
 import type { SessionActivity } from "../../../shared/claude/activity";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { AgentRows } from "../agent-list/agent-rows";
+import { LocalSessionMenu } from "../agent-list/local-session-menu";
 import { RowAnswer } from "../agent-list/row-answer";
 import { type RowPlace, rowShellClass, SessionRowLines } from "../agent-list/session-row";
 import { SessionSign, stateLabel, useDurationLabel } from "../agent-list/session-status";
@@ -132,72 +133,76 @@ const AgentItem = memo(function AgentItem({
   const parent = useParentCaption(open?.title || parentName, session.parent?.device, closed);
   const attention = session.phase === "attention";
   return (
-    <div
-      className={rowShellClass({ attention, selected: where === "shown" && PANEL_SHOWN_BG })}
-      onPointerEnter={() => hover(true)}
-      onPointerLeave={() => hover(false)}
-      data-testid="agent-sidebar-item"
-      data-session-key={key}
-    >
-      {where && <PanelMark where={where} testId="agent-sidebar-panel" />}
-      <button
-        type="button"
-        draggable={draggable}
-        aria-label={session.title}
-        onClick={show}
-        data-agent-row=""
-        onDragStart={
-          draggable ? (e) => startSessionDrag(e, { key, workspaceId: dragScope }) : undefined
-        }
-        onDragEnd={draggable ? endSessionDrag : undefined}
-        className="absolute inset-0 rounded-(--radius-raised) outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      />
-      <SessionRowLines
-        icon={<AgentMark session={session} />}
-        title={session.title}
-        sign={<SessionSign session={session} facts={facts} testId="agent-sidebar-state" />}
-        time={duration}
-        timeHint={stateLabel(session)}
-        urgent={attention && session.state !== "error"}
-        place={place}
-        placeTestId={place?.kind === "branch" ? "agent-sidebar-branch" : "agent-sidebar-workspace"}
-        parent={
-          parent && (
-            <span
-              className={cn("max-w-40 min-w-0 shrink-[2] truncate", closed && "opacity-70")}
-              title={parent.hint}
-              data-testid="agent-sidebar-parent"
-            >
-              {parent.label}
-            </span>
-          )
-        }
-        preview={preview}
-        family={
-          familyCount > 0 && (
-            <FamilyFold
-              session={session}
-              count={familyCount}
-              collapsed={collapsed}
-              counts={counts}
-              testPrefix="agent-sidebar"
-            />
-          )
-        }
-      />
-      {attention && <RowAnswer session={session} activity={run} testId="agent-sidebar-answer" />}
-      {session.kind !== "terminal" && (
-        <div className="pointer-events-none relative">
-          <GoalRowLine workspaceId={session.workspaceId} tabId={session.tabId} />
-        </div>
-      )}
-      <AgentRows
-        agents={run?.agents ?? []}
-        selectedId={undefined}
-        onSelect={show}
-        className="relative mt-0.5 pl-4"
-      />
-    </div>
+    <LocalSessionMenu session={session}>
+      <div
+        className={rowShellClass({ attention, selected: where === "shown" && PANEL_SHOWN_BG })}
+        onPointerEnter={() => hover(true)}
+        onPointerLeave={() => hover(false)}
+        data-testid="agent-sidebar-item"
+        data-session-key={key}
+      >
+        {where && <PanelMark where={where} testId="agent-sidebar-panel" />}
+        <button
+          type="button"
+          draggable={draggable}
+          aria-label={session.title}
+          onClick={show}
+          data-agent-row=""
+          onDragStart={
+            draggable ? (e) => startSessionDrag(e, { key, workspaceId: dragScope }) : undefined
+          }
+          onDragEnd={draggable ? endSessionDrag : undefined}
+          className="absolute inset-0 rounded-(--radius-raised) outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
+        <SessionRowLines
+          icon={<AgentMark session={session} />}
+          title={session.title}
+          sign={<SessionSign session={session} facts={facts} testId="agent-sidebar-state" />}
+          time={duration}
+          timeHint={stateLabel(session)}
+          urgent={attention && session.state !== "error"}
+          place={place}
+          placeTestId={
+            place?.kind === "branch" ? "agent-sidebar-branch" : "agent-sidebar-workspace"
+          }
+          parent={
+            parent && (
+              <span
+                className={cn("max-w-40 min-w-0 shrink-[2] truncate", closed && "opacity-70")}
+                title={parent.hint}
+                data-testid="agent-sidebar-parent"
+              >
+                {parent.label}
+              </span>
+            )
+          }
+          preview={preview}
+          family={
+            familyCount > 0 && (
+              <FamilyFold
+                session={session}
+                count={familyCount}
+                collapsed={collapsed}
+                counts={counts}
+                testPrefix="agent-sidebar"
+              />
+            )
+          }
+        />
+        {attention && <RowAnswer session={session} activity={run} testId="agent-sidebar-answer" />}
+        {session.kind !== "terminal" && (
+          <div className="pointer-events-none relative">
+            <GoalRowLine workspaceId={session.workspaceId} tabId={session.tabId} />
+          </div>
+        )}
+        <AgentRows
+          agents={run?.agents ?? []}
+          selectedId={undefined}
+          onSelect={show}
+          className="relative mt-0.5 pl-4"
+        />
+      </div>
+    </LocalSessionMenu>
   );
 });
 
