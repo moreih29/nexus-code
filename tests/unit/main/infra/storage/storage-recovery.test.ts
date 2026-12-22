@@ -42,15 +42,18 @@ const files = (id: string) =>
 describe("a workspace database that does not open", () => {
   test("one unreadable file is set aside, and every workspace opens", () => {
     fs.mkdirSync(path.join(base, "broken"));
-    fs.writeFileSync(path.join(base, "broken", "state.db"), "not a database at all".repeat(50));
-    const opened: Database[] = [];
+    const broken = path.join(base, "broken", "state.db");
+    fs.writeFileSync(broken, "not a database");
+    const opened: string[] = [];
     const storage = new WorkspaceStorage(base, (file) => {
-      if (file.includes("broken") || file === ":memory:") {
-        const db = new Database(file);
-        opened.push(db);
-        return db as unknown as SqliteDb;
+      opened.push(file);
+      const db = memory();
+      if (fs.existsSync(file)) {
+        db.exec = () => {
+          throw new Error("file is not a database");
+        };
       }
-      return memory();
+      return db;
     });
     storage.openForWorkspace("broken");
     storage.openForWorkspace("fine");
@@ -58,7 +61,7 @@ describe("a workspace database that does not open", () => {
     expect(storage.getOriginPermission("broken", "https://example.com", "camera")).toBe("allow");
     expect(storage.isOpen("fine")).toBe(true);
     expect(files("broken")).toHaveLength(1);
-    expect(opened).toHaveLength(2);
+    expect(opened).toEqual([broken, broken, path.join(base, "fine", "state.db")]);
   });
 
   test("a full disk keeps the file and works from memory", () => {
