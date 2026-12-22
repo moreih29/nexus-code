@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { createStatusCoalescer } from "../../../../../../src/main/features/git/domain/status-coalescer";
 import type { TimerScheduler } from "../../../../../../src/shared/util/timer-scheduler";
+import { mainWarnMock } from "../../../../../log-test-spies";
 
 interface FakeScheduler extends TimerScheduler {
   tick(): void;
@@ -14,6 +15,20 @@ interface PendingTimer {
 }
 
 describe("createStatusCoalescer", () => {
+  test.each([
+    ["no such file or directory", 0],
+    ["The system cannot find the path specified.", 0],
+    ["fatal: bad object HEAD", 1],
+  ])("a refresh that failed with %p warns %d times", async (message, warned) => {
+    mainWarnMock.mockClear();
+    const scheduler = makeFakeScheduler();
+    const coalescer = createStatusCoalescer({ delayMs: 100, scheduler });
+    coalescer.schedule("workspace-a", () => Promise.reject(new Error(message)));
+    scheduler.tick();
+    await flushMicrotasks();
+    expect(mainWarnMock).toHaveBeenCalledTimes(warned);
+  });
+
   test("collapses a burst of dirty signals into one status refresh call", async () => {
     const scheduler = makeFakeScheduler();
     const coalescer = createStatusCoalescer({ delayMs: 100, scheduler });

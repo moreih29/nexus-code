@@ -365,7 +365,9 @@ export class BrowserTabRegistry extends BrowserTabViews {
       attemptLeave(entry.view.webContents, () => this.load(tabId, entry, url, label));
       entry.view.webContents.loadURL(target).catch((error: { code?: string; errno?: number }) => {
         if (!isCurrent() || error.errno === -3 || error.code === "ERR_ABORTED") return;
-        logger.warn(`[${label}] loadURL failed for ${tabId}`);
+        logger.warn(
+          `[${label}] loadURL failed for ${tabId}: ${error.code ?? error.errno ?? "unknown"}`,
+        );
         if (
           entry.loadFailure !== previousFailure ||
           error.errno === -2 ||
