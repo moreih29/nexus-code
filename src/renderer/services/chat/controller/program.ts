@@ -134,7 +134,7 @@ export abstract class AgentControllerProgram<
     }
     if (replay.found) {
       const truncated = replay.truncated === true;
-      this.titled = this.titled || this.model.items.some(isSaid);
+      this.titled = this.titled || this.hasSaid();
       this.update((prev) => ({
         ...prev,
         phase: replay.running ? "ready" : "ended",
@@ -169,6 +169,11 @@ export abstract class AgentControllerProgram<
 
   held(): void {
     this.update(heldTab);
+  }
+
+  protected hasSaid(): boolean {
+    const { history, model } = this.state;
+    return model.items.some(isSaid) || (history?.items.some(isSaid) ?? false);
   }
 
   protected holdUnread(): void {

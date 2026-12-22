@@ -66,7 +66,8 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     await this.settleRestart();
     await this.refreshFreshInstructions();
     this.checkSendable(options);
-    const first = !this.titled && text.trim() ? text.trim() : undefined;
+    const started = this.earlierHistoryUnknown || this.hasSaid();
+    const first = !this.titled && !started ? text.trim() : "";
     if (first) {
       this.titled = true;
       this.hooks.onFirstMessage?.(first);
