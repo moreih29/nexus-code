@@ -45,7 +45,7 @@ export function createNoteAutoSave(
         if (failureKind(error) === "not-found") {
           pending = {};
           settled();
-          return false;
+          return true;
         }
         pending = { ...change, ...pending };
         const wait = SAVE_RETRY_MS[Math.min(failures++, SAVE_RETRY_MS.length - 1)];

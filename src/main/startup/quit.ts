@@ -1,4 +1,4 @@
-import { app, autoUpdater } from "electron";
+import { app, autoUpdater, powerMonitor } from "electron";
 import { closePersistence } from "../features/window";
 import { getAppWindows } from "../features/window/app-windows";
 import { waitForLocalAgentShutdowns } from "../infra/agent/channel/local-channel";
@@ -14,6 +14,8 @@ export function installQuitHandlers(ctx: MainContext): void {
     closePersistence.interceptQuit(event, getAppWindows(), () => app.quit());
   });
   autoUpdater?.on("before-quit-for-update", () => closePersistence.allowUpdaterClose());
+
+  powerMonitor.on("shutdown", () => closePersistence.askNothing());
 
   app.on("window-all-closed", () => {
     sshBrowseRegistry.closeAll();

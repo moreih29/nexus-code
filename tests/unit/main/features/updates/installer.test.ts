@@ -15,7 +15,7 @@ function setup(
     quitAndInstall,
   }: {
     installAsksForPassword?: boolean;
-    prepareRestart?: () => Promise<void>;
+    prepareRestart?: () => Promise<boolean>;
     quitAndInstall?: UpdateBackend["quitAndInstall"];
   } = {},
 ) {
@@ -104,7 +104,7 @@ describe("createUpdateInstaller", () => {
   });
 
   it("waits for open windows to flush before handing off to the updater", async () => {
-    const prepared = Promise.withResolvers<void>();
+    const prepared = Promise.withResolvers<boolean>();
     const t = setup("1.2.0", { prepareRestart: () => prepared.promise });
     const install = t.installer.install("stable");
     await t.settle();
@@ -115,8 +115,24 @@ describe("createUpdateInstaller", () => {
     const restarting = t.installer.restart();
     await t.installer.restart();
     expect(t.calls.quitAndInstall).toBe(0);
-    prepared.resolve();
+    prepared.resolve(true);
     await restarting;
+    expect(t.calls.quitAndInstall).toBe(1);
+  });
+
+  it("stays ready when the user cancels the restart", async () => {
+    let agreed = false;
+    const t = setup("1.2.0", { prepareRestart: async () => agreed });
+    const install = t.installer.install("stable");
+    await t.settle();
+    t.finishDownload();
+    t.stage();
+    await install;
+    await t.installer.restart();
+    expect(t.calls.quitAndInstall).toBe(0);
+    expect(t.statuses.at(-1)).toEqual({ kind: "ready", version: "1.2.0" });
+    agreed = true;
+    await t.installer.restart();
     expect(t.calls.quitAndInstall).toBe(1);
   });
 

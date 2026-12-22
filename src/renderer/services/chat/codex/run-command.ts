@@ -4,6 +4,7 @@ import { showToast } from "../../../components/ui/toast";
 import { openCodexTab } from "../../../state/operations/tabs";
 import { useTabsStore } from "../../../state/stores/tabs";
 import { planChatSettings } from "../../cli/chat-settings";
+import { forkTitle } from "../app-commands";
 import { currentModelInfo } from "../model";
 import {
   type CommandAgent,
@@ -52,7 +53,7 @@ function codexCommands(ctx: CodexCommandContext): CommandAgent {
       return openCodexTab(ctx.workspaceId, {
         cwd: ctx.cwd,
         ...controller.inherited(),
-        fork: { ...controller.forkPoint(), ...(shown ? { title: shown } : {}) },
+        fork: { ...controller.forkPoint(), ...forkTitle(shown) },
       }).id;
     },
   };

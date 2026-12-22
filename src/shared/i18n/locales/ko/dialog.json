@@ -14,6 +14,20 @@
     "discard": "저장하지 않고 닫기",
     "cancel": "취소"
   },
+  "closing": {
+    "recording": "녹음 중입니다.",
+    "recordingDetail": "계속하면 녹음을 끝내고 녹취록을 저장합니다.",
+    "notesUnsaved": "노트를 저장하지 못했습니다.",
+    "notesUnsavedDetail": "계속하면 저장되지 않은 노트 내용을 잃습니다.",
+    "working_one": "작업 중인 대화가 {{count}}개 있습니다.",
+    "working_other": "작업 중인 대화가 {{count}}개 있습니다.",
+    "workingDetail": "계속하면 진행 중인 작업이 중단됩니다.",
+    "close": "창 닫기",
+    "quit": "종료",
+    "restart": "다시 시작",
+    "reload": "다시 불러오기",
+    "cancel": "취소"
+  },
   "pageDied": {
     "message": "NexusCode 창이 계속 멈춥니다.",
     "detail": "최근 {{minutes}}분간 페이지 중단 {{count}}회. 터미널과 에이전트는 실행 중입니다.",

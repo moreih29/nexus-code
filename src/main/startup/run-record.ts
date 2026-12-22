@@ -4,6 +4,7 @@ import { app, powerMonitor } from "electron";
 import type { Logger } from "../../shared/log/types";
 import { machineHost } from "../features/system-stats/local";
 import { vmStatUsed } from "../features/system-stats/parse";
+import { closePersistence } from "../features/window";
 import type { LiveAgentChannel } from "../features/workspace/manager-base";
 import { noteCrashDumps } from "../infra/crash-dumps";
 import { appErrors } from "../infra/recent-errors";
@@ -125,7 +126,10 @@ export function startRunRecord(userData: string, logger: Logger, agents: LiveAge
   watchRunEnd({
     run,
     logger,
-    quit: () => app.quit(),
+    quit: () => {
+      closePersistence.askNothing();
+      app.quit();
+    },
     memory: async () => {
       const sample = await takeSample(agents);
       appendResourceLine(resourceFile, sampleLine(sample));

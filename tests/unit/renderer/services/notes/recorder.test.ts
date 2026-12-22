@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { type ToastInput, watchToasts } from "../../../../../src/renderer/components/ui/toast";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
   dropRecording,
+  finishOpenRecording,
   markRecording,
   pauseRecording,
   reconnectDelayMs,
@@ -10,7 +12,11 @@ import {
   stopRecording,
   useRecorderStore,
 } from "../../../../../src/renderer/services/notes/recorder";
-import { useTranscriptsStore } from "../../../../../src/renderer/services/notes/transcripts";
+import { watchInterruptedRecording } from "../../../../../src/renderer/services/notes/recorder-interrupted";
+import {
+  flushPendingTranscripts,
+  useTranscriptsStore,
+} from "../../../../../src/renderer/services/notes/transcripts";
 import { voiceAvailabilityNow } from "../../../../../src/renderer/services/voice/availability";
 import * as capture from "../../../../../src/renderer/services/voice/capture";
 import { startNoteRemovalListener } from "../../../../../src/renderer/state/note-removal";
@@ -731,5 +737,65 @@ test("important times are relative to the recording and meeting preferences are 
   } finally {
     clock.mockRestore();
     hardware.restore();
+  }
+});
+
+test.each([
+  "recording",
+  "paused",
+  "pausing",
+] as const)("closing ends a recording that is %s and saves it", async (phase) => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const saved: unknown[] = [];
+  notesApi.saveTranscript = async (_workspace, _note, edits) => {
+    saved.push(...edits);
+  };
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (phase !== "recording") pauseRecording();
+    if (phase === "paused") {
+      voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1000 } });
+      await until(() => useRecorderStore.getState().phase === "paused");
+    }
+    const finished = finishOpenRecording();
+    if (phase !== "paused") voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1000 } });
+    await finished;
+    await flushPendingTranscripts();
+    expect(useRecorderStore.getState().phase).toBe("idle");
+    expect(saved.length).toBeGreaterThan(0);
+  } finally {
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("a recording cut off by a crash is told about once, when the app is back", () => {
+  const kept = new Map<string, string>();
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (name: string) => kept.get(name) ?? null,
+    setItem: (name: string, value: string) => void kept.set(name, value),
+    removeItem: (name: string) => void kept.delete(name),
+  } as unknown as Storage;
+  const told: ToastInput[] = [];
+  const unwatch = watchToasts((toast) => told.push(toast));
+  try {
+    const stop = watchInterruptedRecording();
+    useRecorderStore.setState({ phase: "recording", workspaceId, noteId });
+    stop();
+    useRecorderStore.setState({ phase: "idle", workspaceId: null, noteId: null });
+    expect(told).toHaveLength(0);
+    const again = watchInterruptedRecording();
+    expect(told).toHaveLength(1);
+    expect(kept.size).toBe(0);
+    useRecorderStore.setState({ phase: "recording", workspaceId, noteId });
+    expect(kept.size).toBe(1);
+    useRecorderStore.setState({ phase: "idle", workspaceId: null, noteId: null });
+    expect(kept.size).toBe(0);
+    again();
+  } finally {
+    unwatch();
+    globalThis.localStorage = previous;
   }
 });

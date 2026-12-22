@@ -61,6 +61,12 @@ export const IDLE: RecorderState = {
 
 export const useRecorderStore = create<RecorderState>(() => IDLE);
 
+export function recordingInProgress(): "on" | "paused" | undefined {
+  const { phase } = useRecorderStore.getState();
+  if (phase === "idle" || phase === "starting") return undefined;
+  return phase === "paused" ? "paused" : "on";
+}
+
 export function recorderElapsedMs(s: RecorderState, now = Date.now()): number {
   return s.baseMs + (s.takeSince ? now - s.takeSince : 0);
 }

@@ -7,6 +7,7 @@ import {
   applyKeybindingOverrides,
   type KeybindingOverride,
 } from "../../../shared/keybindings/overrides";
+import { closePersistence } from "../window";
 import { getActiveAppWindow } from "../window/app-windows";
 import { buildMenuTemplate, type MenuAction, type MenuItemSpec } from "./template";
 
@@ -73,7 +74,7 @@ function runAction(action: MenuAction): void {
   switch (action) {
     case "reloadWindow": {
       const win = getActiveAppWindow();
-      if (win && !win.isDestroyed()) win.webContents.reload();
+      if (win && !win.isDestroyed()) closePersistence.reload(win);
       return;
     }
   }

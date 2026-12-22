@@ -1,3 +1,5 @@
+import { FORK_TITLE_MAX } from "../../../shared/types/layout";
+import { cutText } from "../../../shared/util/cut-text";
 import {
   type AssistantItem,
   type ChatItem,
@@ -259,6 +261,10 @@ export function branchTitle(name: string, title: string | undefined): string | u
   const given = name.trim();
   if (given) return given;
   return title?.trim() ? `${title.trim()} (Branch)` : undefined;
+}
+
+export function forkTitle(title: string | undefined): { title?: string } {
+  return title ? { title: cutText(title, FORK_TITLE_MAX) } : {};
 }
 
 export function subtaskPrompt(task: string): string {

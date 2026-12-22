@@ -1,4 +1,5 @@
 import { defaultProfileId, isDefaultProfileId } from "../../../../shared/agent-profiles/profiles";
+import { forkTitle } from "../app-commands";
 import { forgetPlanWait, wantPlanUsage } from "../plan-usage";
 import { lastMessageId, sameProfile, withMove } from "../profile-moves";
 import { type CodexCollaborationMode, collaborationPresetsOf } from "./collaboration";
@@ -190,13 +191,13 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
         : [...(this.target.moves ?? [])];
       this.next = {};
       this.pickedPermissionMode = undefined;
-      const title = this.model.threadName;
+      const title = this.model.threadName ?? undefined;
       this.target = {
         ...this.target,
         threadId: undefined,
         fork: {
           threadId,
-          ...(title ? { title } : {}),
+          ...forkTitle(title),
           profileId: this.target.profileId ?? defaultProfileId("codex"),
         },
         profileId: isDefaultProfileId(profileId) ? undefined : profileId,

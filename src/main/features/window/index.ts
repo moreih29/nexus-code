@@ -21,6 +21,7 @@ import {
 } from "./activation";
 import type { AppPage } from "./app-csp";
 import { getAppWindows, trackAppWindow } from "./app-windows";
+import { askToClose } from "./close-dialog";
 import { ClosePersistence } from "./close-persistence";
 import { allowsEmbeddedNavigation } from "./frame-navigation";
 import { opensTransparentOnLinux } from "./linux-transparency";
@@ -31,7 +32,7 @@ const TITLEBAR_HEIGHT = 36;
 
 const logger = createLogger("window-open-handler");
 
-export const closePersistence = new ClosePersistence((message) => logger.warn(message));
+export const closePersistence = new ClosePersistence((message) => logger.warn(message), askToClose);
 
 function getTitleBarColors(themePreference: AppState["themePreference"]): {
   bg: string;
