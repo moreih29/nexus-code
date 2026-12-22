@@ -220,7 +220,7 @@ export class NotesStore extends NotesStoreCards {
     });
     await keepUnreadableTranscript(dir);
     await writeAtomic(path.join(dir, TRANSCRIPT_MD), transcriptMarkdown(file, note.title));
-    await writeAtomic(path.join(dir, TRANSCRIPT_JSON), `${JSON.stringify(file)}\n`);
+    await writeAtomic(path.join(dir, TRANSCRIPT_JSON), `${JSON.stringify(file)}\n`, true);
   }
 
   async receiveTakeAudio(

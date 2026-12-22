@@ -19,15 +19,9 @@ import { imageExt, NoteAssetUrls, notesApi } from "../../services/notes/api";
 import { noteLocation } from "../../services/notes/conversation";
 import {
   createNoteDocumentInbox,
-  createNoteDocumentRevision,
   type NoteDocumentEvent,
 } from "../../services/notes/document-inbox";
 import { dropRecording, useRecorderStore } from "../../services/notes/recorder";
-import {
-  createNoteAutoSave,
-  type NoteSaveState,
-  registerNoteSave,
-} from "../../services/notes/save";
 import {
   dropTranscript,
   loadTranscript,
@@ -66,6 +60,7 @@ import { sameSummaryTaskTimes, summaryTaskTimes } from "./summary-task-times";
 import { NoteTaskControls } from "./task-controls";
 import { TranscriptPanel } from "./transcript-panel";
 import type { TranscriptJump } from "./transcript-rows";
+import { NOTE_FROM_STORE, useNoteSaving, useNoteSync } from "./use-note-saving";
 
 const TAB_TITLE_DELAY_MS = 150;
 
@@ -135,6 +130,7 @@ export function NoteEditor({
         workspaceId={workspaceId}
         tabId={tabId}
         note={note}
+        locationKey={location}
         isVisible={isVisible}
         receiveDocumentEvent={inbox.attach}
       />
@@ -146,18 +142,19 @@ function LoadedNote({
   workspaceId,
   tabId,
   note,
+  locationKey,
   isVisible,
   receiveDocumentEvent,
 }: {
   workspaceId: string;
   tabId: string;
   note: NoteContent;
+  locationKey: string | undefined;
   isVisible: boolean;
   receiveDocumentEvent: (apply: (event: NoteDocumentEvent) => void) => () => void;
 }) {
   const { t } = useTranslation("notes");
   const title = useRef(note.title);
-  const [saveState, setSaveState] = useState<NoteSaveState>("saved");
   const [agentOpen, setAgentOpen] = useState(false);
   const summaries = useNoteSummaries(workspaceId, note.id, tabId, isVisible);
   const [taskTimes, setTaskTimes] = useState(() => summaryTaskTimes(note.doc));
@@ -207,17 +204,8 @@ function LoadedNote({
     };
   }, [nameTab]);
 
-  const [documentBase] = useState(() => createNoteDocumentRevision(note.updatedAt));
-  const { schedule, flush, discard } = useMemo(
-    () => createNoteAutoSave((change) => notesApi.save(workspaceId, note.id, change), setSaveState),
-    [workspaceId, note.id],
-  );
-  useEffect(() => {
-    const unregister = registerNoteSave(flush);
-    return () => {
-      void flush().finally(unregister);
-    };
-  }, [flush]);
+  const saving = useNoteSaving(workspaceId, note, locationKey);
+  const { saveState, documentBase, schedule, flush, discard } = saving;
 
   const urls = useMemo(() => new NoteAssetUrls(workspaceId, note.id), [workspaceId, note.id]);
   useEffect(() => () => urls.dispose(), [urls]);
@@ -262,9 +250,10 @@ function LoadedNote({
       }),
       content: note.doc as never,
       immediatelyRender: true,
-      onUpdate: ({ editor: e }) => {
+      onUpdate: ({ editor: e, transaction }) => {
         const doc = e.getJSON() as DocNode;
-        schedule({ doc, baseUpdatedAt: documentBase.updatedAt });
+        if (!transaction.getMeta(NOTE_FROM_STORE))
+          schedule({ doc, baseUpdatedAt: documentBase.updatedAt });
         const next = summaryTaskTimes(doc);
         setTaskTimes((previous) => (sameSummaryTaskTimes(previous, next) ? previous : next));
       },
@@ -335,6 +324,14 @@ function LoadedNote({
     if (tabTitleTimer.current) clearTimeout(tabTitleTimer.current);
     tabTitleTimer.current = setTimeout(nameTab, TAB_TITLE_DELAY_MS);
   };
+  const retitle = useRef((_title: string) => {});
+  retitle.current = (value) => {
+    if (value === title.current) return;
+    title.current = value;
+    if (titleInput.current) titleInput.current.value = value;
+    nameTab();
+  };
+  useNoteSync(saving, editor, retitle);
   const titleNow = useCallback(() => title.current.trim() || t("panel.untitled"), [t]);
 
   const remove = async () => {

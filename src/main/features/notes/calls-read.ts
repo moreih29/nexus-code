@@ -167,13 +167,17 @@ export function noteReadCalls(ctx: NotesContext): Record<string, NoteCall> {
       return ipcOk(undefined);
     },
     save: async (args: unknown) => {
-      const { workspaceId, noteId, title, doc, baseUpdatedAt } = validateArgs(c.save.args, args);
+      const { workspaceId, noteId, title, doc, baseUpdatedAt, seenUpdatedAt } = validateArgs(
+        c.save.args,
+        args,
+      );
       const location = locationOf(workspaceId);
       const summary = await store.save(location, noteId, {
         ...(title !== undefined ? { title } : {}),
-        ...(doc !== undefined ? { doc: doc as never, baseUpdatedAt } : {}),
+        ...(doc !== undefined ? { doc: doc as never, baseUpdatedAt, seenUpdatedAt } : {}),
       });
-      changed({ locationKey: location.key, noteId, change: "saved" });
+      const { updatedAt } = summary;
+      changed({ locationKey: location.key, noteId, change: "saved", updatedAt });
       retitle(noteId, summary.title);
       return ipcOk(summary);
     },

@@ -18,6 +18,7 @@ import {
   type LinkIndex,
   type LinksFile,
   locationDirName,
+  log,
   NoteError,
   newNoteId,
   readdirSafe,
@@ -35,6 +36,8 @@ export abstract class NotesStoreBase {
   protected readonly savedCards = new Map<string, Map<string, number>>();
 
   protected readonly savedReports = new Map<string, Map<string, SavedLineReport>>();
+
+  private readonly editedAt = new Map<string, number>();
 
   protected readonly transcriptTurns = new Map<string, Promise<void>>();
 
@@ -63,7 +66,10 @@ export abstract class NotesStoreBase {
     for (const name of names) {
       if (!NOTE_ID_RE.test(name)) continue;
       const noteDir = path.join(dir, name);
-      const note = await readNote(noteDir).catch(() => null);
+      const note = await readNote(noteDir).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") log.warn(`note ${name} is not listed: ${error}`);
+        return null;
+      });
       if (note) out.push(summaryOf(note, await recordingSummary(noteDir)));
     }
     return out.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -96,7 +102,14 @@ export abstract class NotesStoreBase {
 
   async save(location: NoteLocation, id: string, change: NoteSaveChange): Promise<NoteSummary> {
     const dir = this.noteDir(location, id);
-    return this.queueWrite(this.documentTurns, dir, () => this.saveNote(location, id, dir, change));
+    return this.queueWrite(this.documentTurns, dir, async () => {
+      const { doc, seenUpdatedAt } = change;
+      if (doc && seenUpdatedAt !== undefined && (this.editedAt.get(dir) ?? 0) > seenUpdatedAt)
+        throw new NoteError("conflict", "The note was changed in another tab.");
+      return this.saveNote(location, id, dir, change, (updatedAt) => {
+        if (doc) this.editedAt.set(dir, updatedAt);
+      });
+    });
   }
 
   protected async saveNote(
@@ -150,6 +163,7 @@ export abstract class NotesStoreBase {
       if (await exists(dir)) await this.discard(dir);
       this.savedReports.delete(dir);
       this.savedCards.delete(dir);
+      this.editedAt.delete(dir);
       const index = this.linkIndexes.get(location.key);
       if (index) indexNote(index, id, []);
     });

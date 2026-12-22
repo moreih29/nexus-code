@@ -6,6 +6,7 @@ import { STATE_PERSIST_DEBOUNCE_MS } from "../../shared/util/timing-constants";
 import { serialize } from "../engine";
 import { ipcCallResult, ipcListen } from "../ipc/client";
 import { flushPendingNoteSaves } from "../services/notes/save";
+import { flushPendingTranscripts } from "../services/notes/transcripts";
 import { normalizeWorkspaceTabOrder } from "./operations/tab-order";
 import { flushAgentViewPersistence } from "./stores/agent-view";
 import { useLayoutStore } from "./stores/layout";
@@ -170,6 +171,7 @@ export function installLayoutClosePersistence(): () => void {
         flushStatePersistence(),
         flushAgentViewPersistence(),
         flushPendingNoteSaves(),
+        flushPendingTranscripts(),
       ]);
       const saved = results.every(Boolean);
       const result = await ipcCallResult("window", "closePrepared", { attempt, saved });
