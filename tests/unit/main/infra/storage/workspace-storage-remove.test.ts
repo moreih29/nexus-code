@@ -8,13 +8,21 @@ import { WorkspaceStorage } from "../../../../../src/main/infra/storage/workspac
 
 test("a removed workspace's storage goes with it, and no other's", async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-storage-remove-"));
-  const storage = new WorkspaceStorage(
-    base,
-    (file) => new Database(file, { create: true }) as unknown as SqliteDb,
-  );
+  const closed: string[] = [];
+  const storage = new WorkspaceStorage(base, (file) => {
+    fs.writeFileSync(file, "");
+    const db = new Database(":memory:") as unknown as SqliteDb;
+    const close = db.close.bind(db);
+    db.close = () => {
+      closed.push(path.basename(path.dirname(file)));
+      close();
+    };
+    return db;
+  });
   storage.openForWorkspace("a");
   storage.openForWorkspace("b");
   await storage.removeForWorkspace("a");
+  expect(closed).toEqual(["a"]);
   expect(fs.readdirSync(base)).toEqual(["b"]);
   expect(storage.isOpen("a")).toBe(false);
   storage.closeForWorkspace("b");
