@@ -7,7 +7,11 @@ import type {
   RpcParams,
   RpcResult,
 } from "../../../packages/remote-protocol/src/rpc";
-import type { ChatPanel, ViewToolCall } from "../../../packages/remote-protocol/src/view";
+import type {
+  ChatPanel,
+  ChatWorkKind,
+  ViewToolCall,
+} from "../../../packages/remote-protocol/src/view";
 import type { RelaySender, TerminalOpener } from "../chat/relay";
 import type { ChatAgent } from "../sessions/task-agent";
 import type {
@@ -198,8 +202,23 @@ export interface CliUiChatOps {
       watchId: string;
       limit?: number;
       appends?: boolean;
+      work?: boolean;
     };
     result: ChatPage & { panel?: ChatPanel };
+  };
+  "chat.work": {
+    args: {
+      workspaceId: string;
+      tabId: string;
+      kind: ChatWorkKind;
+      before?: number;
+      limit?: number;
+    };
+    result: RpcResult<"chat.work">;
+  };
+  "chat.workItem": {
+    args: { workspaceId: string; tabId: string; kind: ChatWorkKind; id: string };
+    result: RpcResult<"chat.workItem"> | null;
   };
   "chat.rename": {
     args: { workspaceId: string; tabId: string; title: string };

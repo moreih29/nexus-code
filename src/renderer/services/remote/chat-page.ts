@@ -40,7 +40,7 @@ const MAX_OUTPUT_PATH = 4096;
 const TASK_TEXT_START = 400;
 const TASK_TEXT_END = 100;
 
-function shortTaskText(text: string): string {
+export function shortTaskText(text: string): string {
   if (text.length <= TASK_TEXT_START + TASK_TEXT_END) return text;
   return `${cutText(text, TASK_TEXT_START)} … ${cutTextEnd(text, TASK_TEXT_END)}`;
 }
@@ -182,18 +182,23 @@ function viewPermissionOf(request: PermissionRequest): ViewPermission {
   };
 }
 
-export function viewTaskOf(task: TaskInfo, tools: Record<string, ToolCall> = {}): ViewTask {
+export function viewTaskOf(
+  task: TaskInfo,
+  tools: Record<string, ToolCall> = {},
+  whole = false,
+): ViewTask {
+  const text = whole ? (said: string) => said : shortTaskText;
   const outputFile = jobOutputFile(task, tools);
   return {
     taskId: task.taskId,
     type: task.type,
-    description: shortTaskText(task.description),
+    description: text(task.description),
     status: task.status,
     ...(task.toolUseId ? { toolUseId: task.toolUseId } : {}),
     ...(task.startedAt !== undefined ? { startedAt: task.startedAt } : {}),
     ...(task.endedAt !== undefined ? { endedAt: task.endedAt } : {}),
-    ...(task.summary ? { summary: shortTaskText(task.summary) } : {}),
-    ...(task.activity ? { activity: shortTaskText(task.activity) } : {}),
+    ...(task.summary ? { summary: text(task.summary) } : {}),
+    ...(task.activity ? { activity: text(task.activity) } : {}),
     ...(outputFile && outputFile.length <= MAX_OUTPUT_PATH ? { outputFile } : {}),
   };
 }

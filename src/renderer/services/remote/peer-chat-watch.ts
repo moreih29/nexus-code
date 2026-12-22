@@ -19,6 +19,7 @@ export function watchPeerChat(
       ipcCallResult("remote", "peerChatWatch", {
         ...ref,
         appends: true,
+        work: true,
         ...(limit !== undefined ? { limit } : {}),
       }),
     (watchId) => ipcCallResult("remote", "peerChatUnwatch", { deviceId, watchId }),

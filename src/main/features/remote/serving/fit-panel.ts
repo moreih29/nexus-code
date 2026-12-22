@@ -10,22 +10,35 @@ function bytesOf(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
-function withoutOlderHalf(tasks: ChatPanel["tasks"]): ChatPanel["tasks"] {
-  const finished = tasks.filter((task) => task.status !== "running");
-  if (finished.length === 0) return tasks.slice(Math.ceil(tasks.length / 2));
+type Cuttable = Pick<ChatPanel, "tasks" | "agents" | "changedFiles">;
+
+function withoutOlderHalf<T extends { status: string }>(work: readonly T[]): T[] {
+  const finished = work.filter((item) => item.status !== "running");
+  if (finished.length === 0) return work.slice(Math.ceil(work.length / 2));
   const dropped = new Set(finished.slice(0, Math.ceil(finished.length / 2)));
-  return tasks.filter((task) => !dropped.has(task));
+  return work.filter((item) => !dropped.has(item));
 }
 
-export function fitPanel(panel: ChatPanel, maxBytes = MAX_WHOLE_PANEL_BYTES): ChatPanel {
+function withoutHalfOf(panel: Partial<Cuttable>, key: keyof Cuttable): Partial<Cuttable> {
+  if (key === "tasks") return { tasks: withoutOlderHalf(panel.tasks ?? []) };
+  if (key === "agents") return { agents: withoutOlderHalf(panel.agents ?? []) };
+  const files = panel.changedFiles ?? [];
+  return { changedFiles: files.slice(0, Math.floor(files.length / 2)) };
+}
+
+const CUTTABLE = ["tasks", "agents", "changedFiles"] as const;
+
+export function fitPanel<P extends Partial<ChatPanel>>(
+  panel: P,
+  maxBytes = MAX_WHOLE_PANEL_BYTES,
+): P {
   let fitted = panel;
   while (bytesOf(fitted) > maxBytes) {
-    const { tasks, changedFiles } = fitted;
-    if (tasks.length === 0 && changedFiles.length === 0) return fitted;
-    fitted =
-      bytesOf(tasks) >= bytesOf(changedFiles)
-        ? { ...fitted, tasks: withoutOlderHalf(tasks) }
-        : { ...fitted, changedFiles: changedFiles.slice(0, Math.floor(changedFiles.length / 2)) };
+    const [largest] = CUTTABLE.filter((key) => fitted[key]?.length).sort(
+      (a, b) => bytesOf(fitted[b]) - bytesOf(fitted[a]),
+    );
+    if (!largest) return fitted;
+    fitted = { ...fitted, ...withoutHalfOf(fitted, largest) };
   }
   return fitted;
 }

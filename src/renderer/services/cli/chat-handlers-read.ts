@@ -32,6 +32,7 @@ import { sendFirstMessage, sendToAgentTab, submissionAt } from "../chat/transpor
 import { originalOf } from "../remote/chat-original";
 import { chatPageOf, pageWithSubagents, unreadSubagentsOf } from "../remote/chat-page";
 import { eachTimeItCan, startChatWatch, stopChatWatch, tabSource } from "../remote/chat-watch";
+import { chatWorkItemOf, chatWorkOf } from "../remote/chat-work";
 import { cliProfileName } from "../remote/profile-name";
 import { runPageOf } from "../remote/run-page";
 import { applySettings, hasSettings, profileNamed } from "./chat-action-settings";
@@ -193,7 +194,7 @@ export const readHandlers = {
     return runPageOf(workspaceId, tabId, runId, { before, limit });
   },
 
-  "chat.watch": async ({ workspaceId, tabId, watchId, limit, appends }) => {
+  "chat.watch": async ({ workspaceId, tabId, watchId, limit, appends, work }) => {
     const target = await readableTab(workspaceId, tabId);
     const askWhenItCan = eachTimeItCan(
       () => {
@@ -211,6 +212,7 @@ export const readHandlers = {
       () => void ipcCallResult("remote", "chatWatchEnded", { watchId }),
       {
         appends: appends === true,
+        work: work === true,
         onChange: askWhenItCan,
         usageKey: () => {
           const props = chatPropsOf(workspaceId, tabId);
@@ -221,6 +223,16 @@ export const readHandlers = {
     );
     void readSubagents(target, unreadSubagentsOf(watched));
     return watched;
+  },
+
+  "chat.work": async ({ workspaceId, tabId, ...asked }) => {
+    const { agent } = await readableTab(workspaceId, tabId);
+    return chatWorkOf(sourceOf(workspaceId, tabId, agent), asked);
+  },
+
+  "chat.workItem": async ({ workspaceId, tabId, ...asked }) => {
+    const { agent } = await readableTab(workspaceId, tabId);
+    return chatWorkItemOf(sourceOf(workspaceId, tabId, agent), asked);
   },
 
   "chat.unwatch": async ({ watchId }) => {

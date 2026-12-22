@@ -316,8 +316,14 @@ export const EndedFold = memo(function EndedFold({
   onRevealed,
   onOpen,
   jobDetail,
+  missing = 0,
+  hidden = missing,
+  loadRest,
 }: {
   rows: readonly ActivityRow[];
+  missing?: number;
+  hidden?: number;
+  loadRest?: () => void;
   foldKey: string;
   opened?: number;
   reveal?: RunningReveal;
@@ -334,10 +340,13 @@ export const EndedFold = memo(function EndedFold({
     setOpen(true);
     setQuery("");
   }, [opened]);
+  useEffect(() => {
+    if (open && missing > 0) loadRest?.();
+  }, [open, missing, loadRest]);
   return (
     <Fold
       label={t("chat.panel.running.ended")}
-      count={rows.length}
+      count={rows.length + hidden}
       open={open}
       onToggle={() => setOpen(!open)}
       testId="panel-ended"

@@ -4,6 +4,7 @@ import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
 import type { ChatItem, ChatModel, ToolCall } from "../../services/chat/model";
 import { type AgentRow, type AgentStatus, agentsOf } from "../../services/chat/panel";
 import { type ActivityRow, activityOf, type JobLike } from "../../services/chat/running";
+import { hiddenAgents, type RestOfWork } from "../../services/remote/peer-work";
 import { cn } from "../../utils/cn";
 import { useChatLinks } from "./chat-links";
 import type { TabGoal } from "./goal-bar";
@@ -86,6 +87,7 @@ export interface SessionPanelProps {
   history?: { items: ChatItem[]; tools: Record<string, ToolCall> } | null;
   agents?: readonly AgentRow[];
   runs?: readonly AgentRow[];
+  rest?: RestOfWork;
   controls: boolean;
   onShowAgent: (toolUseId: string) => void;
   onShowCall?: (toolUseId: string) => void;
@@ -118,6 +120,7 @@ export function SessionSidePanel({
   history,
   agents: givenAgents,
   runs = [],
+  rest,
   controls,
   onShowAgent,
   onShowCall,
@@ -246,6 +249,8 @@ export function SessionSidePanel({
       <TodosSection todos={panel?.todos ?? []} />
       <ActivitySections
         activity={activity}
+        rest={rest}
+        agentsHidden={hiddenAgents(rest, panel, agents)}
         foldKey={foldKey}
         reveal={reveal?.part === "jobs" ? reveal : undefined}
         onRevealed={onRevealed}

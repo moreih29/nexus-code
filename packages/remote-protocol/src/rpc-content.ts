@@ -9,6 +9,7 @@ import {
 } from "./validation.js";
 import {
   AssistantItemSchema,
+  ChatPanelPatchSchema,
   ChatPanelSchema,
   ChatStatusSchema,
   ViewItemSchema,
@@ -232,6 +233,7 @@ export const ChatUpdateSchema = z.object({
   tasks: wireRecord(z.string(), ViewTaskSchema),
   agentItems: wireRecord(z.string(), z.array(AssistantItemSchema)),
   panel: ChatPanelSchema.optional(),
+  panelPatch: ChatPanelPatchSchema.optional(),
 });
 export type ChatUpdate = z.infer<typeof ChatUpdateSchema>;
 

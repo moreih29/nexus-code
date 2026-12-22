@@ -35,11 +35,13 @@ import {
   viewToolOf,
 } from "./chat-page";
 import { chatPanelOf } from "./chat-panel";
+import { onlyWorkChanged, panelPatchOf } from "./chat-work";
 import { cliProfileName } from "./profile-name";
 
 export type ChatChange = Omit<ChatUpdate, "watchId" | "rev">;
 
 export const UPDATES_PER_SECOND = 15;
+export const WORK_UPDATE_MS = 1000;
 
 export interface Sent {
   window: ChatWindow;
@@ -47,11 +49,11 @@ export interface Sent {
   panel: string;
 }
 
-export function sentOf(source: ChatSource, start: number): Sent {
+export function sentOf(source: ChatSource, start: number, work = false): Sent {
   return {
     window: chatWindowOf(source, start),
     status: JSON.stringify(chatStatusOf(source)),
-    panel: JSON.stringify(chatPanelOf(source)),
+    panel: JSON.stringify(chatPanelOf(source, Date.now(), work)),
   };
 }
 
@@ -127,7 +129,7 @@ function statusChange(
   };
 }
 
-export function changesOf(was: Sent, now: Sent, appends = false): ChatChange | null {
+export function changesOf(was: Sent, now: Sent, appends = false, work = false): ChatChange | null {
   const before = was.window;
   const after = now.window;
   const items: ChatChange["items"] = [];
@@ -157,12 +159,14 @@ export function changesOf(was: Sent, now: Sent, appends = false): ChatChange | n
     if (before.agents.get(id) !== list) agentItems[id] = list.map(viewAssistantOf);
   }
   const { status, streamAppends } = statusChange(was.status, now.status, appends);
-  const panel = now.panel !== was.panel ? JSON.parse(now.panel) : undefined;
+  const panel = !work && now.panel !== was.panel ? JSON.parse(now.panel) : undefined;
+  const panelPatch = work ? panelPatchOf(was.panel, now.panel) : null;
   const cut = after.total !== before.total;
   if (
     !cut &&
     !status &&
     !panel &&
+    !panelPatch &&
     items.length === 0 &&
     grown.length === 0 &&
     !streamAppends &&
@@ -182,6 +186,7 @@ export function changesOf(was: Sent, now: Sent, appends = false): ChatChange | n
     tasks,
     agentItems,
     ...(panel ? { panel } : {}),
+    ...(panelPatch ? { panelPatch } : {}),
   };
 }
 
@@ -210,6 +215,7 @@ export function startChatWatch(
   onGone: () => void,
   options: {
     appends?: boolean;
+    work?: boolean;
     onChange?: () => void;
     usageKey?: () => string | null;
     follow?: () => () => void;
@@ -220,9 +226,12 @@ export function startChatWatch(
   if (!source) throw new Error("that tab is gone");
   const count = Math.min(limit ?? DEFAULT_READ_ITEMS, MAX_READ_ITEMS);
   const page = chatPageOf(source, { limit: count });
-  let sent = sentOf(source, page.start);
+  const work = options.work === true;
+  let sent = sentOf(source, page.start, work);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = 0;
+  let workTimer: ReturnType<typeof setTimeout> | null = null;
+  let workSentAt = 0;
 
   const flush = () => {
     timer = null;
@@ -234,8 +243,20 @@ export function startChatWatch(
       return;
     }
     const total = conversationOf(now).items.length;
-    const next = sentOf(now, windowStart(sent.window.start, total, count));
-    const change = changesOf(sent, next, options.appends === true);
+    const next = sentOf(now, windowStart(sent.window.start, total, count), work);
+    if (next.panel !== sent.panel) {
+      const wait = workSentAt + WORK_UPDATE_MS - last;
+      if (wait > 0 && onlyWorkChanged(sent.panel, next.panel)) {
+        next.panel = sent.panel;
+        workTimer ??= setTimeout(() => {
+          workTimer = null;
+          changed();
+        }, wait);
+      } else {
+        workSentAt = last;
+      }
+    }
+    const change = changesOf(sent, next, options.appends === true, work);
     sent = next;
     if (change) push(change);
   };
@@ -259,6 +280,7 @@ export function startChatWatch(
     offAfar();
     offFollow();
     if (timer) clearTimeout(timer);
+    if (workTimer) clearTimeout(workTimer);
     watches.delete(watchId);
   };
   watches.set(watchId, { stop });

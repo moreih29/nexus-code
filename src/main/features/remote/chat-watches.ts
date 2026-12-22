@@ -47,7 +47,7 @@ export class ChatWatches extends DeviceWatches<Watch> {
 
   private async open(
     from: string,
-    { workspaceId, tabId, limit, appends }: RpcParams<"chat.watch">,
+    { workspaceId, tabId, limit, appends, work }: RpcParams<"chat.watch">,
   ): Promise<RpcResult<"chat.watch">> {
     const services = this.servicesOrFail();
     await tabOf(services, workspaceId, tabId, ["claude", "codex"]);
@@ -63,6 +63,7 @@ export class ChatWatches extends DeviceWatches<Watch> {
           watchId,
           limit: count,
           ...(appends ? { appends: true } : {}),
+          ...(work ? { work: true } : {}),
         })
         .catch((error: unknown) => {
           this.watches.delete(watchId);
@@ -116,6 +117,14 @@ export class ChatWatches extends DeviceWatches<Watch> {
       rev: watch.rev,
       ...change,
       ...(change.panel ? { panel: fitPanel(change.panel, MAX_PANEL_BYTES) } : {}),
+      ...(change.panelPatch
+        ? {
+            panelPatch: {
+              ...change.panelPatch,
+              set: fitPanel(change.panelPatch.set, MAX_PANEL_BYTES),
+            },
+          }
+        : {}),
     };
     if (fitsInFrame({ jsonrpc: "2.0", method: "chat.update", params: update })) {
       await this.deps.notify(watch.from, update);
