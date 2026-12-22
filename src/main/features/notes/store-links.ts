@@ -177,7 +177,7 @@ export abstract class NotesStoreLinks extends NotesStoreBase {
       compactSummaries(file);
       const data = encodeLinks(file);
       await change.updateDocument?.();
-      await writeAtomic(path.join(dir, LINKS_JSON), data);
+      await writeAtomic(path.join(dir, LINKS_JSON), data, true);
       return next;
     });
   }

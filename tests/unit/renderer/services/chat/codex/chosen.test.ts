@@ -130,7 +130,7 @@ describe("the model and effort picked in a Codex tab", () => {
     await c.setModel("gpt-5.4-mini");
     await c.setEffort("low");
     expect(picks).toEqual([{ model: "gpt-5.4-mini" }, { effort: "low" }]);
-    expect(c.inheritedChoice()).toEqual({ model: "gpt-5.4-mini", effort: "low" });
+    expect(c.pickedChoice()).toEqual({ model: "gpt-5.4-mini", effort: "low" });
   });
 
   test("show over the thread's own once its program is back, and go with its next turn", async () => {
@@ -221,7 +221,7 @@ describe("the model and effort picked in a Codex tab", () => {
     await Bun.sleep(40);
     await c.send("hi");
     expect(picks).toEqual([{}]);
-    expect(c.inheritedChoice()?.model).toBe("gpt-5.4-mini");
+    expect(c.pickedChoice()?.model).toBe("gpt-5.4-mini");
     await Bun.sleep(40);
     await c.send("again");
     const turns = sent.filter((m) => m.method === "turn/start");
@@ -786,7 +786,7 @@ describe("saving Codex defaults", () => {
     await expect(c.saveDefaults({ changes: { model: "gpt-a" } })).rejects.toThrow(
       status === "conflict" ? "Configuration was modified" : "overrides a saved value",
     );
-    expect(c.inheritedChoice()?.model).not.toBe("gpt-a");
+    expect(c.pickedChoice()?.model).not.toBe("gpt-a");
   });
 
   test("reads and saves model settings when an old Codex lacks configRequirements/read", async () => {
@@ -804,7 +804,7 @@ describe("saving Codex defaults", () => {
     const defaults = await c.readDefaults();
     expect(defaults.keys.find(({ key }) => key === "web_search")?.options).toEqual([]);
     await c.saveDefaults({ changes: { model: "gpt-a" }, effort: "low" });
-    expect(c.inheritedChoice()).toEqual({ model: "gpt-a", effort: "low" });
+    expect(c.pickedChoice()).toEqual({ model: "gpt-a", effort: "low" });
   });
 
   test("refuses a desktop or mobile save bound to the profile read before a move", async () => {

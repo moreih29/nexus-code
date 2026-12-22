@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AppState } from "../../../shared/types/app-state";
 import { nestedErrorText } from "../../../shared/util/nested-error-text";
 import { errnoText } from "../errno-text";
@@ -64,6 +65,23 @@ export function renameWhenUnlocked(from: string, to: string, platform = process.
     Atomics.wait(pause, 0, 0, delay);
   }
   fs.renameSync(from, to);
+}
+
+export async function renameOnceUnlocked(
+  from: string,
+  to: string,
+  platform = process.platform,
+  rename: (from: string, to: string) => Promise<void> = fs.promises.rename,
+): Promise<void> {
+  for (const ms of platform === "win32" ? LOCKED_RENAME_RETRY_MS : []) {
+    try {
+      return await rename(from, to);
+    } catch (error) {
+      if (!LOCKED_RENAME_CODES.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    await delay(ms);
+  }
+  await rename(from, to);
 }
 
 export function stateFailureText(error: unknown): string {

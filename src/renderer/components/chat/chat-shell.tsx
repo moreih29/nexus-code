@@ -170,7 +170,7 @@ export function ChatShell({
   const { place, besideOpen, drawerOpen, panelOpen, togglePanel, closeDrawer, drawerRef } = shell;
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col [container-type:size]">
         {place === "summary" ? (
           <>
             <SummaryLine counts={summaryCounts()} open={drawerOpen} onToggle={togglePanel} />

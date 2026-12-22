@@ -3,6 +3,7 @@ import {
   type Capability,
   DEFLATE_CODEC,
   type Hello,
+  isRpcMethod,
   PROTOCOL_VERSION,
   type RpcError,
   RpcErrorCode,
@@ -13,10 +14,12 @@ import {
   type ServerFrame,
 } from "../../../../packages/remote-protocol/src";
 import type { RoomPeer, RoomState, RoomStatus } from "../../../shared/remote/room";
+import { shortId } from "../../../shared/util/short-id";
 import type { FrameKind, FramePriority, OutgoingFrames } from "./outgoing";
 import { type RelayStatus, type RelayStopReason, SOCKET_OPEN_TIMEOUT_MS } from "./relay-support";
 
 import {
+  BUSY_LINGER_MS,
   FileReadBudget,
   HELLO_RETRY_INTERVAL_MS,
   log,
@@ -85,6 +88,8 @@ export abstract class RemoteRoomBase {
 
   protected broadcastHelloAt = -Infinity;
 
+  protected activeAt = -Infinity;
+
   protected readonly warnedAt = new Map<RoomWarning, number>();
 
   protected droppedFrames = 0;
@@ -133,6 +138,7 @@ export abstract class RemoteRoomBase {
   protected finishPending(p: Pending): boolean {
     if (this.pending.get(p.message.id) !== p) return false;
     this.pending.delete(p.message.id);
+    this.activeAt = performance.now();
     clearTimeout(p.timer);
     clearTimeout(p.helloTimer);
     p.cleanup();
@@ -140,7 +146,9 @@ export abstract class RemoteRoomBase {
   }
 
   protected rejectPending(p: Pending, error: unknown): void {
-    if (this.finishPending(p)) p.reject(error instanceof Error ? error : new Error(String(error)));
+    if (!this.finishPending(p)) return;
+    if (error instanceof RpcFailure) this.logRefused("sent", p.message.method, p.to, error.code);
+    p.reject(error instanceof Error ? error : new Error(String(error)));
   }
 
   protected interrupted(p: Pending, why: string, sent = p.attempt?.seq !== undefined): RpcFailure {
@@ -179,6 +187,14 @@ export abstract class RemoteRoomBase {
 
   state(): RoomState {
     return { status: this.status, peers: [...this.peers.values()] };
+  }
+
+  busy(): boolean {
+    return (
+      this.pending.size > 0 ||
+      this.serving.size > 0 ||
+      performance.now() - this.activeAt < BUSY_LINGER_MS
+    );
   }
 
   protected connecting(): boolean {
@@ -254,6 +270,19 @@ export abstract class RemoteRoomBase {
     this.warnedAt.set(kind, now);
     log.warn(message);
     return true;
+  }
+
+  protected logRefused(
+    way: "sent" | "served",
+    method: string,
+    peer: string,
+    code: number | undefined,
+  ): void {
+    const name = isRpcMethod(method) ? method : "unknown";
+    this.warnOccasionally(
+      `refused-${way}-${name}-${code}`,
+      `Remote request failed way=${way} method=${name} peer=${shortId(peer)} code=${code}`,
+    );
   }
 
   protected onStatus(status: RelayStatus): void {

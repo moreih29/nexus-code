@@ -15,6 +15,7 @@ import type { PeerSubmission } from "../chat/transport/submission";
 import { claudeUsageLine, codexUsageLine } from "../chat/usage-line";
 import { type ChatSource, conversationOf, viewTaskOf } from "./chat-page";
 import { panelResultsOf, shownResultsOf } from "./chat-results";
+import { panelWorkOf } from "./chat-work";
 
 function contextOfModel(source: ChatSource): ChatPanel["context"] {
   const model = source.chat.model as CodexModel;
@@ -217,7 +218,25 @@ function resultsOfSource(source: ChatSource): Pick<ChatPanel, "results" | "resul
   return value;
 }
 
-export function chatPanelOf(source: ChatSource, now = Date.now()): ChatPanel {
+function wholeWorkOf(
+  source: ChatSource,
+  tools: Record<string, ToolCall>,
+): Pick<ChatPanel, "tasks" | "agents"> {
+  const { model } = source.chat;
+  return {
+    tasks: jobsOf(model).map((job) => viewTaskOf(job, tools)),
+    agents: agentsOf(model).map((agent) => ({
+      toolUseId: agent.toolUseId,
+      description: agent.description,
+      ...(source.agent === "codex" && agent.prompt ? { prompt: agent.prompt.slice(0, 8_192) } : {}),
+      status: agent.status,
+      ...(agent.startedAt !== undefined ? { startedAt: agent.startedAt } : {}),
+      ...(agent.endedAt !== undefined ? { endedAt: agent.endedAt } : {}),
+    })),
+  };
+}
+
+export function chatPanelOf(source: ChatSource, now = Date.now(), boundedWork = false): ChatPanel {
   const { history, model } = source.chat;
   const tools = history ? { ...history.tools, ...model.tools } : model.tools;
   const codex = source.agent === "codex" ? (model as CodexModel) : null;
@@ -226,15 +245,7 @@ export function chatPanelOf(source: ChatSource, now = Date.now()): ChatPanel {
   const moves = source.moves?.length ? movesOf(source, conversationOf(source).items) : [];
   return {
     todos: codex?.plan ?? todosOf(tools).map(({ content, status }) => ({ content, status })),
-    tasks: jobsOf(model).map((job) => viewTaskOf(job, tools)),
-    agents: agentsOf(model).map((agent) => ({
-      toolUseId: agent.toolUseId,
-      description: agent.description,
-      ...(codex && agent.prompt ? { prompt: agent.prompt.slice(0, 8_192) } : {}),
-      status: agent.status,
-      ...(agent.startedAt !== undefined ? { startedAt: agent.startedAt } : {}),
-      ...(agent.endedAt !== undefined ? { endedAt: agent.endedAt } : {}),
-    })),
+    ...(boundedWork ? panelWorkOf(source) : wholeWorkOf(source, tools)),
     changedFiles: changedFileSummaries(tools),
     context: contextOfModel(source),
     ...(model.costUsd !== undefined ? { costUsd: model.costUsd } : {}),

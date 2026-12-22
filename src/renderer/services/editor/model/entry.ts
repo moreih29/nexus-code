@@ -28,6 +28,7 @@ import {
   subscribeGitStatusChanged,
   workspaceRootForInput,
 } from "./file-loader";
+import { forgetBuffer, hasKeptText, keepBuffer } from "./kept-buffers";
 import { setMissingOnDisk } from "./missing-files";
 import { readAndPlaceContent } from "./read-and-place-content";
 import type { ModelEntry, ModelEntryDeps, SharedModelState } from "./types";
@@ -173,6 +174,7 @@ export function createUntitledEntry(
   });
 
   deps.registerKnownModelUri(cacheUri);
+  keepBuffer(entry, model);
 
   return entry;
 }
@@ -181,7 +183,16 @@ async function loadEntry(entry: ModelEntry): Promise<void> {
   const deps = depsFor(entry);
   try {
     const workspaceRoot = deps.workspaceRootForInput(entry.input);
-    const placed = await readAndPlaceContent(entry.input, entry.monacoUri, deps);
+    let gone = false;
+    const placed = await readAndPlaceContent(entry.input, entry.monacoUri, {
+      ...deps,
+      readFileForModel: (input) =>
+        deps.readFileForModel(input).catch((error: unknown) => {
+          gone = errorCodeFromUnknown(error) === "NOT_FOUND" && hasKeptText(entry.cacheUri);
+          if (!gone) throw error;
+          return { content: "", encoding: "utf8", mtime: "", sizeBytes: 0, isBinary: false };
+        }),
+    });
     if (entry.disposed) return;
 
     if (placed.isBinary) {
@@ -206,6 +217,11 @@ async function loadEntry(entry: ModelEntry): Promise<void> {
       sizeBytes: placed.sizeBytes,
       deps,
     });
+    keepBuffer(entry, placed.model);
+    if (gone) {
+      entry.diskDiverged = undefined;
+      setMissingOnDisk(entry.cacheUri, true);
+    }
 
     const { contentDisposable } = attachLspBridge(entry, workspaceRoot, deps);
     entry.contentDisposable = contentDisposable;
@@ -383,6 +399,7 @@ export function cleanupEntry(entry: ModelEntry): void {
   entry.gitUnsubscribe?.();
   entry.contentDisposable?.dispose();
   deps.detachDirtyTracker(entry.cacheUri);
+  forgetBuffer(entry.cacheUri);
   deps.unregisterKnownModelUri(entry.cacheUri);
   deps.unregisterKnownModelUri(entry.lspUri);
 

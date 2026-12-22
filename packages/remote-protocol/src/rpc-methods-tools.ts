@@ -34,6 +34,7 @@ import {
   RecordingAudioMediaTypeSchema,
   RecordingIdSchema,
   RecordingLineSchema,
+  RequestKeySchema,
   TabRef,
 } from "./rpc-sessions.js";
 import {
@@ -407,7 +408,7 @@ export const toolMethods = {
     params: z.object({
       workspaceId: z.string(),
       title: z.string().max(200).optional(),
-      key: z.string().min(8).max(64),
+      key: RequestKeySchema,
     }),
     result: z.object({ id: z.string(), title: z.string() }),
   },
@@ -422,12 +423,17 @@ export const toolMethods = {
         language: z.string().max(40).optional(),
         durationMs: NonnegativeNumberSchema.optional(),
         skipSummary: z.boolean().optional(),
+        audioOnly: z.boolean().optional(),
       }),
       seq: NonnegativeIntegerSchema,
       last: z.boolean(),
       lines: z.array(RecordingLineSchema).max(MAX_RECORDING_PART_LINES),
     }),
-    result: z.object({ noteId: z.string(), recordingId: z.string() }),
+    result: z.object({
+      noteId: z.string(),
+      recordingId: z.string(),
+      lines: NonnegativeIntegerSchema.optional(),
+    }),
   },
   "notes.recording.audio": {
     capability: "notes.audio",

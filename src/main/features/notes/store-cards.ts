@@ -22,6 +22,7 @@ import {
   NoteError,
   newerLiveAnswer,
   newLinkEntry,
+  noteGone,
   patchLink,
   readLinks,
   readNote,
@@ -218,9 +219,7 @@ export abstract class NotesStoreCards extends NotesStoreLinks {
   ): Promise<T> {
     const dir = this.noteDir(location, id);
     return this.queueWrite(this.linkTurns, location.key, async () => {
-      await readNote(dir).catch(() => {
-        throw new NoteError("not-found", `no note ${id}`);
-      });
+      await readNote(dir).catch(noteGone(id));
       const file = await readLinks(dir);
       const result = await edit(file, dir);
       this.refreshLinkIndex(location.key, id, file);

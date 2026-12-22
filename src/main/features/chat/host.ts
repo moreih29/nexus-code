@@ -20,6 +20,7 @@ import {
   instructionSessionId,
 } from "./instructions";
 import { CLAUDE_TAB_PROMPT } from "./launch";
+import { WorkingChats } from "./working-chats";
 
 export {
   AgentProfileSelectionError,
@@ -32,6 +33,8 @@ export {
 } from "./host-support";
 
 export class ChatHost extends ChatHostLaunch {
+  readonly working = new WorkingChats();
+
   protected async closeTab(
     workspaceId: string,
     tabId: string,
@@ -81,6 +84,7 @@ export class ChatHost extends ChatHostLaunch {
         return await (removal ? Promise.race([close(), removal.expired]) : close());
       } finally {
         this.subscriptions.get(workspaceId)?.processes.delete(tabId);
+        this.working.stopped(workspaceId, tabId);
         if (!isPrintRunReader(tabId)) this.options.onProgramExit?.(workspaceId, tabId);
       }
     })();
@@ -194,6 +198,7 @@ export class ChatHost extends ChatHostLaunch {
     this.workspaces.delete(workspaceId);
     subscription?.dispose();
     this.subscriptions.delete(workspaceId);
+    this.working.forgetWorkspace(workspaceId);
     const host = this.options.workspaceManager.attachHost?.(workspaceId) ?? null;
     const deadline = Date.now() + WORKSPACE_CHAT_CLOSE_MS;
     if (tabIds.size > 0) {
@@ -273,7 +278,7 @@ export class ChatHost extends ChatHostLaunch {
       return;
     }
     log.warn(line.text);
-    const code = bugReportErrorCode("chat_exit", String(payload.signal ?? payload.code));
+    const code = bugReportErrorCode("chat_exit", line.exit);
     if (code) appErrors.record("agent", code);
   }
 
@@ -289,6 +294,7 @@ export class ChatHost extends ChatHostLaunch {
       return;
     }
     if (event === "exit") {
+      this.working.stopped(workspaceId, tabId);
       const key = `${workspaceId}:${tabId}`;
       if (!this.promptStarting.has(key)) void this.removePromptFile(key);
       forgetChatOutput(workspaceId, tabId);
@@ -296,9 +302,12 @@ export class ChatHost extends ChatHostLaunch {
       this.options.onProgramExit?.(workspaceId, tabId);
       return;
     }
+    if (payload.dir === "sys" && (payload.message as { event?: unknown })?.event === "start")
+      this.working.stopped(workspaceId, tabId);
     if (payload.dir !== "out") return;
     if (payload.replay !== true) noteChatOutput(workspaceId, tabId);
     const message = payload.message as Record<string, unknown> | null | undefined;
+    if (message) this.working.heard(workspaceId, tabId, message);
     if (
       message?.type === "system" &&
       (message.subtype === "task_started" || message.subtype === "task_notification")
@@ -372,6 +381,7 @@ export class ChatHost extends ChatHostLaunch {
       case "exit":
         this.subscriptions.get(workspaceId)?.dispose();
         this.subscriptions.delete(workspaceId);
+        this.working.forgetWorkspace(workspaceId);
         this.options.broadcast("held", { workspaceId });
         return;
       default:

@@ -3,6 +3,7 @@ import type { IpcResult } from "../../../shared/ipc/result";
 import { ipcCallResult } from "../../ipc/client";
 import type { ChatController } from "../../services/chat/claude/controller";
 import type { ImageBlock, UserItem } from "../../services/chat/model";
+import { askOnce } from "../../services/remote/ask-once";
 import { putPeerDraft } from "../../services/remote/peer-drafts";
 import {
   type OpenRemoteSession,
@@ -67,7 +68,9 @@ export async function forkPeerChat(
   const ref = { deviceId: target.deviceId, workspaceId: target.workspaceId, tabId: target.tabId };
   try {
     const forked = await answerOf(
-      ipcCallResult("remote", "peerChatFork", { ...ref, ...(itemKey ? { itemKey } : {}) }),
+      askOnce(["fork", ref.deviceId, ref.tabId, itemKey ?? ""], (key) =>
+        ipcCallResult("remote", "peerChatFork", { ...ref, ...(itemKey ? { itemKey } : {}), key }),
+      ),
     );
     const text = forked.draft ?? user?.text;
     const images = user ? await draftImagesOf(ref, user.images) : [];

@@ -94,7 +94,7 @@ export async function saveModelInteractive(
 
   const resolved = getResolvedModel(input);
   const filename = resolved ? basename(resolved.filePath) : basename(input.filePath);
-  const choice = await showConflictResolution(filename);
+  const choice = await showConflictResolution(filename, !result.actual.exists);
 
   if (choice === "cancel") {
     return result;

@@ -28,7 +28,10 @@ mock.module("../../../../../../src/renderer/ipc/client", () => ({
     if (method === "send") codex?.(args.message as Message);
     if (method === "stop") onStop?.();
     if (method === "replay") {
-      return Promise.resolve(replayResponse?.()).then((value) => ({ ok: true, value }));
+      return Promise.resolve(replayResponse?.() ?? { found: false }).then((value) => ({
+        ok: true,
+        value,
+      }));
     }
     if (method === "codexStart") {
       starts.push(args);
@@ -242,6 +245,19 @@ test("a failed restored Codex resume keeps the thread and waits for an explicit 
     threadId: "t1",
     input: [{ type: "text", text: "preserve this prompt" }],
   });
+});
+
+test("past conversations asked for while a new one starts are read once it has", async () => {
+  const c = tab();
+  scriptProgram(c, (message) => {
+    if (message.method === "thread/start") return { result: { thread: { id: "fresh" } } };
+    if (message.method === "thread/list") return { result: { data: [] } };
+    return { result: {} };
+  });
+  const starting = c.newThread();
+  expect(await c.listThreads()).toEqual([]);
+  await starting;
+  expect(c.currentThread()).toBe("fresh");
 });
 
 test("a new thread is temporary only until its first message", async () => {

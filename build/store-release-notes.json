@@ -1,5 +1,5 @@
 {
-  "version": "0.57.0",
-  "ko-kr": "• 에이전트 목록에서 세션을 우클릭해 이름을 바꾸거나 닫을 수 있습니다.\n• Chrome에서 가져올 때 Google 계정에 저장된 북마크도 가져옵니다.\n• 앱을 켜는 동안 다른 기기에서 온 요청이 사라지던 문제를 고쳤습니다.\n• 기록이 사라진 대화의 탭에서 새 대화를 바로 시작할 수 있습니다.\n• 버그 신고에 멈춤과 메모리 경고도 붙일 수 있고, 앱을 다시 켜도 7일까지 남습니다.",
-  "en-us": "• Right-click a session in the agents list to rename or close it.\n• Importing from Chrome also brings the bookmarks saved in your Google account.\n• Requests from other devices are no longer lost while the app starts.\n• A tab whose conversation is gone lets you start a new one right there.\n• Bug reports can include freezes and memory warnings, kept for up to 7 days over restarts."
+  "version": "0.58.0",
+  "ko-kr": "• 백그라운드 작업이 많은 대화가 폰이나 다른 컴퓨터에서 열리지 않던 문제를 고쳤습니다.\n• 앱이 갑자기 꺼져도 저장하지 않은 파일, 쓰던 글, 대기 중이던 메시지가 돌아옵니다.\n• 녹음 중이거나 대화가 작업 중일 때 앱을 끄려 하면 먼저 물어봅니다.\n• 같은 노트를 두 탭에서 고치거나 저장에 실패해도 쓴 내용이 남습니다.\n• 녹음 중에 소리 크기를 흐르는 파형으로 보여 줍니다.",
+  "en-us": "• Chats with many background tasks open again on your phone and other computers.\n• Unsaved files, drafts and waiting messages come back after the app quits unexpectedly.\n• The app asks before quitting while a recording or a chat is running.\n• A note keeps every edit, even from two tabs or after a failed save.\n• The recorder shows sound as a flowing wave."
 }

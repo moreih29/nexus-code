@@ -7,6 +7,7 @@ import {
   type WindowBounds,
   WindowBoundsSchema,
 } from "../../../shared/types/app-state";
+import { validTabs } from "../../../shared/types/layout";
 import { errnoText } from "../errno-text";
 import { migrateAppState } from "./app-state-migrations";
 import { CANCELLED, PREPARING, RENAMING, renameWhenUnlocked, writeStateFile } from "./state-file";
@@ -306,6 +307,16 @@ function salvageAppState(raw: unknown, empty: AppState): AppState {
   return AppStateSchema.parse(salvaged);
 }
 
+function withoutInvalidTabs(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("root" in value) || !("tabs" in value))
+    return value;
+  if (!Array.isArray(value.tabs)) return value;
+  const tabs = validTabs(value.tabs, (type, reason) =>
+    log.warn(`a ${type} tab of the saved layout was left out: ${reason}`),
+  );
+  return { ...value, tabs };
+}
+
 function salvageField(
   schema: z.ZodType,
   value: unknown,
@@ -318,7 +329,7 @@ function salvageField(
   }
   const kept: Record<string, unknown> = {};
   for (const [entryKey, entryValue] of Object.entries(value)) {
-    const entry = inner.safeParse({ [entryKey]: entryValue });
+    const entry = inner.safeParse({ [entryKey]: withoutInvalidTabs(entryValue) });
     if (entry.success) Object.assign(kept, entry.data);
   }
   return { ok: true, value: kept };

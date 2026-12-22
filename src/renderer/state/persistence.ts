@@ -1,13 +1,12 @@
 import { isPrivateBrowserPartition } from "../../shared/browser/partition";
 import { createLogger } from "../../shared/log/renderer";
 import type { AppState } from "../../shared/types/app-state";
+import { validTabs } from "../../shared/types/layout";
 import { defaultTimerScheduler, type TimerScheduler } from "../../shared/util/timer-scheduler";
 import { STATE_PERSIST_DEBOUNCE_MS } from "../../shared/util/timing-constants";
 import { serialize } from "../engine";
-import { ipcCallResult, ipcListen } from "../ipc/client";
-import { flushPendingNoteSaves } from "../services/notes/save";
+import { ipcCallResult } from "../ipc/client";
 import { normalizeWorkspaceTabOrder } from "./operations/tab-order";
-import { flushAgentViewPersistence } from "./stores/agent-view";
 import { useLayoutStore } from "./stores/layout";
 import { restoredTitles, useTabsStore } from "./stores/tabs";
 
@@ -39,6 +38,20 @@ function toSnapshot(workspaceId: string): LayoutSnapshot | null {
     activeGroupId: layout.activeGroupId,
     tabs,
   };
+}
+
+function withValidTabs(
+  layouts: NonNullable<AppState["layoutByWorkspace"]>,
+): NonNullable<AppState["layoutByWorkspace"]> | null {
+  let left = 0;
+  const kept = Object.entries(layouts).map(([id, layout]) => {
+    const tabs = validTabs(layout.tabs, (type, reason) => {
+      left++;
+      log.warn(`A ${type} tab is left out of the saved layout: ${reason}`);
+    });
+    return [id, { ...layout, tabs }] as const;
+  });
+  return left > 0 ? Object.fromEntries(kept) : null;
 }
 
 export function hydrateLayoutSnapshots(snapshots: AppState["layoutByWorkspace"]): void {
@@ -88,6 +101,17 @@ export function registerStatePersistence(scheduler: TimerScheduler = defaultTime
     timer = undefined;
   }
 
+  async function save(
+    layoutByWorkspace: NonNullable<AppState["layoutByWorkspace"]>,
+  ): Promise<string | null> {
+    try {
+      const result = await ipcCallResult("appState", "set", { layoutByWorkspace });
+      return result.ok ? null : result.message;
+    } catch (error) {
+      return String(error);
+    }
+  }
+
   async function write(): Promise<boolean> {
     const workspaceIds = [...pending];
     pending.clear();
@@ -98,13 +122,12 @@ export function registerStatePersistence(scheduler: TimerScheduler = defaultTime
     }
     if (Object.keys(layoutByWorkspace).length === 0) return true;
 
-    try {
-      const result = await ipcCallResult("appState", "set", { layoutByWorkspace });
-      if (result.ok) return true;
-      log.warn(`Layout save failed: ${result.message}`);
-    } catch (error) {
-      log.warn(`Layout save failed: ${String(error)}`);
-    }
+    let failure = await save(layoutByWorkspace);
+    if (failure === null) return true;
+    log.warn(`Layout save failed: ${failure}`);
+    const kept = withValidTabs(layoutByWorkspace);
+    if (kept) failure = await save(kept);
+    if (failure === null) return true;
     if (!stopped) for (const id of workspaceIds) pending.add(id);
     return false;
   }
@@ -161,21 +184,4 @@ export function unregisterStatePersistence(): void {
 
 export function flushStatePersistence(): Promise<boolean> {
   return persistence?.flush() ?? Promise.resolve(true);
-}
-
-export function installLayoutClosePersistence(): () => void {
-  return ipcListen("window", "prepareClose", ({ attempt }) => {
-    void (async () => {
-      const results = await Promise.all([
-        flushStatePersistence(),
-        flushAgentViewPersistence(),
-        flushPendingNoteSaves(),
-      ]);
-      const saved = results.every(Boolean);
-      const result = await ipcCallResult("window", "closePrepared", { attempt, saved });
-      if (!result.ok) log.warn(`Could not acknowledge window flush: ${result.message}`);
-    })().catch((error: unknown) => {
-      log.warn(`Could not complete window flush: ${String(error)}`);
-    });
-  });
 }

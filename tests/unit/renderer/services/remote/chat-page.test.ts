@@ -382,7 +382,7 @@ describe("a turn that failed (0.32.0)", () => {
       process: "running",
       lastResult: {
         subtype: "error_during_execution",
-        isError: true,
+        outcome: "error",
         error: "API Error: 529 at /Users/someone/project token sk-ant-123",
         ...(failure ? { failure } : {}),
         ...(at !== undefined ? { at } : {}),
@@ -401,7 +401,7 @@ describe("a turn that failed (0.32.0)", () => {
     const model = modelOfPage(chatPageOf(failed({ kind: "auth", status: 401 }, 5)));
     expect(model.lastResult).toEqual({
       subtype: "error",
-      isError: true,
+      outcome: "error",
       failure: { kind: "auth", status: 401 },
       at: 5,
     });

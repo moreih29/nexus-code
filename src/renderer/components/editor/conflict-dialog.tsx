@@ -6,11 +6,16 @@ import { createPromptQueue } from "@/components/ui/prompt-queue";
 
 export type ConflictResolutionChoice = "overwrite" | "reload" | "cancel";
 
-const prompts = createPromptQueue<{ filename: string }, ConflictResolutionChoice>("cancel");
+const prompts = createPromptQueue<{ filename: string; deleted: boolean }, ConflictResolutionChoice>(
+  "cancel",
+);
 const resolveActive = prompts.answer;
 
-export function showConflictResolution(filename: string): Promise<ConflictResolutionChoice> {
-  return prompts.ask({ filename });
+export function showConflictResolution(
+  filename: string,
+  deleted: boolean,
+): Promise<ConflictResolutionChoice> {
+  return prompts.ask({ filename, deleted });
 }
 
 export function ConflictResolutionDialogRoot(): React.JSX.Element {
@@ -18,6 +23,7 @@ export function ConflictResolutionDialogRoot(): React.JSX.Element {
   const active = prompts.useActive();
 
   const open = active !== null;
+  const deleted = active?.deleted ?? false;
 
   const handleOpenChange = (next: boolean): void => {
     if (!next) prompts.dismiss(active);
@@ -26,23 +32,29 @@ export function ConflictResolutionDialogRoot(): React.JSX.Element {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange} size="md">
       <DialogHeader
-        title={t("conflictDialog.title", { filename: active?.filename ?? "" })}
-        description={t("conflictDialog.description")}
+        title={t(deleted ? "conflictDialog.deleted_title" : "conflictDialog.title", {
+          filename: active?.filename ?? "",
+        })}
+        description={t(
+          deleted ? "conflictDialog.deleted_description" : "conflictDialog.description",
+        )}
       />
       <div className="mt-5 flex justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => resolveActive("reload")}
-          autoFocus={false}
-        >
-          {t("conflictDialog.reload_from_disk")}
-        </Button>
+        {!deleted && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => resolveActive("reload")}
+            autoFocus={false}
+          >
+            {t("conflictDialog.reload_from_disk")}
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={() => resolveActive("cancel")}>
           {t("action.cancel")}
         </Button>
         <Button variant="default" size="sm" onClick={() => resolveActive("overwrite")} autoFocus>
-          {t("conflictDialog.overwrite")}
+          {t(deleted ? "conflictDialog.create_again" : "conflictDialog.overwrite")}
         </Button>
       </div>
     </Dialog>

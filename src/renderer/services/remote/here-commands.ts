@@ -3,6 +3,8 @@ import {
   APP_COMMANDS,
   type AppCommand,
   COMMAND_LINKS,
+  commandTyped,
+  namesOf,
   terminalCommandOf,
 } from "../chat/app-commands";
 import { CODEX_COMMANDS } from "../chat/codex/commands";
@@ -15,10 +17,6 @@ const HERE: Record<"claude" | "codex", ReadonlySet<string>> = {
 const IN_TERMINAL: ReadonlySet<string> = new Set(
   APP_COMMANDS.filter((c) => terminalCommandOf(c.name, "") !== null).map((c) => c.name),
 );
-
-function namesOf(command: { name: string; aliases?: readonly string[] }): string[] {
-  return [command.name, ...(command.aliases ?? [])].map((n) => n.toLowerCase());
-}
 
 export function hereCommandsOf(
   agent: "claude" | "codex",
@@ -38,11 +36,7 @@ export function hereCommandOf(
   text: string,
   terminal = false,
 ): { name: string; args: string } | null {
-  const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text.trim());
-  if (!match?.[1]) return null;
-  const typed = match[1].toLowerCase();
-  const found = hereCommandsOf(agent, listed, terminal).find((c) => namesOf(c).includes(typed));
-  return found ? { name: found.name, args: match[2]?.trim() ?? "" } : null;
+  return commandTyped(hereCommandsOf(agent, listed, terminal), text);
 }
 
 export function hereLinkOf(name: string): string | undefined {

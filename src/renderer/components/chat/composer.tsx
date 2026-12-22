@@ -88,7 +88,7 @@ export const Composer = memo(function Composer({
   const { t } = useTranslation();
   const agent = useAgentContext();
   const program = useContext(ChatAgentContext);
-  const localDraft = useLocalDraft();
+  const localDraft = useLocalDraft(composition ? undefined : controller.key);
   const { text, images, setText, setImages } = composition ?? localDraft;
   const files = composition?.files ?? localDraft.files;
   const setFiles = composition?.setFiles ?? localDraft.setFiles;
@@ -234,7 +234,6 @@ export const Composer = memo(function Composer({
       if ((e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) || e.key === "Tab") {
         e.preventDefault();
         if (
-          program === "codex" &&
           images.length === 0 &&
           files.length === 0 &&
           notes.length === 0 &&

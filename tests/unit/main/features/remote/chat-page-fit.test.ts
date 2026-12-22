@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { ChatPage, ViewToolCall } from "../../../../../packages/remote-protocol/src";
+import {
+  type ChatPage,
+  RpcErrorCode,
+  type ViewToolCall,
+} from "../../../../../packages/remote-protocol/src";
 import type { CliServices } from "../../../../../src/main/features/cli/context";
 import { ChatWatches } from "../../../../../src/main/features/remote/chat-watches";
 import { fitPage, fitsAsResult, readChat } from "../../../../../src/main/features/remote/serve";
@@ -84,8 +88,22 @@ describe("fitPage", () => {
     expect(cutTools(fitPage({ ...page, items: page.items }))).toBe(page.tools.t0);
   });
 
-  test("null when the reply itself is too large", () => {
-    expect(fitPage(bigPage(1, 10, 0, 2 * MB))).toBeNull();
+  test("a reply too large is cut, and shows how much is left out", () => {
+    const page = fitPage(bigPage(1, 10, 0, 2 * MB));
+    const text = JSON.stringify(page?.items);
+    expect(text).toContain(` … (+${2 * MB - 64 * 1024})`);
+    expect(text.length).toBeLessThan(70_000);
+  });
+
+  test("a permission's input too large is cut", () => {
+    const page = bigPage(1, 10);
+    const permissions = [{ requestId: "r1", input: { content: "가".repeat(MB) } }];
+    const status = { running: true, permissions } as unknown as ChatPage["status"];
+    expect(JSON.stringify(fitPage({ ...page, status })?.status)).toContain("… (+");
+  });
+
+  test("null when it is too large without any long text", () => {
+    expect(fitPage(bigPage(20_000, 1))).toBeNull();
   });
 });
 
@@ -102,7 +120,7 @@ describe("a chat read further back", () => {
   });
 
   test("one that can't be made to fit is still refused", async () => {
-    const { s } = services(() => bigPage(1, 10, 0, 2 * MB));
+    const { s } = services(() => bigPage(20_000, 1));
     await expect(
       readChat(s, { workspaceId: "w1", tabId: "t1", before: 42, limit: 60 }),
     ).rejects.toThrow("too large to send");
@@ -110,6 +128,16 @@ describe("a chat read further back", () => {
 });
 
 describe("a chat watched", () => {
+  test("a watch that cannot fit says too large, which the phone reads to fall back", async () => {
+    const { s } = services(() => bigPage(20_000, 1));
+    const watches = new ChatWatches({ services: () => s, notify: async () => true });
+    await expect(watches.watch("d1", { workspaceId: "w1", tabId: "t1" })).rejects.toMatchObject({
+      code: RpcErrorCode.Unavailable,
+      message: expect.stringContaining("too large"),
+    });
+    expect(watches.watchers()).toEqual([]);
+  });
+
   test("a first page of one item too large comes with less of it, and stays watched", async () => {
     const { s, asked } = services(() => bigPage(30, 64 * 1024));
     const watches = new ChatWatches({ services: () => s, notify: async () => true });

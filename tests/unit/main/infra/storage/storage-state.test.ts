@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
-import { renameWhenUnlocked } from "../../../../../src/main/infra/storage/state-file";
+import {
+  renameOnceUnlocked,
+  renameWhenUnlocked,
+} from "../../../../../src/main/infra/storage/state-file";
 import { type AppState, AppStateSchema } from "../../../../../src/main/infra/storage/state-service";
 import { StateWriter } from "../../../../../src/main/infra/storage/state-writer";
 import { GitPanelStateUpdateSchema } from "../../../../../src/shared/git/types-operations";
@@ -533,6 +536,29 @@ await Bun.sleep(10_000);`,
     expect(state.lspLanguages).toEqual({ typescript: { lowMemory: true } });
   });
 
+  it("leaves out only the tab a newer version made, not the workspace's layout", () => {
+    const filePath = path.join(tmpDir, "state.json");
+    const workspaceId = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+    const group = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
+    const known = {
+      id: "cccccccc-cccc-4ccc-cccc-cccccccccccc",
+      type: "terminal",
+      title: "Terminal",
+      props: { cwd: "/repo" },
+    };
+    const newer = { ...known, id: "dddddddd-dddd-4ddd-dddd-dddddddddddd", type: "whiteboard" };
+    const root = { kind: "leaf", id: group, tabIds: [known.id, newer.id], activeTabId: known.id };
+    const layout = { root, activeGroupId: group, tabs: [known, newer] };
+    const original = JSON.stringify({ layoutByWorkspace: { [workspaceId]: layout } });
+    fs.writeFileSync(filePath, original, "utf8");
+
+    const kept = openTestState(filePath).getState().layoutByWorkspace?.[workspaceId];
+
+    expect(kept?.tabs.map(({ id }) => id)).toEqual([known.id]);
+    expect(kept?.root).toEqual(root as never);
+    expect(fs.readFileSync(`${filePath}.invalid`, "utf8")).toBe(original);
+  });
+
   it("loads a saved workspace ID using the legacy UUID format", () => {
     const filePath = path.join(tmpDir, "state.json");
     const workspaceId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -758,4 +784,15 @@ describe("renameWhenUnlocked", () => {
     expect(readState(filePath).sidebarWidth).toBe(270);
     expect(fs.readdirSync(appDir)).toEqual(["state.json"]);
   });
+});
+
+it("renameOnceUnlocked waits for a file Windows still has open", async () => {
+  let tries = 0;
+  const rename = async () => {
+    if (++tries < 3) throw Object.assign(new Error("locked"), { code: "EPERM" });
+  };
+  await renameOnceUnlocked("from", "to", "win32", rename);
+  expect(tries).toBe(3);
+  tries = 0;
+  await expect(renameOnceUnlocked("from", "to", "darwin", rename)).rejects.toThrow("locked");
 });

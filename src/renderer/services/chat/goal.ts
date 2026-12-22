@@ -35,6 +35,7 @@ export interface CodexGoal {
   tokensUsed: number;
   tokenBudget: number | null;
   createdAt?: number;
+  updatedAt?: number;
   endedLive?: boolean;
 }
 

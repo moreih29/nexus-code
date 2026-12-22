@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:test";
 import {
   OutdatedError,
   ServerError,
@@ -12,8 +12,10 @@ import {
   CLOSE_SIGNED_OUT,
   RELAY_PING,
   RELAY_PONG,
+  REPLACED_RETRY_MS,
   type RelayStatus,
   SEND_BUFFER_STALL_MS,
+  SIGNED_OUT_RETRY_MS,
   SOCKET_OPEN_TIMEOUT_MS,
   WAKE_PONG_WAIT_MS,
 } from "../../../../../src/main/features/remote/relay-support";
@@ -493,29 +495,107 @@ describe("relay ticket ownership", () => {
     }
   });
 
-  test.each([
-    [CLOSE_REPLACED, "replaced", 0],
-    [CLOSE_SIGNED_OUT, "stopped", 1],
-  ] as const)("current socket close %s still ends the relay", async (code, status, called) => {
+  function settling() {
     jest.useFakeTimers();
-    const { relay, first, url, sockets, statuses, signedOut } = harness();
-    try {
-      first.resolve(firstUrl);
+    const sockets: FakeSocket[] = [];
+    const statuses: string[] = [];
+    const signedOut = mock(() => {});
+    const relay = new RelayConnection({
+      url: async () => firstUrl,
+      onOpen() {},
+      onFrame() {},
+      onStatus: (status) => void statuses.push(status),
+      onSignedOut: signedOut,
+      socket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket as never;
+      },
+      backoff: () => 1_000,
+    });
+    const pass = async (ms: number) => {
+      jest.advanceTimersByTime(ms);
       await Promise.resolve();
-      sockets[0]?.emit("open");
-      const logsBefore = mainInfoMock.mock.calls.length;
-      sockets[0]?.emit("close", { code });
-      const logs = mainInfoMock.mock.calls.slice(logsBefore).map(([message]) => message);
-      expect(logs).toContain(
-        `Relay socket closed code=${code} opened=true reason=${code === CLOSE_REPLACED ? "replaced" : "signed-out"}`,
-      );
-      expect(logs).toContain(`Relay state changed from=online to=${status}`);
+      await Promise.resolve();
+    };
+    const end = async (code: number) => {
+      sockets.at(-1)?.emit("open");
+      sockets.at(-1)?.emit("close", { code });
+      await Promise.resolve();
+    };
+    return { relay, sockets, statuses, signedOut, pass, end };
+  }
 
+  test("a replaced connection comes back three times, then waits for a wake or the user", async () => {
+    const { relay, sockets, statuses, pass, end } = settling();
+    try {
+      relay.start();
+      await pass(0);
+      for (const [n, delay] of REPLACED_RETRY_MS.entries()) {
+        await end(CLOSE_REPLACED);
+        expect(statuses.at(-1)).toBe("waiting");
+        await pass(delay - 1);
+        expect(sockets).toHaveLength(n + 1);
+        await pass(1);
+        expect(sockets).toHaveLength(n + 2);
+      }
+      await end(CLOSE_REPLACED);
+      expect(statuses.at(-1)).toBe("replaced");
       relay.reconnect();
-      jest.advanceTimersByTime(60_000);
-      expect(statuses).toEqual(["connecting", "online", status]);
-      expect(url).toHaveBeenCalledTimes(1);
-      expect(signedOut).toHaveBeenCalledTimes(called);
+      await pass(24 * 60 * 60_000);
+      expect(sockets).toHaveLength(4);
+
+      relay.wake();
+      await pass(0);
+      expect(sockets).toHaveLength(5);
+      for (const delay of REPLACED_RETRY_MS) {
+        await end(CLOSE_REPLACED);
+        await pass(delay);
+      }
+      await end(CLOSE_REPLACED);
+      expect(statuses.at(-1)).toBe("replaced");
+      relay.resume();
+      await pass(0);
+      sockets.at(-1)?.emit("open");
+      expect(statuses.at(-1)).toBe("online");
+    } finally {
+      relay.stop();
+    }
+  });
+
+  test("a device told it is signed out asks, and comes back if it is not", async () => {
+    const { relay, sockets, statuses, signedOut, pass, end } = settling();
+    try {
+      relay.start();
+      await pass(0);
+      await end(CLOSE_SIGNED_OUT);
+      expect(signedOut).toHaveBeenCalledTimes(1);
+      expect(statuses.at(-1)).toBe("waiting");
+      await pass(SIGNED_OUT_RETRY_MS);
+      expect(sockets).toHaveLength(2);
+      await end(CLOSE_SIGNED_OUT);
+      await pass(SIGNED_OUT_RETRY_MS);
+      expect(sockets).toHaveLength(2);
+      await pass(SIGNED_OUT_RETRY_MS);
+      expect(sockets).toHaveLength(3);
+    } finally {
+      relay.stop();
+    }
+  });
+
+  test("waking connects at once instead of waiting out a retry, but not a flood's wait", async () => {
+    const { relay, sockets, pass, end } = settling();
+    try {
+      relay.start();
+      await pass(0);
+      sockets[0]?.emit("close", { code: 1006 });
+      relay.wake();
+      await pass(0);
+      expect(sockets).toHaveLength(2);
+      await end(CLOSE_FLOODING);
+      relay.wake();
+      await pass(0);
+      expect(sockets).toHaveLength(2);
     } finally {
       relay.stop();
     }
@@ -965,7 +1045,7 @@ describe("relay failures for a bug report", () => {
     }
   });
 
-  test("records nothing for a stop, a replaced connection or a sign-out", async () => {
+  test("records a replaced connection, and nothing for a stop or a sign-out", async () => {
     const sockets: FakeSocket[] = [];
     const { relay, failed } = relayWith(
       async () => "wss://nexus.example/relay?ticket=mock",
@@ -975,15 +1055,17 @@ describe("relay failures for a bug report", () => {
     await Promise.resolve();
     sockets[0]?.emit("open");
     sockets[0]?.emit("close", { code: CLOSE_REPLACED });
+    relay.stop();
     relay.start();
     await Promise.resolve();
     sockets[1]?.emit("open");
     sockets[1]?.emit("close", { code: CLOSE_SIGNED_OUT });
+    relay.stop();
     relay.start();
     await Promise.resolve();
     sockets[2]?.emit("open");
     relay.stop();
     sockets[2]?.emit("close", { code: 1000 });
-    expect(failed).not.toHaveBeenCalled();
+    expect(failed.mock.calls).toEqual([["replaced"]]);
   });
 });

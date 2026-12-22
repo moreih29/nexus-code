@@ -183,7 +183,13 @@ export const appContracts = {
       toggleMaximize: call(z.void(), z.void()),
       close: call(z.void(), z.void()),
       closePrepared: call(
-        z.object({ attempt: PositiveIntegerSchema, saved: z.boolean() }),
+        z.object({
+          attempt: PositiveIntegerSchema,
+          saved: z.boolean(),
+          notesUnsaved: z.boolean().optional(),
+          recording: z.enum(["on", "paused"]).optional(),
+          working: z.int().check(z.gte(0)).optional(),
+        }),
         z.void(),
       ),
       isMaximized: call(z.void(), z.boolean()),
@@ -191,7 +197,9 @@ export const appContracts = {
     },
     listen: {
       maximizedChanged: listen(z.object({ maximized: z.boolean() })),
-      prepareClose: listen(z.object({ attempt: PositiveIntegerSchema })),
+      prepareClose: listen(
+        z.object({ attempt: PositiveIntegerSchema, endRecording: z.boolean().optional() }),
+      ),
     },
   },
 
@@ -209,11 +217,21 @@ export const appContracts = {
   preview: {
     call: {
       putHtml: call(
-        z.object({ token: z.string().optional(), html: z.string(), scope: z.string().optional() }),
+        z.object({
+          token: z.string().optional(),
+          html: z.string(),
+          scope: z.string().optional(),
+          web: z.boolean(),
+        }),
         z.object({ token: z.string(), url: z.string() }),
       ),
       openScope: call(
-        z.object({ workspaceId: z.string().min(1), dir: z.string().min(1).max(4096) }),
+        z.object({
+          workspaceId: z.string().min(1),
+          dir: z.string().min(1).max(4096),
+          page: z.string().max(4096),
+          reads: z.boolean(),
+        }),
         z.object({ scope: z.string(), base: z.string() }).nullable(),
       ),
       releaseHtml: call(z.object({ token: z.string() }), z.void()),

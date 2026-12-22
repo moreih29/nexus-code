@@ -25,6 +25,7 @@ import {
   WINDOWS_ABSOLUTE,
   within,
 } from "./files-paths";
+import type { UntrackedText } from "./git";
 import { RpcFailure } from "./room";
 
 type LinkMode = "auto" | "click";
@@ -183,7 +184,11 @@ export function untrackedReader(
   fs: (workspaceId: string) => Promise<FsProvider>,
   rootOf: (workspaceId: string) => string | undefined,
 ) {
-  return async (workspaceId: string, absolute: string, maxBytes: number): Promise<string> => {
+  return async (
+    workspaceId: string,
+    absolute: string,
+    maxBytes: number,
+  ): Promise<UntrackedText> => {
     const root = rootOf(workspaceId);
     if (root === undefined) throw new RpcFailure(RpcErrorCode.NotFound, "no such workspace");
     const place = placeOf(root, [], absolute);
@@ -193,8 +198,12 @@ export function untrackedReader(
     const provider = await fs(workspaceId);
     await throughNoLink(provider, place.rel, absolute);
     const read = await provider.readRange(place.rel, 0, maxBytes);
-    if (read.kind === "missing") return "";
-    return new TextDecoder("utf-8").decode(Buffer.from(read.base64, "base64"), { stream: true });
+    if (read.kind === "missing") return { text: "", truncated: false };
+    const bytes = Buffer.from(read.base64, "base64");
+    return {
+      text: new TextDecoder("utf-8").decode(bytes, { stream: true }),
+      truncated: read.sizeBytes > bytes.length,
+    };
   };
 }
 

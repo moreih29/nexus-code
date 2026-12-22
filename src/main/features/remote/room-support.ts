@@ -37,6 +37,7 @@ export const HELLO_WAIT_MS = 3_000;
 export const ROOM_READY_WAIT_MS = 3_000;
 export const WARNING_INTERVAL_MS = 30_000;
 export const RECENT_REPLY_LIMIT = 200;
+export const BUSY_LINGER_MS = 5_000;
 export const PEER_PROBE_MS = 5_000;
 export const PEER_GONE_GRACE_MS = 5_000;
 export const MAX_PROBE_PEERS = 3;
@@ -48,7 +49,11 @@ export type RoomWarning =
   | "slow-serving"
   | "relay-error"
   | "queue-drop"
-  | "queue-stall";
+  | "queue-stall"
+  | "answer-too-large"
+  | "answer-unreadable"
+  | "message-unreadable"
+  | `refused-${string}`;
 
 export const PHONE_PLATFORMS = new Set(["ios", "android", "web"]);
 
@@ -122,6 +127,8 @@ export const LARGE_READ_REPLIES = new Set([
   "profiles.list",
   "profiles.usage",
   "chat.panel",
+  "chat.work",
+  "chat.workItem",
   "chat.tool",
   "chat.instructions",
   "settings.instructions",
@@ -159,6 +166,8 @@ export const RETRYABLE_READS: ReadonlySet<RpcMethod> = new Set([
   "chat.image",
   "chat.fileSuggestions",
   "chat.runs",
+  "chat.work",
+  "chat.workItem",
   "chat.run",
   "chat.runRead",
   "chat.rewindPreview",

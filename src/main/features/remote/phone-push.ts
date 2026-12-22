@@ -17,6 +17,7 @@ import { snapshotSessions } from "./serving/sessions";
 
 const log = createLogger("remote-push");
 const RECHECK_MS = 3_000;
+const POLL_FAILURE_LOG_MS = 10 * 60_000;
 const DISCOVERY_MS = 60_000;
 const CONSENT_GRACE_MS = 10_000;
 const REQUEST_GRACE_MS = 20_000;
@@ -26,6 +27,8 @@ const SEND_TIMEOUT_MS = 20_000;
 const BUSY_RETRIES = 3;
 const BUSY_DELAY_SECONDS = 5;
 const MAX_BUSY_DELAY_SECONDS = 60;
+const FAILURE_DELAYS_MS = [5_000, 15_000, 45_000, 120_000, 300_000, 600_000];
+const TRANSIENT_REASONS = ["failed", "limited"];
 
 type Kind = "consent" | "request";
 type AccountDevice = { id: string; platform: string };
@@ -36,6 +39,7 @@ interface PushEvent {
   expiresAt: number;
   attempts: number;
   busyRetries: number;
+  failures: number;
   retryAt?: number;
   done: boolean;
   shortTtl?: boolean;
@@ -49,6 +53,7 @@ function createEvent(readyAt: number, expiresAt: number): PushEvent {
     expiresAt,
     attempts: 0,
     busyRetries: 0,
+    failures: 0,
     done: false,
   };
 }
@@ -86,6 +91,7 @@ export class PhonePush {
   private consentTimer: ReturnType<typeof setTimeout> | undefined;
   private requestTimer: ReturnType<typeof setTimeout> | undefined;
   private polling = false;
+  private pollFailedAt = -Infinity;
   private revision = 0;
   private readonly consents = new Map<string, PushEvent>();
   private readonly requests = new Map<string, PushEvent & { workspaceId: string }>();
@@ -320,11 +326,19 @@ export class PhonePush {
           next = Math.min(next, event.retryAt - now);
         } else this.send("request", event);
       }
-    } catch {
+    } catch (error) {
+      this.pollFailed(error);
     } finally {
       this.polling = false;
       this.scheduleRequests(revision === this.revision ? next : 0);
     }
+  }
+
+  private pollFailed(error: unknown): void {
+    const now = this.now();
+    if (now - this.pollFailedAt < POLL_FAILURE_LOG_MS) return;
+    this.pollFailedAt = now;
+    log.warn(`Could not read waiting requests: ${error instanceof Error ? error.name : "unknown"}`);
   }
 
   private send(kind: Kind, event: PushEvent): void {
@@ -352,6 +366,14 @@ export class PhonePush {
             Math.min(SEND_TIMEOUT_MS, remaining),
           ),
         );
+        if (
+          "sent" in result &&
+          result.sent === 0 &&
+          TRANSIENT_REASONS.some((reason) => (result.reasons?.[reason] ?? 0) > 0)
+        ) {
+          this.retryFailure(kind, event, "not-delivered");
+          return;
+        }
         event.done = true;
         if ("duplicate" in result) log.info(`${kind} duplicate=1`);
         else log.info(`${kind} sent=${result.sent} skipped=${result.skipped}`);
@@ -368,7 +390,11 @@ export class PhonePush {
         ) {
           event.shortTtl = true;
           log.info(`${kind} ttl=${CONSENT_TTL_BEFORE_0_30} after refusal`);
-        } else if (!(error instanceof UnreachableError) || event.attempts >= 2) {
+        } else if (error instanceof UnreachableError) {
+          if (event.attempts >= 2) this.retryFailure(kind, event, "unreachable");
+        } else if (error instanceof ServerError && error.status >= 500) {
+          this.retryFailure(kind, event, `status-${error.status}`);
+        } else {
           event.done = true;
           log.warn(`${kind} failed=1`);
         }
@@ -380,6 +406,18 @@ export class PhonePush {
         }
       }
     })();
+  }
+
+  private retryFailure(kind: Kind, event: PushEvent, reason: string): void {
+    const delay = FAILURE_DELAYS_MS[event.failures++];
+    const retryAt = this.now() + (delay ?? Infinity);
+    if (retryAt > event.expiresAt - PUSH_TTL_SECONDS[kind].min * 1_000) {
+      event.done = true;
+      log.warn(`${kind} failed=1 reason=${reason}`);
+      return;
+    }
+    event.retryAt = retryAt;
+    log.info(`${kind} retry=${event.failures} reason=${reason}`);
   }
 
   private retryBusy(kind: Kind, event: PushEvent, retryAfter: number | undefined): void {

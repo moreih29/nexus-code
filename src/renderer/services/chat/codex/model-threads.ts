@@ -68,6 +68,7 @@ export function nextGoal(
   if (!goal || !objective || !CODEX_GOAL_STATUSES.includes(status as CodexGoalStatus)) return null;
   const complete = status === "complete";
   const createdAt = num(goal.createdAt);
+  const updatedAt = num(goal.updatedAt);
   return {
     objective,
     status: status as CodexGoalStatus,
@@ -76,6 +77,7 @@ export function nextGoal(
     tokensUsed: num(goal.tokensUsed) ?? 0,
     tokenBudget: num(goal.tokenBudget) ?? null,
     createdAt: createdAt !== undefined ? createdAt * 1000 : undefined,
+    updatedAt: updatedAt !== undefined ? updatedAt * 1000 : undefined,
     endedLive:
       complete &&
       prev !== undefined &&

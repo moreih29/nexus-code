@@ -1,4 +1,6 @@
 {
+  "unsavedRestored_one": "Restored {{count}} unsaved file.",
+  "unsavedRestored_other": "Restored {{count}} unsaved files.",
   "panel": {
     "tab": {
       "tree": "File tree",

@@ -1,17 +1,26 @@
 import { claudeTurnResult } from "../../../../shared/claude/turn-result";
 import { claudeTurnFailure } from "../api-errors";
 import { type ClaudeGoal, goalFeedbackReason } from "../goal";
-import type { ChatItem, ChatModel, MessageSource, NoticeItem, UserItem } from "../model";
+import type { ChatItem, ChatModel, MessageSource, UserItem } from "../model";
 import {
-  clearInterrupt,
   type Draft,
-  finishSubmittedTurn,
+  endTurn,
   num,
   type Rec,
   rec,
   stopRunningTools,
+  stopTurn,
   str,
 } from "../model-draft";
+import {
+  goalClearedNotice,
+  goalEndedNotice,
+  goalSetNotice,
+  type Notice,
+  placeByTime,
+  pushNotice,
+  withNotice,
+} from "../notices";
 import { isCommandOutput, typedCommand } from "./stream-assistant";
 import { toolResult, userContent } from "./stream-control";
 import { SENDER_KINDS, time } from "./stream-model";
@@ -123,7 +132,7 @@ export function applyUserOut(
     } else if (block.type === "text" && !message.parent_tool_use_id) {
       const text = str(block.text) ?? "";
       if (text.startsWith("[Request interrupted")) {
-        draft.push({ kind: "notice", key: `n${seq}`, code: "interrupted", at: when });
+        pushNotice(draft, { key: `n${seq}`, code: "interrupted", at: when });
       }
     }
   }
@@ -131,12 +140,9 @@ export function applyUserOut(
 
 export function applyResult(draft: Draft, message: Rec, seq: number, at: number | undefined): void {
   const m = draft.next;
-  const { subtype, isError, terminalReason, outcome, detail } = claudeTurnResult(message);
+  const { subtype, terminalReason, outcome, detail } = claudeTurnResult(message);
   const turnId = m.turn?.id;
-  m.running = false;
-  m.turn = null;
-  m.streaming = null;
-  clearInterrupt(m);
+  stopTurn(m);
   const backgroundCalls = new Set(
     Object.values(m.tasks)
       .filter(
@@ -160,21 +166,22 @@ export function applyResult(draft: Draft, message: Rec, seq: number, at: number 
     m.processCostUsd = cost;
   }
   const failure = outcome === "error" ? claudeTurnFailure(message) : undefined;
-  m.lastResult = {
-    subtype,
-    isError,
-    ...(turnId ? { turnId } : {}),
-    durationMs: num(message.duration_ms),
-    numTurns: num(message.num_turns),
-    costUsd: num(message.total_cost_usd),
-    terminalReason,
-    outcome,
-    at,
-    ...(outcome === "error" ? { error: detail } : {}),
-    ...(failure ? { failure } : {}),
-  };
-  if (outcome === "error") pushErrorNotice(draft, detail, `n${seq}`, at);
-  finishSubmittedTurn(draft, turnId, outcome === "error" ? detail : undefined);
+  endTurn(
+    draft,
+    {
+      subtype,
+      ...(turnId ? { turnId } : {}),
+      durationMs: num(message.duration_ms),
+      numTurns: num(message.num_turns),
+      costUsd: num(message.total_cost_usd),
+      terminalReason,
+      outcome,
+      at,
+      error: detail,
+      ...(failure ? { failure } : {}),
+    },
+    `n${seq}`,
+  );
 }
 
 export function isApiErrorMessage(message: Rec): boolean {
@@ -195,17 +202,6 @@ export function takeLimitParams(m: ChatModel, message: Rec): void {
   };
 }
 
-export function pushErrorNotice(
-  draft: Draft,
-  detail: string | undefined,
-  key: string,
-  at: number | undefined,
-): void {
-  const last = draft.next.items.at(-1);
-  if (last?.kind === "notice" && last.code === "error" && last.detail === detail) return;
-  draft.push({ kind: "notice", key, code: "error", detail, at });
-}
-
 export function applyGoalCommand(
   draft: Draft,
   message: Rec,
@@ -221,19 +217,13 @@ export function applyGoalCommand(
   if (set) {
     const condition = str(run.args)?.trim() || set[1].trim();
     m.goal = { condition, setAt: at, status: "active", checks: [] };
-    draft.push({ kind: "notice", key: `n${seq}`, code: "goal_set", detail: condition, at });
+    pushNotice(draft, goalSetNotice(condition, `n${seq}`, at));
     return true;
   }
   const cleared = /^Goal cleared: ([\s\S]+)$/.exec(text);
   if (cleared) {
     m.goal = null;
-    draft.push({
-      kind: "notice",
-      key: `n${seq}`,
-      code: "goal_cleared",
-      detail: cleared[1].trim(),
-      at,
-    });
+    pushNotice(draft, goalClearedNotice(cleared[1].trim(), `n${seq}`, at));
     return true;
   }
   if (text === "No goal set") m.goal = null;
@@ -386,21 +376,15 @@ export function applyGoalStatus(
       tokens: num(message.tokens),
       endedAt: when,
     };
-    draft.push(goalEndNotice(m.goal, `n${seq}`));
+    pushNotice(draft, endedNotice(m.goal, `n${seq}`));
   } else if (reason) {
     m.goal = { ...goal, checks: [...goal.checks, { at: when, reason }] };
   }
 }
 
-function goalEndNotice(goal: ClaudeGoal, key: string): NoticeItem {
-  const met = goal.status === "met";
-  return {
-    kind: "notice",
-    key,
-    code: met ? "goal_met" : "goal_failed",
-    detail: met ? goal.condition : (goal.reason ?? goal.condition),
-    at: goal.endedAt,
-  };
+function endedNotice(goal: ClaudeGoal, key: string): Notice {
+  const { condition: objective, reason } = goal;
+  return goalEndedNotice({ met: goal.status === "met", objective, reason }, key, goal.endedAt);
 }
 
 export function endGoal(model: ChatModel, told: ClaudeGoal): ChatModel {
@@ -413,12 +397,8 @@ export function endGoal(model: ChatModel, told: ClaudeGoal): ChatModel {
     checks: told.checks.length >= goal.checks.length ? told.checks : goal.checks,
     endedLive: true,
   };
-  const items = [...model.items];
-  let index = items.length;
-  const endedAt = ended.endedAt;
-  if (endedAt !== undefined) {
-    while (index > 0 && (items[index - 1].at ?? 0) > endedAt) index--;
-  }
-  items.splice(index, 0, goalEndNotice(ended, `goal-end-${endedAt ?? goal.setAt ?? ""}`));
+  const { items: shown } = model;
+  const notice = endedNotice(ended, `goal-end-${ended.endedAt ?? goal.setAt ?? ""}`);
+  const items = withNotice(shown, placeByTime(shown, ended.endedAt), notice);
   return { ...model, items, goal: ended };
 }

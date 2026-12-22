@@ -146,18 +146,25 @@ export class RemoteRoom extends RemoteRoomFrames {
     if (this.probe?.peers.has(from)) this.clearProbe();
     this.finishPending(p);
     if ("error" in message) {
+      this.logRefused("sent", p.message.method, from, message.error.code);
       p.reject(new RpcFailure(message.error.code, message.error.message, message.error.data));
       return;
     }
     const result = RPC_METHODS[p.message.method].result.safeParse(message.result);
-    if (result.success) p.resolve(result.data);
-    else
-      p.reject(
-        new RpcFailure(
-          RpcErrorCode.InternalError,
-          `${p.message.method}: an answer not of the protocol`,
-        ),
-      );
+    if (result.success) {
+      p.resolve(result.data);
+      return;
+    }
+    this.warnOccasionally(
+      "answer-unreadable",
+      `Remote answer did not match the protocol method=${p.message.method} peer=${shortId(from)} schema=${this.peers.get(from)?.schema ?? "none"} at=${result.error.issues[0]?.path.filter((key) => typeof key === "number" || /^[a-zA-Z]{1,32}$/.test(String(key))).join(".") ?? ""}`,
+    );
+    p.reject(
+      new RpcFailure(
+        RpcErrorCode.InternalError,
+        `${p.message.method}: an answer not of the protocol`,
+      ),
+    );
   }
 
   protected canSendData(): boolean {
@@ -183,6 +190,12 @@ export class RemoteRoom extends RemoteRoomFrames {
     const reply: SealedMessage = { jsonrpc: "2.0", id: request.id, ...answer };
     const bytes = Buffer.byteLength(JSON.stringify(reply), "utf8");
     const fits = bytes <= MAX_MESSAGE_BYTES;
+    if (!fits) {
+      this.warnOccasionally(
+        "answer-too-large",
+        `Remote answer too large to send method=${isRpcMethod(request.method) ? request.method : "unknown"} peer=${shortId(from)} bytes=${bytes}`,
+      );
+    }
     let priority = FramePriority.Reply;
     if (fits && "result" in answer) {
       if (bytes >= LARGE_READ_REPLY_BYTES && LARGE_READ_REPLIES.has(request.method)) {

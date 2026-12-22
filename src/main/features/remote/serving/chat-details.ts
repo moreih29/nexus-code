@@ -24,6 +24,8 @@ import {
   unavailable,
   workspaceOf,
 } from "./common";
+import { fitTexts } from "./cut-texts";
+import { fitPanel } from "./fit-panel";
 import { ReadBudget } from "./read-budget";
 
 export const DEFAULT_READ_ITEMS = 200;
@@ -112,10 +114,15 @@ export function fitPage<P extends ChatPage>(page: P): P | null {
   }
   const parent = withoutSubagentItems(page);
   const bare = { ...parent, tools: cutResults(parent.tools, 0) };
-  return fitsAsResult(bare) ? bare : null;
+  if (fitsAsResult(bare)) return bare;
+  const { status, items, tools, tasks } = bare;
+  const texts = fitTexts({ status, items, tools, tasks }, (cut) =>
+    fitsAsResult({ ...bare, ...cut }),
+  );
+  return texts && { ...bare, ...texts };
 }
 
-function cutResults(
+export function cutResults(
   tools: Record<string, ViewToolCall>,
   most: number,
 ): Record<string, ViewToolCall> {
@@ -252,13 +259,6 @@ export async function chatPanel(
     return fitPanel({ ...panel, session: safe });
   }
   return fitPanel(panel);
-}
-function fitPanel(panel: RpcResult<"chat.panel">): RpcResult<"chat.panel"> {
-  let { changedFiles } = panel;
-  while (changedFiles.length > 0 && !fitsAsResult({ ...panel, changedFiles })) {
-    changedFiles = changedFiles.slice(0, Math.floor(changedFiles.length / 2));
-  }
-  return { ...panel, changedFiles };
 }
 
 function cut(text: string, max: number): string {

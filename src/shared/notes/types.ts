@@ -21,6 +21,7 @@ export interface NoteSaveChange {
   title?: string;
   doc?: DocNode;
   baseUpdatedAt?: number;
+  seenUpdatedAt?: number;
 }
 
 export interface NoteCounts {

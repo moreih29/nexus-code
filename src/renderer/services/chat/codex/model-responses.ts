@@ -1,5 +1,6 @@
 import { noteTurnActivity, type TaskInfo } from "../model";
 import { clearInterrupt, num, rec, str } from "../model-draft";
+import { pushNotice } from "../notices";
 import { collaborationPresetsOf } from "./collaboration";
 import {
   appendCodexForkPage,
@@ -16,6 +17,7 @@ import {
   QUIET_REQUESTS,
   type Rec,
 } from "./model";
+import { goalCleared, goalTold } from "./model-goal";
 import { applyHistoryPage, codexHistoryFailed } from "./model-history";
 import { enterTurn, takeUser } from "./model-items";
 import { accountOf, codexModelsOf, rateLimitsOf, userInputOf } from "./model-requests";
@@ -25,7 +27,6 @@ import {
   applyThread,
   confirmedModeOf,
   modeOf,
-  nextGoal,
   rememberCollaborationEffort,
 } from "./model-threads";
 import { matchesProfileForkSettings } from "./profile-fork";
@@ -65,8 +66,7 @@ export function applyResponse(
     }
     if (sent.subtype === "thread/resume") {
       if (!m.items.some((i) => i.kind !== "notice")) return;
-      draft.push({
-        kind: "notice",
+      pushNotice(draft, {
         key: `n${seq}`,
         code: "not_resumed",
         detail: str(error.message),
@@ -83,7 +83,7 @@ export function applyResponse(
       clearInterrupt(m);
     }
     const detail = str(error.message) ?? sent.subtype;
-    draft.push({ kind: "notice", key: `n${seq}`, code: "error", detail, at });
+    pushNotice(draft, { key: `n${seq}`, code: "error", detail, at });
     return;
   }
   const result = rec(message.result) ?? {};
@@ -278,11 +278,14 @@ export function applyResponse(
     case "thread/goal/get":
     case "thread/goal/set":
       if (!sent.request.threadId || sent.request.threadId === m.threadId) {
-        m.threadGoal = nextGoal(m.threadGoal, result.goal, at);
+        goalTold(draft, result.goal, seq, at, sent.subtype === "thread/goal/set");
       }
       return;
     case "thread/goal/clear":
-      if (!sent.request.threadId || sent.request.threadId === m.threadId) m.threadGoal = null;
+      if (!sent.request.threadId || sent.request.threadId === m.threadId) {
+        if (result.cleared === false) m.threadGoal = null;
+        else goalCleared(draft, seq, at);
+      }
       return;
   }
 }

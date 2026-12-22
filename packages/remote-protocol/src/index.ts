@@ -10,3 +10,4 @@ export * from "./rpc.js";
 export * from "./sealed.js";
 export * from "./view.js";
 export * from "./voice.js";
+export * from "./work.js";

@@ -20,10 +20,17 @@ import {
   serveViaAgent,
   unsatisfiable,
 } from "./nexus-workspace-pieces";
-import { type PreviewScope, type PreviewScopes, realpathNative } from "./preview-scopes";
+import {
+  type PreviewScope,
+  type PreviewScopes,
+  reachesHidden,
+  realpathNative,
+} from "./preview-scopes";
 
-function readableBy(response: Response): Response {
-  if (response.ok) response.headers.set("Access-Control-Allow-Origin", "*");
+const LOADED_WITH_CORS = /\.(m?js|css|woff2?|ttf|otf)$/i;
+
+function readableBy(response: Response, readable: boolean): Response {
+  if (response.ok && readable) response.headers.set("Access-Control-Allow-Origin", "*");
   return response;
 }
 
@@ -37,12 +44,24 @@ function comparablePath(p: string): string {
   return process.platform === "win32" ? p.replace(/\\/g, "/").toLowerCase() : p;
 }
 
-export async function realScopedPath(dir: string, target: string): Promise<string | null> {
+export async function realScopedPath(
+  dir: string,
+  target: string,
+  page = "",
+): Promise<string | null> {
   try {
-    const [realDir, real] = await Promise.all([realpathNative(dir), realpathNative(target)]);
+    const [realDir, real, realPage] = await Promise.all([
+      realpathNative(dir),
+      realpathNative(target),
+      realpathNative(page ? joinScoped(dir, page.split("/")) : dir),
+    ]);
     const base = comparablePath(realDir).replace(/\/+$/, "");
     const inside = comparablePath(real);
-    return inside.startsWith(`${base}/`) ? real : null;
+    if (!inside.startsWith(`${base}/`)) return null;
+    const under = (full: string) => full.slice(base.length + 1).split("/");
+    const own = comparablePath(realPage);
+    const hidden = reachesHidden(under(inside), own.startsWith(`${base}/`) ? under(own) : [], true);
+    return hidden ? null : real;
   } catch {
     return null;
   }
@@ -55,12 +74,17 @@ async function serveScoped(
   segments: readonly string[],
   req: Request,
 ): Promise<Response> {
+  if (reachesHidden(segments, scope.page.split("/"))) {
+    logger.warn(`Scoped path is hidden: ${req.url}`);
+    return new Response(null, { status: 404 });
+  }
   const target = joinScoped(scope.dir, segments);
+  const readable = scope.reads || LOADED_WITH_CORS.test(target);
   const peer = peerOf(scope.workspaceId);
   if (peer) {
     const reader = peers?.() ?? null;
     if (!reader) return new Response(null, { status: 404 });
-    return readableBy(await servePeerFile(reader, peer, target, req));
+    return readableBy(await servePeerFile(reader, peer, target, req), readable);
   }
   const meta = workspaceManager.list().find((m) => m.id === scope.workspaceId);
   if (!meta) return new Response(null, { status: 404 });
@@ -69,14 +93,15 @@ async function serveScoped(
     const rel = target.startsWith(`${root}/`) ? target.slice(root.length + 1) : target;
     return readableBy(
       await serveViaAgent(workspaceManager, scope.workspaceId, rel, req.headers.get("range")),
+      readable,
     );
   }
-  const real = await realScopedPath(scope.dir, target);
+  const real = await realScopedPath(scope.dir, target, scope.page);
   if (!real) {
-    logger.warn(`Scoped path left its folder: ${req.url}`);
+    logger.warn(`Scoped path left its folder or is hidden: ${req.url}`);
     return new Response(null, { status: 404 });
   }
-  return serveLocalFile(real, req.headers.get("range"), true);
+  return serveLocalFile(real, req.headers.get("range"), readable);
 }
 
 export type PeerFileReader = (
@@ -220,9 +245,7 @@ async function serveLocalFile(
       if (range !== null) {
         const stream = fs.createReadStream(realPath, { start: range.start, end: range.end });
         const body = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
-        return readable
-          ? readableBy(partialResponse(body, range, size, realPath))
-          : partialResponse(body, range, size, realPath);
+        return readableBy(partialResponse(body, range, size, realPath), readable);
       }
     } catch (err) {
       logger.warn(`Failed to read file: ${realPath} — ${(err as Error).message}`);

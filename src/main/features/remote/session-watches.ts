@@ -8,6 +8,7 @@ import {
   type SessionsUpdate,
 } from "../../../../packages/remote-protocol/src";
 import { createLogger } from "../../../shared/log/main";
+import { shortId } from "../../../shared/util/short-id";
 import { RpcFailure } from "./room";
 import { fitSessionReply, fitSessionUpdate, type OpenerDetail } from "./session-list-size";
 
@@ -15,7 +16,7 @@ const log = createLogger("remote-session-watches");
 
 export const SESSIONS_POLL_MS = 1000;
 
-export const MAX_SESSION_WATCHES_PER_DEVICE = 2;
+export const MAX_SESSION_WATCHES_PER_DEVICE = 8;
 
 type SessionsList = RpcResult<"sessions.list">;
 type SessionRows = ReadonlyMap<string, readonly RemoteSession[]>;
@@ -26,6 +27,7 @@ interface Watch {
   list: SessionsList;
   detail: OpenerDetail;
   rows: SessionRows;
+  tooLarge?: true;
 }
 
 function sameness(list: SessionsList): string {
@@ -158,7 +160,16 @@ export class SessionWatches {
               ? { ...list, sessions: list.workspaces.flatMap(({ id }) => rows.get(id) ?? []) }
               : withLatestConsents(watch.list, list);
         const fitted = fitSessionUpdate({ ...update, watchId }, watch.detail);
-        if (!fitted) continue;
+        if (!fitted) {
+          if (!watch.tooLarge) {
+            log.warn(
+              `Skipped a session list too large to send peer=${shortId(watch.from)} sessions=${update.sessions.length}`,
+            );
+          }
+          watch.tooLarge = true;
+          continue;
+        }
+        delete watch.tooLarge;
         const same = sameness(fitted.list);
         if (watch.sent === same || (await this.deps.notify(watch.from, fitted.list))) {
           const { watchId: _, ...sentList } = fitted.list;

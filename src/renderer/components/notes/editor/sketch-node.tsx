@@ -334,7 +334,7 @@ function SketchEditor({
       >
         <button
           type="button"
-          className="inline-flex size-7 items-center justify-center rounded-(--radius-control) border border-border bg-popover text-foreground hover:bg-[var(--state-hover-bg)]"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-(--radius-control) border border-border bg-popover text-foreground hover:bg-[var(--state-hover-bg)]"
           aria-label={full ? t("sketch.exitFull") : t("sketch.full")}
           title={full ? t("sketch.exitFull") : t("sketch.full")}
           onClick={() => setFull((f) => !f)}
@@ -343,7 +343,7 @@ function SketchEditor({
         </button>
         <button
           type="button"
-          className="inline-flex h-7 items-center rounded-(--radius-control) bg-primary px-3 text-app-ui-sm text-primary-foreground hover:opacity-90"
+          className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-(--radius-control) bg-primary px-3 text-app-ui-sm text-primary-foreground hover:opacity-90"
           onClick={done}
         >
           {t("sketch.done")}

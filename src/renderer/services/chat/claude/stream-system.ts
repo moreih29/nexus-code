@@ -1,6 +1,7 @@
 import { retryReasonOf } from "../api-errors";
 import type { TaskInfo, ToolCall } from "../model";
 import { type Draft, num, type Rec, rec, str } from "../model-draft";
+import { pushNotice } from "../notices";
 
 import { takeContextTokens } from "./stream-assistant";
 import { applyTaskEnd } from "./stream-user";
@@ -53,7 +54,7 @@ export function applySystem(draft: Draft, message: Rec, seq: number, at: number 
       return;
     }
     case "compact_boundary":
-      draft.push({ kind: "notice", key: `n${seq}`, code: "compacted", at });
+      pushNotice(draft, { key: `n${seq}`, code: "compacted", at });
       return;
     case "task_started":
     case "task_progress":

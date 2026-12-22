@@ -18,8 +18,10 @@ import {
   type LinkIndex,
   type LinksFile,
   locationDirName,
+  log,
   NoteError,
   newNoteId,
+  noteGone,
   readdirSafe,
   readNote,
   type SavedLineReport,
@@ -35,6 +37,8 @@ export abstract class NotesStoreBase {
   protected readonly savedCards = new Map<string, Map<string, number>>();
 
   protected readonly savedReports = new Map<string, Map<string, SavedLineReport>>();
+
+  private readonly editedAt = new Map<string, number>();
 
   protected readonly transcriptTurns = new Map<string, Promise<void>>();
 
@@ -63,15 +67,17 @@ export abstract class NotesStoreBase {
     for (const name of names) {
       if (!NOTE_ID_RE.test(name)) continue;
       const noteDir = path.join(dir, name);
-      const note = await readNote(noteDir).catch(() => null);
+      const note = await readNote(noteDir).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") log.warn(`note ${name} is not listed: ${error}`);
+        return null;
+      });
       if (note) out.push(summaryOf(note, await recordingSummary(noteDir)));
     }
     return out.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  async create(location: NoteLocation, title = ""): Promise<NoteContent> {
+  async create(location: NoteLocation, title = "", id = newNoteId()): Promise<NoteContent> {
     const now = Date.now();
-    const id = newNoteId(now);
     const dir = this.noteDir(location, id);
     await fs.mkdir(dir, { recursive: true });
     await this.touchLocation(location);
@@ -89,15 +95,20 @@ export abstract class NotesStoreBase {
 
   async read(location: NoteLocation, id: string): Promise<NoteContent> {
     const dir = this.noteDir(location, id);
-    const note = await readNote(dir).catch(() => {
-      throw new NoteError("not-found", `no note ${id}`);
-    });
+    const note = await readNote(dir).catch(noteGone(id));
     return { ...summaryOf(note, await recordingSummary(dir)), doc: note.doc, dir };
   }
 
   async save(location: NoteLocation, id: string, change: NoteSaveChange): Promise<NoteSummary> {
     const dir = this.noteDir(location, id);
-    return this.queueWrite(this.documentTurns, dir, () => this.saveNote(location, id, dir, change));
+    return this.queueWrite(this.documentTurns, dir, async () => {
+      const { doc, seenUpdatedAt } = change;
+      if (doc && seenUpdatedAt !== undefined && (this.editedAt.get(dir) ?? 0) > seenUpdatedAt)
+        throw new NoteError("conflict", "The note was changed in another tab.");
+      return this.saveNote(location, id, dir, change, (updatedAt) => {
+        if (doc) this.editedAt.set(dir, updatedAt);
+      });
+    });
   }
 
   protected async saveNote(
@@ -107,9 +118,7 @@ export abstract class NotesStoreBase {
     change: NoteSaveChange,
     onDocumentWritten?: (updatedAt: number) => void,
   ): Promise<NoteSummary> {
-    const note = await readNote(dir).catch(() => {
-      throw new NoteError("not-found", `no note ${id}`);
-    });
+    const note = await readNote(dir).catch(noteGone(id));
     if (change.title !== undefined) note.title = change.title.slice(0, 500);
     if (change.doc !== undefined) {
       if (change.doc?.type !== "doc") throw new NoteError("bad-request", "not a document");
@@ -151,6 +160,7 @@ export abstract class NotesStoreBase {
       if (await exists(dir)) await this.discard(dir);
       this.savedReports.delete(dir);
       this.savedCards.delete(dir);
+      this.editedAt.delete(dir);
       const index = this.linkIndexes.get(location.key);
       if (index) indexNote(index, id, []);
     });

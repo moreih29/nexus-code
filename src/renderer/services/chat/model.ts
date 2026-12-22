@@ -167,6 +167,13 @@ export type ChatItem =
   | TaskEndItem
   | ShellItem;
 
+export const TYPED_COMMAND_KEY = "typed-";
+
+export function isSaid(item: ChatItem): item is UserItem | ReceivedItem {
+  if (item.kind === "received") return true;
+  return item.kind === "user" && !item.key.startsWith(TYPED_COMMAND_KEY);
+}
+
 export function opensTurn(item: ChatItem): boolean {
   return (
     item.kind === "user" ||
@@ -255,6 +262,15 @@ export interface ModelInfo {
   fastTier?: { id: string; description?: string; isDefault: boolean };
 }
 
+export function modelRunning<M extends Pick<ModelInfo, "value" | "resolvedModel">>(
+  models: readonly M[],
+  id: string,
+): M | undefined {
+  const wanted = id.toLowerCase();
+  const running = models.filter((m) => m.resolvedModel?.toLowerCase() === wanted);
+  return running.find((m) => m.value !== "default") ?? running[0];
+}
+
 export function currentModelInfo(
   models: readonly ModelInfo[],
   current: string | undefined,
@@ -309,13 +325,12 @@ export interface AccountInfo {
 
 export interface ResultInfo {
   subtype: string;
-  isError: boolean;
   turnId?: string;
   durationMs?: number;
   numTurns?: number;
   costUsd?: number;
   terminalReason?: string;
-  outcome?: ClaudeTurnResult["outcome"];
+  outcome: ClaudeTurnResult["outcome"];
   error?: string;
   failure?: TurnFailure;
   at?: number;

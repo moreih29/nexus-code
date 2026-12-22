@@ -5,11 +5,22 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
+import { createLogger } from "../../../shared/log/main";
+import { shortId } from "../../../shared/util/short-id";
 import type { CliServices } from "../cli/context";
 import { DeviceWatches } from "./device-watches";
 import { fitsInFrame, RpcFailure } from "./room";
-import { DEFAULT_READ_ITEMS, fitOversizeCodexChildren, fitPage } from "./serving/chat-details";
+import {
+  cutResults,
+  DEFAULT_READ_ITEMS,
+  fitOversizeCodexChildren,
+  fitPage,
+} from "./serving/chat-details";
 import { fitsAsResult, tabOf, unavailable } from "./serving/common";
+import { fitTexts } from "./serving/cut-texts";
+import { fitPanel, MAX_PANEL_BYTES } from "./serving/fit-panel";
+
+const log = createLogger("remote-chat-watches");
 
 export const MAX_WATCHES_PER_DEVICE = 8;
 
@@ -24,14 +35,47 @@ export interface ChatWatchesDeps {
   notify(to: string, update: ChatUpdate): Promise<boolean>;
 }
 
+function fitsAsUpdate(update: ChatUpdate): boolean {
+  return fitsInFrame({ jsonrpc: "2.0", method: "chat.update", params: update });
+}
+
+export function fitUpdate(update: ChatUpdate): ChatUpdate | null {
+  const short = { ...update, tools: cutResults(update.tools, 1024) };
+  if (fitsAsUpdate(short)) return short;
+  const { status, items, tools, tasks, agentItems, agentItemChanges } = short;
+  const texts = fitTexts(
+    {
+      items,
+      tools,
+      tasks,
+      agentItems,
+      ...(status ? { status } : {}),
+      ...(agentItemChanges ? { agentItemChanges } : {}),
+    },
+    (cut) => fitsAsUpdate({ ...short, ...cut }),
+  );
+  return texts && { ...short, ...texts };
+}
+
 export class ChatWatches extends DeviceWatches<Watch> {
   constructor(private readonly deps: ChatWatchesDeps) {
     super(deps.services, "chat.unwatch", MAX_WATCHES_PER_DEVICE);
   }
 
-  async watch(
+  async watch(from: string, params: RpcParams<"chat.watch">): Promise<RpcResult<"chat.watch">> {
+    try {
+      return await this.open(from, params);
+    } catch (error) {
+      log.warn(
+        `Could not watch a chat tab=${shortId(params.tabId)} peer=${shortId(from)}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw error;
+    }
+  }
+
+  private async open(
     from: string,
-    { workspaceId, tabId, limit, appends }: RpcParams<"chat.watch">,
+    { workspaceId, tabId, limit, appends, work }: RpcParams<"chat.watch">,
   ): Promise<RpcResult<"chat.watch">> {
     const services = this.servicesOrFail();
     await tabOf(services, workspaceId, tabId, ["claude", "codex"]);
@@ -47,6 +91,7 @@ export class ChatWatches extends DeviceWatches<Watch> {
           watchId,
           limit: count,
           ...(appends ? { appends: true } : {}),
+          ...(work ? { work: true } : {}),
         })
         .catch((error: unknown) => {
           this.watches.delete(watchId);
@@ -58,7 +103,11 @@ export class ChatWatches extends DeviceWatches<Watch> {
         throw new RpcFailure(RpcErrorCode.Unavailable, "the watch ended while it was opening");
       }
       watch.total = page.total;
-      const result = { ...page, watchId };
+      const result = {
+        ...page,
+        ...(page.panel ? { panel: fitPanel(page.panel, MAX_PANEL_BYTES) } : {}),
+        watchId,
+      };
       if (fitsAsResult(result)) return result;
       const fittedChildren = fitOversizeCodexChildren(result);
       if (fittedChildren) return fittedChildren;
@@ -91,11 +140,30 @@ export class ChatWatches extends DeviceWatches<Watch> {
     }
     watch.rev += 1;
     watch.total = change.total;
-    const update: ChatUpdate = { watchId, rev: watch.rev, ...change };
-    if (fitsInFrame({ jsonrpc: "2.0", method: "chat.update", params: update })) {
+    const update: ChatUpdate = {
+      watchId,
+      rev: watch.rev,
+      ...change,
+      ...(change.panel ? { panel: fitPanel(change.panel, MAX_PANEL_BYTES) } : {}),
+      ...(change.panelPatch
+        ? {
+            panelPatch: {
+              ...change.panelPatch,
+              set: fitPanel(change.panelPatch.set, MAX_PANEL_BYTES),
+            },
+          }
+        : {}),
+    };
+    if (fitsAsUpdate(update)) {
       await this.deps.notify(watch.from, update);
       return;
     }
+    const fitted = fitUpdate(update);
+    if (fitted) {
+      await this.deps.notify(watch.from, fitted);
+      return;
+    }
+    log.warn(`Skipped a chat update too large to send peer=${shortId(watch.from)}`);
     watch.rev += 1;
     await this.deps.notify(watch.from, {
       watchId,

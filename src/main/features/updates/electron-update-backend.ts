@@ -27,7 +27,7 @@ function isDebInstall(): boolean {
 
 export function createElectronUpdateBackend(
   logger: Logger,
-  { prepareRestart, beforeInstall }: { prepareRestart(): Promise<void>; beforeInstall(): void },
+  { prepareRestart, beforeInstall }: { prepareRestart(): Promise<boolean>; beforeInstall(): void },
 ): UpdateBackend {
   const deb = isDebInstall();
   const stagedListeners: (() => void)[] = [];

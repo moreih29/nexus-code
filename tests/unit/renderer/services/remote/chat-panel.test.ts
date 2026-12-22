@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ChatPanelSchema, MAX_HELD_TEXT } from "../../../../../packages/remote-protocol/src";
 import type { ChatModel, ToolCall } from "../../../../../src/renderer/services/chat/model";
 import { emptyModel } from "../../../../../src/renderer/services/chat/model";
+import { exitCodeOf } from "../../../../../src/renderer/services/chat/panel";
 import { emptyTabState } from "../../../../../src/renderer/services/chat/store";
 import { chatPanelOf, planLimitsOf } from "../../../../../src/renderer/services/remote/chat-panel";
 import { changesOf, sentOf } from "../../../../../src/renderer/services/remote/chat-watch";
@@ -52,6 +53,27 @@ const tools = {
 };
 
 describe("a chat's side panel", () => {
+  test("a background task named after a long command keeps its start and its exit code", () => {
+    const command = `python3 - <<'E'\n${"x".repeat(27_000)}\nE`;
+    const [task] = chatPanelOf(
+      source({
+        tasks: {
+          b1: {
+            taskId: "b1",
+            type: "local_bash",
+            description: command,
+            status: "completed",
+            summary: `Background command "${command}" completed (exit code 3)`,
+          },
+        },
+      }),
+    ).tasks;
+    expect(task?.description.length).toBeLessThan(600);
+    expect(task?.description.startsWith("python3 - <<'E'")).toBe(true);
+    expect(task?.summary?.length).toBeLessThan(600);
+    expect(exitCodeOf(task?.summary)).toBe(3);
+  });
+
   test("its to-dos, changed files, context, cost and goal", () => {
     const panel = chatPanelOf(
       source({

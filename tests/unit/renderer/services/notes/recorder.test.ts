@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { type ToastInput, watchToasts } from "../../../../../src/renderer/components/ui/toast";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
   dropRecording,
+  finishOpenRecording,
   markRecording,
   pauseRecording,
   reconnectDelayMs,
@@ -10,11 +12,17 @@ import {
   stopRecording,
   useRecorderStore,
 } from "../../../../../src/renderer/services/notes/recorder";
-import { useTranscriptsStore } from "../../../../../src/renderer/services/notes/transcripts";
+import { watchInterruptedRecording } from "../../../../../src/renderer/services/notes/recorder-interrupted";
+import { summarizeOwed } from "../../../../../src/renderer/services/notes/summary-owed";
+import {
+  flushPendingTranscripts,
+  useTranscriptsStore,
+} from "../../../../../src/renderer/services/notes/transcripts";
 import { voiceAvailabilityNow } from "../../../../../src/renderer/services/voice/availability";
 import * as capture from "../../../../../src/renderer/services/voice/capture";
 import { startNoteRemovalListener } from "../../../../../src/renderer/state/note-removal";
 import { openOrRevealNoteTab } from "../../../../../src/renderer/state/operations/tabs";
+import { useNoteSummarySettings } from "../../../../../src/renderer/state/stores/note-summary";
 import { useTabsStore } from "../../../../../src/renderer/state/stores/tabs";
 import type { TranscriptFile } from "../../../../../src/shared/notes/transcript";
 import {
@@ -23,6 +31,7 @@ import {
   type VoiceStartResult,
 } from "../../../../../src/shared/remote/voice";
 import type { NoteChanged } from "../../../../../src/shared/types/notes";
+import { useMemoryLocalStorage } from "../../../../helpers/memory-local-storage";
 
 let previousWindow: typeof window;
 let originalNotes: typeof notesApi;
@@ -41,7 +50,11 @@ const ready: VoiceStartResult = {
   maxSeconds: 60,
 };
 
+let kept = new Map<string, string>();
+let restoreStorage = () => {};
+
 beforeEach(async () => {
+  ({ kept, restore: restoreStorage } = useMemoryLocalStorage());
   previousWindow = globalThis.window;
   calls.length = 0;
   startVoice = () => ready;
@@ -77,6 +90,7 @@ afterEach(() => {
   removeListener();
   Object.assign(notesApi, originalNotes);
   globalThis.window = previousWindow;
+  restoreStorage();
 });
 
 function mockHardware() {
@@ -249,7 +263,7 @@ test.each([
     voiceEvent({ id: ready.id, event: { t: "final", text: "two", speaker: "2" } });
     if (chaining) {
       voiceEvent({ id: ready.id, event: { t: "limit", reason: "session" } });
-      expect(useRecorderStore.getState().phase).toBe("starting");
+      expect(useRecorderStore.getState().phase).toBe("recording");
     }
     voiceEvent({ id: ready.id, event: { t: "closed", code: VOICE_CLOSE_SIGNED_OUT } });
     await idle.promise;
@@ -533,6 +547,9 @@ test("a new take never stores a legacy upload token", async () => {
   }
 });
 
+const linesOf = () =>
+  useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines.map((line) => line.text);
+
 test("a long disconnect preserves the local recording across takes", async () => {
   const hardware = mockHardware();
   const restoreMedia = withMediaRecorder();
@@ -580,6 +597,88 @@ test("a long disconnect preserves the local recording across takes", async () =>
     clock.mockRestore();
     timers.restore();
     restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("a session at its time limit hands over without stopping the microphone or the file", async () => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  let starts = 0;
+  startVoice = () => ({ ...ready, id: `voice-${++starts}` });
+  const sent = () => calls.filter((call) => call === "voiceAudio").length;
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    const send = hardware.start.mock.calls[0]![2];
+    send(new Uint8Array(4800));
+    expect(sent()).toBe(1);
+    clock.mockReturnValue(20_000);
+    voiceEvent({ id: "voice-1", event: { t: "limit", reason: "session" } });
+    send(new Uint8Array(4800));
+    send(new Uint8Array(4800));
+    expect(sent()).toBe(1);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["recording"]);
+
+    clock.mockReturnValue(23_000);
+    voiceEvent({
+      id: "voice-1",
+      event: { t: "final", text: "before", speaker: "1", startMs: 8000, endMs: 10_000 },
+    });
+    voiceEvent({ id: "voice-1", event: { t: "closed", code: 1000 } });
+    await until(() => takesOf().length === 2);
+
+    expect(sent()).toBe(3);
+    expect(hardware.start).toHaveBeenCalledTimes(1);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+    expect(takesOf()).toMatchObject([{ offsetMs: 0, seconds: 13 }, { offsetMs: 13_000 }]);
+    expect(linesOf()).toEqual(["before"]);
+    expect(useRecorderStore.getState()).toMatchObject({ phase: "recording", reconnecting: false });
+  } finally {
+    clock.mockRestore();
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("pausing while a session hands over keeps its last words", async () => {
+  const hardware = mockHardware();
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    voiceEvent({ id: ready.id, event: { t: "limit", reason: "session" } });
+    pauseRecording();
+    expect(useRecorderStore.getState().phase).toBe("pausing");
+    expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
+    voiceEvent({ id: ready.id, event: { t: "final", text: "last words", speaker: "1" } });
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1000 } });
+    await until(() => useRecorderStore.getState().phase === "paused");
+    expect(linesOf()).toEqual(["last words"]);
+    expect(calls.filter((call) => call === "voiceStart")).toHaveLength(1);
+  } finally {
+    hardware.restore();
+  }
+});
+
+test("words not yet final stay as a line when the connection drops", async () => {
+  const hardware = mockHardware();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    clock.mockReturnValue(15_000);
+    voiceEvent({ id: ready.id, event: { t: "partial", text: "half", speaker: "1" } });
+    clock.mockReturnValue(19_000);
+    voiceEvent({ id: ready.id, event: { t: "partial", text: "half a sentence", speaker: "1" } });
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines).toMatchObject([
+      { text: "half a sentence", startMs: 3000, endMs: 9000 },
+    ]);
+    expect(useRecorderStore.getState().partial).toBeNull();
+  } finally {
+    clock.mockRestore();
     hardware.restore();
   }
 });
@@ -646,5 +745,67 @@ test("important times are relative to the recording and meeting preferences are 
   } finally {
     clock.mockRestore();
     hardware.restore();
+  }
+});
+
+test.each([
+  "recording",
+  "paused",
+  "pausing",
+] as const)("closing ends a recording that is %s and saves it", async (phase) => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const saved: unknown[] = [];
+  notesApi.saveTranscript = async (_workspace, _note, edits) => {
+    saved.push(...edits);
+  };
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (phase !== "recording") pauseRecording();
+    if (phase === "paused") {
+      voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1000 } });
+      await until(() => useRecorderStore.getState().phase === "paused");
+    }
+    const finished = finishOpenRecording();
+    if (phase !== "paused") voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1000 } });
+    await finished;
+    await flushPendingTranscripts();
+    expect(useRecorderStore.getState().phase).toBe("idle");
+    expect(saved.length).toBeGreaterThan(0);
+
+    const summarize = spyOn(notesApi, "summarize").mockResolvedValue(null);
+    const recordingId = useTranscriptsStore.getState().byNote[key]?.recordings.at(-1)?.id;
+    expect(recordingId).toBeDefined();
+    useNoteSummarySettings.setState({ enabled: true });
+    await summarizeOwed();
+    expect(summarize.mock.calls).toEqual([[workspaceId, noteId, recordingId, "auto"]] as never);
+    await summarizeOwed();
+    expect(summarize).toHaveBeenCalledTimes(1);
+    summarize.mockRestore();
+  } finally {
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("a recording cut off by a crash is told about once, when the app is back", () => {
+  const told: ToastInput[] = [];
+  const unwatch = watchToasts((toast) => told.push(toast));
+  try {
+    const stop = watchInterruptedRecording();
+    useRecorderStore.setState({ phase: "recording", workspaceId, noteId });
+    stop();
+    useRecorderStore.setState({ phase: "idle", workspaceId: null, noteId: null });
+    expect(told).toHaveLength(0);
+    const again = watchInterruptedRecording();
+    expect(told).toHaveLength(1);
+    expect(kept.size).toBe(0);
+    useRecorderStore.setState({ phase: "recording", workspaceId, noteId });
+    expect(kept.size).toBe(1);
+    useRecorderStore.setState({ phase: "idle", workspaceId: null, noteId: null });
+    expect(kept.size).toBe(0);
+    again();
+  } finally {
+    unwatch();
   }
 });

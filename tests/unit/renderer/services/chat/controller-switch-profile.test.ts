@@ -40,6 +40,7 @@ mock.module("../../../../../src/renderer/ipc/client", () => ({
       return Promise.resolve({ ok: true, value: undefined });
     }
     calls.push({ method, args });
+    if (method === "replay") return Promise.resolve({ ok: true, value: { found: false } });
     if (method === "start" || method === "codexStart") onStart?.();
     if (method === "stop") {
       if (stopFails) return Promise.resolve(ipcErr("chat.stop-failed", "stop refused"));
@@ -964,13 +965,13 @@ test("Claude and Codex forks copy the session layer into the new tab's persisted
     const claudeFork = ClaudeTabPropsSchema.parse({ cwd: base.cwd, ...claude.inherited() });
     const codexFork = CodexTabPropsSchema.parse({
       cwd: base.cwd,
-      ...codex.inheritedInstructions(),
+      ...codex.inherited(),
     });
     instructions = "Write tests";
     expect(claudeFork.instructions).toBe("Review only");
     expect(codexFork.instructions).toBe("Review only");
     expect(claude.inherited().instructions).toBe("Write tests");
-    expect(codex.inheritedInstructions().instructions).toBe("Write tests");
+    expect(codex.inherited().instructions).toBe("Write tests");
   } finally {
     claude.dispose();
     codex.dispose();

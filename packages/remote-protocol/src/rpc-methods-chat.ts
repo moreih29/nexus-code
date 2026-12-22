@@ -26,6 +26,7 @@ import {
   MAX_UPLOAD_BYTES,
   MAX_WAIT_MS,
   ReadBy,
+  RequestKeySchema,
   TabRef,
 } from "./rpc-sessions.js";
 import {
@@ -34,7 +35,14 @@ import {
   PositiveIntegerSchema,
   wireRecord,
 } from "./validation.js";
-import { ChatPanelSchema, ClientNonceSchema, ViewToolCallSchema } from "./view.js";
+import {
+  ChatPanelSchema,
+  ChatWorkKindSchema,
+  ClientNonceSchema,
+  ViewAgentRowSchema,
+  ViewTaskSchema,
+  ViewToolCallSchema,
+} from "./view.js";
 
 export const chatMethods = {
   "chat.read": {
@@ -62,6 +70,7 @@ export const chatMethods = {
       ...TabRef,
       limit: PositiveIntegerSchema.check(z.lte(MAX_READ_ITEMS)).optional(),
       appends: z.boolean().optional(),
+      work: z.boolean().optional(),
     }),
     result: ChatPageSchema.extend({ watchId: z.string(), panel: ChatPanelSchema.optional() }),
   },
@@ -84,6 +93,30 @@ export const chatMethods = {
     capability: "chat.read",
     params: z.object({ ...TabRef, ...ReadBy }),
     result: ChatPanelSchema,
+  },
+  "chat.work": {
+    capability: "chat.read",
+    params: z.object({
+      ...TabRef,
+      kind: ChatWorkKindSchema,
+      before: NonnegativeIntegerSchema.optional(),
+      limit: PositiveIntegerSchema.check(z.lte(MAX_READ_ITEMS)).optional(),
+    }),
+    result: z.object({
+      start: NonnegativeIntegerSchema,
+      total: NonnegativeIntegerSchema,
+      tasks: z.array(ViewTaskSchema),
+      agents: z.array(ViewAgentRowSchema),
+    }),
+  },
+  "chat.workItem": {
+    capability: "chat.read",
+    params: z.object({ ...TabRef, kind: ChatWorkKindSchema, id: z.string().max(200) }),
+    result: z.object({
+      task: ViewTaskSchema.optional(),
+      agent: ViewAgentRowSchema.optional(),
+      truncated: z.boolean().optional(),
+    }),
   },
   "chat.tool": {
     capability: "chat.read",
@@ -393,7 +426,12 @@ export const chatMethods = {
   },
   "chat.fork": {
     capability: "chat.control",
-    params: z.object({ ...TabRef, ...ReadBy, itemKey: z.string().optional() }),
+    params: z.object({
+      ...TabRef,
+      ...ReadBy,
+      itemKey: z.string().optional(),
+      key: RequestKeySchema.optional(),
+    }),
     result: z.object({ tabId: z.string(), draft: z.string().optional() }),
   },
   "chat.background": {
@@ -417,6 +455,7 @@ export const chatMethods = {
       permissionMode: z.string().min(1).max(100).optional(),
       profile: z.string().min(1).max(100).optional(),
       folder: z.string().min(1).max(4096).optional(),
+      key: RequestKeySchema.optional(),
       from: AgentSenderSchema.optional(),
     }),
     result: z.object({

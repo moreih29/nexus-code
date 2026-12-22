@@ -73,7 +73,7 @@ mock.module("../../../../../../src/renderer/ipc/client", () => ({
       for (const line of recorded) tab?.receive({ ...line, replay: true } as never);
       return Promise.resolve({
         ok: true,
-        value: { found: true, running: true, truncated: false, lastSeq: lineSeq },
+        value: { found: recorded.length > 0, running: true, truncated: false, lastSeq: lineSeq },
       });
     }
     if (method === "sessionFile") {

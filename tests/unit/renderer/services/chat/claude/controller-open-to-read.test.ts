@@ -13,6 +13,7 @@ import { chatHandlers } from "../../../../../../src/renderer/services/cli/chat-a
 import { chatChoicesOf } from "../../../../../../src/renderer/services/cli/chat-settings";
 import { chatCommandsOf } from "../../../../../../src/renderer/services/remote/chat-commands";
 import { useTabsStore } from "../../../../../../src/renderer/state/stores/tabs";
+import { relayedText } from "../../../../../../src/shared/chat/relay";
 import type { TranscriptPageResult } from "../../../../../../src/shared/ipc/contract";
 
 import { type IpcErrResult, ipcErr } from "../../../../../../src/shared/ipc/result";
@@ -517,6 +518,45 @@ function openTail(hooks = {}) {
   void controller.open();
   return { controller, shown: started.promise };
 }
+
+test("a conversation another agent began is titled by that message, without the line that leads it", async () => {
+  const from = {
+    kind: "tab",
+    agent: "codex",
+    name: "Plan",
+    workspaceId: "ws",
+    tabId: "t0",
+  } as const;
+  transcriptPage = async () =>
+    page([user("first", relayedText(from, "Run the tests")), user("second", "Thanks")], [100, 200]);
+  const onFirstMessage = mock((_text: string) => {});
+  const { shown } = openTail({ onFirstMessage });
+  await shown;
+  expect(onFirstMessage.mock.calls).toEqual([["Run the tests"]]);
+});
+
+test("a message to a tab never shown reads its conversation first and keeps its title", async () => {
+  transcriptPage = async () => page([user("first", "First")], [100]);
+  const onFirstMessage = mock((_text: string) => {});
+  const controller = new ChatController(
+    { workspaceId: "ws-tail", tabId: "unseen", cwd: "/p", sessionId: "session-tail" },
+    { onFirstMessage },
+  );
+  live.push(controller);
+  replyToInitialize = (requestId) =>
+    controller.receive({
+      dir: "out",
+      seq: 1,
+      message: {
+        type: "control_response",
+        response: { subtype: "success", request_id: requestId, response: {} },
+      },
+    } as never);
+  onStartRequested = () => releaseStart();
+  await controller.send("Go on");
+  expect(controller.state.history?.items).toHaveLength(1);
+  expect(onFirstMessage.mock.calls).toEqual([["First"]]);
+});
 
 test("reading the whole history follows every earlier page to the start", async () => {
   const requested: string[] = [];

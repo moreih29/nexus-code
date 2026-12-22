@@ -1,8 +1,8 @@
+import { withoutRelayHeader } from "../../../../shared/chat/relay";
 import type { TranscriptPageResult } from "../../../../shared/ipc/contract";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
-import { type ChatModel, emptyModel, opensTurn } from "../model";
+import { type ChatModel, isSaid, opensTurn } from "../model";
 import { sameProfile } from "../profile-moves";
-import type { ReplayResult } from "../tab-core";
 import { ChatControllerBase } from "./controller-base";
 import {
   forkCut,
@@ -25,20 +25,6 @@ import {
 import { TranscriptPages } from "./transcript-pages";
 
 export abstract class ChatControllerTranscript extends ChatControllerBase {
-  open(): Promise<void> {
-    if (this.opening) return this.opening;
-    let show = () => {};
-    this.shown = new Promise((resolve) => {
-      show = resolve;
-    });
-    this.opening = this.doOpen(show).finally(() => {
-      this.opening = null;
-      this.shown = null;
-      show();
-    });
-    return this.opening;
-  }
-
   async openToRead(waitForProgram = false): Promise<void> {
     this.publicHistory = true;
     if (this.opening || this.state.phase === "idle") {
@@ -48,47 +34,24 @@ export abstract class ChatControllerTranscript extends ChatControllerBase {
     await this.completeTranscript();
   }
 
-  protected async doOpen(shown: () => void): Promise<void> {
-    if (this.startup.failed) {
-      shown();
-      await this.start(this.startArgs());
-      return;
-    }
-    this.flushNow();
-    this.update((prev) => ({ ...prev, phase: "starting", error: undefined, model: emptyModel() }));
-    let replay: ReplayResult;
-    try {
-      replay = await this.replay();
-    } catch (err) {
-      this.update((prev) => ({ ...prev, phase: "failed", error: (err as Error).message }));
-      return;
-    }
-    if (replay.found) {
-      const truncated = replay.truncated === true;
-      this.earlierHistoryUnknown = truncated;
-      this.titled = this.titled || this.state.model.items.some((item) => item.kind === "user");
-      this.update((prev) => ({
-        ...prev,
-        phase: replay.running ? "ready" : "ended",
-        truncated,
-        model:
-          replay.running && prev.model.process !== "running"
-            ? { ...prev.model, process: "running" }
-            : prev.model,
-      }));
-      if (truncated || this.state.model.resumed) await this.loadResumedHistory(truncated);
-      if (!this.state.model.running) void this.syncGoal(!this.publicHistory);
-      shown();
-      return;
-    }
-    if (this.target.fork) {
-      const fork = this.target.fork;
-      await this.loadTranscript(fork.sessionId, forkCut(fork), this.forkProfile());
-    } else if (this.sessionId) {
-      await this.loadTranscript(this.sessionId);
-    }
-    shown();
-    await this.start(this.startArgs());
+  protected async reopened(_running: boolean, truncated: boolean): Promise<void> {
+    this.earlierHistoryUnknown = truncated;
+    if (truncated || this.model.resumed) await this.loadResumedHistory(truncated);
+    if (!this.model.running) void this.syncGoal(!this.publicHistory);
+  }
+
+  protected async openSaved(): Promise<void> {
+    const { fork } = this.target;
+    if (fork) await this.loadTranscript(fork.sessionId, forkCut(fork), this.forkProfile());
+    else if (this.sessionId) await this.loadTranscript(this.sessionId);
+  }
+
+  protected startAgain(connectionChanged = false): Promise<boolean> {
+    return this.start({ ...this.startArgs(), ...(connectionChanged ? { connectionChanged } : {}) });
+  }
+
+  protected shownSource(): unknown {
+    return this.transcriptSource;
   }
 
   protected startArgs(): StartArgs {
@@ -265,7 +228,7 @@ export abstract class ChatControllerTranscript extends ChatControllerBase {
     if (!source || !visible?.hasEarlier || this.state.historyPage?.loading) return;
     const current = () =>
       !this.disposed &&
-      !this.changingSession &&
+      !this.replacing &&
       this.transcriptSource === source &&
       this.transcriptPages === visible;
     this.update((prev) => ({ ...prev, historyPage: { hasEarlier: true, loading: true } }));
@@ -341,10 +304,10 @@ export abstract class ChatControllerTranscript extends ChatControllerBase {
       this.titled = true;
       this.hooks.onTitle?.(title);
     } else if (!this.titled && (!pages || !this.earlierHistoryUnknown)) {
-      const first = history.items.find((item) => item.kind === "user" && item.text.trim());
-      if (first?.kind === "user") {
+      const first = history.items.filter(isSaid).find((item) => item.text.trim());
+      if (first) {
         this.titled = true;
-        this.hooks.onFirstMessage?.(first.text.trim());
+        this.hooks.onFirstMessage?.(withoutRelayHeader(first.text).trim());
       }
     }
     this.update((prev) => {

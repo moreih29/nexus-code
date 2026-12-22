@@ -39,9 +39,15 @@ export function answerInCard(message: string, waited: boolean): boolean {
 
 export const ATTACH_CHARS = Math.floor(MAX_ATTACHMENT_BYTES / 3) * 4;
 
+export class UnconfirmedError extends Error {}
+
 export async function answerOf<T>(sent: Promise<IpcResult<T>>): Promise<T> {
   const result = await sent;
-  if (!result.ok) throw new Error(result.message);
+  if (!result.ok) {
+    throw result.kind === "send-unconfirmed"
+      ? new UnconfirmedError(result.message)
+      : new Error(result.message);
+  }
   return result.value;
 }
 
@@ -208,8 +214,14 @@ export function peerComposerController(deps: PeerComposerDeps): ComposerControll
       const images = await heldImagesOf(call, ref, id, count);
       if (item?.status && images.length !== count)
         throw new Error("Could not recover all images. The queued message is still on the host.");
-      const { text } = await answerOf(call("remote", "peerChatUnqueue", { ...ref, id }));
-      return { id, text, images };
+      try {
+        const { text } = await answerOf(call("remote", "peerChatUnqueue", { ...ref, id }));
+        return { id, text, images };
+      } catch (error) {
+        if (!(error instanceof UnconfirmedError) || !item) throw error;
+        tell(error);
+        return { id, text: item.text, images };
+      }
     },
     interrupt: () => answerOf(call("remote", "peerChatInterrupt", ref)),
     clearDraft: () => clearPeerDraft(ref),

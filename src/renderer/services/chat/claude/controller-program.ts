@@ -1,17 +1,13 @@
 import i18next from "i18next";
-import { safeText } from "../../../../shared/log/limit";
-import { redactLogSecrets } from "../../../../shared/log/redact-secrets";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
+import { type RewindPreview, savedConnection } from "../controller/support";
 import type { ChatModel } from "../model";
-import { stopChatProgram } from "../transport/program-startup";
 import {
   type ForkPoint,
   log,
   profileArg,
-  type RewindPreview,
   rewindOf,
   type StartArgs,
-  savedProfileConnection,
   startChat,
 } from "./controller-support";
 import { ChatControllerTranscript } from "./controller-transcript";
@@ -29,7 +25,7 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
   protected async startProgram(resume: StartArgs): Promise<boolean> {
     if (this.disposed) return false;
     const { workspaceId, tabId, cwd, profileId } = this.target;
-    const connection = savedProfileConnection(profileId);
+    const connection = savedConnection(this.agent, profileId);
     const mode = this.lastMode;
     const picks = this.modePicks;
     this.update((prev) => ({ ...prev, phase: "starting", error: undefined }));
@@ -157,19 +153,6 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
     return true;
   }
 
-  protected async rejectStartup(message: string): Promise<false> {
-    if (this.disposed) return false;
-    log.warn(`Claude startup failed: ${safeText(message, 200, redactLogSecrets)}`);
-    try {
-      await this.startup.reject();
-    } catch (error) {
-      log.warn(`Claude startup cleanup failed: ${(error as Error).message}`);
-    }
-    this.flushNow();
-    this.update((prev) => ({ ...prev, phase: "failed", error: message }));
-    return false;
-  }
-
   protected async fromAnotherProfile(resume: StartArgs): Promise<StartArgs> {
     const from = this.forkProfile();
     if (!resume.fork || !resume.resume || from === undefined) return resume;
@@ -195,31 +178,8 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
     }
   }
 
-  async restart(): Promise<void> {
-    if (this.changingSession) throw new Error("Claude is changing the conversation");
-    await (this.connectionRestart.whenIdle() ?? this.restartProgram());
-  }
-
-  profileConnectionChanged(profileId: string): void {
-    if (this.profileId === profileId) this.connectionRestart.request(profileId);
-  }
-
-  protected async restartProgram(connectionChanged = false): Promise<boolean> {
-    const { workspaceId, tabId } = this.target;
-    if (this.state.model.process === "running") {
-      await stopChatProgram(workspaceId, tabId);
-    }
-    this.flushNow();
-    return this.start({ ...this.startArgs(), ...(connectionChanged ? { connectionChanged } : {}) });
-  }
-
   currentSession(): string | undefined {
     return this.sessionId;
-  }
-
-  get sandboxSession(): string | null {
-    this.flushNow();
-    return this.disposed || this.changingSession ? null : this.sandboxSessionId;
   }
 
   forkPoint(uuid: string, { before }: { before: boolean }): ForkPoint | null {

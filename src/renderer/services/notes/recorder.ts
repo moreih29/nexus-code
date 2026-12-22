@@ -4,7 +4,7 @@ import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { voiceAvailability, voiceAvailabilityNow } from "../voice/availability";
 import { CaptureError, openMicrophone, startCapture } from "../voice/capture";
 import { MAX_BUFFERED_FRAMES } from "../voice/pcm";
-import { onEvent } from "./recorder-events";
+import { keepUnfinished, onEvent } from "./recorder-events";
 import {
   closeDroppedTake,
   endTakeAudio,
@@ -13,13 +13,14 @@ import {
   stopCapture,
   tellTakeFailure,
 } from "./recorder-media";
-import { endReconnect } from "./recorder-reconnect";
+import { dropped, endReconnect } from "./recorder-reconnect";
 import {
   type Active,
   type Ending,
   IDLE,
   live,
   newRecordingId,
+  type RecorderPhase,
   recorderElapsedMs,
   recordingOf,
   refreshLiveNames,
@@ -31,7 +32,7 @@ import {
   update,
   useRecorderStore,
 } from "./recorder-state";
-import { summarizeIfSettled } from "./second-pass";
+import { oweSummary, summarizeOwed } from "./summary-owed";
 import { flushTranscript, loadTranscript, updateRecording, updateTranscript } from "./transcripts";
 import { prepareNoteHints } from "./voice-hints";
 import { clearVoiceSuggestions, refreshVoiceSuggestions } from "./voice-memory";
@@ -46,7 +47,10 @@ export {
   useRecorderStore,
 } from "./recorder-state";
 
+const CLOSED_WITHIN_MS = 10_000;
+
 let unlisten: (() => void) | undefined;
+let closing = false;
 
 function listen(): void {
   unlisten ??= ipcListen("remote", "voiceEvent", onEvent);
@@ -89,6 +93,7 @@ export async function startRecording(
     capture: null,
     media: null,
     sessionId: null,
+    unfinished: null,
     startingVoice: null,
     offsetMs: 0,
     replayMs: 0,
@@ -232,12 +237,13 @@ async function startVoiceTake(
         sampleRate,
         (audio) => {
           if (live.active !== a) return;
-          if (a.sessionId) {
-            void ipcCallResult("remote", "voiceAudio", { id: a.sessionId, audio });
-          } else if (a.reconnect && !a.reconnect.ending) {
+          if (a.reconnect) {
+            if (a.reconnect.ending) return;
             const frames = a.reconnect.frames;
             frames.push(audio);
             if (frames.length > MAX_BUFFERED_FRAMES) frames.shift();
+          } else if (a.sessionId) {
+            void ipcCallResult("remote", "voiceAudio", { id: a.sessionId, audio });
           }
         },
         {
@@ -245,7 +251,7 @@ async function startVoiceTake(
           ...(voices
             ? {
                 onSamples: (s: Float32Array) => {
-                  if (a.sessionId) voices.hear(s);
+                  if (a.sessionId && !a.reconnect) voices.hear(s);
                 },
               }
             : {}),
@@ -322,18 +328,22 @@ export function endTake(ending: Ending): void {
   const a = live.active;
   if (!a?.sessionId || a.ending) return;
   endTakeAudio(a, ending);
-  const id = a.sessionId;
+  endSession(a, a.sessionId);
+}
+
+export function endSession(a: Active, id: string): void {
   void ipcCallResult("remote", "voiceStop", { id });
   a.endTimer = setTimeout(() => {
     if (live.active === a && a.sessionId === id) {
       void ipcCallResult("remote", "voiceCancel", { id });
-      void finishTake(a);
+      void (a.reconnect ? dropped(a) : finishTake(a));
     }
   }, TAKE_END_TIMEOUT_MS);
 }
 
 export async function finishTake(a: Active, signedOut = false): Promise<void> {
   if (!a.sessionId) return;
+  keepUnfinished(a);
   a.sessionId = null;
   clearTimeout(a.endTimer);
   const ending = signedOut ? "stop" : (a.ending ?? "pause");
@@ -354,15 +364,6 @@ export async function finishTake(a: Active, signedOut = false): Promise<void> {
       clearVoiceSuggestions(a);
   }
   if (ending !== "stop") refreshLiveNames(a, baseMs, true);
-  if (ending === "chain") {
-    set({ partial: null });
-    const failure = await startTake(a);
-    if (failure && live.active === a) {
-      failedTake(a, failure);
-      if (live.active === a) set({ phase: "paused", level: 0 });
-    }
-    return;
-  }
   if (ending === "pause") {
     set({ phase: "paused", baseMs, takeSince: null, partial: null, level: 0 });
     await flushTranscript(a.workspaceId, a.noteId, true);
@@ -375,13 +376,16 @@ export async function finishRecording(a: Active): Promise<void> {
   updateRecording(a.workspaceId, a.noteId, a.recordingId, numberSpeakers);
   live.active = null;
   stopListening();
+  const { workspaceId, noteId, recordingId } = a;
+  oweSummary({ workspaceId, noteId, recordingId, once: a.summaryOnce === true });
   set(IDLE);
   await flushTranscript(a.workspaceId, a.noteId, true);
   const file = await loadTranscript(a.workspaceId, a.noteId);
   const recording = file.recordings.find((r) => r.id === a.recordingId);
   if (!recording) return;
   if (a.audioSaved && a.voices) await refreshVoiceSuggestions(a, a.voices.nameSamples());
-  await summarizeIfSettled(a.workspaceId, a.noteId, a.recordingId, a.summaryOnce === true);
+  if (closing) await new Promise((resolve) => setTimeout(resolve, CLOSED_WITHIN_MS));
+  await summarizeOwed();
 }
 
 export function markRecording() {
@@ -406,6 +410,26 @@ export function stopRecording(): void {
     if (a.reconnect) endReconnect(a, a.reconnect, "stop");
     else endTake("stop");
   } else if (phase === "paused") void finishRecording(a);
+}
+
+export function finishOpenRecording(): Promise<void> {
+  closing = true;
+  return new Promise<void>((done) => {
+    const settle = ({ phase }: { phase: RecorderPhase }) => {
+      if (phase === "recording" || phase === "paused") stopRecording();
+      if (useRecorderStore.getState().phase !== "idle") return;
+      stop();
+      done();
+    };
+    const stop = useRecorderStore.subscribe((state, before) => {
+      if (state.phase !== before.phase) settle(state);
+    });
+    settle(useRecorderStore.getState());
+  }).finally(() =>
+    setTimeout(() => {
+      closing = false;
+    }, CLOSED_WITHIN_MS),
+  );
 }
 
 export function dropRecording(workspaceId: string, noteId: string): void {

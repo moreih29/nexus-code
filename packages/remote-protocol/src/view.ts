@@ -250,6 +250,9 @@ export const ViewTodoSchema = z.object({
   status: z.string(),
 });
 
+export const ChatWorkKindSchema = z.enum(["tasks", "agents"]);
+export type ChatWorkKind = z.infer<typeof ChatWorkKindSchema>;
+
 export const ViewAgentRowSchema = z.object({
   toolUseId: z.string(),
   description: z.string(),
@@ -258,6 +261,7 @@ export const ViewAgentRowSchema = z.object({
   startedAt: NumberSchema.optional(),
   endedAt: NumberSchema.optional(),
 });
+export type ViewAgentRow = z.infer<typeof ViewAgentRowSchema>;
 
 export const ViewGoalSchema = z.object({
   condition: z.string(),
@@ -325,6 +329,8 @@ export const ChatPanelSchema = z.object({
   todos: z.array(ViewTodoSchema),
   tasks: z.array(ViewTaskSchema),
   agents: z.array(ViewAgentRowSchema),
+  tasksTotal: NonnegativeIntegerSchema.optional(),
+  agentsTotal: NonnegativeIntegerSchema.optional(),
   changedFiles: z.array(
     z.object({
       path: z.string(),
@@ -427,3 +433,9 @@ export const ChatPanelSchema = z.object({
   resultsTruncated: z.boolean().optional().catch(undefined),
 });
 export type ChatPanel = z.infer<typeof ChatPanelSchema>;
+
+export const ChatPanelPatchSchema = z.object({
+  set: ChatPanelSchema.partial(),
+  gone: z.array(z.string().max(64)).optional(),
+});
+export type ChatPanelPatch = z.infer<typeof ChatPanelPatchSchema>;

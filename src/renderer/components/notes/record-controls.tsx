@@ -19,6 +19,7 @@ import { useVoiceAvailability, voiceLanguage } from "../../services/voice/availa
 import { tellFailure } from "../../services/voice/dictation";
 import { useNoteSummarySettings } from "../../state/stores/note-summary";
 import { type MeetingOptions, RecordingOptions } from "./after-recording";
+import { RecordWave } from "./record-wave";
 
 const BUTTON =
   "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-(--radius-control) border border-border px-2.5 text-app-ui-sm text-foreground hover:bg-[var(--state-hover-bg)] disabled:pointer-events-none disabled:opacity-50";
@@ -48,7 +49,6 @@ export function RecordControls({
   const { t } = useTranslation("notes");
   const phase = useRecorderStore((s) => s.phase);
   const here = useRecorderStore((s) => s.workspaceId === workspaceId && s.noteId === noteId);
-  const level = useRecorderStore((s) => s.level);
   const reconnecting = useRecorderStore((s) => s.reconnecting);
   const availability = useVoiceAvailability();
   const voicePrint = useVoicePrintAvailable();
@@ -115,7 +115,7 @@ export function RecordControls({
 
   const busy = phase === "starting" || phase === "pausing" || phase === "stopping" || reconnecting;
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex max-w-full flex-wrap items-center gap-2">
       <div
         className="flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-(--radius-control) border border-border pr-0.5 pl-2"
         data-testid="note-recorder"
@@ -130,7 +130,6 @@ export function RecordControls({
               "size-2 rounded-full",
               phase === "recording" ? "bg-[var(--state-error-fg)]" : "bg-muted-foreground",
             )}
-            style={phase === "recording" ? { opacity: 0.55 + Math.min(0.45, level) } : undefined}
             aria-hidden="true"
           />
         )}
@@ -161,12 +160,7 @@ export function RecordControls({
             {t(audio === "failed" ? "meeting.notSaved" : "meeting.saved")}
           </span>
         )}
-        <span className="hidden h-4 w-10 overflow-hidden rounded bg-muted @min-[880px]/note:flex">
-          <span
-            className="bg-[var(--state-success-fg)]"
-            style={{ width: `${Math.round(level * 100)}%` }}
-          />
-        </span>
+        <RecordWave live={phase === "recording" && !reconnecting} />
         {phase === "paused" ? (
           <button
             type="button"

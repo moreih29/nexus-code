@@ -1,12 +1,10 @@
-import { defaultProfileId } from "../../../../shared/agent-profiles/profiles";
 import type { CodexFork } from "../../../../shared/types/layout";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { readOpenHistories, removeConversationAttachments } from "../attach-retention";
-import type { RewindPreview } from "../claude/controller";
+import type { RewindPreview } from "../controller/support";
 import type { AssistantItem, ChatItem, UserItem } from "../model";
 import { sameProfile } from "../profile-moves";
 import type { ListedSession } from "../sessions";
-import { stopChatProgram } from "../transport/program-startup";
 import { CodexControllerStartup } from "./controller-startup";
 import {
   CodexForkedHistoryError,
@@ -132,18 +130,9 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
 
   protected requireHistoryIdle(): void {
     this.flushNow();
-    if (
-      this.rewinding ||
-      this.resumingSelection ||
-      this.startingTurn ||
-      codexHistoryBusy(this.state)
-    ) {
+    if (this.changing || this.startingTurn || codexHistoryBusy(this.state)) {
       throw new Error("Wait for the current turn, approvals and queued messages to finish");
     }
-  }
-
-  get profileId(): string {
-    return this.target.profileId ?? defaultProfileId("codex");
   }
 
   forkPoint(item?: UserItem | AssistantItem): CodexFork {
@@ -234,30 +223,12 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
     if (threadId) await this.ask("thread/goal/clear", { threadId });
   }
 
-  async restart(): Promise<void> {
-    if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
-    await (this.connectionRestart.whenIdle() ?? this.restartProgram());
-  }
-
-  profileConnectionChanged(profileId: string): void {
-    if (this.profileId === profileId) this.connectionRestart.request(profileId);
-  }
-
-  protected async restartProgram(connectionChanged = false): Promise<boolean> {
-    const { workspaceId, tabId } = this.target;
-    if (this.model.process === "running") {
-      await stopChatProgram(workspaceId, tabId);
-    }
-    this.flushNow();
-    return this.start(connectionChanged ? { connectionChanged } : {});
-  }
-
   protected readPlanUsage(): Promise<Record<string, unknown>> {
     return this.request("account/rateLimits/read", {});
   }
 
   async listThreads(): Promise<Omit<ListedSession, "profileId">[]> {
+    await this.threadChange;
     if (!(await this.ensureRunning())) throw new Error("Codex is not running");
     return this.readThreadList(this.currentThread());
   }

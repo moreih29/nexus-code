@@ -144,6 +144,27 @@ describe("a Codex tab's held messages", () => {
   });
 });
 
+test("a message of the last run is not offered again once the read conversation holds it", () => {
+  const c = new ChatController({ workspaceId: "ws-queue", tabId: "claude-history", cwd: "/p" });
+  live.push(c);
+  const entry = (id: string) => ({ id, text: id, images: [], status: "unconfirmed" as const });
+  useChatStore
+    .getState()
+    .update(c.key, (prev) => ({ ...prev, queue: [entry("read"), entry("lost")] }));
+  (c as unknown as { update(change: (prev: ChatTabState) => ChatTabState): void }).update(
+    (prev) => ({
+      ...prev,
+      model: {
+        ...prev.model,
+        items: [
+          { kind: "user", key: "h1", uuid: "read", text: "read", images: [], state: "taken" },
+        ],
+      },
+    }),
+  );
+  expect(c.state.queue.map(({ id }) => id)).toEqual(["lost"]);
+});
+
 test.each([
   "claude",
   "codex",

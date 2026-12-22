@@ -14,7 +14,7 @@ import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
 import type { CliDevice } from "../../../../src/main/features/cli/context";
 import { runCli } from "../../../../src/main/features/cli/registry";
 import { RpcFailure } from "../../../../src/main/features/remote/room";
-import { API, contextFor, type FakeApp, fakeApp, SHELL_TAB } from "./fake-services";
+import { API, APP, contextFor, type FakeApp, fakeApp, SHELL_TAB } from "./fake-services";
 
 const DEVICE: CliDevice = {
   id: "face0001",
@@ -28,6 +28,8 @@ const DEVICE: CliDevice = {
 const WS = { id: "befa0001", name: "project", path: "C:/work/project" };
 const REMOTE = "C:\\work\\project\\out\\source.bin";
 const DATA = Buffer.from([1, 0, 255, 2, 3]);
+const TO_PEER = ["--device", "Peer PC", "--workspace", "project"];
+const CODEX_TAB = "c0de0001-0000-4000-8000-000000000001";
 const VERSION = "0123456789abcdef";
 
 type Read = RpcParams<"files.read">;
@@ -551,4 +553,40 @@ test("requires terminal control before asking a new host for outside files", asy
   app.peers.devices = [{ ...DEVICE, schema: "0.14.0" }];
   expect((await pull(app, "D:/outside/source.bin")).stderr).toContain("requires terminal control");
   expect(reads(app)).toEqual([]);
+});
+
+describe("a sandboxed agent's pull", () => {
+  test.each([
+    ["readOnly", true, 1],
+    ["auto", true, 0],
+    ["auto", false, 1],
+    ["fullAccess", false, 0],
+  ] as const)("from %s, inside its workspace: %s", async (mode, inside, asked) => {
+    const base = await mkdtemp(path.join(tmpdir(), "nexus-pull-sandbox-"));
+    const root = path.join(base, "workspace");
+    await mkdir(root);
+    const app = peer();
+    const workspace = app.workspaces.find(({ id }) => id === APP);
+    if (!workspace) throw new Error("no workspace");
+    Object.assign(workspace, { rootPath: root });
+    app.sandboxes.set(CODEX_TAB, { agent: "codex", current: mode });
+    app.tabs[APP] = [
+      ...(app.tabs[APP] ?? []),
+      { id: CODEX_TAB, type: "codex", title: "Codex", groupId: "g1", shown: false },
+    ];
+    app.answers.push("deny");
+    const target = path.join(inside ? root : base, "existing.txt");
+    await writeFile(target, "mine");
+    const argv = ["file", "pull", REMOTE, target, ...TO_PEER];
+    const result = await runCli(
+      CLI_COMMANDS,
+      contextFor(app, argv, { workspaceId: APP, tabId: CODEX_TAB, verified: true }, { cwd: root }),
+    );
+    expect(app.asked.map((r) => [r.change.kind, r.change.detail])).toEqual(
+      Array(asked).fill(["sandboxExecution", target]),
+    );
+    expect((await readFile(target)).equals(asked ? Buffer.from("mine") : DATA)).toBe(true);
+    expect(result.exitCode).toBe(asked ? 1 : 0);
+    await rm(base, { recursive: true });
+  });
 });

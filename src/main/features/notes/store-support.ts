@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { createLogger } from "../../../shared/log/main";
+import { markdownToBlocks } from "../../../shared/notes/from-markdown";
 import type { LineReport } from "../../../shared/notes/line-report";
 import {
   LIVE_ANSWER_CLOCK_TOLERANCE_MS,
@@ -34,11 +35,14 @@ import {
   type NoteRecordingSummary,
   type NoteSummary,
 } from "../../../shared/notes/types";
+import { renameOnceUnlocked } from "../../infra/storage/state-file";
+import { NoteError, noteGone } from "./note-error";
 
 export const log = createLogger("notes");
 
 export const EMPTY_DOC: DocNode = { type: "doc", content: [{ type: "paragraph" }] };
 export const LINKS_JSON = "links.json";
+const NOTE_JSON = "note.json";
 const RECENT_SUMMARIES = 50;
 const LinksFileSchema = z.object({
   version: z.literal(1),
@@ -141,15 +145,7 @@ export function newerLiveAnswer(
 
 export const PRUNE_AFTER_MS = 10 * 60 * 1000;
 
-export class NoteError extends Error {
-  constructor(
-    readonly code: "not-found" | "bad-request" | "conflict",
-    message: string,
-    readonly data?: unknown,
-  ) {
-    super(message);
-  }
-}
+export { NoteError, noteGone };
 
 export function locationDirName(key: string): string {
   return createHash("sha256").update(key).digest("hex").slice(0, 16);
@@ -157,6 +153,10 @@ export function locationDirName(key: string): string {
 
 export function newNoteId(now = Date.now()): string {
   return `n${now.toString(36)}${randomBytes(3).toString("hex")}`;
+}
+
+export function noteIdOf(key: string): string {
+  return `n${createHash("sha256").update(key).digest("hex").slice(0, 20)}`;
 }
 
 export function newSketchId(now = Date.now()): string {
@@ -169,6 +169,17 @@ export interface SavedLineReport {
   checkedAt?: number;
 }
 
+async function unreadableLinks(dir: string, empty: LinksFile): Promise<LinksFile> {
+  try {
+    await fs.rename(path.join(dir, LINKS_JSON), path.join(dir, unreadableName(LINKS_JSON)));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return empty;
+  }
+  log.error(`the linked conversations of note ${path.basename(dir)} were unreadable and set aside`);
+  return empty;
+}
+
 export async function readLinks(dir: string): Promise<LinksFile> {
   const empty: LinksFile = { version: 1, conversations: {}, summaries: {} };
   try {
@@ -179,7 +190,7 @@ export async function readLinks(dir: string): Promise<LinksFile> {
       const bytes = await handle.readFile();
       if (bytes.length > MAX_NOTE_LINK_BYTES) return empty;
       const file = LinksFileSchema.safeParse(JSON.parse(bytes.toString("utf8")));
-      if (!file.success) return empty;
+      if (!file.success) return await unreadableLinks(dir, empty);
       empty.summaries = file.data.summaries;
       if (file.data.summaryHistory) empty.summaryHistory = file.data.summaryHistory;
       let count = 0;
@@ -195,14 +206,14 @@ export async function readLinks(dir: string): Promise<LinksFile> {
       await handle.close();
     }
   } catch (error) {
-    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === "ENOENT")
-      return empty;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return empty;
+    if (error instanceof SyntaxError) return unreadableLinks(dir, empty);
     throw error;
   }
 }
 
 export async function writeLinks(dir: string, file: LinksFile): Promise<void> {
-  await writeAtomic(path.join(dir, LINKS_JSON), encodeLinks(file));
+  await writeAtomic(path.join(dir, LINKS_JSON), encodeLinks(file), true);
 }
 
 export function encodeLinks(file: LinksFile): string {
@@ -353,8 +364,35 @@ export function noteMarkdown(note: Pick<NoteFile, "title" | "doc">): string {
   return title ? `# ${title}\n\n${body}` : body;
 }
 
+async function rebuildNote(dir: string): Promise<NoteFile> {
+  const file = path.join(dir, NOTE_JSON);
+  const markdown = await fs.readFile(path.join(dir, "note.md"), "utf8");
+  const { birthtimeMs, mtimeMs } = await fs.stat(file);
+  const heading = /^# (.*)(?:\n+|$)/.exec(markdown);
+  const content = markdownToBlocks(heading ? markdown.slice(heading[0].length) : markdown);
+  const note: NoteFile = {
+    version: 1,
+    id: path.basename(dir),
+    title: (heading?.[1] ?? "").replace(/\\([^A-Za-z0-9\s])/g, "$1"),
+    createdAt: Math.round(birthtimeMs || mtimeMs),
+    updatedAt: Math.round(mtimeMs),
+    doc: content.length ? { type: "doc", content } : EMPTY_DOC,
+  };
+  await fs.copyFile(file, path.join(dir, unreadableName(NOTE_JSON)));
+  await writeAtomic(file, `${JSON.stringify(note)}\n`, true);
+  log.error(`note ${note.id} was unreadable and rebuilt from its Markdown`);
+  return note;
+}
+
+function unreadableName(name: string): string {
+  return `${name}.unreadable-${stamp()}-${randomBytes(3).toString("hex")}`;
+}
+
 export async function readNote(dir: string): Promise<NoteFile> {
-  const note = await readJson<NoteFile>(path.join(dir, "note.json"));
+  const note = await readJson<NoteFile>(path.join(dir, NOTE_JSON)).catch((error: unknown) => {
+    if (!(error instanceof SyntaxError)) throw error;
+    return rebuildNote(dir);
+  });
   if (note?.version !== 1 || typeof note.id !== "string") throw new Error("not a note");
   return note;
 }
@@ -364,7 +402,7 @@ export async function writeNote(
   note: NoteFile,
   onDocumentWritten?: (updatedAt: number) => void,
 ): Promise<void> {
-  await writeAtomic(path.join(dir, "note.json"), `${JSON.stringify(note)}\n`);
+  await writeAtomic(path.join(dir, NOTE_JSON), `${JSON.stringify(note)}\n`, true);
   onDocumentWritten?.(note.updatedAt);
   await writeAtomic(path.join(dir, "note.md"), noteMarkdown(note));
 }
@@ -373,16 +411,17 @@ export async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(file, "utf8")) as T;
 }
 
-export async function writeAtomic(file: string, data: string): Promise<void> {
+export async function writeAtomic(file: string, data: string, synced = false): Promise<void> {
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
   const handle = await fs.open(tmp, "wx");
   try {
     try {
       await fs.writeFile(handle, data);
+      if (synced) await handle.sync();
     } finally {
       await handle.close();
     }
-    await fs.rename(tmp, file);
+    await renameOnceUnlocked(tmp, file);
   } catch (error) {
     try {
       await fs.unlink(tmp);

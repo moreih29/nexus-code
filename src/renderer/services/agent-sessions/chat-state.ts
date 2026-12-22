@@ -6,19 +6,19 @@ import { type ChatTabState, chatKey } from "../chat/store";
 
 export const RUN_STARTED_AT = Date.now();
 
-export interface CodexSessionState {
+export interface ChatSessionState {
   readonly state: ClaudeStatus;
   readonly since: number | undefined;
   readonly message: string | undefined;
   readonly prompt: string | undefined;
 }
 
-export function codexStateOf(
+export function chatStateOf(
   chat: ChatTabState | undefined,
   seenAt: number | undefined,
   viewing: boolean,
   runStartedAt: number = RUN_STARTED_AT,
-): CodexSessionState {
+): ChatSessionState {
   if (!chat) return { state: "idle", since: undefined, message: undefined, prompt: undefined };
   const { model } = chat;
   const told = { message: lastAnswer(model), prompt: lastPrompt(model) };
@@ -35,14 +35,17 @@ export function codexStateOf(
   }
   if (model.running) return { state: "running", since: model.turn?.startedAt, ...told };
   const result = model.lastResult;
+  if (result?.outcome === "error") {
+    return { state: "error", since: result.at, message: result.error, prompt: told.prompt };
+  }
   const endedAt = result?.at;
   const unseen =
     endedAt !== undefined &&
     endedAt >= runStartedAt &&
     !viewing &&
     (seenAt === undefined || seenAt < endedAt);
-  if (unseen && result?.subtype !== "interrupted") {
-    return { state: result?.isError ? "error" : "completed", since: endedAt, ...told };
+  if (unseen && result?.outcome !== "interrupted") {
+    return { state: "completed", since: endedAt, ...told };
   }
   return { state: "idle", since: endedAt, ...told };
 }
@@ -51,31 +54,17 @@ export function claudeChatStateOf(
   chat: ChatTabState | undefined,
   seenAt: number | undefined,
   viewing: boolean,
-): CodexSessionState | undefined {
+): ChatSessionState | undefined {
   if (!chat) return undefined;
   const { model } = chat;
-  const result = model.lastResult;
-  if (!model.running && model.permissions.length === 0 && result?.outcome) {
-    if (result.outcome === "interrupted") {
-      return {
-        state: "idle",
-        since: result.at,
-        message: lastAnswer(model),
-        prompt: lastPrompt(model),
-      };
-    }
-    if (result.outcome === "error") {
-      return { state: "error", since: result.at, message: result.error, prompt: lastPrompt(model) };
-    }
-  }
   if (
-    result?.outcome ||
+    model.lastResult?.outcome ||
     model.running ||
     model.permissions.length > 0 ||
     chat.phase === "failed" ||
     chat.phase === "not-found"
   ) {
-    return codexStateOf(chat, seenAt, viewing);
+    return chatStateOf(chat, seenAt, viewing);
   }
   return undefined;
 }
@@ -93,7 +82,7 @@ export function workspaceCodexState(
     for (const tab of Object.values(tabs[workspaceId] ?? {})) {
       if (tab.type !== "codex") continue;
       const key = chatKey(workspaceId, tab.id);
-      const { state } = codexStateOf(
+      const { state } = chatStateOf(
         chats[key],
         seen[workspaceId]?.[tab.id],
         key === viewing,

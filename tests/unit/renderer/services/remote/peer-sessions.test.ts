@@ -1,10 +1,12 @@
-import { expect, mock, spyOn, test } from "bun:test";
+import { expect, jest, mock, spyOn, test } from "bun:test";
 import type { SessionsUpdate } from "../../../../../packages/remote-protocol/src";
 import * as toast from "../../../../../src/renderer/components/ui/toast";
 import * as ipc from "../../../../../src/renderer/ipc/client";
 import { remoteSessionKey } from "../../../../../src/renderer/services/agent-view/layout";
 import {
   observePeerSessions,
+  PEER_POLL_MS,
+  PEER_WATCH_RENEW_MS,
   type PeerSessions,
   refreshPeerSessions,
 } from "../../../../../src/renderer/services/remote/room";
@@ -12,7 +14,7 @@ import {
   type RemoteTarget,
   useRemoteViewStore,
 } from "../../../../../src/renderer/state/stores/remote-view";
-import { ipcOk } from "../../../../../src/shared/ipc/result";
+import { ipcErr, ipcOk } from "../../../../../src/shared/ipc/result";
 
 test("a watched consent that times out is delisted with one notice for local observers", async () => {
   const consent = {
@@ -97,6 +99,52 @@ test("the sidebar and panes share a device's sessions watch and refresh", async 
       "peerSessionsUnwatch",
       { deviceId: "d2", watchId: "watch" },
     ]);
+    call.mockRestore();
+    listen.mockRestore();
+  }
+});
+
+test("a watch is taken again every thirty seconds, so a lost one comes back", async () => {
+  jest.useFakeTimers();
+  const answers = [
+    { sessions: [], workspaces: [], watchId: "w1" },
+    null,
+    { sessions: [], workspaces: [], watchId: "w2" },
+  ];
+  let asked = 0;
+  const call = spyOn(ipc, "ipcCallResult").mockImplementation(async (_, method) => {
+    if (method !== "peerSessionsWatch") return ipcOk({ sessions: [], workspaces: [] });
+    const answer = answers[Math.min(asked++, 2)];
+    return answer ? ipcOk(answer) : ipcErr("unavailable", "gone");
+  });
+  const listen = spyOn(ipc, "ipcListen").mockReturnValue(() => {});
+  const take = mock((_sessions: PeerSessions) => {});
+  const close = observePeerSessions("d2", 0, take);
+  const methods = () => call.mock.calls.map(([, method]) => method);
+  const pass = async (ms: number) => {
+    jest.advanceTimersByTime(ms);
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  };
+  try {
+    await pass(0);
+    expect(methods()).toEqual(["peerSessionsWatch"]);
+    await pass(PEER_WATCH_RENEW_MS);
+    expect(methods().slice(1)).toEqual([
+      "peerSessionsUnwatch",
+      "peerSessionsWatch",
+      "peerSessions",
+    ]);
+    await pass(PEER_POLL_MS);
+    expect(methods().at(-1)).toBe("peerSessions");
+    await pass(PEER_WATCH_RENEW_MS - PEER_POLL_MS);
+    const after = methods().length;
+    await pass(PEER_POLL_MS);
+    expect(methods()).toHaveLength(after);
+    expect(take).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ready" }));
+  } finally {
+    close();
+    await Promise.resolve();
+    jest.useRealTimers();
     call.mockRestore();
     listen.mockRestore();
   }

@@ -17,6 +17,7 @@ import { speaks } from "../../../shared/remote/room";
 import { fileVerifyTimeoutMs, isFileTransferMethod, needsFileConsent } from "../remote/file-io";
 import { type CliContext, type CliDevice, CliError, pick } from "./context";
 import { ago } from "./format";
+import { mayExecuteThere } from "./sandbox";
 import { senderOf } from "./sender";
 
 export const DEVICE_FLAG = {
@@ -233,6 +234,8 @@ export async function askDevice<M extends RpcMethod>(
     (params as { permissionMode?: string }).permissionMode !== undefined
   )
     requirePeerCli(ctx, device);
+  if (from) await mayExecuteThere(ctx, device, method, params);
+  signal?.throwIfAborted();
   const slow = [
     "worktree.new",
     "worktree.remove",

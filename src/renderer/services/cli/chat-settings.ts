@@ -1,7 +1,7 @@
 import type { CliChatChoices, CliChatSettings } from "../../../shared/cli/ui";
 import { CHAT_MODES, chatModeNamed } from "../../../shared/sessions/chat-modes";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
-import { type ChatModel, currentModelInfo, type ModelInfo } from "../chat/model";
+import { type ChatModel, currentModelInfo, type ModelInfo, modelRunning } from "../chat/model";
 import { type ModelPickerContext, modelPickerOf } from "../chat/model-picker";
 
 export function chatChoicesOf(
@@ -35,7 +35,7 @@ function modelNamed(picker: ReturnType<typeof modelPickerOf>, name: string): Mod
   return (
     models.find((m) => m.value.toLowerCase() === lower) ??
     models.find((m) => m.displayName?.toLowerCase() === lower) ??
-    models.find((m) => m.resolvedModel?.toLowerCase() === lower) ??
+    modelRunning(models, lower) ??
     options.find(
       ({ model, label }) => model.value.toLowerCase() === lower || label.toLowerCase() === lower,
     )?.model

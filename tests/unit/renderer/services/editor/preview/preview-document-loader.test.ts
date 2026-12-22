@@ -51,9 +51,9 @@ describe("PreviewDocumentLoader", () => {
     const { store, documents, settle } = fakeStore();
     const { frame, calls } = fakeFrame();
     const loader = new PreviewDocumentLoader(store, () => frame);
-    void loader.load("<p>1</p>");
+    void loader.load("<p>1</p>", { web: false });
     await settle();
-    void loader.load("<p>2</p>");
+    void loader.load("<p>2</p>", { web: false });
     await settle();
     expect(calls).toEqual(["src nexus-preview://t0/", "replace nexus-preview://t0/"]);
     expect(documents.get("t0")).toBe("<p>2</p>");
@@ -63,9 +63,9 @@ describe("PreviewDocumentLoader", () => {
     const { store, puts, settle } = fakeStore();
     const { frame, calls } = fakeFrame();
     const loader = new PreviewDocumentLoader(store, () => frame);
-    void loader.load("<p>1</p>");
-    void loader.load("<p>2</p>");
-    void loader.load("<p>3</p>");
+    void loader.load("<p>1</p>", { web: false });
+    void loader.load("<p>2</p>", { web: false });
+    void loader.load("<p>3</p>", { web: false });
     await settle();
     expect(puts).toEqual([
       { html: "<p>1</p>", token: undefined },
@@ -78,12 +78,12 @@ describe("PreviewDocumentLoader", () => {
     const { store, documents, released, settle } = fakeStore();
     const { frame } = fakeFrame();
     const loader = new PreviewDocumentLoader(store, () => frame);
-    void loader.load("<p>1</p>");
+    void loader.load("<p>1</p>", { web: false });
     await settle();
     loader.close();
     expect(released).toEqual(["t0"]);
     expect(documents.size).toBe(0);
-    void loader.load("<p>2</p>");
+    void loader.load("<p>2</p>", { web: false });
     await settle();
     expect(documents.size).toBe(0);
   });
@@ -92,7 +92,7 @@ describe("PreviewDocumentLoader", () => {
     const { store, documents, released, settle } = fakeStore();
     const { frame, calls } = fakeFrame();
     const loader = new PreviewDocumentLoader(store, () => frame);
-    void loader.load("<p>1</p>");
+    void loader.load("<p>1</p>", { web: false });
     loader.close();
     await settle();
     expect(released).toEqual(["t0"]);
@@ -104,10 +104,10 @@ describe("PreviewDocumentLoader", () => {
     const { store, documents, settle } = fakeStore();
     const { frame, calls } = fakeFrame();
     const loader = new PreviewDocumentLoader(store, () => frame);
-    void loader.load("<p>1</p>");
+    void loader.load("<p>1</p>", { web: false });
     await settle();
     documents.clear();
-    void loader.load("<p>2</p>");
+    void loader.load("<p>2</p>", { web: false });
     await settle();
     expect(calls).toEqual(["src nexus-preview://t0/", "src nexus-preview://t1/"]);
   });
@@ -123,10 +123,10 @@ describe("PreviewDocumentLoader", () => {
       release: () => {},
     };
     const loader = new PreviewDocumentLoader(store, () => frame);
-    await loader.load("<p>1</p>");
+    await loader.load("<p>1</p>", { web: false });
     expect(calls).toEqual([]);
     fail = false;
-    await loader.load("<p>2</p>");
+    await loader.load("<p>2</p>", { web: false });
     expect(calls).toEqual(["src nexus-preview://t/"]);
   });
 });

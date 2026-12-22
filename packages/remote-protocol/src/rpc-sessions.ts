@@ -239,6 +239,8 @@ export const SessionsSchema = z.object({
 
 export const TabRef = { workspaceId: z.string(), tabId: z.string() };
 
+export const RequestKeySchema = z.string().min(8).max(64);
+
 export const AgentSenderSchema = z.object({
   kind: z.enum(["tab", "terminal", "manager"]),
   agent: z.string().min(1).max(40).optional(),
@@ -362,7 +364,7 @@ export const MAX_IMAGE_EDGE = 4096;
 
 export const ImageMediaTypeSchema = z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-export const MAX_LISTED_NOTES = 50;
+export const MAX_LISTED_NOTES = 500;
 
 export const MAX_TRANSCRIPT_LINES = 1000;
 

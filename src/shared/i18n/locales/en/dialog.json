@@ -14,11 +14,29 @@
     "discard": "Discard and Close",
     "cancel": "Cancel"
   },
+  "closing": {
+    "recording": "A recording is in progress.",
+    "recordingDetail": "Continuing ends it and saves its transcript.",
+    "notesUnsaved": "Notes couldn't be saved.",
+    "notesUnsavedDetail": "Continuing loses the note changes that are not saved.",
+    "working_one": "{{count}} chat is still working.",
+    "working_other": "{{count}} chats are still working.",
+    "workingDetail": "Continuing stops the work in progress.",
+    "close": "Close Window",
+    "quit": "Quit",
+    "restart": "Restart",
+    "reload": "Load Again",
+    "cancel": "Cancel"
+  },
   "pageDied": {
     "message": "The NexusCode window keeps stopping.",
     "detail": "{{count}} page stops in {{minutes}} min. Terminals and agents are still running.",
     "reload": "Load Again",
     "quit": "Quit"
+  },
+  "startFailed": {
+    "title": "NexusCode couldn't start",
+    "message": "This can happen when the disk is full or the app data folder can't be written. Check both, then start NexusCode again."
   },
   "userDataUnavailable": {
     "title": "NexusCode can't start",

@@ -90,6 +90,28 @@ describe("the composer of another computer's chat", () => {
     expect(made.supports("cancel_async_message")).toBe(false);
   });
 
+  test("a held message whose answer was lost comes back from what was shown", async () => {
+    const errors: string[] = [];
+    const taking = (kind: string) =>
+      peerComposerController({
+        ref: { deviceId: "d1", workspaceId: "w1", tabId: "t1" },
+        agent: "claude",
+        settings: () => settings,
+        onSettings: () => {},
+        filesRefused: "images only",
+        onError: (message) => void errors.push(message),
+        held: () => [{ id: "q1", text: "a long message" }],
+        call: (async () => ({ ok: false, kind, message: "no answer in time" })) as never,
+      }).takeBackQueued?.("q1");
+    expect(await taking("send-unconfirmed")).toEqual({
+      id: "q1",
+      text: "a long message",
+      images: [],
+    });
+    expect(errors).toEqual(["no answer in time"]);
+    await expect(taking("send-rejected")).rejects.toThrow("no answer in time");
+  });
+
   test("a message goes when its keys say, held there, taken back whole", async () => {
     const calls: { method: string; args: Record<string, unknown> }[] = [];
     const call = (async (_channel: string, method: string, args: Record<string, unknown>) => {

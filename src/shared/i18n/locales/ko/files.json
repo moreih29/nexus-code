@@ -1,4 +1,6 @@
 {
+  "unsavedRestored_one": "저장하지 않은 파일 {{count}}개를 되살렸습니다.",
+  "unsavedRestored_other": "저장하지 않은 파일 {{count}}개를 되살렸습니다.",
   "panel": {
     "tab": {
       "tree": "파일 트리",

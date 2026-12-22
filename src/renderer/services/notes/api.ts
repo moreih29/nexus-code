@@ -130,7 +130,11 @@ export const notesApi = {
         noteId,
         ...(change.title !== undefined ? { title: change.title } : {}),
         ...(change.doc !== undefined
-          ? { doc: change.doc as { type: "doc" }, baseUpdatedAt: change.baseUpdatedAt }
+          ? {
+              doc: change.doc as { type: "doc" },
+              baseUpdatedAt: change.baseUpdatedAt,
+              seenUpdatedAt: change.seenUpdatedAt,
+            }
           : {}),
       }),
     ),

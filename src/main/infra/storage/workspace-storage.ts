@@ -15,6 +15,7 @@ import {
 } from "../../../shared/types/panel";
 import { type WorkspaceMeta, WorkspaceMetaSchema } from "../../../shared/types/workspace";
 import type { SqliteDb } from "./migrations";
+import { type DbFactory, openOrReplaceCorrupt, openPrepared } from "./open-database";
 import { applyWorkspaceMigrations } from "./workspace-migrations";
 import {
   defaultGitPanelState,
@@ -48,7 +49,18 @@ interface PerWorkspaceEntry {
   workspaceDir: string;
 }
 
-type DbFactory = (dbPath: string) => SqliteDb;
+function prepareWorkspaceDb(db: SqliteDb): SqliteDb {
+  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS _meta (
+      key   TEXT NOT NULL PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+  applyWorkspaceMigrations(db);
+  return db;
+}
 
 export class WorkspaceStorage {
   private readonly entries = new Map<string, PerWorkspaceEntry>();
@@ -73,30 +85,23 @@ export class WorkspaceStorage {
     }
 
     const workspaceDir = path.join(this.baseDir, workspaceId);
-
-    fs.mkdirSync(workspaceDir, { recursive: true });
-
     const dbPath = path.join(workspaceDir, "state.db");
-    const db = this.dbFactory(dbPath);
-
-    db.exec("PRAGMA journal_mode = WAL;");
-    db.exec("PRAGMA foreign_keys = ON;");
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS _meta (
-        key   TEXT NOT NULL PRIMARY KEY,
-        value TEXT NOT NULL
-      );
-    `);
-    const row = db.prepare("SELECT value FROM _meta WHERE key = 'schemaVersion'").get() as
-      | { value: string }
-      | undefined;
-    if (!row) {
-      db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('schemaVersion', '1')").run();
-    }
-
-    applyWorkspaceMigrations(db);
-
+    const db = this.openDb(workspaceId, workspaceDir, dbPath);
     this.entries.set(workspaceId, { db, dbPath, workspaceDir });
+  }
+
+  private openDb(workspaceId: string, workspaceDir: string, dbPath: string): SqliteDb {
+    try {
+      fs.mkdirSync(workspaceDir, { recursive: true });
+      const { opened, aside } = openOrReplaceCorrupt(dbPath, this.dbFactory, prepareWorkspaceDb);
+      if (aside) log.error(`storage of workspace ${workspaceId} was unreadable, moved to ${aside}`);
+      return opened;
+    } catch (error) {
+      log.error(
+        `storage of workspace ${workspaceId} did not open, kept in memory until restart: ${error}`,
+      );
+      return openPrepared(":memory:", this.dbFactory, prepareWorkspaceDb);
+    }
   }
 
   closeForWorkspace(workspaceId: string): void {
@@ -107,6 +112,15 @@ export class WorkspaceStorage {
     entry.db.close();
     this.entries.delete(workspaceId);
     this.gitPanelStates.delete(workspaceId);
+  }
+
+  async removeForWorkspace(workspaceId: string): Promise<void> {
+    this.closeForWorkspace(workspaceId);
+    await fs.promises
+      .rm(path.join(this.baseDir, workspaceId), { recursive: true, force: true, maxRetries: 3 })
+      .catch((error: unknown) => {
+        log.warn(`could not delete the storage of removed workspace ${workspaceId}: ${error}`);
+      });
   }
 
   getMeta(workspaceId: string): WorkspaceMeta | undefined {

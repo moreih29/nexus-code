@@ -20,7 +20,7 @@ test.each([
 ])("prepares Linux windows and flushes main state before updater handoff (flush fails: %s)", async (fails) => {
   const linux = spyOn(platform, "isLinux").mockReturnValue(true);
   const mac = spyOn(platform, "isMac").mockReturnValue(false);
-  const prepared = Promise.withResolvers<void>();
+  const prepared = Promise.withResolvers<boolean>();
   const events: string[] = [];
   updater.quitAndInstall.mockImplementation(() => events.push("install"));
   try {
@@ -46,7 +46,7 @@ test.each([
     await installer.install("stable");
     const restarting = installer.restart();
     expect(events).toEqual(["prepare windows"]);
-    prepared.resolve();
+    prepared.resolve(true);
     await restarting;
     expect(events).toEqual(
       fails ? ["prepare windows", "flush state"] : ["prepare windows", "flush state", "install"],

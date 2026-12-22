@@ -741,8 +741,11 @@ describe("a file git does not track yet, read for its diff", () => {
   );
 
   test("is read from the workspace's folder", async () => {
-    expect(await read(ws, "/src/app/notes.txt", 100)).toBe("a\nb\n");
-    expect(await read(ws, "/src/app/notes.txt", 2)).toBe("a\n");
+    expect(await read(ws, "/src/app/notes.txt", 100)).toEqual({
+      text: "a\nb\n",
+      truncated: false,
+    });
+    expect(await read(ws, "/src/app/notes.txt", 2)).toEqual({ text: "a\n", truncated: true });
   });
 
   test("not through a link, nor outside the folder, nor of no workspace", async () => {

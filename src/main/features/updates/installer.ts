@@ -17,7 +17,7 @@ export interface UpdateBackend {
   onProgress(listener: (progress: DownloadProgress) => void): void;
   onStaged(listener: () => void): void;
   onError(listener: (error: Error) => void): void;
-  prepareRestart?(): Promise<void>;
+  prepareRestart?(): Promise<boolean>;
   quitAndInstall(): void | Promise<void>;
 }
 
@@ -157,7 +157,7 @@ export function createUpdateInstaller(options: CreateUpdateInstallerOptions): Up
       const readyUpdate = state;
       preparingRestart = true;
       try {
-        if (backend.prepareRestart) await backend.prepareRestart();
+        if (backend.prepareRestart && !(await backend.prepareRestart())) return;
         if (state === readyUpdate) {
           handedOff = true;
           await backend.quitAndInstall();

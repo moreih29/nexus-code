@@ -12,9 +12,13 @@ import { refreshClaudeProfileConnection } from "./services/chat/claude/controlle
 import { refreshCodexProfileConnection } from "./services/chat/codex/controller";
 import { startCliUiListener } from "./services/cli/ui-requests";
 import { initGitErrorToasts } from "./services/error-surface/git-error-toasts";
+import { keptWork } from "./services/kept-work";
+import { watchInterruptedRecording } from "./services/notes/recorder-interrupted";
+import { summarizeOwed } from "./services/notes/summary-owed";
 import { startRecordingStoredListener } from "./services/notes/transcripts";
 import { initUpdatesSubscriptions } from "./services/updates/operations";
 import { startClaudeActiveContextSync } from "./state/claude-active-context-sync";
+import { startKeepingWork } from "./state/kept-work";
 import { startNoteRemovalListener } from "./state/note-removal";
 import { startNotificationClickListener } from "./state/notification-click";
 import { initBrowserRuntimeSubscriptions } from "./state/operations/browser";
@@ -90,6 +94,7 @@ async function bootstrapAppState(): Promise<void> {
 
   startNoteRemovalListener();
   startRecordingStoredListener();
+  watchInterruptedRecording();
 
   initGitErrorToasts();
 
@@ -101,7 +106,8 @@ async function bootstrapAppState(): Promise<void> {
 
   initFocusResync();
 
-  const state = mustSucceed(await ipcCallResult("appState", "get", undefined));
+  const [saved] = await Promise.all([ipcCallResult("appState", "get", undefined), keptWork.load()]);
+  const state = mustSucceed(saved);
 
   useLspSettingsStore.getState().hydrate(lspSettingsFromState(state));
   initLspSettingsSync();
@@ -222,6 +228,7 @@ async function bootstrapAppState(): Promise<void> {
   hydrateLayoutSnapshots(state.layoutByWorkspace);
 
   useAgentViewStore.getState().hydrate(state.agentView, tabExists);
+  startKeepingWork();
   startAgentViewPruning();
   startAgentViewPeerOrderSync();
 
@@ -260,7 +267,12 @@ export function bootstrapWorkbench(
   const ready = hydrateAppState().then(bootstrapWorkspaces);
   startCliUiListener(ready);
   void ready.then(
-    () => log.info(`the page was ready after ${Math.round(performance.now())}ms`),
+    () => {
+      log.info(`the page was ready after ${Math.round(performance.now())}ms`);
+      summarizeOwed().catch((error: unknown) =>
+        log.warn(`a recording was not summarized after a restart: ${String(error)}`),
+      );
+    },
     () => {},
   );
   return ready;

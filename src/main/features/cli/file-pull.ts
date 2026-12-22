@@ -20,6 +20,7 @@ import {
 } from "./file-transfer";
 import { callerPath } from "./paths";
 import { deviceRef } from "./remote";
+import { mayWriteHere } from "./sandbox";
 
 type Bytes = Omit<Extract<RpcResult<"files.read">, { kind: "bytes" }>, "data"> & { data: Buffer };
 type Source =
@@ -308,6 +309,8 @@ export async function pull(
       options.localPath,
       rules.basename(first?.path ?? source.remotePath),
     );
+    await mayWriteHere(ctx, destination);
+    signal.throwIfAborted();
     const copies: Copy[] = [];
     planCopies(source, destination, copies);
     const entries: PullEntry[] = [];

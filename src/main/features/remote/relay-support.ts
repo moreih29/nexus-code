@@ -11,7 +11,11 @@ export const CLOSE_SIGNED_OUT = 4001;
 export const CLOSE_FLOODING = 4002;
 export const FLOOD_RETRY_INITIAL_MS = 60_000;
 export const FLOOD_RETRY_MAX_MS = 15 * 60_000;
-export const FLOOD_RETRY_RESET_MS = 10 * 60_000;
+
+export const REPLACED_RETRY_MS = [5_000, 30_000, 120_000] as const;
+export const SIGNED_OUT_RETRY_MS = 5_000;
+export const SIGNED_OUT_RETRY_MAX_MS = 5 * 60_000;
+export const SETTLED_CONNECTION_MS = 10 * 60_000;
 
 export const QUICK_RETRY_EVERY_MS = 30_000;
 
@@ -53,7 +57,11 @@ export type ConnectReason =
   | "socket-closed"
   | "rate-limited"
   | "ticket-failed"
-  | "flooding";
+  | "flooding"
+  | "replaced"
+  | "signed-out"
+  | "wake"
+  | "user";
 export const SERVER_CLOSE_REASONS: ReadonlyMap<number, string> = new Map([
   [CLOSE_REPLACED, "replaced"],
   [CLOSE_SIGNED_OUT, "signed-out"],
@@ -97,4 +105,8 @@ export interface ActiveSocket {
 export function defaultBackoff(attempt: number): number {
   const base = Math.min(30_000, 1000 * 2 ** attempt);
   return Math.round(base * (0.8 + Math.random() * 0.4));
+}
+
+export function signedOutRetryMs(retries: number): number {
+  return Math.min(SIGNED_OUT_RETRY_MAX_MS, SIGNED_OUT_RETRY_MS * 2 ** retries);
 }

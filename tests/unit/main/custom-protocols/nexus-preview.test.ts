@@ -12,7 +12,6 @@ import {
   buildNexusPreviewHandler,
   cancelsPreviewRequest,
   MAX_DOCUMENTS_PER_OWNER,
-  PREVIEW_DOCUMENT_CSP,
   PreviewDocuments,
   type PreviewOwner,
   previewDocumentCsp,
@@ -22,6 +21,9 @@ import {
 import * as scopePaths from "../../../../src/main/features/custom-protocols/preview-scopes";
 import { PreviewScopes } from "../../../../src/main/features/custom-protocols/preview-scopes";
 import type { CallContext } from "../../../../src/main/infra/ipc-router/router-state";
+
+const WEB = { web: true };
+const WEB_CSP = previewDocumentCsp(WEB);
 
 function directives(policy: string): Record<string, string[]> {
   return Object.fromEntries(
@@ -43,26 +45,26 @@ const WINDOW_B = 2;
 describe("PreviewDocuments", () => {
   test("puts a document under a new token, and again under the one it holds", () => {
     const documents = new PreviewDocuments(tokens());
-    const token = documents.put(WINDOW_A, "<p>one</p>");
+    const token = documents.put(WINDOW_A, "<p>one</p>", undefined, WEB);
     expect(documents.get(token)).toBe("<p>one</p>");
-    expect(documents.put(WINDOW_A, "<p>two</p>", token)).toBe(token);
+    expect(documents.put(WINDOW_A, "<p>two</p>", token, WEB)).toBe(token);
     expect(documents.get(token)).toBe("<p>two</p>");
     expect(documents.size()).toBe(1);
   });
 
   test("gives a new token for one another window holds, or one let go of", () => {
     const documents = new PreviewDocuments(tokens());
-    const token = documents.put(WINDOW_A, "<p>a</p>");
-    const other = documents.put(WINDOW_B, "<p>b</p>", token);
+    const token = documents.put(WINDOW_A, "<p>a</p>", undefined, WEB);
+    const other = documents.put(WINDOW_B, "<p>b</p>", token, WEB);
     expect(other).not.toBe(token);
     expect(documents.get(token)).toBe("<p>a</p>");
     documents.release(WINDOW_A, token);
-    expect(documents.put(WINDOW_A, "<p>c</p>", token)).not.toBe(token);
+    expect(documents.put(WINDOW_A, "<p>c</p>", token, WEB)).not.toBe(token);
   });
 
   test("lets go of a token only for the window that holds it", () => {
     const documents = new PreviewDocuments(tokens());
-    const token = documents.put(WINDOW_A, "<p>a</p>");
+    const token = documents.put(WINDOW_A, "<p>a</p>", undefined, WEB);
     documents.release(WINDOW_B, token);
     expect(documents.get(token)).toBe("<p>a</p>");
     documents.release(WINDOW_A, token);
@@ -71,9 +73,9 @@ describe("PreviewDocuments", () => {
 
   test("lets go of every document of a window that closed", () => {
     const documents = new PreviewDocuments(tokens());
-    documents.put(WINDOW_A, "<p>1</p>");
-    documents.put(WINDOW_A, "<p>2</p>");
-    const kept = documents.put(WINDOW_B, "<p>3</p>");
+    documents.put(WINDOW_A, "<p>1</p>", undefined, WEB);
+    documents.put(WINDOW_A, "<p>2</p>", undefined, WEB);
+    const kept = documents.put(WINDOW_B, "<p>3</p>", undefined, WEB);
     documents.releaseOwner(WINDOW_A);
     expect(documents.size(WINDOW_A)).toBe(0);
     expect(documents.get(kept)).toBe("<p>3</p>");
@@ -83,16 +85,16 @@ describe("PreviewDocuments", () => {
     const documents = new PreviewDocuments(tokens());
     const held: string[] = [];
     for (let i = 0; i < MAX_DOCUMENTS_PER_OWNER; i++)
-      held.push(documents.put(WINDOW_A, `doc ${i}`));
-    expect(() => documents.put(WINDOW_A, "one more")).toThrow();
+      held.push(documents.put(WINDOW_A, `doc ${i}`, undefined, WEB));
+    expect(() => documents.put(WINDOW_A, "one more", undefined, WEB)).toThrow();
     expect(documents.size(WINDOW_A)).toBe(MAX_DOCUMENTS_PER_OWNER);
     for (const [i, token] of held.entries()) expect(documents.get(token)).toBe(`doc ${i}`);
     const first = held[0] ?? "";
-    expect(documents.put(WINDOW_A, "doc 0 again", first)).toBe(first);
+    expect(documents.put(WINDOW_A, "doc 0 again", first, WEB)).toBe(first);
     expect(documents.get(first)).toBe("doc 0 again");
-    expect(documents.get(documents.put(WINDOW_B, "b"))).toBe("b");
+    expect(documents.get(documents.put(WINDOW_B, "b", undefined, WEB))).toBe("b");
     documents.release(WINDOW_A, first);
-    expect(documents.get(documents.put(WINDOW_A, "one more"))).toBe("one more");
+    expect(documents.get(documents.put(WINDOW_A, "one more", undefined, WEB))).toBe("one more");
   });
 });
 
@@ -103,9 +105,9 @@ describe("releaseWithPage", () => {
 
   function holding(): { documents: PreviewDocuments; a: string; b: string } {
     const documents = new PreviewDocuments(tokens());
-    documents.put(WINDOW_A, "<p>1</p>");
-    const a = documents.put(WINDOW_A, "<p>2</p>");
-    const b = documents.put(WINDOW_B, "<p>3</p>");
+    documents.put(WINDOW_A, "<p>1</p>", undefined, WEB);
+    const a = documents.put(WINDOW_A, "<p>2</p>", undefined, WEB);
+    const b = documents.put(WINDOW_B, "<p>3</p>", undefined, WEB);
     return { documents, a, b };
   }
 
@@ -126,7 +128,7 @@ describe("releaseWithPage", () => {
     const window = owner(WINDOW_A);
     releaseWithPage(documents, window);
     window.emit("did-navigate");
-    const next = documents.put(WINDOW_A, "<p>next page</p>");
+    const next = documents.put(WINDOW_A, "<p>next page</p>", undefined, WEB);
     expect(documents.get(next)).toBe("<p>next page</p>");
     window.emit("did-navigate");
     expect(documents.get(next)).toBeUndefined();
@@ -140,18 +142,18 @@ describe("buildNexusPreviewHandler", () => {
 
   test("serves the document a token names, under the preview's policy", async () => {
     const documents = new PreviewDocuments(tokens());
-    const token = documents.put(WINDOW_A, "<!DOCTYPE html><p>hi</p>");
+    const token = documents.put(WINDOW_A, "<!DOCTYPE html><p>hi</p>", undefined, WEB);
     const response = serve(documents, `nexus-preview://${token}/`);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("<!DOCTYPE html><p>hi</p>");
     expect(response.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(response.headers.get("Content-Security-Policy")).toBe(PREVIEW_DOCUMENT_CSP);
+    expect(response.headers.get("Content-Security-Policy")).toBe(WEB_CSP);
   });
 
   test("answers 404 for anything but a held token's document", () => {
     const documents = new PreviewDocuments(tokens());
-    const token = documents.put(WINDOW_A, "<p>hi</p>");
+    const token = documents.put(WINDOW_A, "<p>hi</p>", undefined, WEB);
     expect(serve(documents, `nexus-preview://${token}/other.html`).status).toBe(404);
     expect(serve(documents, `nexus-preview://${token}/`, "POST").status).toBe(404);
     expect(serve(documents, `nexus-preview://${"f".repeat(32)}/`).status).toBe(404);
@@ -161,7 +163,7 @@ describe("buildNexusPreviewHandler", () => {
   });
 
   test("a preview without a folder loads from https and itself, reads nothing, and sends nothing", () => {
-    const policy = directives(PREVIEW_DOCUMENT_CSP);
+    const policy = directives(WEB_CSP);
     expect(policy["default-src"]).toEqual(["'none'"]);
     expect(policy["script-src"]).toEqual([
       "'unsafe-inline'",
@@ -187,15 +189,15 @@ describe("buildNexusPreviewHandler", () => {
     ]) {
       expect(policy[name]).toEqual(["'none'"]);
     }
-    expect(PREVIEW_DOCUMENT_CSP).not.toContain("file:");
-    expect(PREVIEW_DOCUMENT_CSP).not.toContain("nexus-workspace:");
-    expect(PREVIEW_DOCUMENT_CSP).not.toContain("*");
+    expect(WEB_CSP).not.toContain("file:");
+    expect(WEB_CSP).not.toContain("nexus-workspace:");
+    expect(WEB_CSP).not.toContain("*");
   });
 
   test("a preview with a folder loads, reads and bases only on that folder's address", () => {
     const scope = "a".repeat(32);
     const own = `nexus-workspace://${scope}.scope`;
-    const policy = directives(previewDocumentCsp(scope));
+    const policy = directives(previewDocumentCsp({ scope, web: false, reads: true }));
     for (const name of ["script-src", "style-src", "img-src", "font-src", "media-src"]) {
       expect(policy[name]).toContain(own);
     }
@@ -204,14 +206,27 @@ describe("buildNexusPreviewHandler", () => {
     expect(policy["frame-src"]).toEqual(["'none'"]);
   });
 
+  test("a page never both reads the folder and loads from the web unless asked to", () => {
+    const scope = "a".repeat(32);
+    const own = `nexus-workspace://${scope}.scope`;
+    const local = directives(previewDocumentCsp({ scope, web: false, reads: true }));
+    expect(local["connect-src"]).toEqual([own]);
+    expect(Object.values(local).flat()).not.toContain("https:");
+    const web = directives(previewDocumentCsp({ scope, web: true, reads: false }));
+    expect(web["connect-src"]).toEqual(["'none'"]);
+    expect(web["script-src"]).toContain("https:");
+  });
+
   test("serves a document under the policy of the folder it was put with", async () => {
     const documents = new PreviewDocuments(tokens());
     const scope = "b".repeat(32);
-    const token = documents.put(WINDOW_A, "<p>a</p>", undefined, scope);
+    const token = documents.put(WINDOW_A, "<p>a</p>", undefined, { scope, web: true });
     const response = await buildNexusPreviewHandler(documents)(
       new Request(`nexus-preview://${token}/`),
     );
-    expect(response.headers.get("Content-Security-Policy")).toBe(previewDocumentCsp(scope));
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      previewDocumentCsp({ scope, web: true }),
+    );
   });
 });
 
@@ -230,7 +245,7 @@ describe("the preview channel", () => {
       );
       const handlers = previewHandlers(new PreviewDocuments(tokens()), () => {}, scopes);
       const open = (workspaceId: string, dir: string) =>
-        handlers.openScope({ workspaceId, dir }, ctx(WINDOW_A));
+        handlers.openScope({ workspaceId, dir, page: "", reads: true }, ctx(WINDOW_A));
 
       try {
         for (const dir of [
@@ -270,7 +285,8 @@ describe("the preview channel", () => {
     try {
       const scopes = new PreviewScopes(home);
       const handlers = previewHandlers(documents, () => {}, scopes, home);
-      const open = (dir: string) => handlers.openScope({ workspaceId: "ws", dir }, ctx(WINDOW_A));
+      const open = (dir: string) =>
+        handlers.openScope({ workspaceId: "ws", dir, page: "", reads: true }, ctx(WINDOW_A));
       const own = await open(path.join(home, "r"));
       expect(own?.base).toBe(`nexus-workspace://${own?.scope}.scope/`);
       expect(await open(home)).toBeNull();
@@ -291,7 +307,8 @@ describe("the preview channel", () => {
     try {
       const scopes = new PreviewScopes(named);
       const handlers = previewHandlers(documents, () => {}, scopes, named);
-      const open = (dir: string) => handlers.openScope({ workspaceId: "ws", dir }, ctx(WINDOW_A));
+      const open = (dir: string) =>
+        handlers.openScope({ workspaceId: "ws", dir, page: "", reads: true }, ctx(WINDOW_A));
       expect(await open(home)).toBeNull();
       expect(await open(top)).toBeNull();
       expect(await open(path.join(home, "r"))).not.toBeNull();
@@ -305,29 +322,29 @@ describe("the preview channel", () => {
     const scopes = new PreviewScopes("/nowhere");
     const handlers = previewHandlers(documents, () => {}, scopes, "/nowhere");
     const scope = scopes.open(WINDOW_B, "ws", "/srv/site/r") as string;
-    const theirs = handlers.putHtml({ html: "<p>a</p>", scope }, ctx(WINDOW_A));
-    expect(documents.scopeOf(theirs.token)).toBeUndefined();
-    const mine = handlers.putHtml({ html: "<p>a</p>", scope }, ctx(WINDOW_B));
-    expect(documents.scopeOf(mine.token)).toBe(scope);
+    const theirs = handlers.putHtml({ web: true, html: "<p>a</p>", scope }, ctx(WINDOW_A));
+    expect(documents.reachOf(theirs.token)?.scope).toBeUndefined();
+    const mine = handlers.putHtml({ web: true, html: "<p>a</p>", scope }, ctx(WINDOW_B));
+    expect(documents.reachOf(mine.token)?.scope).toBe(scope);
   });
 
   test("puts under the sender's window and returns the document's address", () => {
     const documents = new PreviewDocuments(tokens());
     const watched: number[] = [];
     const handlers = previewHandlers(documents, (c) => watched.push(c?.sender?.id ?? -1));
-    const put = handlers.putHtml({ html: "<p>a</p>" }, ctx(WINDOW_A));
+    const put = handlers.putHtml({ web: true, html: "<p>a</p>" }, ctx(WINDOW_A));
     expect(put.url).toBe(`nexus-preview://${put.token}/`);
     expect(documents.size(WINDOW_A)).toBe(1);
     expect(watched).toEqual([WINDOW_A]);
-    expect(handlers.putHtml({ token: put.token, html: "<p>b</p>" }, ctx(WINDOW_A)).token).toBe(
-      put.token,
-    );
+    expect(
+      handlers.putHtml({ web: true, token: put.token, html: "<p>b</p>" }, ctx(WINDOW_A)).token,
+    ).toBe(put.token);
   });
 
   test("a pane that closes (its tab) lets go of its document", () => {
     const documents = new PreviewDocuments(tokens());
     const handlers = previewHandlers(documents);
-    const { token } = handlers.putHtml({ html: "<p>a</p>" }, ctx(WINDOW_A));
+    const { token } = handlers.putHtml({ web: true, html: "<p>a</p>" }, ctx(WINDOW_A));
     handlers.releaseHtml({ token }, ctx(WINDOW_B));
     expect(documents.get(token)).toBe("<p>a</p>");
     handlers.releaseHtml({ token }, ctx(WINDOW_A));

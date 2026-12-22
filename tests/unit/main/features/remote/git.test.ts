@@ -133,7 +133,10 @@ function repo(
   return {
     git: {
       repository: async (id) => (id === "w1" ? repository : null),
-      readUntracked: async (_w, absolute) => (absolute === "/src/app/notes.txt" ? "a\nb\n" : ""),
+      readUntracked: async (_w, absolute) => ({
+        text: absolute === "/src/app/notes.txt" ? "a\nb\n" : "",
+        truncated: false,
+      }),
     },
     specs,
   };
@@ -228,6 +231,25 @@ describe("a changed file's diff", () => {
     expect(fits(diff.hunks)).toBe(true);
     expect(fits(all.slice(0, diff.hunks.length + 1))).toBe(false);
     expect(elapsed).toBeLessThan(1500);
+  });
+
+  test("a single hunk too large for a frame keeps its first lines", async () => {
+    const added = Array.from({ length: 40_000 }, (_, i) => `+a new line of code, number ${i}`);
+    const { git } = repo({ "wt-vs-index": `@@ -0,0 +1,${added.length} @@\n${added.join("\n")}\n` });
+    const diff = await gitDiff(git, { workspaceId: "w1", path: "a.ts" });
+    expect(diff.truncated).toBe(true);
+    const [hunk] = diff.hunks;
+    expect(hunk?.lines.length).toBeGreaterThan(10_000);
+    expect(hunk?.newLines).toBe(hunk?.lines.length);
+    expect(hunk?.oldLines).toBe(0);
+  });
+
+  test("an untracked file read in part says so", async () => {
+    const { git } = repo();
+    const readUntracked = async () => ({ text: "a\nb\n", truncated: true });
+    const diff = await gitDiff({ ...git, readUntracked }, { workspaceId: "w1", path: "notes.txt" });
+    expect(diff.truncated).toBe(true);
+    expect(diff.hunks[0]?.lines).toEqual(["+a", "+b"]);
   });
 
   test("only of a change git sees", async () => {

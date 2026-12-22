@@ -1,3 +1,7 @@
+import { createLogger } from "../../../shared/log/main";
+
+const log = createLogger("storage");
+
 export interface SqliteStatement {
   run(...args: unknown[]): unknown;
   get(...args: unknown[]): unknown;
@@ -15,7 +19,7 @@ export interface Migration {
   up: (db: SqliteDb) => void;
 }
 
-function hasColumn(db: SqliteDb, tableName: string, columnName: string): boolean {
+export function hasColumn(db: SqliteDb, tableName: string, columnName: string): boolean {
   const columns = db.prepare(`PRAGMA table_info(${tableName})`).all() as { name: string }[];
   return columns.some((column) => column.name === columnName);
 }
@@ -214,7 +218,9 @@ export const MIGRATIONS: Migration[] = [
   {
     version: 9,
     up: (db) => {
-      db.exec(`ALTER TABLE session_spans ADD COLUMN agent TEXT`);
+      if (!hasColumn(db, "session_spans", "agent")) {
+        db.exec("ALTER TABLE session_spans ADD COLUMN agent TEXT;");
+      }
     },
   },
   {
@@ -227,6 +233,40 @@ export const MIGRATIONS: Migration[] = [
   },
 ];
 
+function rollBack(db: SqliteDb): void {
+  try {
+    db.exec("ROLLBACK");
+  } catch (error) {
+    log.warn(`a failed migration had already ended its transaction: ${error}`);
+  }
+}
+
+export function runMigrations(
+  db: SqliteDb,
+  migrations: readonly Migration[],
+  unversioned: number,
+): void {
+  const row = db.prepare("SELECT value FROM _meta WHERE key = 'schemaVersion'").get() as
+    | { value: string }
+    | undefined;
+  const current = row ? parseInt(row.value, 10) : unversioned;
+
+  for (const migration of migrations) {
+    if (migration.version <= current) continue;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      migration.up(db);
+      db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('schemaVersion', ?)").run(
+        String(migration.version),
+      );
+      db.exec("COMMIT");
+    } catch (error) {
+      rollBack(db);
+      throw error;
+    }
+  }
+}
+
 export function applyMigrations(db: SqliteDb): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS _meta (
@@ -234,21 +274,5 @@ export function applyMigrations(db: SqliteDb): void {
       value TEXT NOT NULL
     );
   `);
-
-  const row = db.prepare("SELECT value FROM _meta WHERE key = 'schemaVersion'").get() as
-    | { value: string }
-    | undefined;
-
-  let current = row ? parseInt(row.value, 10) : 0;
-
-  for (const migration of MIGRATIONS) {
-    if (migration.version <= current) {
-      continue;
-    }
-    migration.up(db);
-    db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('schemaVersion', ?)").run(
-      String(migration.version),
-    );
-    current = migration.version;
-  }
+  runMigrations(db, MIGRATIONS, 0);
 }

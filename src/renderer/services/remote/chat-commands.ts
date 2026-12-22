@@ -5,7 +5,12 @@ import { type ToastInput, watchToasts } from "../../components/ui/toast";
 import { useTabsStore } from "../../state/stores/tabs";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import type { AgentTabController } from "../chat/agent-tab";
-import { APP_COMMANDS, appCommandsBeside, listedCommands } from "../chat/app-commands";
+import {
+  APP_COMMANDS,
+  appCommandsBeside,
+  commandNamed,
+  listedCommands,
+} from "../chat/app-commands";
 import { runAppCommand } from "../chat/claude/run-command";
 import { collaborationModeOf } from "../chat/codex/collaboration";
 import { CODEX_COMMANDS, CODEX_REMOTE_COMMANDS } from "../chat/codex/commands";
@@ -88,7 +93,7 @@ function remoteCommandNamed(agent: "claude" | "codex", typed: string): string | 
   const lower = typed.replace(/^\//, "").toLowerCase();
   const table = agent === "claude" ? APP_COMMANDS : CODEX_COMMANDS;
   const allowed = agent === "claude" ? CLAUDE_REMOTE_COMMANDS : CODEX_REMOTE_COMMANDS;
-  const found = table.find((c) => [c.name, ...(c.aliases ?? [])].includes(lower));
+  const found = commandNamed(table, lower);
   return found && allowed.has(found.name) ? found.name : null;
 }
 

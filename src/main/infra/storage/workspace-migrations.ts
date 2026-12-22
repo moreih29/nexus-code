@@ -1,18 +1,8 @@
 import { DEFAULT_GIT_PANEL_STATE } from "../../../shared/git/types-operations";
-import type { SqliteDb } from "./migrations";
-
-export interface WorkspaceMigration {
-  version: number;
-  up: (db: SqliteDb) => void;
-}
+import { hasColumn, type Migration, runMigrations, type SqliteDb } from "./migrations";
 
 export function sqliteStringLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
-}
-
-export function hasColumn(db: SqliteDb, tableName: string, columnName: string): boolean {
-  const rows = db.prepare(`PRAGMA table_info(${tableName})`).all() as { name: string }[];
-  return rows.some((row) => row.name === columnName);
 }
 
 export function addColumnIfMissing(
@@ -25,7 +15,7 @@ export function addColumnIfMissing(
   db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnSql};`);
 }
 
-export const WORKSPACE_DB_MIGRATIONS: WorkspaceMigration[] = [
+export const WORKSPACE_DB_MIGRATIONS: Migration[] = [
   { version: 1, up: () => {} },
   {
     version: 2,
@@ -127,7 +117,16 @@ export const WORKSPACE_DB_MIGRATIONS: WorkspaceMigration[] = [
     version: 8,
     up: (db) => {
       if (hasColumn(db, "origin_permissions", "profile")) return;
+      if (!hasColumn(db, "origin_permissions", "origin")) {
+        db.exec(`
+          ALTER TABLE origin_permissions_by_profile RENAME TO origin_permissions;
+          CREATE INDEX IF NOT EXISTS idx_origin_permissions_origin
+            ON origin_permissions(origin);
+        `);
+        return;
+      }
       db.exec(`
+        DROP TABLE IF EXISTS origin_permissions_by_profile;
         CREATE TABLE origin_permissions_by_profile (
           origin      TEXT    NOT NULL,
           permission  TEXT    NOT NULL,
@@ -148,17 +147,5 @@ export const WORKSPACE_DB_MIGRATIONS: WorkspaceMigration[] = [
 ];
 
 export function applyWorkspaceMigrations(db: SqliteDb): void {
-  const row = db.prepare("SELECT value FROM _meta WHERE key = 'schemaVersion'").get() as
-    | { value: string }
-    | undefined;
-  let current = row ? parseInt(row.value, 10) : 1;
-
-  for (const migration of WORKSPACE_DB_MIGRATIONS) {
-    if (migration.version <= current) continue;
-    migration.up(db);
-    db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES ('schemaVersion', ?)").run(
-      String(migration.version),
-    );
-    current = migration.version;
-  }
+  runMigrations(db, WORKSPACE_DB_MIGRATIONS, 1);
 }

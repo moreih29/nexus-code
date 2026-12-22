@@ -1,31 +1,33 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { locationLabel, type WorkspaceLocation } from "../../../shared/types/workspace";
-import { parseAppCommand, revealOf } from "../../services/chat/app-commands";
-import { codexConfigCommandOf, parseCodexCommand } from "../../services/chat/codex/commands";
 import type { CodexController } from "../../services/chat/codex/controller";
 import type { CodexModel } from "../../services/chat/codex/model";
 import { goalViewOf } from "../../services/chat/goal";
 import type { AssistantItem, UserItem } from "../../services/chat/model";
 import type { AgentRow } from "../../services/chat/panel";
-import { type ChatTabState, chatKey, revealPart, useChatStore } from "../../services/chat/store";
+import type { ChatTabState } from "../../services/chat/store";
 import { openTerminal } from "../../services/terminal/open-terminal";
 import { queueStartupInput } from "../../services/terminal/pty-client";
 import { agentCommandLine } from "../../services/workspace/tasks";
 import { openCodexTab } from "../../state/operations/tabs";
 import { useGitStore } from "../../state/stores/git";
 import { profileName } from "../agent-profiles/profile-badge";
+import { ProfileUsageChip } from "../agent-profiles/tab-profile";
 import { useTabProfile } from "../agent-profiles/use-tab-profile";
-import { CodexPanelMcp, remotePanelPartOf } from "../agent-view/remote-side-panel";
+import { CodexPanelMcp } from "../agent-view/remote-side-panel";
 import { showToast } from "../ui/toast";
-import { CommandCardView } from "./command-card";
+import { draftAgain } from "./chat-tab-actions";
 import { ConversationChildren } from "./conversation-tree";
 import type { MessageActions } from "./message-list";
-import { CodexSessionList } from "./session-list";
-import { type RemotePanelAsk, type RemotePanelPart, SessionSidePanel } from "./session-side-panel";
+import { usePanelAsk } from "./panel-ask";
+import { SessionSidePanel } from "./session-side-panel";
+import type { TypedCommand } from "./tab-commands";
+import { CodexUsageLine } from "./usage-line";
+import type { UsageLineOptions } from "./use-agent-tab";
 
 export function useCodexMcpSignIn({
   controller,
@@ -83,8 +85,6 @@ export function useCodexMcpSignIn({
   return { signingIn, mcpSignIn };
 }
 
-type CodexCommand = { name: string; args: string };
-
 export function CodexTabPanel({
   className,
   workspaceId,
@@ -98,7 +98,6 @@ export function CodexTabPanel({
   profileId,
   panelData,
   runs,
-  panelAsk,
   ready,
   threadId,
   isLocal,
@@ -123,7 +122,6 @@ export function CodexTabPanel({
   profileId: string;
   panelData: ChatPanel | undefined;
   runs: readonly AgentRow[];
-  panelAsk: RemotePanelAsk | null;
   ready: boolean;
   threadId: string | undefined;
   isLocal: boolean;
@@ -133,7 +131,7 @@ export function CodexTabPanel({
   mcpSignIn: (name: string) => Promise<void>;
   showRun: (toolUseId: string | null) => void;
   showCall: (toolUseId: string) => void;
-  runCommand: (command: CodexCommand) => Promise<void>;
+  runCommand: (command: TypedCommand) => Promise<void>;
   onStopRun: (runId: string) => void;
 }) {
   const { t } = useTranslation();
@@ -145,6 +143,7 @@ export function CodexTabPanel({
   const refreshMcp = async () => {
     await controller.listMcpServers();
   };
+  const { reveal: panelAsk, onRevealed } = usePanelAsk(controller.key, steady);
   const panelGoal = goalViewOf(model);
   const login = model.mcpLogin;
   return (
@@ -168,6 +167,7 @@ export function CodexTabPanel({
           : null
       }
       reveal={panelAsk}
+      onRevealed={onRevealed}
       signedOut={model.account === null}
       branch={isUnder(cwd, rootPath) ? branch : null}
       contextUsed={model.tokens?.used}
@@ -221,7 +221,7 @@ export function CodexTabPanel({
 export function CodexPlanModeButton({
   runCommand,
 }: {
-  runCommand: (command: CodexCommand) => Promise<void>;
+  runCommand: (command: TypedCommand) => Promise<void>;
 }) {
   const { t } = useTranslation();
   return (
@@ -243,108 +243,10 @@ export function CodexPlanModeButton({
   );
 }
 
-export function CodexComposerAbove({
-  workspaceId,
-  tabId,
-  controller,
-  cwd,
-  rootPath,
-  profileId,
-  resumeQuery,
-  card,
-  onCloseResume,
-  onResume,
-}: {
-  workspaceId: string;
-  tabId: string;
-  controller: CodexController;
-  cwd: string;
-  rootPath: string;
-  profileId: string;
-  resumeQuery: string | null;
-  card: ChatTabState["card"];
-  onCloseResume: () => void;
-  onResume: (threadId: string, profile: string, title: string) => void;
-}) {
-  if (resumeQuery !== null) {
-    return (
-      <CodexSessionList
-        workspaceId={workspaceId}
-        tabId={tabId}
-        controller={controller}
-        cwd={cwd}
-        profileId={profileId}
-        query={resumeQuery}
-        onClose={onCloseResume}
-        onResume={onResume}
-      />
-    );
-  }
-  if (!card) return null;
-  return (
-    <CommandCardView
-      card={card}
-      workspaceId={workspaceId}
-      cwd={cwd}
-      rootPath={rootPath}
-      onClose={() => controller.closeCard()}
-    />
-  );
-}
-
-export function codexComposerCommand({
-  controller,
-  state,
-  setConfigOpen,
-  setResumeQuery,
-  askPanel,
-  runCommand,
-  t,
-}: {
-  controller: CodexController;
-  state: ChatTabState;
-  setConfigOpen: (config: { focus?: string }) => void;
-  setResumeQuery: (query: string) => void;
-  askPanel: (part: RemotePanelPart) => void;
-  runCommand: (command: CodexCommand) => Promise<void>;
-  t: (key: string) => string;
-}): (text: string) => boolean {
-  return (text) => {
-    const config = codexConfigCommandOf(text);
-    if (config) {
-      setConfigOpen(config);
-      return true;
-    }
-    if (parseAppCommand(text, [])?.name === "resume") {
-      if (state.model.running) {
-        showToast({ kind: "warning", message: t("chat.commands.resume_busy") });
-      } else setResumeQuery(text.trim().replace(/^\/\S+\s*/, ""));
-      return true;
-    }
-    const part = revealOf(text, ["model", "effort"]);
-    if (part) {
-      revealPart(controller.key, part);
-      return true;
-    }
-    const section = remotePanelPartOf(text);
-    if (section) {
-      askPanel(section);
-      return true;
-    }
-    const command = parseCodexCommand(text);
-    if (!command || ["config", "resume"].includes(command.name)) return false;
-    void runCommand(command).catch((err: Error) =>
-      showToast({ kind: "error", message: err.message }),
-    );
-    return true;
-  };
-}
-
 export function forkCodexFrom(
   controller: CodexController,
   workspaceId: string,
   cwd: string,
-  profileId: string,
   item: UserItem | AssistantItem,
 ): void {
   try {
@@ -352,14 +254,9 @@ export function forkCodexFrom(
     const tab = openCodexTab(workspaceId, {
       cwd,
       fork,
-      profileId,
-      chosen: controller.inheritedChoice(),
-      ...controller.inheritedInstructions(),
+      ...controller.inherited(),
     });
-    if (item.kind === "user") {
-      const draft = { text: item.text, images: item.images, nonce: Date.now() };
-      useChatStore.getState().update(chatKey(workspaceId, tab.id), (prev) => ({ ...prev, draft }));
-    }
+    draftAgain(workspaceId, tab.id, item);
   } catch (error) {
     showToast({ kind: "error", message: (error as Error).message });
   }
@@ -392,5 +289,40 @@ export function codexSignIn(
     workspaceId,
     terminal,
     (shellPath) => agentCommandLine(command, "", shellPath) ?? "",
+  );
+}
+
+export function useCodexUsageLine({
+  workspaceId,
+  profileId,
+  visible,
+  model,
+  use,
+  onSwitch,
+  onContinue,
+}: UsageLineOptions<CodexModel>) {
+  const { tokens, rateLimits } = model;
+  return useMemo(
+    () => (
+      <CodexUsageLine
+        workspaceId={workspaceId}
+        profileId={profileId}
+        visible={visible}
+        tokens={tokens}
+        rateLimits={rateLimits}
+        trailing={(compact) => (
+          <ProfileUsageChip
+            agent="codex"
+            workspaceId={workspaceId}
+            profileId={profileId}
+            use={use}
+            onSwitch={onSwitch}
+            onContinue={onContinue}
+            compact={compact}
+          />
+        )}
+      />
+    ),
+    [workspaceId, profileId, visible, tokens, rateLimits, use, onSwitch, onContinue],
   );
 }

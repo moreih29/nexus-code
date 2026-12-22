@@ -6,6 +6,7 @@ import { type CliContext, CliError, resolveWorkspace } from "../context";
 import { callerPath, onAppMachine } from "../paths";
 import { type CliCommand, output } from "../registry";
 import { askPeerCli, DEVICE_FLAG, deviceFlag, resolveDevice } from "../remote";
+import { mayWriteHere } from "../sandbox";
 import { chatAnswer, chatInstructions } from "./chat-answer";
 import { chatInterrupt, chatNew, chatSet } from "./chat-new-set";
 import { chatRead, chatSend, chatTool, chatWait } from "./chat-read-send";
@@ -82,6 +83,7 @@ const chatImage: CliCommand = {
     const { data, ...metadata } = image;
     const out = typeof flags.out === "string" ? callerPath(ctx, flags.out) : undefined;
     if (out) {
+      await mayWriteHere(ctx, out);
       await writeFile(out, Buffer.from(data, "base64"), { flag: "wx" }).catch(
         (error: NodeJS.ErrnoException) => {
           if (error.code === "EEXIST") throw new CliError("image output already exists");
