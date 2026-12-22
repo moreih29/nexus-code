@@ -10,6 +10,8 @@ const log = createLogger("git");
 const DEFERRED_CHAIN_LIMIT = 5;
 const DEFERRED_BACKOFF_MS = 5_000;
 
+const FOLDER_GONE = /no such file or directory|cannot find the (?:path|file)/i;
+
 export type StatusRunFn = () => Promise<void> | void;
 
 export interface StatusCoalescer {
@@ -169,7 +171,10 @@ export function createStatusCoalescer({
     try {
       await runFn();
     } catch (error) {
-      log.warn(`coalesced status refresh failed: ${(error as Error).message}`);
+      const { message } = error as Error;
+      log[FOLDER_GONE.test(message) ? "debug" : "warn"](
+        `coalesced status refresh failed: ${message}`,
+      );
     } finally {
       entry.running = false;
 
