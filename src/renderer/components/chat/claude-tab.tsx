@@ -9,6 +9,7 @@ import {
   borrowedClaudeModels,
   useClaudeModelCatalog,
 } from "../../services/chat/claude/model-catalog";
+import { openShownChat } from "../../services/chat/conversation-gone";
 import { useLocalChatLinks } from "../../services/chat/local-chat-links";
 import type { PermissionRequest, UserItem } from "../../services/chat/model";
 import { jobsOf } from "../../services/chat/panel";
@@ -115,7 +116,7 @@ export function ClaudeTabView({ workspaceId, tabId, props, isVisible }: ClaudeTa
   useEffect(() => {
     if (!isVisible || opened.current) return;
     opened.current = true;
-    void controller.open();
+    void openShownChat(controller);
     pruneAttachmentsOnce(workspaceId);
   }, [isVisible, controller, workspaceId]);
 

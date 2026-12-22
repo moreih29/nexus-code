@@ -1,5 +1,6 @@
 import { connectionReasoningLevels } from "../../../../shared/agent-profiles/connection";
 import { type RelaySender, relayedText } from "../../../../shared/chat/relay";
+import { whyNotRunning } from "../conversation-gone";
 import type { ImageBlock } from "../model";
 import { heldTab, type ReplayResult, replayTab } from "../tab-core";
 import {
@@ -69,7 +70,7 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
   }
 
   async prepareSend(): Promise<void> {
-    if (!(await this.ensureRunning())) throw new Error("Codex is not running");
+    if (!(await this.ensureRunning())) throw new Error(whyNotRunning(this, "Codex is not running"));
     if (!(await this.ready)) throw new Error(this.state.error ?? "Codex has no thread to send to");
     this.flushNow();
   }
@@ -153,9 +154,11 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
     if (this.rewinding || this.resumingSelection)
       throw new ChatNotSentError("Codex is changing the conversation");
     if (!(await this.ensureRunning()))
-      throw new ChatNotSentError(this.state.error ?? "Codex is not running");
+      throw new ChatNotSentError(whyNotRunning(this, this.state.error ?? "Codex is not running"));
     if (!(await this.ready))
-      throw new ChatNotSentError(this.state.error ?? "Codex has no thread to send to");
+      throw new ChatNotSentError(
+        whyNotRunning(this, this.state.error ?? "Codex has no thread to send to"),
+      );
     const pendingMode = collaboration ?? this.collaborationChange;
     if (pendingMode) await pendingMode;
     this.flushNow();

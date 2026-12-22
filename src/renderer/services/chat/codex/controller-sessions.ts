@@ -155,6 +155,8 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     ) {
       throw new Error("Codex is changing the conversation");
     }
+    const settled = Promise.withResolvers<void>();
+    this.threadChange = settled.promise;
     this.resumingSelection = true;
     try {
       this.flushNow();
@@ -200,6 +202,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
       }
     } finally {
       this.resumingSelection = false;
+      settled.resolve();
     }
   }
 

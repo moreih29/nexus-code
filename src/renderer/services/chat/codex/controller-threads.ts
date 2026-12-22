@@ -258,6 +258,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
   }
 
   async listThreads(): Promise<Omit<ListedSession, "profileId">[]> {
+    await this.threadChange;
     if (!(await this.ensureRunning())) throw new Error("Codex is not running");
     return this.readThreadList(this.currentThread());
   }

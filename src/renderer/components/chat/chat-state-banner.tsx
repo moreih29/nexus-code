@@ -3,11 +3,9 @@ import type { ChatStatus } from "../../../../packages/remote-protocol/src/view";
 import { type BannerScope, useBannerDismissal } from "../../hooks/use-banner-dismissal";
 import { MIN_CLAUDE_VERSION } from "../../services/chat/claude/versions";
 import { MIN_CODEX_VERSION } from "../../services/chat/codex/controller";
+import { conversationGone } from "../../services/chat/conversation-gone";
 import type { ChatTabState } from "../../services/chat/store";
 import { Banner } from "../ui/banner";
-
-const GONE =
-  /\bno rollout found for thread id\b|\bmissing source rollout\b|\bNo conversation found with session ID\b|^session \S+ is not in the profile that kept it$/;
 
 type ChatNoticeStatus = Pick<ChatStatus, "agent" | "process"> & {
   phase?: string | undefined;
@@ -26,12 +24,6 @@ export function phaseStatusOf(
 ): ChatNoticeStatus {
   const { phase, error, version, phaseRevision, model } = state;
   return { agent, process: model.process, phase, error, version, exit: model.exit, phaseRevision };
-}
-
-export function conversationGone(status: Pick<ChatNoticeStatus, "error" | "exit">): boolean {
-  return [status.error, status.exit?.stderrTail].some(
-    (text) => text !== undefined && GONE.test(text),
-  );
 }
 
 export function ChatPhaseBanner({

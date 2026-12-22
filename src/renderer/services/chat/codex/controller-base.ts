@@ -109,6 +109,7 @@ export abstract class CodexControllerBase {
   protected deferToolSendsForTurn?: string;
 
   protected resumingSelection = false;
+  protected threadChange: Promise<void> = Promise.resolve();
 
   protected sandboxSessionId = crypto.randomUUID();
 
