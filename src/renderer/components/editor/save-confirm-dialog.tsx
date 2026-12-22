@@ -16,6 +16,7 @@ export function showSaveConfirm(filename: string): Promise<SaveConfirmChoice> {
 export function SaveConfirmDialogRoot(): React.JSX.Element {
   const { t } = useTranslation();
   const active = prompts.useActive();
+  const shown = prompts.useShown();
 
   const open = active !== null;
 
@@ -26,7 +27,7 @@ export function SaveConfirmDialogRoot(): React.JSX.Element {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange} size="sm">
       <DialogHeader
-        title={t("saveConfirm.title", { filename: active?.filename ?? "" })}
+        title={t("saveConfirm.title", { filename: shown?.filename ?? "" })}
         description={t("saveConfirm.description")}
       />
       <div className="mt-5 flex justify-end gap-2">

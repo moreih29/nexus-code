@@ -21,9 +21,10 @@ export function showConflictResolution(
 export function ConflictResolutionDialogRoot(): React.JSX.Element {
   const { t } = useTranslation();
   const active = prompts.useActive();
+  const shown = prompts.useShown();
 
   const open = active !== null;
-  const deleted = active?.deleted ?? false;
+  const deleted = shown?.deleted ?? false;
 
   const handleOpenChange = (next: boolean): void => {
     if (!next) prompts.dismiss(active);
@@ -33,7 +34,7 @@ export function ConflictResolutionDialogRoot(): React.JSX.Element {
     <Dialog open={open} onOpenChange={handleOpenChange} size="md">
       <DialogHeader
         title={t(deleted ? "conflictDialog.deleted_title" : "conflictDialog.title", {
-          filename: active?.filename ?? "",
+          filename: shown?.filename ?? "",
         })}
         description={t(
           deleted ? "conflictDialog.deleted_description" : "conflictDialog.description",

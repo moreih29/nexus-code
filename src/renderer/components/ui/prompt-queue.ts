@@ -14,6 +14,7 @@ export interface PromptQueue<Request, Answer> {
   dismiss(shown: Request | null): void;
   withdraw(matches: (request: Request) => boolean): void;
   useActive(): Request | null;
+  useShown(): Request | null;
 }
 
 export function createPromptQueue<Request extends object, Answer>(
@@ -22,6 +23,11 @@ export function createPromptQueue<Request extends object, Answer>(
   let queue: Pending<Request, Answer>[] = [];
   const bus = createListenerBus();
   const active = (): Request | null => queue[0]?.request ?? null;
+  let last: Request | null = null;
+  const shown = (): Request | null => {
+    last = active() ?? last;
+    return last;
+  };
 
   function withdrawPending(gone: (pending: Pending<Request, Answer>) => boolean): void {
     const leaving = queue.filter(gone);
@@ -63,6 +69,9 @@ export function createPromptQueue<Request extends object, Answer>(
     },
     useActive() {
       return useSyncExternalStore(bus.subscribe, active);
+    },
+    useShown() {
+      return useSyncExternalStore(bus.subscribe, shown);
     },
   };
 }
