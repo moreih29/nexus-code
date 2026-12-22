@@ -3,11 +3,15 @@ import { showConfirmDialog } from "../../../components/ui/confirm-dialog";
 import { showToast } from "../../../components/ui/toast";
 import { openCodexTab } from "../../../state/operations/tabs";
 import { useTabsStore } from "../../../state/stores/tabs";
-import { showChanges } from "../../agent-sessions/actions";
 import { planChatSettings } from "../../cli/chat-settings";
-import { closeTabWithConfirm } from "../../editor/save/close-tab";
-import { copyAnswer, exportConversation } from "../conversation-commands";
-import { type ChatItem, currentModelInfo, type ToolCall } from "../model";
+import { currentModelInfo } from "../model";
+import {
+  type CommandAgent,
+  type CommandContext,
+  runSharedCommand,
+  showInCard,
+  titleOfCommand,
+} from "../shared-commands";
 import {
   CODEX_INIT_PROMPT,
   codexCommandsListed,
@@ -20,17 +24,38 @@ import {
 } from "./commands";
 import type { CodexController } from "./controller";
 
-export interface CodexCommandContext {
-  controller: CodexController;
-  workspaceId: string;
-  tabId: string;
-  cwd: string;
-  rootPath: string;
+export interface CodexCommandContext extends CommandContext<CodexController> {
   profileId?: string;
-  items: readonly ChatItem[];
-  tools: Readonly<Record<string, ToolCall>>;
-  summarize: (tool: ToolCall) => string;
-  openFileTab: (path: string) => void;
+}
+
+function codexCommands(ctx: CodexCommandContext): CommandAgent {
+  const { controller } = ctx;
+  const t = i18next.t.bind(i18next);
+  const cwds = [ctx.cwd];
+  return {
+    name: "Codex",
+    helpIntro: t("chat.codex.commands.help_intro"),
+    commands: async () =>
+      codexCommandsListed(
+        (name) => t(`chat.codex.commands.describe.${name}`),
+        await controller.availableCollaborationModes(),
+      ),
+    conversation: async () => {
+      await controller.loadWholeHistory();
+      return controller.model;
+    },
+    skills: async () => codexSkillsOf(await controller.ask("skills/list", { cwds })),
+    hooks: async () => codexHooksOf(await controller.ask("hooks/list", { cwds })),
+    fork: () => {
+      if (!controller.currentThread() || controller.model.items.length === 0) return null;
+      const shown = useTabsStore.getState().byWorkspace[ctx.workspaceId]?.[ctx.tabId]?.title;
+      return openCodexTab(ctx.workspaceId, {
+        cwd: ctx.cwd,
+        ...controller.inherited(),
+        fork: { ...controller.forkPoint(), ...(shown ? { title: shown } : {}) },
+      }).id;
+    },
+  };
 }
 
 const IDLE_ONLY = new Set(["new", "compact", "review", "init"]);
@@ -52,8 +77,12 @@ export async function runCodexCommand(
 ): Promise<void> {
   const t = i18next.t.bind(i18next);
   const { controller } = ctx;
-  const title = `/${command.name}${command.args ? ` ${command.args}` : ""}`;
+  const title = titleOfCommand(command);
   if (command.name === "compact") {
+    if (command.args) {
+      showToast({ kind: "warning", message: t("chat.codex.commands.compact_no_args") });
+      return;
+    }
     controller.markCompactAsked(true);
     try {
       await runCompact(ctx);
@@ -68,6 +97,7 @@ export async function runCodexCommand(
     showToast({ kind: "warning", message: t("chat.codex.commands.busy") });
     return;
   }
+  if (await runSharedCommand(command, ctx, codexCommands(ctx))) return;
   switch (command.name) {
     case "fast":
       await runFast(controller, command.args);
@@ -93,22 +123,6 @@ export async function runCodexCommand(
     case "new":
       await controller.newThread();
       return;
-    case "fork": {
-      if (!threadId || controller.model.items.length === 0) {
-        showToast({ kind: "warning", message: t("chat.commands.fork_none") });
-        return;
-      }
-      const shown = useTabsStore.getState().byWorkspace[ctx.workspaceId]?.[ctx.tabId]?.title;
-      const chosen = controller.inheritedChoice();
-      openCodexTab(ctx.workspaceId, {
-        cwd: ctx.cwd,
-        ...controller.inheritedInstructions(),
-        fork: { ...controller.forkPoint(), ...(shown ? { title: shown } : {}) },
-        profileId: controller.profileId,
-        ...(chosen ? { chosen } : {}),
-      });
-      return;
-    }
     case "rename": {
       const name = command.args.trim();
       if (!name) {
@@ -139,29 +153,9 @@ export async function runCodexCommand(
     case "status":
       controller.showCard({ title, text: codexStatusMarkdown(controller.model, ctx.cwd, t) });
       return;
-    case "diff":
-      showChanges(ctx.workspaceId);
-      return;
-    case "copy":
-      copyAnswer(ctx.items, command.args);
-      return;
-    case "export":
-      await controller.loadWholeHistory();
-      await exportConversation(
-        { ...ctx, items: controller.model.items, tools: controller.model.tools },
-        command.args,
-        "Codex",
-      );
-      return;
     case "mcp":
       if (command.args === "refresh") await controller.listMcpServers();
       else await showMcp(ctx, title);
-      return;
-    case "skills":
-      await showSkills(ctx, title);
-      return;
-    case "hooks":
-      await showHooks(ctx, title);
       return;
     case "logout": {
       const yes = await showConfirmDialog({
@@ -175,23 +169,6 @@ export async function runCodexCommand(
       await controller.refreshAccount();
       return;
     }
-    case "help": {
-      const listed = codexCommandsListed(
-        (name) => t(`chat.codex.commands.describe.${name}`),
-        await controller.availableCollaborationModes(),
-      );
-      const lines = listed.map(
-        (c) => `- \`/${c.name}${c.argumentHint ? ` ${c.argumentHint}` : ""}\` — ${c.description}`,
-      );
-      controller.showCard({
-        title,
-        text: `${t("chat.codex.commands.help_intro")}\n\n${lines.join("\n")}`,
-      });
-      return;
-    }
-    case "exit":
-      await closeTabWithConfirm(ctx.workspaceId, ctx.tabId, { askIfRunning: false });
-      return;
   }
 }
 
@@ -269,27 +246,16 @@ async function runGoal(ctx: CodexCommandContext, title: string, args: string): P
       });
       return;
     case "show": {
-      const id = controller.showCard({ title, loading: true });
-      try {
+      await showInCard(controller, title, async () => {
         const current = goalOf(await controller.ask("thread/goal/get", { threadId }));
-        controller.updateCard(id, {
-          loading: false,
-          text: current
-            ? [
-                current.objective,
-                `${t(`chat.codex.commands.goal_status.${current.status}`, { defaultValue: current.status })}${
-                  current.tokensUsed !== undefined
-                    ? ` · ${t("chat.codex.commands.goal_tokens", {
-                        used: current.tokensUsed.toLocaleString(),
-                      })}`
-                    : ""
-                }`,
-              ].join("\n\n")
-            : t("chat.codex.commands.goal_none"),
+        if (!current) return { text: t("chat.codex.commands.goal_none") };
+        const status = t(`chat.codex.commands.goal_status.${current.status}`, {
+          defaultValue: current.status,
         });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
+        const used = current.tokensUsed?.toLocaleString();
+        const tokens = used ? ` · ${t("chat.codex.commands.goal_tokens", { used })}` : "";
+        return { text: `${current.objective}\n\n${status}${tokens}` };
+      });
       return;
     }
   }
@@ -297,12 +263,11 @@ async function runGoal(ctx: CodexCommandContext, title: string, args: string): P
 
 async function showMcp(ctx: CodexCommandContext, title: string): Promise<void> {
   const t = i18next.t.bind(i18next);
-  const { controller } = ctx;
-  const id = controller.showCard({ title, loading: true });
-  try {
-    const servers = await controller.listMcpServers();
-    controller.updateCard(id, {
-      loading: false,
+  await showInCard(ctx.controller, title, async () => {
+    const servers = await ctx.controller.listMcpServers();
+    const status = (word: string) =>
+      t(`chat.codex.commands.mcp_status.${word}`, { defaultValue: word });
+    return {
       sections: [
         {
           title: t("chat.codex.commands.mcp_title", { count: servers.length }),
@@ -311,11 +276,7 @@ async function showMcp(ctx: CodexCommandContext, title: string): Promise<void> {
             id: server.name,
             label: server.name,
             detail: [
-              server.status
-                ? t(`chat.codex.commands.mcp_status.${server.status}`, {
-                    defaultValue: server.status,
-                  })
-                : undefined,
+              server.status ? status(server.status) : undefined,
               t("chat.codex.commands.mcp_tools", { count: server.tools }),
             ]
               .filter(Boolean)
@@ -324,89 +285,6 @@ async function showMcp(ctx: CodexCommandContext, title: string): Promise<void> {
           })),
         },
       ],
-    });
-  } catch (err) {
-    controller.updateCard(id, { loading: false, error: (err as Error).message });
-  }
-}
-
-async function showSkills(ctx: CodexCommandContext, title: string): Promise<void> {
-  const t = i18next.t.bind(i18next);
-  const { controller } = ctx;
-  const id = controller.showCard({ title, loading: true });
-  try {
-    const skills = codexSkillsOf(await controller.ask("skills/list", { cwds: [ctx.cwd] }));
-    controller.updateCard(id, {
-      loading: false,
-      sections: [
-        {
-          title: t("chat.commands.skills_title", { count: skills.length }),
-          empty: t("chat.commands.skills_none"),
-          rows: skills.map((skill) => ({
-            id: skill.path ?? skill.name,
-            label: skill.name,
-            detail: [skill.scope, skill.enabled ? undefined : t("chat.commands.plugin_off")]
-              .filter(Boolean)
-              .join(" · "),
-            actions: skill.path
-              ? [{ label: t("chat.commands.open"), run: () => ctx.openFileTab(skill.path ?? "") }]
-              : [],
-          })),
-        },
-      ],
-    });
-  } catch (err) {
-    controller.updateCard(id, { loading: false, error: (err as Error).message });
-  }
-}
-
-async function showHooks(ctx: CodexCommandContext, title: string): Promise<void> {
-  const t = i18next.t.bind(i18next);
-  const { controller } = ctx;
-  const id = controller.showCard({ title, loading: true });
-  try {
-    const { hooks, problems } = codexHooksOf(
-      await controller.ask("hooks/list", { cwds: [ctx.cwd] }),
-    );
-    controller.updateCard(id, {
-      loading: false,
-      sections: [
-        {
-          title: t("chat.commands.hooks_title", { count: hooks.length }),
-          empty: t("chat.commands.no_hooks"),
-          rows: hooks.map((hook) => ({
-            id: hook.key,
-            label: hook.matcher ? `${hook.event} · ${hook.matcher}` : hook.event,
-            detail: [
-              hook.handler,
-              hook.source,
-              hook.enabled ? undefined : t("chat.commands.plugin_off"),
-              hook.trust === "untrusted" ? t("chat.commands.hook_untrusted") : undefined,
-              hook.trust === "modified" ? t("chat.commands.hook_modified") : undefined,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-            actions: hook.path
-              ? [{ label: t("chat.commands.open"), run: () => ctx.openFileTab(hook.path ?? "") }]
-              : [],
-          })),
-        },
-        ...(problems.length > 0
-          ? [
-              {
-                title: t("chat.commands.hooks_problems"),
-                empty: "",
-                rows: problems.map((problem, index) => ({
-                  id: String(index),
-                  label: problem,
-                  actions: [],
-                })),
-              },
-            ]
-          : []),
-      ],
-    });
-  } catch (err) {
-    controller.updateCard(id, { loading: false, error: (err as Error).message });
-  }
+    };
+  });
 }

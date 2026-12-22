@@ -179,7 +179,7 @@ export function modelOfPage(page: ChatPage, source?: PageSource): ChatModel {
       ? {
           lastResult: {
             subtype: "error",
-            isError: true,
+            outcome: "error",
             failure: {
               kind: status.failure.kind,
               ...(status.failure.status !== undefined ? { status: status.failure.status } : {}),

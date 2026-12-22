@@ -3,16 +3,13 @@ import {
   CODEX_REMOTE_COMMANDS,
   type CodexClientCommand,
 } from "../../../../../packages/remote-protocol/src/commands";
-import { type AppCommand, code, type Words } from "../app-commands";
+import { code, commandTyped, type Words } from "../app-commands";
 import type { CommandInfo } from "../model";
+import type { HookList, HookRow, SkillRow } from "../shared-commands";
 import { collaborationModeOf } from "./collaboration";
 import type { CodexModel } from "./model";
 
 export { CODEX_COMMANDS, CODEX_REMOTE_COMMANDS };
-
-function namesOf(command: AppCommand): string[] {
-  return [command.name, ...(command.aliases ?? [])];
-}
 
 const APP_COMMANDS: readonly { after: string; command: CodexClientCommand }[] = [
   { after: "config", command: { name: "autocompact" } },
@@ -49,14 +46,8 @@ export function codexCommandsListed(
     }));
 }
 
-const COMMAND_RE = /^\/(\S+)(?:\s+([\s\S]*))?$/;
-
 export function parseCodexCommand(text: string): { name: string; args: string } | null {
-  const match = COMMAND_RE.exec(text.trim());
-  if (!match) return null;
-  const typed = match[1].toLowerCase();
-  const command = CODEX_COMMANDS.find((c) => namesOf(c).includes(typed));
-  return command ? { name: command.name, args: (match[2] ?? "").trim() } : null;
+  return commandTyped(CODEX_COMMANDS, text);
 }
 
 export const CODEX_INIT_PROMPT = `Generate a file named AGENTS.md that serves as a contributor guide for this repository.
@@ -176,19 +167,11 @@ export function mcpServersOf(result: unknown): CodexMcpServer[] {
   });
 }
 
-export interface CodexSkill {
-  name: string;
-  description: string;
-  scope: string;
-  path?: string;
-  enabled: boolean;
-}
-
-export function codexSkillsOf(result: unknown): CodexSkill[] {
+export function codexSkillsOf(result: unknown): SkillRow[] {
   const data = (result as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) return [];
   const seen = new Set<string>();
-  const skills: CodexSkill[] = [];
+  const skills: SkillRow[] = [];
   for (const entry of data) {
     const list = (entry as { skills?: unknown } | null)?.skills;
     if (!Array.isArray(list)) continue;
@@ -201,8 +184,7 @@ export function codexSkillsOf(result: unknown): CodexSkill[] {
       seen.add(key);
       skills.push({
         name: skill.name,
-        description: typeof skill.description === "string" ? skill.description : "",
-        scope: typeof skill.scope === "string" ? skill.scope : "",
+        source: typeof skill.scope === "string" ? skill.scope : "",
         path,
         enabled: skill.enabled !== false,
       });
@@ -249,22 +231,6 @@ export function codexStatusMarkdown(model: CodexModel, cwd: string, t: Words): s
     .join("\n");
 }
 
-export interface CodexHook {
-  key: string;
-  event: string;
-  matcher?: string;
-  handler: string;
-  source: string;
-  path?: string;
-  enabled: boolean;
-  trust: string;
-}
-
-export interface CodexHooks {
-  hooks: CodexHook[];
-  problems: string[];
-}
-
 function handlerOf(hook: Record<string, unknown>): string {
   if (typeof hook.command === "string" && hook.command) return hook.command;
   if (typeof hook.server === "string" && typeof hook.tool === "string") {
@@ -273,9 +239,9 @@ function handlerOf(hook: Record<string, unknown>): string {
   return typeof hook.handlerType === "string" ? hook.handlerType : "";
 }
 
-export function codexHooksOf(result: unknown): CodexHooks {
+export function codexHooksOf(result: unknown): HookList {
   const data = (result as { data?: unknown } | null)?.data;
-  const hooks: CodexHook[] = [];
+  const hooks: HookRow[] = [];
   const problems: string[] = [];
   if (!Array.isArray(data)) return { hooks, problems };
   const seen = new Set<string>();

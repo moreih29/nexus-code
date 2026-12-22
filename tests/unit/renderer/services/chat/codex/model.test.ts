@@ -583,7 +583,7 @@ describe("codex model", () => {
     });
     expect(done.lastResult).toMatchObject({
       subtype: "completed",
-      isError: false,
+      outcome: "completed",
       durationMs: 900,
       at: 1000,
     });

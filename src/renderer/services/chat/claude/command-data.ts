@@ -1,4 +1,5 @@
 import { code, type Words } from "../app-commands";
+import type { HookList } from "../shared-commands";
 
 export function memoryFilesOf(usage: unknown): { path: string; type: string }[] {
   const files = (usage as { memoryFiles?: unknown } | null)?.memoryFiles;
@@ -108,35 +109,22 @@ export function permissionFiles(state: ReturnType<typeof permissionsOf>): string
   return files;
 }
 
-export function hooksMarkdown(body: unknown, t: Words): string {
+export function claudeHooksOf(body: unknown): HookList {
   const listing = (body ?? {}) as { events?: unknown; hooks?: unknown };
-  const hooks = Array.isArray(listing.hooks) ? (listing.hooks as Record<string, unknown>[]) : [];
-  if (hooks.length === 0) return t("chat.commands.no_hooks");
-  const summaries = new Map<string, string>();
-  if (Array.isArray(listing.events)) {
-    for (const raw of listing.events as Record<string, unknown>[]) {
-      if (typeof raw?.name === "string" && typeof raw.summary === "string") {
-        summaries.set(raw.name, raw.summary);
-      }
-    }
-  }
-  const byEvent = new Map<string, string[]>();
-  for (const hook of hooks) {
-    const event = typeof hook.event === "string" ? hook.event : "";
-    const text = typeof hook.displayText === "string" ? hook.displayText : "";
-    const matcher =
-      typeof hook.matcher === "string" && hook.matcher ? `${code(hook.matcher)} · ` : "";
-    const type = typeof hook.type === "string" ? hook.type : "";
-    const source = typeof hook.sourceLabel === "string" ? hook.sourceLabel : "";
-    const line = `- ${matcher}${type ? `${type} · ` : ""}${code(text)}${source ? ` · ${source}` : ""}`;
-    byEvent.set(event, [...(byEvent.get(event) ?? []), line]);
-  }
-  return [...byEvent]
-    .map(([event, lines]) => {
-      const summary = summaries.get(event);
-      return `**${event}**${summary ? ` — ${summary}` : ""}\n\n${lines.join("\n")}`;
-    })
-    .join("\n\n");
+  const listed = (raw: unknown) => (Array.isArray(raw) ? (raw as Record<string, unknown>[]) : []);
+  const text = (raw: unknown) => (typeof raw === "string" ? raw : "");
+  const about = new Map(listed(listing.events).map((e) => [text(e?.name), text(e?.summary)]));
+  return {
+    hooks: listed(listing.hooks).map((hook, index) => ({
+      key: String(index),
+      event: text(hook.event),
+      about: about.get(text(hook.event)),
+      matcher: text(hook.matcher),
+      handler: [text(hook.type), text(hook.displayText)].filter(Boolean).join(" · "),
+      source: text(hook.sourceLabel),
+    })),
+    problems: [],
+  };
 }
 
 export function sandboxOn(body: unknown): boolean {

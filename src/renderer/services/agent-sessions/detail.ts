@@ -8,7 +8,7 @@ import {
   todosOf,
 } from "../chat/panel";
 import { agentDescription, shortTarget } from "./agents";
-import { lastAnswer, lastPrompt } from "./codex-state";
+import { lastAnswer, lastPrompt } from "./chat-state";
 import { contextPercent, inputTarget } from "./rows";
 
 export const STEPS_SHOWN = 6;

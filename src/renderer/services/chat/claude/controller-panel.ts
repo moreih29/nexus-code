@@ -1,7 +1,5 @@
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { wantPlanUsage } from "../plan-usage";
-import type { CommandCard } from "../store";
-import { attachToTab } from "../tab-core";
 import { backgroundIdOf, sandboxOn } from "./command-data";
 import {
   configUsageOf,
@@ -22,7 +20,6 @@ import {
   log,
   MCP_EMPTY_ASKS,
   MCP_EMPTY_RETRY_MS,
-  nextRequestId,
   openSignInPage,
   PANEL_REQUESTS,
   type PanelPart,
@@ -400,22 +397,6 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     await this.sendCommands(["/goal clear"], true);
   }
 
-  showCard(card: Omit<CommandCard, "id">): string {
-    const id = nextRequestId();
-    this.update((prev) => ({ ...prev, card: { ...card, id } }));
-    return id;
-  }
-
-  updateCard(id: string, patch: Partial<Omit<CommandCard, "id">>): void {
-    this.update((prev) =>
-      prev.card?.id === id ? { ...prev, card: { ...prev.card, ...patch } } : prev,
-    );
-  }
-
-  closeCard(): void {
-    this.update((prev) => (prev.card ? { ...prev, card: undefined } : prev));
-  }
-
   async mcpToggle(serverName: string, enabled: boolean): Promise<void> {
     try {
       await this.request("mcp_toggle", { serverName, enabled });
@@ -434,10 +415,6 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
       const path = (raw as { path?: unknown } | null)?.path;
       return typeof path === "string" && path ? [path] : [];
     });
-  }
-
-  attach(name: string, data: string): Promise<string> {
-    return attachToTab(this.target, name, data);
   }
 
   setRemoteControl(enabled?: boolean): Promise<{ enabled: boolean; url?: string }> {

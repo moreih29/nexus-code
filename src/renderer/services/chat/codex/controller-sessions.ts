@@ -1,12 +1,10 @@
 import { defaultProfileId, isDefaultProfileId } from "../../../../shared/agent-profiles/profiles";
 import { forgetPlanWait, wantPlanUsage } from "../plan-usage";
 import { lastMessageId, sameProfile, withMove } from "../profile-moves";
-import type { CommandCard } from "../store";
-import { stopChatProgram } from "../transport/program-startup";
 import { type CodexCollaborationMode, collaborationPresetsOf } from "./collaboration";
 import { type CodexMcpServer, mcpServersOf } from "./commands";
 import { CodexController } from "./controller";
-import { nextId, picksOf } from "./controller-support";
+import { picksOf } from "./controller-support";
 import { CodexControllerThreads } from "./controller-threads";
 import { readCodexThread } from "./history";
 import { type CodexModel, emptyCodexModel, nextThreadModel } from "./model";
@@ -109,8 +107,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
   }
 
   async switchProfile(profileId: string): Promise<void> {
-    if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
+    this.refuseWhileChanging();
     if (sameProfile(profileId, this.target.profileId)) return;
     await this.changeThread(async () => {
       this.next = {};
@@ -144,71 +141,28 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     change: () => Promise<void>,
     checkTarget?: () => void,
   ): Promise<void> {
-    if (
-      this.disposed ||
-      this.rewinding ||
-      this.resumingSelection ||
-      this.connectionRestart.active ||
-      this.startup.pending ||
-      this.startingTurn ||
-      this.state.queue.some((item) => item.status === "sending")
-    ) {
-      throw new Error("Codex is changing the conversation");
-    }
+    if (this.startingTurn) throw new Error(this.changingMessage());
     const settled = Promise.withResolvers<void>();
     this.threadChange = settled.promise;
-    this.resumingSelection = true;
     try {
-      this.flushNow();
-      checkTarget?.();
-      if (this.model.process === "running") {
-        await stopChatProgram(this.target.workspaceId, this.target.tabId);
-      }
-      this.flushNow();
-      if (this.disposed) throw new Error("the tab closed");
-      checkTarget?.();
-      this.sandboxSessionId = crypto.randomUUID();
-      const source = this.state;
-      const sourceModel = this.model;
-      const target = this.target;
-      const next = this.next;
-      const permissionMode = this.pickedPermissionMode;
-      const titled = this.titled;
-      const emptyThread = this.emptyThread;
-      try {
-        await change();
-      } catch (error) {
-        this.target = target;
-        this.next = next;
-        this.pickedPermissionMode = permissionMode;
-        this.titled = titled;
-        this.emptyThread = emptyThread;
-        this.startup.failed = true;
-        this.update((prev) => ({
-          ...source,
-          phase: "failed",
-          error: (error as Error).message,
-          model: {
-            ...sourceModel,
-            lastSeq: Math.max(sourceModel.lastSeq, prev.model.lastSeq),
-            process: "exited",
-            running: false,
-            turn: null,
-            turnId: undefined,
-            permissions: [],
-          } satisfies CodexModel,
-        }));
-        throw error;
-      }
+      await this.replaceConversation(change, checkTarget);
     } finally {
-      this.resumingSelection = false;
       settled.resolve();
     }
   }
 
+  protected keepForUndo(): () => Partial<CodexModel> {
+    const { next, pickedPermissionMode, emptyThread } = this;
+    return () => {
+      this.next = next;
+      this.pickedPermissionMode = pickedPermissionMode;
+      this.emptyThread = emptyThread;
+      return { turnId: undefined };
+    };
+  }
+
   async continueInProfile(profileId: string): Promise<void> {
-    if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
+    this.refuseWhileChanging();
     if (sameProfile(profileId, this.target.profileId)) return;
     this.flushNow();
     const threadId = this.currentThread();
@@ -274,11 +228,9 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     method: string,
     params: Record<string, unknown> = {},
   ): Promise<Record<string, unknown>> {
-    if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
+    this.refuseWhileChanging();
     if (!(await this.ensureRunning())) throw new Error("Codex is not running");
-    if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
+    this.refuseWhileChanging();
     return this.request(method, params);
   }
 
@@ -398,37 +350,15 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     this.showPicks();
   }
 
-  showCard(card: Omit<CommandCard, "id">): string {
-    const id = nextId();
-    this.update((prev) => ({ ...prev, card: { ...card, id } }));
-    return id;
-  }
-
-  updateCard(id: string, patch: Partial<Omit<CommandCard, "id">>): void {
-    this.update((prev) =>
-      prev.card?.id === id ? { ...prev, card: { ...prev.card, ...patch } } : prev,
-    );
-  }
-
-  closeCard(): void {
-    this.update((prev) => (prev.card ? { ...prev, card: undefined } : prev));
-  }
-
   currentThread(): string | undefined {
     return this.model.threadId ?? this.target.threadId;
   }
 
-  get sandboxSession(): string | null {
-    this.flushNow();
-    return this.disposed || this.resumingSelection || this.rewinding ? null : this.sandboxSessionId;
-  }
-
   protected rememberThread(threadId: string): void {
     if (threadId === this.target.threadId) return;
-    if (this.target.threadId && !this.resumingSelection)
-      this.sandboxSessionId = crypto.randomUUID();
+    if (this.target.threadId && !this.replacing) this.sandboxSessionId = crypto.randomUUID();
     this.target = { ...this.target, threadId, fork: undefined };
-    if (!this.resumingSelection) this.hooks.onThread?.(threadId, this.emptyThread === threadId);
+    if (!this.replacing) this.hooks.onThread?.(threadId, this.emptyThread === threadId);
   }
 
   async refreshAccount(): Promise<void> {

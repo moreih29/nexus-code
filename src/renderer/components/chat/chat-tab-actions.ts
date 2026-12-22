@@ -1,5 +1,7 @@
 import { createElement, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import type { AssistantItem, UserItem } from "../../services/chat/model";
+import { type ComposerDraft, chatKey, useChatStore } from "../../services/chat/store";
 import { showToast } from "../ui/toast";
 import { type InstructionsChipSlot, SessionInstructionsChip } from "./session-instructions-chip";
 
@@ -38,4 +40,14 @@ export function useInstructionsChip(workspaceId: string, tabId: string) {
       createElement(SessionInstructionsChip, { workspaceId, tabId, ...slot }),
     [workspaceId, tabId],
   );
+}
+
+export function draftAgain(
+  workspaceId: string,
+  tabId: string,
+  item: UserItem | AssistantItem,
+): void {
+  if (item.kind !== "user") return;
+  const draft: ComposerDraft = { text: item.text, images: item.images, nonce: Date.now() };
+  useChatStore.getState().update(chatKey(workspaceId, tabId), (prev) => ({ ...prev, draft }));
 }

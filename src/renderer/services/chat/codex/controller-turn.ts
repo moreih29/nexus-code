@@ -1,91 +1,40 @@
 import { connectionReasoningLevels } from "../../../../shared/agent-profiles/connection";
 import { type RelaySender, relayedText } from "../../../../shared/chat/relay";
+import { type HeldMessage, nextId, type SendOptions } from "../controller/support";
 import { whyNotRunning } from "../conversation-gone";
 import type { ImageBlock } from "../model";
-import { heldTab, type ReplayResult, replayTab } from "../tab-core";
-import {
-  ChatNotSentError,
-  isChatWriteRejected,
-  type QueuedMessage,
-  unconfirmedMessage,
-} from "../transport/queue";
+import { isSaid } from "../model";
+import type { ChatTabState } from "../store";
+import { ChatNotSentError, isChatWriteRejected, type QueuedMessage } from "../transport/queue";
 import { CodexControllerSessions } from "./controller-sessions";
 
-import { CodexReplyError, log, MODE_SETTINGS, nextId, turnIdOf } from "./controller-support";
+import { CodexReplyError, log, MODE_SETTINGS, turnIdOf } from "./controller-support";
 import { loseCodexLog, shownUserText } from "./model";
-import { isSaid } from "./model-typed";
 
 export abstract class CodexControllerTurn extends CodexControllerSessions {
-  protected replay(afterSeq?: number): Promise<ReplayResult> {
-    return replayTab(
-      {
-        target: this.target,
-        live: this.live,
-        disposed: () => this.disposed,
-        lastSeq: () => this.model.lastSeq,
-        flushNow: () => this.flushNow(),
-        keep: (lines) => this.buffered.push(...lines),
-      },
-      afterSeq,
-    );
+  protected override resynced(running: boolean): void {
+    if (running && (this.discoverAgents || this.dirtyAgents.size > 0)) this.armSubagentRefresh();
   }
 
-  async resync(): Promise<void> {
-    this.flushNow();
-    let replay: ReplayResult;
-    try {
-      replay = await this.replay(this.model.lastSeq);
-    } catch {
-      this.resyncRetry.failed();
-      return;
-    }
-    this.resyncRetry.settled();
-    if (replay.found) {
-      this.update((prev) => ({ ...prev, phase: replay.running ? "ready" : "ended" }));
-      this.sendNextQueued();
-      if (replay.running && (this.discoverAgents || this.dirtyAgents.size > 0)) {
-        this.armSubagentRefresh();
-      }
-      return;
-    }
-    this.limitsReadable = false;
-    this.ready = Promise.resolve(false);
+  protected stateWithoutProgram(): ChatTabState {
     this.canonicalCwd = undefined;
     this.deferToolSendsForTurn = undefined;
-    this.update((prev) => ({
-      ...prev,
-      phase: "ended",
+    const { state } = this;
+    return {
+      ...state,
       model: loseCodexLog(this.model),
-      queue: prev.queue.map((item) =>
+      queue: state.queue.map((item) =>
         item.afterTool !== undefined && item.status !== "sending"
           ? { ...item, afterTool: 0 }
           : item,
       ),
-    }));
-    this.rejectPending("the program is gone");
-    this.sendNextQueued();
+    };
   }
 
-  held(): void {
-    this.update(heldTab);
-  }
-
-  async prepareSend(): Promise<void> {
-    if (!(await this.ensureRunning())) throw new Error(whyNotRunning(this, "Codex is not running"));
+  override async prepareSend(): Promise<void> {
+    await super.prepareSend();
     if (!(await this.ready)) throw new Error(this.state.error ?? "Codex has no thread to send to");
     this.flushNow();
-  }
-
-  async send(text: string, images: ImageBlock[] = [], from?: RelaySender): Promise<void> {
-    await this.sendMessage(text, images, { from });
-  }
-
-  async sendNow(text: string, images: ImageBlock[] = []): Promise<void> {
-    await this.sendMessage(text, images, { now: true });
-  }
-
-  async submitLocal(text: string, images: ImageBlock[], now: boolean): Promise<void> {
-    await this.sendMessage(text, images, { now, localSubmission: true });
   }
 
   async sendWithTiming(
@@ -135,25 +84,11 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
   protected async sendMessage(
     text: string,
     images: ImageBlock[],
-    {
-      from,
-      id,
-      device,
-      now,
-      queued,
-      localSubmission,
-    }: {
-      from?: RelaySender;
-      id?: string;
-      device?: string;
-      now?: boolean;
-      queued?: QueuedMessage;
-      localSubmission?: boolean;
-    },
-  ): Promise<{ heldId: string; afterTurn?: true } | undefined> {
+    options: SendOptions,
+  ): Promise<HeldMessage | undefined> {
+    const { from, id, device, now, queued, localSubmission } = options;
     const collaboration = this.collaborationChange;
-    if (this.rewinding || this.resumingSelection)
-      throw new ChatNotSentError("Codex is changing the conversation");
+    if (this.changing) throw new ChatNotSentError(this.changingMessage());
     if (!(await this.ensureRunning()))
       throw new ChatNotSentError(whyNotRunning(this, this.state.error ?? "Codex is not running"));
     if (!(await this.ready))
@@ -166,25 +101,20 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
     if (now && !this.model.turnId && this.startingTurn) {
       await this.startingTurn.catch(() => {});
     }
-    const restart = this.connectionRestart.whenIdle();
-    if (restart && !(await this.connectionRestart.wait(restart)))
-      throw new ChatNotSentError(this.state.error ?? "Codex is not running");
-    if (this.rewinding || this.resumingSelection)
-      throw new ChatNotSentError("Codex is changing the conversation");
-    if (queued && !this.state.queue.some((entry) => entry.id === id && entry.status === "sending"))
-      throw new ChatNotSentError("The conversation changed while delivering a queued message");
+    await this.settleRestart();
+    this.checkSendable(options);
     const { running, turnId } = this.model;
     if (queued && !this.canSendQueued(queued)) return { heldId: queued.id };
     if (!queued && ((this.startingTurn && !turnId) || (running && (!now || !turnId)))) {
       return {
-        heldId: this.holdMessage(
+        heldId: this.hold({
           text,
           images,
           from,
           device,
           id,
-          now ? undefined : this.model.lastSeq,
-        ),
+          afterTool: now ? undefined : this.model.lastSeq,
+        }),
       };
     }
     const threadId = this.model.threadId;
@@ -205,18 +135,12 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
       }
     }
     const clientUserMessageId = queued?.clientUserMessageId ?? (id ? `peer-${id}` : nextId());
-    const rememberUnconfirmed = (error: unknown) => {
-      this.flushNow();
-      const pending = {
-        ...unconfirmedMessage({ id: clientUserMessageId, text, images }, error),
-        clientUserMessageId,
-      };
-      const observed = this.model.items.some(
-        (item) =>
-          item.kind === "user" && item.key === `u-${clientUserMessageId}` && item.state === "taken",
+    const rememberUnconfirmed = (error: unknown) =>
+      this.keepUnconfirmed(
+        { id: clientUserMessageId, text, images, clientUserMessageId },
+        error,
+        () => this.tookMessage(clientUserMessageId),
       );
-      if (!observed) this.update((prev) => ({ ...prev, queue: [...prev.queue, pending] }));
-    };
     const record = from ? { id: clientUserMessageId, from, at: Date.now() } : undefined;
     if (record) this.hooks.onRelayed?.(record);
     const told = (result: Record<string, unknown>, fallback?: string) => {
@@ -247,15 +171,14 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
             return { heldId: queued.id, afterTurn: true };
           }
           return {
-            heldId: this.holdMessage(
+            heldId: this.hold({
               text,
               images,
               from,
               device,
-              id ?? clientUserMessageId,
-              undefined,
+              id: id ?? clientUserMessageId,
               clientUserMessageId,
-            ),
+            }),
           };
         }
       }

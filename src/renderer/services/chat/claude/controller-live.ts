@@ -1,28 +1,13 @@
-import { type RelaySender, relayedText } from "../../../../shared/chat/relay";
-import { whyNotRunning } from "../conversation-gone";
+import { relayedText } from "../../../../shared/chat/relay";
+import { nextId, type SendOptions } from "../controller/support";
 import { emptyModel, type ImageBlock } from "../model";
 import { wantPlanUsage } from "../plan-usage";
-import {
-  editQueuedIn,
-  heldTab,
-  holdUnread,
-  type ReplayResult,
-  removeQueuedIn,
-  replayTab,
-} from "../tab-core";
-import {
-  ChatNotSentError,
-  dispatchQueuedMessage,
-  isChatWriteRejected,
-  type QueuedMessage,
-  unconfirmedMessage,
-} from "../transport/queue";
+import type { ChatTabState } from "../store";
+import { ChatNotSentError, isChatWriteRejected, type QueuedMessage } from "../transport/queue";
 import { ChatControllerSession } from "./controller-session";
 
 import {
-  CLAUDE_NOT_RUNNING,
   CONTROL_TIMEOUT_MS,
-  nextRequestId,
   PANEL_REQUESTS,
   type PanelPart,
   TITLE_FROM_CHARS,
@@ -31,46 +16,16 @@ import {
 import { joinHistory } from "./history";
 
 export abstract class ChatControllerLive extends ChatControllerSession {
-  protected replay(afterSeq?: number): Promise<ReplayResult> {
-    return replayTab(
-      {
-        target: this.target,
-        live: this.live,
-        disposed: () => this.disposed,
-        lastSeq: () => this.state.model.lastSeq,
-        flushNow: () => this.flushNow(),
-        keep: (lines) => this.buffered.push(...lines),
-      },
-      afterSeq,
-    );
-  }
-
-  async resync(): Promise<void> {
-    this.flushNow();
-    const source = this.transcriptSource;
-    let replay: ReplayResult;
-    try {
-      replay = await this.replay(this.state.model.lastSeq);
-    } catch {
-      this.resyncRetry.failed();
-      return;
-    }
-    this.resyncRetry.settled();
-    if (this.disposed || this.changingSession || this.transcriptSource !== source) return;
-    if (replay.found) {
-      if (!replay.running) this.holdUnread();
-      this.update((prev) => ({ ...prev, phase: replay.running ? "ready" : "ended" }));
-      this.sendNextQueued();
-      return;
-    }
+  protected stateWithoutProgram(): ChatTabState | undefined {
     const pages = this.transcriptPages;
-    if (!pages && this.opening) return;
+    const source = this.transcriptSource;
+    if (!pages && this.opening) return undefined;
     this.holdUnread();
     if (source && pages) {
       this.fullTranscript = undefined;
       this.transcriptSource = {
         ...source,
-        appended: joinHistory(source.appended ?? null, this.state.model),
+        appended: joinHistory(source.appended ?? null, this.model),
       };
       pages.expireCursor();
     } else {
@@ -78,40 +33,13 @@ export abstract class ChatControllerLive extends ChatControllerSession {
       this.resetTranscript(this.state.truncated);
       this.earlierHistoryUnknown = earlierHistoryUnknown;
     }
-    this.update((prev) => ({
-      ...prev,
-      phase: "ended",
-      history: joinHistory(prev.history, prev.model),
+    const { state } = this;
+    return {
+      ...state,
+      history: joinHistory(state.history, state.model),
       historyPage: pages ? { hasEarlier: pages.hasEarlier, loading: false } : undefined,
       model: emptyModel(),
-    }));
-    this.rejectPending("the program is gone");
-    this.sendNextQueued();
-  }
-
-  held(): void {
-    this.update(heldTab);
-  }
-
-  protected holdUnread(): void {
-    this.update((prev) => holdUnread(prev, (id) => this.hooks.relayedFrom?.(id)));
-  }
-
-  async prepareSend(): Promise<void> {
-    if (!(await this.ensureRunning())) throw new Error(whyNotRunning(this, CLAUDE_NOT_RUNNING));
-    this.flushNow();
-  }
-
-  send(text: string, images: ImageBlock[] = [], from?: RelaySender, id?: string): Promise<void> {
-    return this.sendMessage(text, images, false, from, id);
-  }
-
-  sendNow(text: string, images: ImageBlock[] = [], from?: RelaySender, id?: string): Promise<void> {
-    return this.sendMessage(text, images, true, from, id);
-  }
-
-  async submitLocal(text: string, images: ImageBlock[], now: boolean): Promise<void> {
-    await this.sendMessage(text, images, now, undefined, undefined, false, true);
+    };
   }
 
   async readHeldNow(): Promise<void> {
@@ -130,22 +58,14 @@ export abstract class ChatControllerLive extends ChatControllerSession {
   protected async sendMessage(
     text: string,
     images: ImageBlock[],
-    now: boolean,
-    from?: RelaySender,
-    id?: string,
-    queued = false,
-    localSubmission = false,
+    options: SendOptions,
   ): Promise<undefined> {
-    if (!(await this.ensureRunning()))
-      throw new ChatNotSentError(whyNotRunning(this, CLAUDE_NOT_RUNNING));
+    const { from, id, now, localSubmission } = options;
+    if (!(await this.ensureRunning())) throw new ChatNotSentError(this.notRunning());
     await this.initializing;
-    const restart = this.connectionRestart.whenIdle();
-    if (restart && !(await this.connectionRestart.wait(restart)))
-      throw new ChatNotSentError(this.state.error ?? CLAUDE_NOT_RUNNING);
+    await this.settleRestart();
     await this.refreshFreshInstructions();
-    if (this.changingSession) throw new ChatNotSentError("Claude is changing the conversation");
-    if (queued && !this.state.queue.some((entry) => entry.id === id && entry.status === "sending"))
-      throw new ChatNotSentError("The conversation changed while delivering a queued message");
+    this.checkSendable(options);
     const first = !this.titled && text.trim() ? text.trim() : undefined;
     if (first) {
       this.titled = true;
@@ -161,11 +81,7 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     } catch (error) {
       if (!localSubmission || isChatWriteRejected(error) || this.disposed) throw error;
       const uuid = String(message.uuid);
-      this.flushNow();
-      if (!this.sawQueuedMessage(uuid)) {
-        const pending = unconfirmedMessage({ id: uuid, text, images }, error);
-        this.update((prev) => ({ ...prev, queue: [...prev.queue, pending] }));
-      }
+      this.keepUnconfirmed({ id: uuid, text, images }, error, () => this.sawQueuedMessage(uuid));
       return;
     } finally {
       this.writingUserMessage -= 1;
@@ -183,60 +99,13 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     if (title) this.hooks.onTitle?.(title);
   }
 
-  clearDraft(): void {
-    this.update((prev) => (prev.draft ? { ...prev, draft: undefined } : prev));
-  }
-
-  enqueue(
-    text: string,
-    images: ImageBlock[] = [],
-    from?: RelaySender,
-    device?: string,
-    id?: string,
-  ): string | undefined {
-    if (this.changingSession) throw new Error("Claude is changing the conversation");
-    const item: QueuedMessage = {
-      id: id ?? nextRequestId(),
-      text,
-      images,
-      ...(from ? { from } : {}),
-      ...(device ? { device } : {}),
-    };
-    this.update((prev) => ({ ...prev, queue: [...prev.queue, item] }));
-    this.sendNextQueued();
-    return this.state.queue.some((entry) => entry.id === item.id) ? item.id : undefined;
-  }
-
-  removeQueued(id: string): QueuedMessage | undefined {
-    return removeQueuedIn(this.state, (change) => this.update(change), id);
-  }
-
-  editQueued(id: string, text: string, device?: string, from?: RelaySender): boolean {
-    return editQueuedIn(this.state, (change) => this.update(change), id, text, device, from);
-  }
-
-  protected sendNextQueued(): void {
-    if (this.changingSession || this.connectionRestart.whenIdle()) return;
-    dispatchQueuedMessage(
-      this.state.queue,
-      (update) => this.update(update),
-      (next) => this.sendMessage(next.text, next.images, false, next.from, next.id, true),
-      isChatWriteRejected,
-      (id) => this.sawQueuedMessage(id),
-      () => {
-        this.flushNow();
-        this.sendNextQueued();
-      },
-      (item) => this.canSendQueued(item),
-    );
+  protected async deliver(item: QueuedMessage): Promise<undefined> {
+    const { from, id } = item;
+    await this.sendMessage(item.text, item.images, { from, id, queued: item });
   }
 
   protected canSendQueued(item: QueuedMessage): boolean {
-    return (
-      !this.disposed &&
-      this.state.phase !== "held" &&
-      (!this.state.model.running || item.afterTool !== undefined)
-    );
+    return !this.model.running || item.afterTool !== undefined;
   }
 
   protected sawQueuedMessage(id: string): boolean {
@@ -244,19 +113,12 @@ export abstract class ChatControllerLive extends ChatControllerSession {
   }
 
   async interrupt(): Promise<unknown> {
-    const requestId = nextRequestId();
+    const requestId = nextId();
     try {
       return await this.request("interrupt", {}, CONTROL_TIMEOUT_MS, requestId);
     } catch (error) {
       this.flushNow();
-      this.update((prev) =>
-        prev.model.interruptRequestId === requestId
-          ? {
-              ...prev,
-              model: { ...prev.model, interrupting: false, interruptRequestId: undefined },
-            }
-          : prev,
-      );
+      this.clearInterrupt(requestId);
       throw error;
     }
   }

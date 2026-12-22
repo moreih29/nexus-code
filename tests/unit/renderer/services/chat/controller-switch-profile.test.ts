@@ -964,13 +964,13 @@ test("Claude and Codex forks copy the session layer into the new tab's persisted
     const claudeFork = ClaudeTabPropsSchema.parse({ cwd: base.cwd, ...claude.inherited() });
     const codexFork = CodexTabPropsSchema.parse({
       cwd: base.cwd,
-      ...codex.inheritedInstructions(),
+      ...codex.inherited(),
     });
     instructions = "Write tests";
     expect(claudeFork.instructions).toBe("Review only");
     expect(codexFork.instructions).toBe("Review only");
     expect(claude.inherited().instructions).toBe("Write tests");
-    expect(codex.inheritedInstructions().instructions).toBe("Write tests");
+    expect(codex.inherited().instructions).toBe("Write tests");
   } finally {
     claude.dispose();
     codex.dispose();

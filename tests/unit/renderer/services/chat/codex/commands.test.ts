@@ -119,8 +119,8 @@ describe("codex commands", () => {
         ],
       }),
     ).toEqual([
-      { name: "pdf", description: "PDFs", scope: "user", path: "/h/s/pdf/SKILL.md", enabled: true },
-      { name: "off", description: "", scope: "repo", path: undefined, enabled: false },
+      { name: "pdf", source: "user", path: "/h/s/pdf/SKILL.md", enabled: true },
+      { name: "off", source: "repo", path: undefined, enabled: false },
     ]);
   });
 

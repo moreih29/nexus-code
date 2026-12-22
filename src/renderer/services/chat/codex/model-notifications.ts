@@ -1,13 +1,7 @@
 import { codexErrorStatus, codexRetryCount, codexTurnFailure, retryReasonOf } from "../api-errors";
 import { noteTurnActivity, type ToolCall } from "../model";
-import {
-  clearInterrupt,
-  finishSubmittedTurn,
-  num,
-  rec,
-  stopRunningTools,
-  str,
-} from "../model-draft";
+import { endTurn, num, rec, stopRunningTools, stopTurn, str } from "../model-draft";
+import { pushNotice } from "../notices";
 import { commandLabel, WAITED_CALL_DELAY_MS } from "../running";
 import { type CodexDraft, type CodexModel, idKey, MAX_LIVE_OUTPUT, type Rec } from "./model";
 import { goalCleared, goalTold } from "./model-goal";
@@ -227,7 +221,7 @@ export function applyNotification(
         m.running = false;
         m.turn = null;
       }
-      pushCompacted(draft, `n${keySeq}`, at);
+      pushNotice(draft, { key: `n${keySeq}`, code: "compacted", at });
       return;
     case "thread/goal/updated":
       goalTold(draft, params.goal, keySeq, at);
@@ -266,7 +260,12 @@ export function applyNotification(
         }
         return;
       }
-      pushError(draft, str(error?.message) ?? "error", `n${keySeq}`, at);
+      pushNotice(draft, {
+        key: `n${keySeq}`,
+        code: "error",
+        detail: str(error?.message) ?? "error",
+        at,
+      });
       return;
     }
     case "serverRequest/resolved": {
@@ -309,10 +308,7 @@ function applyTurnCompleted(draft: CodexDraft, turn: Rec, seq: number, at: numbe
     settleCommands(draft, at, turnId);
   }
   const sawTurnStart = turnId && turnId === m.turnId;
-  m.running = false;
-  m.turn = null;
-  m.streaming = null;
-  clearInterrupt(m);
+  stopTurn(m);
   m.toolCompletedSeq = undefined;
   if (!turnId || turnId === m.turnId) m.turnId = undefined;
   const ended = Object.entries(m.requests).filter(([, r]) => r.params.turnId === turnId);
@@ -323,24 +319,24 @@ function applyTurnCompleted(draft: CodexDraft, turn: Rec, seq: number, at: numbe
   }
   if (sawTurnStart) markHistoryBoundary(draft, turnId, status === "completed");
   const apiFailure = status === "failed" ? codexTurnFailure(turn.error) : undefined;
-  m.lastResult = {
-    subtype: status,
-    isError: status === "failed",
-    ...(turnId ? { turnId } : {}),
-    durationMs: num(turn.durationMs),
-    at,
-    ...(apiFailure ? { failure: apiFailure } : {}),
-  };
-  const failure = status === "failed" ? (str(rec(turn.error)?.message) ?? "failed") : undefined;
-  finishSubmittedTurn(draft, turnId, failure);
+  endTurn(
+    draft,
+    {
+      subtype: status,
+      ...(turnId ? { turnId } : {}),
+      durationMs: num(turn.durationMs),
+      outcome:
+        status === "failed" ? "error" : status === "interrupted" ? "interrupted" : "completed",
+      error: str(rec(turn.error)?.message) ?? "failed",
+      at,
+      ...(apiFailure ? { failure: apiFailure } : {}),
+    },
+    `n${seq}`,
+  );
   if (status === "interrupted" || status === "failed") {
     stopRunningTools(draft, (tool) => !tool.parentToolUseId && !m.liveCommands?.[tool.id]);
   }
-  if (status === "interrupted") {
-    draft.push({ kind: "notice", key: `n${seq}`, code: "interrupted", at });
-  } else if (status === "failed") {
-    pushError(draft, failure ?? "failed", `n${seq}`, at);
-  }
+  if (status === "interrupted") pushNotice(draft, { key: `n${seq}`, code: "interrupted", at });
 }
 
 function setCommandJob(
@@ -454,16 +450,4 @@ export function settleCommands(draft: CodexDraft, at: number | undefined, turnId
 
 function clearRetry(m: CodexModel): void {
   if (m.turn?.retry) m.turn = { ...m.turn, retry: undefined };
-}
-
-function pushError(draft: CodexDraft, detail: string, key: string, at: number | undefined) {
-  const last = draft.next.items.at(-1);
-  if (last?.kind === "notice" && last.code === "error" && last.detail === detail) return;
-  draft.push({ kind: "notice", key, code: "error", detail, at });
-}
-
-export function pushCompacted(draft: CodexDraft, key: string, at: number | undefined) {
-  const last = draft.next.items.at(-1);
-  if (last?.kind === "notice" && last.code === "compacted") return;
-  draft.push({ kind: "notice", key, code: "compacted", at });
 }

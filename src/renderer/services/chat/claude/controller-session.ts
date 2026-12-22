@@ -1,8 +1,7 @@
 import i18next from "i18next";
 import { isDefaultProfileId } from "../../../../shared/agent-profiles/profiles";
-import { emptyModel, type UserItem } from "../model";
+import { type ChatModel, emptyModel, type UserItem } from "../model";
 import { lastMessageId, sameProfile, withMove } from "../profile-moves";
-import { stopChatProgram } from "../transport/program-startup";
 import { ChatControllerProgram } from "./controller-program";
 
 import { type ForkPoint, forkCut, log, rewindOf, type StartArgs } from "./controller-support";
@@ -168,86 +167,37 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
     });
   }
 
-  protected async changeSession(
+  protected changeSession(
     change: (shown: number) => Promise<void>,
     checkTarget?: () => void,
     beforeStop?: () => Promise<void>,
   ): Promise<void> {
-    if (
-      this.disposed ||
-      this.changingSession ||
-      this.connectionRestart.active ||
-      this.startup.pending ||
-      this.state.queue.some((item) => item.status === "sending")
-    ) {
-      throw new Error("Claude is changing the conversation");
-    }
-    this.changingSession = true;
-    try {
-      this.flushNow();
-      checkTarget?.();
-      if (beforeStop) {
-        await beforeStop();
-        this.flushNow();
-        if (this.disposed) throw new Error("the tab closed");
-        checkTarget?.();
-      }
-      const shown = this.state.model.items.length;
-      if (this.state.model.process === "running") {
-        await stopChatProgram(this.target.workspaceId, this.target.tabId);
-      }
-      this.flushNow();
-      if (this.disposed) throw new Error("the tab closed");
-      checkTarget?.();
-      this.sandboxSessionId = crypto.randomUUID();
-      const source = this.state;
-      const transcriptSource = this.transcriptSource;
-      const transcriptPages = this.transcriptPages;
-      const earlierHistoryUnknown = this.earlierHistoryUnknown;
-      const liveGoalChanged = this.liveGoalChanged;
-      const target = this.target;
-      const sessionId = this.sessionId;
-      const sessionName = this.sessionName;
-      const titled = this.titled;
-      const pendingName = this.pendingName;
-      const named = this.named;
-      const lastMode = this.lastMode;
-      this.resetTranscript();
-      try {
-        await change(shown);
-      } catch (error) {
+    return this.replaceConversation(
+      async (shown) => {
         this.resetTranscript();
-        this.transcriptSource = transcriptSource && { ...transcriptSource };
-        this.transcriptPages = transcriptPages;
-        this.earlierHistoryUnknown = earlierHistoryUnknown;
-        this.liveGoalChanged = liveGoalChanged;
-        this.target = target;
-        this.sessionId = sessionId;
-        this.sessionName = sessionName;
-        this.titled = titled;
-        this.pendingName = pendingName;
-        this.named = named;
-        this.lastMode = lastMode;
-        this.startup.failed = true;
-        this.update((prev) => ({
-          ...source,
-          historyPage: source.historyPage && { ...source.historyPage, loading: false },
-          phase: "failed",
-          error: (error as Error).message,
-          model: {
-            ...source.model,
-            lastSeq: Math.max(source.model.lastSeq, prev.model.lastSeq),
-            process: "exited",
-            running: false,
-            turn: null,
-            permissions: [],
-          },
-        }));
-        throw error;
-      }
-    } finally {
-      this.changingSession = false;
-    }
+        await change(shown);
+      },
+      checkTarget,
+      beforeStop,
+    );
+  }
+
+  protected keepForUndo(): () => Partial<ChatModel> {
+    const { transcriptSource, transcriptPages, earlierHistoryUnknown, liveGoalChanged } = this;
+    const { sessionId, sessionName, pendingName, named, lastMode } = this;
+    return () => {
+      this.resetTranscript();
+      this.transcriptSource = transcriptSource && { ...transcriptSource };
+      this.transcriptPages = transcriptPages;
+      this.earlierHistoryUnknown = earlierHistoryUnknown;
+      this.liveGoalChanged = liveGoalChanged;
+      this.sessionId = sessionId;
+      this.sessionName = sessionName;
+      this.pendingName = pendingName;
+      this.named = named;
+      this.lastMode = lastMode;
+      return {};
+    };
   }
 
   protected async startChangedSession(args: StartArgs): Promise<void> {
