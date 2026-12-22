@@ -20,6 +20,10 @@
     "reload": "다시 불러오기",
     "quit": "종료"
   },
+  "startFailed": {
+    "title": "NexusCode를 시작하지 못했습니다",
+    "message": "저장 공간이 부족하거나 앱 데이터 폴더를 쓸 수 없으면 생길 수 있습니다. 확인한 뒤 NexusCode를 다시 시작하세요."
+  },
   "userDataUnavailable": {
     "title": "NexusCode를 시작할 수 없습니다",
     "message": "설정을 저장하는 앱 데이터 폴더를 찾지 못했습니다. 사용자 프로필에 이 폴더가 있고 열 수 있는지 확인한 뒤 NexusCode를 다시 시작하세요."

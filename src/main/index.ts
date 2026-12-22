@@ -77,7 +77,6 @@ import { syncUserShellPath } from "./infra/platform/shell-path";
 import { hasUserData, userDataUnavailableText } from "./infra/platform/user-data-check";
 import { startLine } from "./infra/run-log";
 import { startupSteps } from "./infra/startup-steps";
-import { GlobalStorage } from "./infra/storage/global-storage";
 import { StateService } from "./infra/storage/state-service";
 import { WorkspaceStorage } from "./infra/storage/workspace-storage";
 
@@ -98,6 +97,7 @@ import {
   startNotes,
   startPorts,
 } from "./startup/services";
+import { openGlobalStorage, restoreWorkspaceList, startOrQuit } from "./startup/storage";
 import { forgetWorkspaceState } from "./startup/workspace-removal";
 
 if (!hasUserData(app)) {
@@ -153,12 +153,14 @@ if (app.isPackaged) {
 
 const userData = app.getPath("userData");
 
-const globalStorage = GlobalStorage.openFile(path.join(userData, "state.db"));
-const workspaceStorage = new WorkspaceStorage(path.join(userData, "workspaces"));
+const { storage: globalStorage, lost } = openGlobalStorage(logger, userData);
+const workspacesDir = path.join(userData, "workspaces");
+const workspaceStorage = new WorkspaceStorage(workspacesDir);
 const stateService = new StateService(
   path.join(userData, "state.json"),
   path.join(__dirname, "state-writer.js"),
 );
+if (lost) restoreWorkspaceList(logger, globalStorage, workspacesDir, stateService.getState());
 restorePickedNetworkFiles(
   stateService.getState().pickedNetworkFiles ?? [],
   editorTabFiles(stateService.getState().layoutByWorkspace),
@@ -325,7 +327,7 @@ live.updatesHandle = installUpdatesDomain({
       : undefined,
 });
 
-app.whenReady().then(async () => {
+const start = app.whenReady().then(async () => {
   const steps = startupSteps(logger);
   live.currentRun = startRunRecord(userData, logger, workspaceManager);
   live.stopLoopMonitor = startEventLoopMonitor(logger, { power: powerMonitor });
@@ -491,5 +493,6 @@ app.whenReady().then(async () => {
   };
   app.on("activate", live.reopenAppWindow);
 });
+startOrQuit(logger, hasAppWindow, start);
 
 installQuitHandlers(ctx);

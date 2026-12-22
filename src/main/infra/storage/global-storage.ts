@@ -22,6 +22,7 @@ import {
   type WorkspaceRow,
 } from "./global-storage-rows";
 import { applyMigrations, type SqliteDb } from "./migrations";
+import { openOrReplaceCorrupt } from "./open-database";
 
 export class GlobalStorage {
   private readonly db: SqliteDb;
@@ -33,12 +34,15 @@ export class GlobalStorage {
     applyMigrations(db);
   }
 
-  static openFile(dbPath: string): GlobalStorage {
+  static openFile(dbPath: string): { opened: GlobalStorage; aside: string | null } {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const BetterSQLite = require("better-sqlite3");
-    const dir = path.dirname(dbPath);
-    fs.mkdirSync(dir, { recursive: true });
-    return new GlobalStorage(new BetterSQLite(dbPath) as SqliteDb);
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    return openOrReplaceCorrupt(
+      dbPath,
+      (file) => new BetterSQLite(file) as SqliteDb,
+      (db) => new GlobalStorage(db),
+    );
   }
 
   close(): void {
