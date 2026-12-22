@@ -359,6 +359,29 @@ test("notes.list tells how many recordings a note has", async () => {
   expect(listed.notes.map((note) => note.recordings)).toEqual([3, 0]);
 });
 
+test("notes.list gives every note of a workspace with many, and only the last changed that fit a message", async () => {
+  const list = (excerpt: string) =>
+    listNotes(
+      {
+        list: async () =>
+          Array.from({ length: 300 }, (_, i) => ({
+            id: `n${i}`,
+            title: "a",
+            updatedAt: -i,
+            excerpt,
+          })),
+        attach: async () => ({ src: "" }),
+        recording: () => undefined,
+      },
+      { workspaceId: "w1" },
+    );
+  expect((await list("short")).notes).toHaveLength(300);
+  const cut = await list("x".repeat(5_000));
+  expect(cut.notes).toHaveLength(150);
+  expect(cut.notes[0]?.id).toBe("n0");
+  expect(fitsAsResult(cut)).toBe(true);
+});
+
 test("notes.list tells what each note holds and how it starts, as this computer's list shows it", async () => {
   const counts = { sketches: 1, files: 0, images: 2, todos: 3, todosDone: 1 };
   const listed = await listNotes(

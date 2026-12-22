@@ -364,7 +364,7 @@ export const MAX_IMAGE_EDGE = 4096;
 
 export const ImageMediaTypeSchema = z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-export const MAX_LISTED_NOTES = 50;
+export const MAX_LISTED_NOTES = 500;
 
 export const MAX_TRANSCRIPT_LINES = 1000;
 

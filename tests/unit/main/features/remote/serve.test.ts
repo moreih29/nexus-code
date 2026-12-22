@@ -1501,7 +1501,7 @@ describe("serving a workspace's notes", () => {
     const remote: RemoteNotes = {
       list: async (workspaceId) =>
         workspaceId === "w1"
-          ? Array.from({ length: 60 }, (_, i) => ({
+          ? Array.from({ length: MAX_LISTED_NOTES + 10 }, (_, i) => ({
               id: `n${i}`,
               title: `note ${i}`,
               updatedAt: 1000 - i,

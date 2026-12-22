@@ -79,20 +79,22 @@ export async function listNotes(
   { workspaceId }: RpcParams<"notes.list">,
 ): Promise<RpcResult<"notes.list">> {
   const all = await notes.list(workspaceId).catch(failure);
-  return {
-    notes: all
-      .slice(0, MAX_LISTED_NOTES)
-      .map(({ id, title, updatedAt, recording, counts, excerpt }) => ({
-        id,
-        title,
-        updatedAt,
-        recordings: recording?.recordings ?? 0,
-        ...(recording?.ms === undefined ? {} : { recordingMs: recording.ms }),
-        ...(recording?.people === undefined ? {} : { people: recording.people }),
-        ...(counts ? { counts } : {}),
-        ...(excerpt === undefined ? {} : { excerpt }),
-      })),
-  };
+  let listed = all
+    .slice(0, MAX_LISTED_NOTES)
+    .map(({ id, title, updatedAt, recording, counts, excerpt }) => ({
+      id,
+      title,
+      updatedAt,
+      recordings: recording?.recordings ?? 0,
+      ...(recording?.ms === undefined ? {} : { recordingMs: recording.ms }),
+      ...(recording?.people === undefined ? {} : { people: recording.people }),
+      ...(counts ? { counts } : {}),
+      ...(excerpt === undefined ? {} : { excerpt }),
+    }));
+  while (listed.length > 0 && !fitsAsResult({ notes: listed })) {
+    listed = listed.slice(0, Math.floor(listed.length / 2));
+  }
+  return { notes: listed };
 }
 
 function picked<T>(
