@@ -24,6 +24,7 @@ function fakeTimer(): TimerScheduler & { expire(): void } {
 }
 
 const agree = async () => true;
+const stays = { working: () => 0, outliveWindow: () => false };
 
 function fakeWindow(id: number, onClose: () => void = () => {}) {
   const attempts: number[] = [];
@@ -48,7 +49,7 @@ test("quit waits per window, bounds an absent reply, and flushes anew after unlo
   const timer = fakeTimer();
   const warn = mock((_message: string) => {});
   let now = 100;
-  const persistence = new ClosePersistence(warn, agree, timer, () => now);
+  const persistence = new ClosePersistence(warn, agree, stays, timer, () => now);
   const first = fakeWindow(1);
   const second = fakeWindow(2);
   const windows = [first, second];
@@ -89,7 +90,7 @@ test("quit waits per window, bounds an absent reply, and flushes anew after unlo
 
 test("a failed layout write still resumes one window close through its native guard", async () => {
   const warn = mock((_message: string) => {});
-  const persistence = new ClosePersistence(warn, agree, fakeTimer());
+  const persistence = new ClosePersistence(warn, agree, stays, fakeTimer());
   const replayed = Promise.withResolvers<void>();
   const replay = { preventDefault: mock(() => {}) };
   const win = fakeWindow(1, () => {
@@ -116,7 +117,7 @@ test.each([
   ],
 ])("a window that cannot be asked to save is logged with one error name", async (thrown, text) => {
   const warn = mock((_message: string) => {});
-  const persistence = new ClosePersistence(warn, agree, fakeTimer());
+  const persistence = new ClosePersistence(warn, agree, stays, fakeTimer());
   const win = {
     ...fakeWindow(4),
     webContents: {
@@ -134,7 +135,7 @@ test.each([
 
 test("update preparation requests a bounded flush from each window before native closure", async () => {
   const timer = fakeTimer();
-  const persistence = new ClosePersistence(() => {}, agree, timer);
+  const persistence = new ClosePersistence(() => {}, agree, stays, timer);
   const first = fakeWindow(1);
   const second = fakeWindow(2);
   const prepared = mock(() => {});
@@ -159,7 +160,7 @@ const settled = () => new Promise((done) => setTimeout(done, 0));
 
 test("quitting asks about what would be lost, and stays open when the user cancels", async () => {
   const ask = mock<AskToClose>(async () => false);
-  const persistence = new ClosePersistence(() => {}, ask, fakeTimer());
+  const persistence = new ClosePersistence(() => {}, ask, stays, fakeTimer());
   const win = fakeWindow(1);
   const quit = mock(() => {});
   const event = { preventDefault: mock(() => {}) };
@@ -184,7 +185,7 @@ test("quitting asks about what would be lost, and stays open when the user cance
 
 test("a quit nobody is there to answer ends the recording without asking", async () => {
   const ask = mock<AskToClose>(async () => false);
-  const persistence = new ClosePersistence(() => {}, ask, fakeTimer());
+  const persistence = new ClosePersistence(() => {}, ask, stays, fakeTimer());
   const win = fakeWindow(1);
   const quit = mock(() => {});
   persistence.askNothing();
@@ -203,7 +204,7 @@ test("a quit nobody is there to answer ends the recording without asking", async
 
 test("loading the window again saves first, and asks about a recording but not about chats", async () => {
   const ask = mock<AskToClose>(async () => false);
-  const persistence = new ClosePersistence(() => {}, ask, fakeTimer());
+  const persistence = new ClosePersistence(() => {}, ask, stays, fakeTimer());
   const win = fakeWindow(1);
   persistence.reload(win);
   expect(win.webContents.reload).not.toHaveBeenCalled();
@@ -217,4 +218,50 @@ test("loading the window again saves first, and asks about a recording but not a
   await settled();
   expect(ask).toHaveBeenCalledTimes(1);
   expect(win.webContents.reload).toHaveBeenCalledTimes(1);
+});
+
+test("a window whose chats go on without it closes without asking about them", async () => {
+  const ask = mock<AskToClose>(async () => false);
+  const persistence = new ClosePersistence(
+    () => {},
+    ask,
+    { working: () => 1, outliveWindow: () => true },
+    fakeTimer(),
+  );
+  const win = fakeWindow(1);
+  persistence.interceptClose({ preventDefault() {} }, win);
+  persistence.acknowledge(1, win.attempts[0], { saved: true, working: 1 });
+  await settled();
+  expect(ask).not.toHaveBeenCalled();
+  expect(win.close).toHaveBeenCalledTimes(1);
+});
+
+test("quitting without a window asks about the chats still working, and only then", async () => {
+  let answer = false;
+  const ask = mock<AskToClose>(async () => answer);
+  const persistence = new ClosePersistence(
+    () => {},
+    ask,
+    { working: () => 2, outliveWindow: () => true },
+    fakeTimer(),
+  );
+  const quit = mock(() => {});
+  const event = { preventDefault: mock(() => {}) };
+  persistence.interceptQuit(event, [], quit);
+  await settled();
+  expect(event.preventDefault).toHaveBeenCalledTimes(1);
+  expect(ask.mock.calls).toEqual([["quit", { notesUnsaved: false, recording: false, working: 2 }]]);
+  expect(quit).not.toHaveBeenCalled();
+
+  answer = true;
+  persistence.interceptQuit(event, [], quit);
+  await settled();
+  expect(quit).toHaveBeenCalledTimes(1);
+
+  const idle = { preventDefault: mock(() => {}) };
+  new ClosePersistence(() => {}, ask, {
+    working: () => 0,
+    outliveWindow: () => true,
+  }).interceptQuit(idle, [], quit);
+  expect(idle.preventDefault).not.toHaveBeenCalled();
 });

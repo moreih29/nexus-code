@@ -39,6 +39,10 @@ function restore(entry: ModelEntry, model: Monaco.editor.ITextModel, work: KeptW
   updateLoadedMetadata(entry.cacheUri, mtime, size);
 }
 
+export function hasKeptText(cacheUri: string, work: KeptWork = keptWork): boolean {
+  return BufferSchema.safeParse(work.get("buffer", cacheUri)).success;
+}
+
 export function keepBuffer(
   entry: ModelEntry,
   model: Monaco.editor.ITextModel,

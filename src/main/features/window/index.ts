@@ -11,6 +11,7 @@ import {
 import { getMainT } from "../../i18n";
 import { isMac, isWindows, supportsWindowsBackdrop } from "../../infra/platform";
 import type { AppState } from "../../infra/storage/state-service";
+import { live } from "../../live";
 import { keepAppUserAgent } from "../browser/user-agent";
 import {
   APP_ACTIVATION_MS,
@@ -32,7 +33,14 @@ const TITLEBAR_HEIGHT = 36;
 
 const logger = createLogger("window-open-handler");
 
-export const closePersistence = new ClosePersistence((message) => logger.warn(message), askToClose);
+export const closePersistence = new ClosePersistence(
+  (message) => logger.warn(message),
+  askToClose,
+  {
+    working: () => live.chatHost?.working.count() ?? 0,
+    outliveWindow: () => isMac() || getAppWindows().length > 1,
+  },
+);
 
 function getTitleBarColors(themePreference: AppState["themePreference"]): {
   bg: string;

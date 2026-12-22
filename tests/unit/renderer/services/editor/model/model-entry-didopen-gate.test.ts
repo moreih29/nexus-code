@@ -1,6 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ModelEntryDeps } from "../../../../../../src/renderer/services/editor/model/entry";
 
+import { isMissingOnDisk } from "../../../../../../src/renderer/services/editor/model/missing-files";
+import { keptWork } from "../../../../../../src/renderer/services/kept-work";
+
 type Change = { text: string };
 
 function deferred<T>() {
@@ -101,6 +104,33 @@ describe("ModelEntry didOpen ordering gate", () => {
     expect(entry.lspOpened).toBe(true);
     expect(harness.notifyDidChange).toHaveBeenCalledTimes(1);
     expect(harness.notifyDidChange.mock.calls[0]?.[2]).toBe(2);
+  });
+
+  test("unsaved text of a file deleted meanwhile opens as edits of a missing file", async () => {
+    const cacheUri = "file:///workspace/src/gone.ts";
+    const readFileForModel = () => Promise.reject(new Error("NOT_FOUND: /workspace/src/gone.ts"));
+    const missing = makeHarness();
+    const lost = createEntry(missing.input, cacheUri, { ...missing.deps, readFileForModel });
+    await lost.loadPromise;
+    expect(lost.phase).toBe("error");
+
+    keptWork.keep("buffer", cacheUri, () => ({ text: "typed", mtime: "T1", size: 4 }));
+    const harness = makeHarness();
+    let text = "";
+    const model = Object.assign(harness.model, {
+      getValue: () => text,
+      getFullModelRange: () => null,
+      pushEditOperations: (_before: unknown, [edit]: { text: string }[]) => {
+        text = edit?.text ?? "";
+      },
+    });
+    const entry = createEntry(harness.input, cacheUri, { ...harness.deps, readFileForModel });
+    await entry.loadPromise;
+    expect(entry.phase).toBe("ready");
+    expect(model.getValue()).toBe("typed");
+    expect(entry.diskDiverged).toBeUndefined();
+    expect(isMissingOnDisk(cacheUri)).toBe(true);
+    keptWork.forget("buffer", cacheUri);
   });
 
   test("didOpen failure marks lspDegraded and subsequent didChange is skipped safely", async () => {

@@ -18,6 +18,7 @@ import {
 import type { ModelEntry } from "../../../../../../src/renderer/services/editor/model/types";
 import { createKeptWork } from "../../../../../../src/renderer/services/kept-work";
 import { memoryKeptStorage } from "../../../../../helpers/kept-storage";
+import { useMemoryLocalStorage } from "../../../../../helpers/memory-local-storage";
 
 const cacheUri = cacheUriFor("workspace", "/repo/a.txt");
 
@@ -88,13 +89,7 @@ test("unsaved text comes back, and says when the file changed meanwhile", async 
 });
 
 test("text the user chose to discard when quitting does not come back", async () => {
-  const kept = new Map<string, string>();
-  const previous = globalThis.localStorage;
-  globalThis.localStorage = {
-    getItem: (name: string) => kept.get(name) ?? null,
-    setItem: (name: string, value: string) => void kept.set(name, value),
-    removeItem: (name: string) => void kept.delete(name),
-  } as unknown as Storage;
+  const { kept, restore } = useMemoryLocalStorage();
   try {
     const { storage } = memoryKeptStorage();
     const first = createKeptWork(storage);
@@ -111,6 +106,6 @@ test("text the user chose to discard when quitting does not come back", async ()
     expect(keptBuffers(second)).toEqual([]);
     expect(kept.size).toBe(0);
   } finally {
-    globalThis.localStorage = previous;
+    restore();
   }
 });

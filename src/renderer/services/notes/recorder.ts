@@ -32,7 +32,7 @@ import {
   update,
   useRecorderStore,
 } from "./recorder-state";
-import { summarizeIfSettled } from "./second-pass";
+import { oweSummary, summarizeOwed } from "./summary-owed";
 import { flushTranscript, loadTranscript, updateRecording, updateTranscript } from "./transcripts";
 import { prepareNoteHints } from "./voice-hints";
 import { clearVoiceSuggestions, refreshVoiceSuggestions } from "./voice-memory";
@@ -47,7 +47,10 @@ export {
   useRecorderStore,
 } from "./recorder-state";
 
+const CLOSED_WITHIN_MS = 10_000;
+
 let unlisten: (() => void) | undefined;
+let closing = false;
 
 function listen(): void {
   unlisten ??= ipcListen("remote", "voiceEvent", onEvent);
@@ -373,13 +376,16 @@ export async function finishRecording(a: Active): Promise<void> {
   updateRecording(a.workspaceId, a.noteId, a.recordingId, numberSpeakers);
   live.active = null;
   stopListening();
+  const { workspaceId, noteId, recordingId } = a;
+  oweSummary({ workspaceId, noteId, recordingId, once: a.summaryOnce === true });
   set(IDLE);
   await flushTranscript(a.workspaceId, a.noteId, true);
   const file = await loadTranscript(a.workspaceId, a.noteId);
   const recording = file.recordings.find((r) => r.id === a.recordingId);
   if (!recording) return;
   if (a.audioSaved && a.voices) await refreshVoiceSuggestions(a, a.voices.nameSamples());
-  await summarizeIfSettled(a.workspaceId, a.noteId, a.recordingId, a.summaryOnce === true);
+  if (closing) await new Promise((resolve) => setTimeout(resolve, CLOSED_WITHIN_MS));
+  await summarizeOwed();
 }
 
 export function markRecording() {
@@ -407,7 +413,8 @@ export function stopRecording(): void {
 }
 
 export function finishOpenRecording(): Promise<void> {
-  return new Promise((done) => {
+  closing = true;
+  return new Promise<void>((done) => {
     const settle = ({ phase }: { phase: RecorderPhase }) => {
       if (phase === "recording" || phase === "paused") stopRecording();
       if (useRecorderStore.getState().phase !== "idle") return;
@@ -418,7 +425,11 @@ export function finishOpenRecording(): Promise<void> {
       if (state.phase !== before.phase) settle(state);
     });
     settle(useRecorderStore.getState());
-  });
+  }).finally(() =>
+    setTimeout(() => {
+      closing = false;
+    }, CLOSED_WITHIN_MS),
+  );
 }
 
 export function dropRecording(workspaceId: string, noteId: string): void {

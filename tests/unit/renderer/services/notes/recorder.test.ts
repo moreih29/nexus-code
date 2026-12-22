@@ -13,6 +13,7 @@ import {
   useRecorderStore,
 } from "../../../../../src/renderer/services/notes/recorder";
 import { watchInterruptedRecording } from "../../../../../src/renderer/services/notes/recorder-interrupted";
+import { summarizeOwed } from "../../../../../src/renderer/services/notes/summary-owed";
 import {
   flushPendingTranscripts,
   useTranscriptsStore,
@@ -21,6 +22,7 @@ import { voiceAvailabilityNow } from "../../../../../src/renderer/services/voice
 import * as capture from "../../../../../src/renderer/services/voice/capture";
 import { startNoteRemovalListener } from "../../../../../src/renderer/state/note-removal";
 import { openOrRevealNoteTab } from "../../../../../src/renderer/state/operations/tabs";
+import { useNoteSummarySettings } from "../../../../../src/renderer/state/stores/note-summary";
 import { useTabsStore } from "../../../../../src/renderer/state/stores/tabs";
 import type { TranscriptFile } from "../../../../../src/shared/notes/transcript";
 import {
@@ -29,6 +31,7 @@ import {
   type VoiceStartResult,
 } from "../../../../../src/shared/remote/voice";
 import type { NoteChanged } from "../../../../../src/shared/types/notes";
+import { useMemoryLocalStorage } from "../../../../helpers/memory-local-storage";
 
 let previousWindow: typeof window;
 let originalNotes: typeof notesApi;
@@ -47,7 +50,11 @@ const ready: VoiceStartResult = {
   maxSeconds: 60,
 };
 
+let kept = new Map<string, string>();
+let restoreStorage = () => {};
+
 beforeEach(async () => {
+  ({ kept, restore: restoreStorage } = useMemoryLocalStorage());
   previousWindow = globalThis.window;
   calls.length = 0;
   startVoice = () => ready;
@@ -83,6 +90,7 @@ afterEach(() => {
   removeListener();
   Object.assign(notesApi, originalNotes);
   globalThis.window = previousWindow;
+  restoreStorage();
 });
 
 function mockHardware() {
@@ -764,6 +772,16 @@ test.each([
     await flushPendingTranscripts();
     expect(useRecorderStore.getState().phase).toBe("idle");
     expect(saved.length).toBeGreaterThan(0);
+
+    const summarize = spyOn(notesApi, "summarize").mockResolvedValue(null);
+    const recordingId = useTranscriptsStore.getState().byNote[key]?.recordings.at(-1)?.id;
+    expect(recordingId).toBeDefined();
+    useNoteSummarySettings.setState({ enabled: true });
+    await summarizeOwed();
+    expect(summarize.mock.calls).toEqual([[workspaceId, noteId, recordingId, "auto"]] as never);
+    await summarizeOwed();
+    expect(summarize).toHaveBeenCalledTimes(1);
+    summarize.mockRestore();
   } finally {
     restoreMedia();
     hardware.restore();
@@ -771,13 +789,6 @@ test.each([
 });
 
 test("a recording cut off by a crash is told about once, when the app is back", () => {
-  const kept = new Map<string, string>();
-  const previous = globalThis.localStorage;
-  globalThis.localStorage = {
-    getItem: (name: string) => kept.get(name) ?? null,
-    setItem: (name: string, value: string) => void kept.set(name, value),
-    removeItem: (name: string) => void kept.delete(name),
-  } as unknown as Storage;
   const told: ToastInput[] = [];
   const unwatch = watchToasts((toast) => told.push(toast));
   try {
@@ -796,6 +807,5 @@ test("a recording cut off by a crash is told about once, when the app is back", 
     again();
   } finally {
     unwatch();
-    globalThis.localStorage = previous;
   }
 });
