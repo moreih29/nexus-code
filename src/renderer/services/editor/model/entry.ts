@@ -28,6 +28,7 @@ import {
   subscribeGitStatusChanged,
   workspaceRootForInput,
 } from "./file-loader";
+import { forgetBuffer, keepBuffer } from "./kept-buffers";
 import { setMissingOnDisk } from "./missing-files";
 import { readAndPlaceContent } from "./read-and-place-content";
 import type { ModelEntry, ModelEntryDeps, SharedModelState } from "./types";
@@ -173,6 +174,7 @@ export function createUntitledEntry(
   });
 
   deps.registerKnownModelUri(cacheUri);
+  keepBuffer(entry, model);
 
   return entry;
 }
@@ -206,6 +208,7 @@ async function loadEntry(entry: ModelEntry): Promise<void> {
       sizeBytes: placed.sizeBytes,
       deps,
     });
+    keepBuffer(entry, placed.model);
 
     const { contentDisposable } = attachLspBridge(entry, workspaceRoot, deps);
     entry.contentDisposable = contentDisposable;
@@ -383,6 +386,7 @@ export function cleanupEntry(entry: ModelEntry): void {
   entry.gitUnsubscribe?.();
   entry.contentDisposable?.dispose();
   deps.detachDirtyTracker(entry.cacheUri);
+  forgetBuffer(entry.cacheUri);
   deps.unregisterKnownModelUri(entry.cacheUri);
   deps.unregisterKnownModelUri(entry.lspUri);
 

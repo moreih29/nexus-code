@@ -4,6 +4,7 @@ import { flushStatePersistence } from "../state/persistence";
 import { flushAgentViewPersistence } from "../state/stores/agent-view";
 import { chatIsWorking } from "./chat/close-confirm";
 import { useChatStore } from "./chat/store";
+import { keptWork } from "./kept-work";
 import { finishOpenRecording } from "./notes/recorder";
 import { recordingInProgress } from "./notes/recorder-state";
 import { flushPendingNoteSaves } from "./notes/save";
@@ -21,10 +22,12 @@ const inTime = (saved: Promise<boolean>): Promise<boolean> =>
 
 async function prepare(endRecording: boolean) {
   if (endRecording) await finishOpenRecording();
-  const [layout, agentView, ...notes] = await Promise.all(
+  const work = keptWork.flush();
+  const [layout, agentView, kept, ...notes] = await Promise.all(
     [
       flushStatePersistence(),
       flushAgentViewPersistence(),
+      work.then(() => true),
       flushPendingNoteSaves(),
       flushPendingTranscripts(),
     ].map(inTime),
@@ -32,7 +35,7 @@ async function prepare(endRecording: boolean) {
   const notesSaved = notes.every(Boolean);
   const recording = recordingInProgress();
   return {
-    saved: Boolean(layout && agentView && notesSaved),
+    saved: Boolean(layout && agentView && kept && notesSaved),
     ...(!notesSaved && { notesUnsaved: true }),
     ...(recording && { recording }),
     working: Object.values(useChatStore.getState().tabs).filter(chatIsWorking).length,

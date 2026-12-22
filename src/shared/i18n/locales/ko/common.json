@@ -1184,6 +1184,7 @@
       "after_tool": "도구 실행 후",
       "sending": "전송 중…",
       "failed": "전송 실패",
+      "restarted": "앱이 다시 시작되어 보내지 않았습니다. 편집을 눌러 다시 보내세요.",
       "unconfirmed": "전송 여부 미확인",
       "images_one": "이미지 {{count}}개",
       "images_other": "이미지 {{count}}개",

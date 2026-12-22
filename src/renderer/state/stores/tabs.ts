@@ -439,6 +439,7 @@ export const useTabsStore = create<TabsState>((set, get) => {
 interface UntitledCounterState {
   nextByWorkspace: Record<string, number>;
   claimNext: (workspaceId: string) => number;
+  skipPast: (workspaceId: string, index: number) => void;
   clearWorkspace: (workspaceId: string) => void;
 }
 
@@ -459,6 +460,11 @@ export const useUntitledCounterStore = create<UntitledCounterState>((set, get) =
         },
       }));
       return current;
+    },
+
+    skipPast(workspaceId, index) {
+      const next = Math.max(get().nextByWorkspace[workspaceId] ?? 1, index + 1);
+      set((state) => ({ nextByWorkspace: { ...state.nextByWorkspace, [workspaceId]: next } }));
     },
 
     clearWorkspace(workspaceId) {
