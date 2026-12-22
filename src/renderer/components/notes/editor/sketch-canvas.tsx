@@ -1,6 +1,7 @@
 import "./excalidraw-assets";
 import { Excalidraw, exportToSvg, serializeAsJSON } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
+import "./sketch-canvas.css";
 import { type ComponentProps, useMemo } from "react";
 
 type Props = ComponentProps<typeof Excalidraw>;

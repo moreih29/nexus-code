@@ -19,6 +19,7 @@ import {
   withAskedCompaction,
 } from "../../services/chat/codex/model";
 import { runCodexCommand } from "../../services/chat/codex/run-command";
+import { openShownChat } from "../../services/chat/conversation-gone";
 import { useLocalChatLinks } from "../../services/chat/local-chat-links";
 import type { PermissionRequest, UserItem } from "../../services/chat/model";
 import { agentsOf } from "../../services/chat/panel";
@@ -120,7 +121,7 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
   useEffect(() => {
     if (!isVisible || opened.current) return;
     opened.current = true;
-    void controller.open();
+    void openShownChat(controller);
     pruneAttachmentsOnce(workspaceId);
   }, [isVisible, controller, workspaceId]);
 

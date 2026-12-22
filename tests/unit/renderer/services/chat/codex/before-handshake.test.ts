@@ -244,6 +244,19 @@ test("a failed restored Codex resume keeps the thread and waits for an explicit 
   });
 });
 
+test("past conversations asked for while a new one starts are read once it has", async () => {
+  const c = tab();
+  scriptProgram(c, (message) => {
+    if (message.method === "thread/start") return { result: { thread: { id: "fresh" } } };
+    if (message.method === "thread/list") return { result: { data: [] } };
+    return { result: {} };
+  });
+  const starting = c.newThread();
+  expect(await c.listThreads()).toEqual([]);
+  await starting;
+  expect(c.currentThread()).toBe("fresh");
+});
+
 test("a new thread is temporary only until its first message", async () => {
   const c = new CodexController({ workspaceId: "ws-codex-handshake", tabId: "fresh", cwd: "/p" });
   live.push(c);

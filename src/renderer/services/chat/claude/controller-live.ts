@@ -1,4 +1,5 @@
 import { type RelaySender, relayedText } from "../../../../shared/chat/relay";
+import { whyNotRunning } from "../conversation-gone";
 import { emptyModel, type ImageBlock } from "../model";
 import { wantPlanUsage } from "../plan-usage";
 import {
@@ -97,7 +98,7 @@ export abstract class ChatControllerLive extends ChatControllerSession {
   }
 
   async prepareSend(): Promise<void> {
-    if (!(await this.ensureRunning())) throw new Error(CLAUDE_NOT_RUNNING);
+    if (!(await this.ensureRunning())) throw new Error(whyNotRunning(this, CLAUDE_NOT_RUNNING));
     this.flushNow();
   }
 
@@ -135,7 +136,8 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     queued = false,
     localSubmission = false,
   ): Promise<undefined> {
-    if (!(await this.ensureRunning())) throw new ChatNotSentError(CLAUDE_NOT_RUNNING);
+    if (!(await this.ensureRunning()))
+      throw new ChatNotSentError(whyNotRunning(this, CLAUDE_NOT_RUNNING));
     await this.initializing;
     const restart = this.connectionRestart.whenIdle();
     if (restart && !(await this.connectionRestart.wait(restart)))

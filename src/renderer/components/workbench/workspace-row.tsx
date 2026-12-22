@@ -95,20 +95,15 @@ export function WorkspaceRow({
 
   const estimatedStatus = useEstimatedWorkspaceGlyph([ws.id, ...taskIds]);
   const codexStatus = useCodexWorkspaceStatus([ws.id, ...taskIds]);
-  const shownGlyph = cardGlyph(glyphStatus, estimatedStatus, codexStatus);
+  const shownGlyph = useMemo(
+    () => cardGlyph(glyphStatus, estimatedStatus, codexStatus),
+    [glyphStatus, estimatedStatus, codexStatus],
+  );
 
-  const previewMessage = useMemo(() => {
-    if (!wsTabs) return null;
-    const entries = Object.values(wsTabs);
-    const withMessage = entries
-      .filter((e) => e.message !== undefined && e.message !== "")
-      .sort((a, b) => b.since - a.since);
-    if (withMessage.length === 0) return null;
-    const raw = withMessage[0].message;
-    if (raw === undefined) return null;
-    const line = plainPreview(raw);
-    return line.length > 50 ? `${cutText(line, 50)}…` : line;
-  }, [wsTabs]);
+  const previewMessage = useMemo(
+    () => cardPreview(Object.values(wsTabs ?? {}), shownGlyph),
+    [wsTabs, shownGlyph],
+  );
 
   const branchName = useGitStore((s) => {
     const session = s.sessions.get(ws.id);
@@ -376,6 +371,20 @@ export function cardGlyph(
     return told;
   }
   return { status: estimated, estimated: true };
+}
+
+export function cardPreview(
+  entries: readonly Pick<StatusEntry, "status" | "message" | "since">[],
+  glyph: ReturnType<typeof cardGlyph>,
+): string | null {
+  if (glyph?.codex || glyph?.estimated) return null;
+  const told = glyph && glyph.status !== "running" ? glyph.status : undefined;
+  const [latest] = entries
+    .filter(({ status, message }) => message && (told === undefined || status === told))
+    .sort((a, b) => b.since - a.since);
+  if (!latest?.message) return null;
+  const line = plainPreview(latest.message);
+  return line.length > 50 ? `${cutText(line, 50)}…` : line;
 }
 
 function mergeStatusSlices(

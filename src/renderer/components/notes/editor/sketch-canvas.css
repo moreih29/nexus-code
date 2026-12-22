@@ -1,0 +1,16 @@
+[data-sketch-editing] .excalidraw--mobile .App-top-bar section {
+  width: 100%;
+  padding-right: 28px;
+}
+
+[data-sketch-editing] .excalidraw--mobile .App-top-bar section .Stack_vertical,
+[data-sketch-editing] .excalidraw--mobile .App-toolbar-container {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+[data-sketch-editing] .excalidraw--mobile .App-toolbar > .Stack_horizontal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}

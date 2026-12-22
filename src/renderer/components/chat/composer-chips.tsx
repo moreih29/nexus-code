@@ -155,6 +155,7 @@ export function ModeChip({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, all]);
+  if (state.model.permissionMode === undefined && !ready) return null;
   return (
     <DropdownMenuRoot open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger>
@@ -245,6 +246,7 @@ export function ModelChip({
     ready ? null : t("chat.reveal.not_ready"),
     onMenu,
   );
+  if (picker.label === undefined && state.model.process !== "running") return null;
   return (
     <DropdownMenuRoot open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger>

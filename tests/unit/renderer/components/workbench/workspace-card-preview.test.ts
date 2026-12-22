@@ -1,0 +1,27 @@
+import { expect, test } from "bun:test";
+import { cardPreview } from "../../../../../src/renderer/components/workbench/workspace-row";
+
+const done = { status: "completed", message: "All tests pass.", since: 20 } as const;
+const failed = { status: "error", message: "The build broke.", since: 10 } as const;
+
+test("the text beside a workspace's status comes from a tab with that status", () => {
+  expect(cardPreview([done, failed], { status: "error", estimated: false })).toBe(
+    "The build broke.",
+  );
+  expect(cardPreview([done], { status: "error", estimated: false })).toBeNull();
+  expect(cardPreview([done, failed], { status: "completed", estimated: false })).toBe(
+    "All tests pass.",
+  );
+});
+
+test("a Codex or estimated status is not shown beside Claude's reply", () => {
+  expect(cardPreview([done], { status: "error", estimated: false, codex: true })).toBeNull();
+  expect(cardPreview([done], { status: "running", estimated: true })).toBeNull();
+});
+
+test("without a status, or while Claude works, the latest reply is shown", () => {
+  expect(cardPreview([failed, done], null)).toBe("All tests pass.");
+  expect(cardPreview([failed, done], { status: "running", estimated: false })).toBe(
+    "All tests pass.",
+  );
+});
