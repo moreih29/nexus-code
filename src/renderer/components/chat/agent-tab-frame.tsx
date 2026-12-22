@@ -121,7 +121,7 @@ export function AgentTabFrame({
     />
   );
 
-  const above =
+  const shownAbove =
     tab.resumeQuery !== null ? (
       savedConversations(tab.resumeQuery)
     ) : state.card ? (
@@ -133,6 +133,12 @@ export function AgentTabFrame({
         onClose={() => controller.closeCard()}
       />
     ) : null;
+
+  const above = shownAbove && (
+    <div className="app-scrollbar flex max-h-[max(3rem,calc(100cqh-9rem))] flex-col overflow-y-auto">
+      {shownAbove}
+    </div>
+  );
 
   const view = (
     // biome-ignore lint/a11y/noStaticElementInteractions: ⌘[ and ⌘] step through the agents from anywhere in the tab

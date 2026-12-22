@@ -234,7 +234,6 @@ export const Composer = memo(function Composer({
       if ((e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) || e.key === "Tab") {
         e.preventDefault();
         if (
-          program === "codex" &&
           images.length === 0 &&
           files.length === 0 &&
           notes.length === 0 &&

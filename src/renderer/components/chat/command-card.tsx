@@ -22,7 +22,7 @@ export function CommandCardView({
   const links = useChatLinks();
   return (
     <section
-      className="flex max-h-72 flex-col rounded-(--radius-control) border border-border bg-muted/40"
+      className="flex max-h-72 min-h-0 flex-col rounded-(--radius-control) border border-border bg-muted/40"
       aria-label={card.title}
       data-testid="chat-command-card"
     >
