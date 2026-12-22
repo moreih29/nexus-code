@@ -5,7 +5,6 @@ import { useNow } from "../../hooks/use-now";
 import { codexTabHooks } from "../../services/chat/agent-tab";
 import { pruneAttachmentsOnce } from "../../services/chat/attach-retention";
 import { useStateBesideStream } from "../../services/chat/beside-stream";
-import type { PermissionAnswer } from "../../services/chat/claude/controller";
 import { codexCommandsListed } from "../../services/chat/codex/commands";
 import { codexController } from "../../services/chat/codex/controller";
 import {
@@ -19,6 +18,7 @@ import {
   withAskedCompaction,
 } from "../../services/chat/codex/model";
 import { runCodexCommand } from "../../services/chat/codex/run-command";
+import type { PermissionAnswer } from "../../services/chat/controller/support";
 import { openShownChat } from "../../services/chat/conversation-gone";
 import { useLocalChatLinks } from "../../services/chat/local-chat-links";
 import type { PermissionRequest, UserItem } from "../../services/chat/model";

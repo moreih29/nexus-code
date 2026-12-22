@@ -1,8 +1,6 @@
-import type { ChatItem } from "../model";
+import { TYPED_COMMAND_KEY } from "../model";
 import { rec, str } from "../model-draft";
 import type { CodexDraft, Rec } from "./model";
-
-const KEY = "typed-";
 
 function goalText(params: Rec): string | undefined {
   const objective = str(params.objective);
@@ -32,9 +30,13 @@ export function pushTypedCommand(
 ): void {
   if (params.threadId !== draft.next.threadId) return;
   const text = Object.hasOwn(TYPED, method) ? TYPED[method](params) : undefined;
-  if (text) draft.push({ kind: "user", key: `${KEY}${seq}`, text, images: [], state: "taken", at });
-}
-
-export function isSaid(item: ChatItem): boolean {
-  return item.kind === "user" && !item.key.startsWith(KEY);
+  if (text)
+    draft.push({
+      kind: "user",
+      key: `${TYPED_COMMAND_KEY}${seq}`,
+      text,
+      images: [],
+      state: "taken",
+      at,
+    });
 }

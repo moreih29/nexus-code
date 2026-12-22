@@ -1,4 +1,4 @@
-import type { PermissionAnswer } from "../../services/chat/claude/controller";
+import type { PermissionAnswer } from "../../services/chat/controller/support";
 import type { PermissionRequest } from "../../services/chat/model";
 
 function planModeOf(

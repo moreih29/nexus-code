@@ -4,11 +4,12 @@ import { useStableHandlers } from "../../hooks/use-stable-handlers";
 import { claudeTabHooks } from "../../services/chat/agent-tab";
 import { pruneAttachmentsOnce } from "../../services/chat/attach-retention";
 import { useStateBesideStream } from "../../services/chat/beside-stream";
-import { chatController, type PermissionAnswer } from "../../services/chat/claude/controller";
+import { chatController } from "../../services/chat/claude/controller";
 import {
   borrowedClaudeModels,
   useClaudeModelCatalog,
 } from "../../services/chat/claude/model-catalog";
+import type { PermissionAnswer } from "../../services/chat/controller/support";
 import { openShownChat } from "../../services/chat/conversation-gone";
 import { useLocalChatLinks } from "../../services/chat/local-chat-links";
 import type { PermissionRequest, UserItem } from "../../services/chat/model";

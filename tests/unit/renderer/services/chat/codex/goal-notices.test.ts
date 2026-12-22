@@ -4,8 +4,8 @@ import {
   type CodexModel,
   emptyCodexModel,
 } from "../../../../../../src/renderer/services/chat/codex/model";
-import { isSaid } from "../../../../../../src/renderer/services/chat/codex/model-typed";
 import type { ChatLine } from "../../../../../../src/renderer/services/chat/model";
+import { isSaid } from "../../../../../../src/renderer/services/chat/model";
 
 const T = "thr_1";
 let seq = 0;

@@ -1,19 +1,11 @@
-import type { ProfileConnection } from "../../../../shared/agent-profiles/connection";
-import { profileOf } from "../../../../shared/agent-profiles/profiles";
-import {
-  type RelayedMessage,
-  relaySenderOf,
-  withoutRelayHeader,
-} from "../../../../shared/chat/relay";
+import { relaySenderOf, withoutRelayHeader } from "../../../../shared/chat/relay";
 import { createLogger } from "../../../../shared/log/renderer";
-import type { ChatChosen, CodexFork, ProfileMove } from "../../../../shared/types/layout";
+import type { ChatChosen, CodexFork } from "../../../../shared/types/layout";
 import { cutText } from "../../../../shared/util/cut-text";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
-import { useAgentProfilesStore } from "../../../state/stores/agent-profiles";
-import type { PermissionAnswer } from "../claude/controller";
+import type { AgentHooks, AgentTarget, PermissionAnswer } from "../controller/support";
 import type { ChatLine } from "../model";
 import type { ListedSession } from "../sessions";
-import type { ChatTabState } from "../store";
 import { compareVersions } from "../versions";
 import { CODEX_HISTORY_VERSION } from "./history";
 import type { CodexMode, CodexModel } from "./model";
@@ -58,34 +50,13 @@ export const MODE_SETTINGS: Record<CodexMode, { approvalPolicy: string; sandboxP
 
 export const UNSUPPORTED = { code: -32601, message: "NexusCode does not answer this request" };
 
-export interface Pending {
-  resolve: (result: Record<string, unknown>) => void;
-  reject: (error: Error) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-export interface CodexTabTarget {
-  workspaceId: string;
-  tabId: string;
-  cwd: string;
+export interface CodexTabTarget extends AgentTarget {
   threadId?: string;
   fork?: CodexFork;
-  profileId?: string;
-  moves?: readonly ProfileMove[];
-  chosen?: ChatChosen;
 }
 
-export interface CodexTabHooks {
-  instructions?: (threadId?: string) => string;
+export interface CodexTabHooks extends AgentHooks<CodexModel> {
   onThread?: (threadId: string, temporary?: boolean) => void;
-  onCopied?: (from: string, to: string, at: number) => void;
-  onFirstMessage?: (text: string) => void;
-  onTitle?: (title: string) => void;
-  onProfile?: (profileId: string) => void;
-  onMoves?: (moves: readonly ProfileMove[]) => void;
-  onRelayed?: (record: RelayedMessage) => void;
-  onChosen?: (chosen: ChatChosen) => void;
-  onTurnEnd?: (model: CodexModel) => void;
 }
 
 export function turnIdOf(result: Record<string, unknown>): string | undefined {
@@ -101,13 +72,6 @@ export function requireThreadId(result: Record<string, unknown>, expected?: stri
     throw new Error("Codex did not return the requested thread");
   }
   return id;
-}
-
-let counter = 0;
-
-export function nextId(): string {
-  counter += 1;
-  return `app-${Date.now().toString(36)}-${counter}`;
 }
 
 export class CodexReplyError extends Error {}
@@ -133,12 +97,6 @@ export interface CodexPicks {
   model?: string;
   effort?: string;
   mode?: CodexMode;
-}
-
-export function savedProfileConnection(
-  profileId: string | undefined,
-): ProfileConnection | undefined {
-  return profileOf(useAgentProfilesStore.getState().config, "codex", profileId).connection;
 }
 
 export function picksFrom(chosen: ChatChosen | undefined): CodexPicks {
@@ -242,12 +200,6 @@ export function liveCodexResultThread(line: ChatLine): string | undefined {
   if (line.replay || line.dir !== "out") return;
   const message = line.message as { method?: string; params?: { threadId?: string } };
   if (message?.method === "turn/completed") return message.params?.threadId;
-}
-
-export function phaseAfter(phase: ChatTabState["phase"], model: CodexModel): ChatTabState["phase"] {
-  if (model.process === "exited" && (phase === "ready" || phase === "held")) return "ended";
-  if (model.process === "running" && (phase === "ended" || phase === "held")) return "ready";
-  return phase;
 }
 
 export function startCodex(args: {

@@ -1,10 +1,7 @@
-import { ipcCallResult } from "../../../ipc/client";
-import { registerWorkspaceCleanup } from "../../../state/workspace-cleanup";
+import { ControllerRegistry } from "../controller/registry";
 import type { ChatLine } from "../model";
 import { ingestCodexPush } from "../plan-usage";
 import type { ListedSession } from "../sessions";
-import { chatKey, useChatStore } from "../store";
-import { clearObservedQueued } from "../transport/queue";
 import { CodexControllerSettings } from "./controller-settings";
 import {
   CARD_REQUESTS,
@@ -12,12 +9,11 @@ import {
   type CodexTabHooks,
   type CodexTabTarget,
   liveCodexResultThread,
-  phaseAfter,
   UNSUPPORTED,
 } from "./controller-support";
 import { codexHistoryAvailable, codexServerVersion } from "./history";
 import { invalidateCodexHistory } from "./history-catalog";
-import { applyCodexLines, idKey, isThreadStatusChanged } from "./model";
+import { applyCodexLines, type CodexModel, idKey, isThreadStatusChanged } from "./model";
 import type { ContinuedCodexChoices } from "./profile-fork";
 import { CodexReplyTooLongError } from "./turn-pages";
 
@@ -240,25 +236,10 @@ export class CodexController extends CodexControllerSettings {
     }
   }
 
-  receive(line: ChatLine): void {
-    if (this.disposed) return;
-    this.inspectLine(line);
-    if (this.live.holds(line)) return;
-    this.buffered.push(line);
-    if (this.hooks.onTurnEnd && liveCodexResultThread(line)) this.flushNow();
-    else if (this.flushTimer === null) this.flushTimer = setTimeout(() => this.flushNow(), 16);
-  }
-
   private failDropped(id: unknown): void {
     const key = idKey(id);
     const dropped = key ? [key] : [...this.pending.keys()];
-    for (const each of dropped) {
-      const entry = this.pending.get(each);
-      if (!entry) continue;
-      clearTimeout(entry.timer);
-      this.pending.delete(each);
-      entry.reject(new CodexReplyTooLongError());
-    }
+    for (const each of dropped) this.takePending(each)?.reject(new CodexReplyTooLongError());
   }
 
   protected inspectLine(line: ChatLine): void {
@@ -269,10 +250,8 @@ export class CodexController extends CodexControllerSettings {
     const key = idKey(message.id);
     const method = typeof message.method === "string" ? message.method : undefined;
     if (key && !method) {
-      const entry = this.pending.get(key);
+      const entry = this.takePending(key);
       if (!entry) return;
-      clearTimeout(entry.timer);
-      this.pending.delete(key);
       const error = message.error as { message?: unknown; code?: unknown } | undefined;
       if (error) {
         entry.reject(
@@ -334,19 +313,25 @@ export class CodexController extends CodexControllerSettings {
     }
   }
 
-  flushNow(): void {
-    if (this.flushTimer !== null) {
-      clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
-    if (this.buffered.length === 0) return;
-    const lines = this.buffered;
-    this.buffered = [];
-    const before = this.model;
-    const model = applyCodexLines(before, lines, undefined, this.state.version);
-    if (model === before) return;
+  protected released(): void {
+    controllers.release(this);
+  }
+
+  protected endsTurn(line: ChatLine, model?: CodexModel): boolean {
+    const threadId = liveCodexResultThread(line);
+    return threadId !== undefined && (!model || threadId === model.threadId);
+  }
+
+  protected applied(before: CodexModel, lines: readonly ChatLine[]): CodexModel {
+    return applyCodexLines(before, lines, undefined, this.state.version);
+  }
+
+  protected override queueMayMove(before: CodexModel, model: CodexModel): boolean {
+    return super.queueMayMove(before, model) || before.toolCompletedSeq !== model.toolCompletedSeq;
+  }
+
+  protected changed(before: CodexModel, model: CodexModel): void {
     if (model.running || model.lastResult) this.markThreadUsed();
-    this.update((prev) => ({ ...prev, model, phase: phaseAfter(prev.phase, model) }));
     const pendingPick = this.turnPicks;
     if (
       pendingPick &&
@@ -361,12 +346,6 @@ export class CodexController extends CodexControllerSettings {
       this.confirmTurnPicks(pendingPick.clientId);
     }
     if (model.threadId) this.rememberThread(model.threadId);
-    if (
-      model.lastResult !== before.lastResult &&
-      model.threadId &&
-      lines.some((line) => liveCodexResultThread(line) === model.threadId)
-    )
-      this.hooks.onTurnEnd?.(model);
     if (model.threadId && model.threadId !== before.threadId) {
       this.dirtyAgents.clear();
       this.readAgentAt.clear();
@@ -376,15 +355,7 @@ export class CodexController extends CodexControllerSettings {
     }
     if (model.threadName && model.threadName !== before.threadName) {
       this.titled = true;
-      if (!this.resumingSelection) this.hooks.onTitle?.(model.threadName);
-    }
-    if (
-      model.items !== before.items &&
-      this.state.queue.some((item) => item.status === "unconfirmed")
-    )
-      this.update((prev) => clearObservedQueued(prev, (id) => this.sawQueuedMessage(id)));
-    if ((before.running && !model.running) || before.toolCompletedSeq !== model.toolCompletedSeq) {
-      this.sendNextQueued();
+      if (!this.replacing) this.hooks.onTitle?.(model.threadName);
     }
     if (before.running && !model.running) {
       if (
@@ -395,79 +366,28 @@ export class CodexController extends CodexControllerSettings {
         this.scheduleSubagents();
       }
     }
-    if (model.process === "exited" && before.process !== "exited") {
-      this.limitsReadable = false;
-      this.ready = Promise.resolve(false);
-      this.rejectPending("the program exited");
-    }
-  }
-
-  protected rejectPending(reason: string): void {
-    for (const [id, entry] of this.pending) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error(reason));
-      this.pending.delete(id);
-    }
-  }
-
-  async close(): Promise<void> {
-    const { workspaceId, tabId } = this.target;
-    this.dispose();
-    await ipcCallResult("chat", "close", { workspaceId, tabId }).catch(() => {});
-  }
-
-  dispose(): void {
-    if (this.disposed) return;
-    this.rejectPending("the tab closed");
-    if (this.flushTimer !== null) clearTimeout(this.flushTimer);
-    this.disposed = true;
-    this.connectionRestart.dispose();
-    this.resyncRetry.stop();
-    clearTimeout(this.agentRefresh);
-    this.removeReceiver();
-    this.leavePlanUsage();
-    useChatStore.getState().remove(this.key);
-    controllers.delete(this.key);
   }
 }
 
-const controllers = new Map<string, CodexController>();
-
-registerWorkspaceCleanup((workspaceId) => {
-  const prefix = `${workspaceId}:`;
-  for (const [key, controller] of controllers) {
-    if (key.startsWith(prefix)) controller.dispose();
-  }
-});
+const controllers = new ControllerRegistry<CodexTabTarget, CodexTabHooks, CodexController>(
+  (target, hooks) => new CodexController(target, hooks),
+);
 
 export function codexController(target: CodexTabTarget, hooks?: CodexTabHooks): CodexController {
-  const key = chatKey(target.workspaceId, target.tabId);
-  let controller = controllers.get(key);
-  if (!controller) {
-    controller = new CodexController(target, hooks);
-    controllers.set(key, controller);
-  } else if (hooks) {
-    controller.setHooks(hooks);
-  }
-  return controller;
+  return controllers.open(target, hooks);
 }
 
 export function existingCodexController(
   workspaceId: string,
   tabId: string,
 ): CodexController | undefined {
-  return controllers.get(chatKey(workspaceId, tabId));
+  return controllers.find(workspaceId, tabId);
 }
 
 export function refreshCodexProfileConnection(profileId: string): void {
-  for (const controller of controllers.values()) controller.profileConnectionChanged(profileId);
+  controllers.profileConnectionChanged(profileId);
 }
 
 export function closeCodexTab(workspaceId: string, tabId: string): void {
-  const controller = controllers.get(chatKey(workspaceId, tabId));
-  if (controller) {
-    void controller.close();
-    return;
-  }
-  void ipcCallResult("chat", "close", { workspaceId, tabId }).catch(() => {});
+  controllers.close(workspaceId, tabId);
 }

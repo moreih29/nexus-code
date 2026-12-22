@@ -1,5 +1,5 @@
+import { savedConnection } from "../controller/support";
 import { sameProfile } from "../profile-moves";
-import type { ReplayResult } from "../tab-core";
 import { CodexControllerHistory } from "./controller-history";
 import {
   CodexReplyError,
@@ -7,63 +7,29 @@ import {
   log,
   RESUME_TIMEOUT_MS,
   requireThreadId,
-  savedProfileConnection,
   startCodex,
   threadStartParams,
 } from "./controller-support";
 import { codexHistoryBusy } from "./history";
-import { codexModelsOf, emptyCodexModel } from "./model";
-import { isSaid } from "./model-typed";
+import { codexModelsOf } from "./model";
 import { type ContinuedCodexChoices, profileForkSettings } from "./profile-fork";
 
 export abstract class CodexControllerStartup extends CodexControllerHistory {
-  open(): Promise<void> {
-    if (this.opening) return this.opening;
-    this.opening = this.doOpen().finally(() => {
-      this.opening = null;
-    });
-    return this.opening;
+  protected async reopened(running: boolean, truncated: boolean): Promise<void> {
+    this.showPicks();
+    if (!running) return;
+    const { threadId } = this.model;
+    this.ready = Promise.resolve(threadId !== undefined);
+    this.readRateLimits();
+    if (!this.model.collaborationPresets) void this.availableCollaborationModes();
+    this.scheduleSubagents();
+    if (truncated && threadId && !codexHistoryBusy(this.state)) void this.loadHistory(threadId);
   }
 
-  protected async doOpen(): Promise<void> {
-    if (this.startup.failed) {
-      await this.start({});
-      return;
-    }
-    this.flushNow();
-    this.update((prev) => ({
-      ...prev,
-      phase: "starting",
-      error: undefined,
-      model: emptyCodexModel(),
-    }));
-    let replay: ReplayResult;
-    try {
-      replay = await this.replay();
-    } catch (err) {
-      this.update((prev) => ({ ...prev, phase: "failed", error: (err as Error).message }));
-      return;
-    }
-    if (replay.found) {
-      this.titled = this.titled || this.model.items.some(isSaid);
-      this.update((prev) => ({
-        ...prev,
-        phase: replay.running ? "ready" : "ended",
-        truncated: replay.truncated,
-      }));
-      this.showPicks();
-      if (replay.running) {
-        this.ready = Promise.resolve(this.model.threadId !== undefined);
-        this.readRateLimits();
-        if (!this.model.collaborationPresets) void this.availableCollaborationModes();
-        this.scheduleSubagents();
-        const threadId = this.model.threadId;
-        if (replay.truncated && threadId && !codexHistoryBusy(this.state))
-          void this.loadHistory(threadId);
-      }
-      return;
-    }
-    await this.start({});
+  protected async openSaved(): Promise<void> {}
+
+  protected startAgain(connectionChanged = false): Promise<boolean> {
+    return this.start(connectionChanged ? { connectionChanged } : {});
   }
 
   protected start(
@@ -81,7 +47,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
   ): Promise<boolean> {
     if (this.disposed) return false;
     const { workspaceId, tabId, cwd, profileId } = this.target;
-    const connection = savedProfileConnection(profileId);
+    const connection = savedConnection(this.agent, profileId);
     this.update((prev) => ({ ...prev, phase: "starting", error: undefined }));
     let result: Awaited<ReturnType<typeof startCodex>>;
     try {
@@ -174,20 +140,6 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
     return handshake;
   }
 
-  protected async rejectStartup(message: string): Promise<false> {
-    if (this.disposed) return false;
-    log.warn(`Codex startup failed: ${message}`);
-    this.limitsReadable = false;
-    try {
-      await this.startup.reject();
-    } catch (error) {
-      log.warn(`Codex startup cleanup failed: ${(error as Error).message}`);
-    }
-    this.flushNow();
-    this.update((prev) => ({ ...prev, phase: "failed", error: message }));
-    return false;
-  }
-
   protected async introduce(): Promise<void> {
     await this.request("initialize", {
       clientInfo: { name: "nexus-code", title: "NexusCode", version: __APP_VERSION__ },
@@ -222,7 +174,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
         this.readGoal(copy);
         this.titled = true;
         if (fork.title) {
-          if (!this.resumingSelection) this.hooks.onTitle?.(fork.title);
+          if (!this.replacing) this.hooks.onTitle?.(fork.title);
           if (staged && copy) {
             void this.request("thread/name/set", { threadId: copy, name: fork.title }).catch(
               () => {},
@@ -307,7 +259,7 @@ export abstract class CodexControllerStartup extends CodexControllerHistory {
 
   protected canReplaceEmptyThread(threadId: string, error: unknown): boolean {
     return (
-      !this.resumingSelection &&
+      !this.replacing &&
       this.emptyThread === threadId &&
       !this.model.items.some((item) => item.kind !== "notice") &&
       error instanceof CodexReplyError &&

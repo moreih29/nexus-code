@@ -1,8 +1,5 @@
-import type { RelaySender } from "../../../../shared/chat/relay";
 import type { ChatChosen } from "../../../../shared/types/layout";
-import type { ImageBlock } from "../model";
-import { editQueuedIn, removeQueuedIn } from "../tab-core";
-import { dispatchQueuedMessage, isChatWriteRejected, type QueuedMessage } from "../transport/queue";
+import type { QueuedMessage } from "../transport/queue";
 import {
   CODEX_CONFIG_PROFILE_KEY,
   CodexConfigRefusal,
@@ -11,86 +8,29 @@ import {
   codexConfigSnapshot,
   codexConfigWrites,
 } from "./config";
-import { CodexReplyError, MODE_SETTINGS, nextId, picksOf } from "./controller-support";
+import { CodexReplyError, MODE_SETTINGS, picksOf } from "./controller-support";
 import { CodexControllerTurn } from "./controller-turn";
 import { codexServerVersion } from "./history";
 import { type CodexMode, type CodexModel, codexModelsOf, modeOf } from "./model";
 
 export abstract class CodexControllerSettings extends CodexControllerTurn {
-  clearDraft(): void {
-    this.update((prev) => (prev.draft ? { ...prev, draft: undefined } : prev));
+  protected override refused(error: unknown): boolean {
+    return error instanceof CodexReplyError || super.refused(error);
   }
 
-  enqueue(
-    text: string,
-    images: ImageBlock[] = [],
-    from?: RelaySender,
-    device?: string,
-    id?: string,
-  ): string | undefined {
-    return this.holdMessage(text, images, from, device, id);
-  }
-
-  protected holdMessage(
-    text: string,
-    images: ImageBlock[],
-    from?: RelaySender,
-    device?: string,
-    id?: string,
-    afterTool?: number,
-    clientUserMessageId?: string,
-  ): string {
-    if (this.rewinding || this.resumingSelection)
-      throw new Error("Codex is changing the conversation");
-    const item: QueuedMessage = {
-      id: id ?? nextId(),
-      text,
-      images,
-      ...(afterTool !== undefined ? { afterTool } : {}),
-      ...(clientUserMessageId ? { clientUserMessageId } : {}),
-      ...(from ? { from } : {}),
-      ...(device ? { device } : {}),
-    };
-    this.update((prev) => ({ ...prev, queue: [...prev.queue, item] }));
-    this.sendNextQueued();
-    return item.id;
-  }
-
-  removeQueued(id: string): QueuedMessage | undefined {
-    return removeQueuedIn(this.state, (change) => this.update(change), id);
-  }
-
-  editQueued(id: string, text: string, device?: string, from?: RelaySender): boolean {
-    return editQueuedIn(this.state, (change) => this.update(change), id, text, device, from);
-  }
-
-  protected sendNextQueued(): void {
-    if (this.resumingSelection || this.connectionRestart.whenIdle()) return;
-    dispatchQueuedMessage(
-      this.state.queue,
-      (update) => this.update(update),
-      async (next) => {
-        const offset = this.model.logSeqOffset;
-        const held = await this.sendMessage(next.text, next.images, {
-          from: next.from,
-          id: next.id,
-          queued: next,
-        });
-        if (!held) return;
-        if (held.afterTurn) return { ...next, afterTool: undefined };
-        if (next.afterTool !== undefined && offset !== this.model.logSeqOffset)
-          return { ...next, afterTool: 0 };
-        return next;
-      },
-      (error) => error instanceof CodexReplyError || isChatWriteRejected(error),
-      (id) => this.sawQueuedMessage(id),
-      () => this.sendNextQueued(),
-      (item) => this.canSendQueued(item),
-    );
+  protected async deliver(item: QueuedMessage): Promise<QueuedMessage | undefined> {
+    const offset = this.model.logSeqOffset;
+    const { from, id } = item;
+    const held = await this.sendMessage(item.text, item.images, { from, id, queued: item });
+    if (!held) return undefined;
+    if (held.afterTurn) return { ...item, afterTool: undefined };
+    if (item.afterTool !== undefined && offset !== this.model.logSeqOffset)
+      return { ...item, afterTool: 0 };
+    return item;
   }
 
   protected canSendQueued(item: QueuedMessage): boolean {
-    if (this.disposed || this.startingTurn || this.state.phase === "held") return false;
+    if (this.startingTurn) return false;
     const { running, turnId, toolCompletedSeq, permissions, interrupting } = this.model;
     if (!running) return true;
     return (
@@ -108,6 +48,10 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
   protected sawQueuedMessage(id: string): boolean {
     const clientId =
       this.state.queue.find((item) => item.id === id)?.clientUserMessageId ?? `peer-${id}`;
+    return this.tookMessage(clientId);
+  }
+
+  protected tookMessage(clientId: string): boolean {
     return this.model.items.some(
       (item) => item.kind === "user" && item.key === `u-${clientId}` && item.state === "taken",
     );
@@ -130,9 +74,7 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
       return await reply;
     } catch (error) {
       this.flushNow();
-      if (this.model.interruptRequestId === key) {
-        this.patchModel({ interrupting: false, interruptRequestId: undefined });
-      }
+      this.clearInterrupt(key);
       throw error;
     } finally {
       if (this.stoppingTurn === turnId) this.stoppingTurn = undefined;

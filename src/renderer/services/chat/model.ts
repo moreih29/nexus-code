@@ -167,6 +167,12 @@ export type ChatItem =
   | TaskEndItem
   | ShellItem;
 
+export const TYPED_COMMAND_KEY = "typed-";
+
+export function isSaid(item: ChatItem): item is UserItem {
+  return item.kind === "user" && !item.key.startsWith(TYPED_COMMAND_KEY);
+}
+
 export function opensTurn(item: ChatItem): boolean {
   return (
     item.kind === "user" ||
