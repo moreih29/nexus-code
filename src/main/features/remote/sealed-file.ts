@@ -37,6 +37,7 @@ export interface Kept<T> {
 
 export class SealedFile<T> implements Kept<T> {
   private held: T | null = null;
+  private unreadable = false;
 
   constructor(
     private readonly file: string,
@@ -49,9 +50,12 @@ export class SealedFile<T> implements Kept<T> {
     if (!this.box.available || !existsSync(this.file)) return null;
     try {
       const text = await this.box.decrypt(readFileSync(this.file));
-      return this.schema.parse(JSON.parse(text));
+      const value = this.schema.parse(JSON.parse(text));
+      this.unreadable = false;
+      return value;
     } catch (error) {
       if (error instanceof KeychainLockedError) throw error;
+      this.unreadable = true;
       return null;
     }
   }
@@ -66,15 +70,23 @@ export class SealedFile<T> implements Kept<T> {
     const temp = `${this.file}.${randomUUID()}.tmp`;
     try {
       writeFileSync(temp, sealed, { mode: 0o600, flag: "wx" });
+      if (this.unreadable && existsSync(this.file)) renameSync(this.file, this.keptFile());
+      this.unreadable = false;
       renameSync(temp, this.file);
     } finally {
       rmSync(temp, { force: true });
     }
   }
 
+  private keptFile(): string {
+    return `${this.file}.unreadable`;
+  }
+
   clear(): void {
     this.held = null;
+    this.unreadable = false;
     rmSync(this.file, { force: true });
+    rmSync(this.keptFile(), { force: true });
   }
 }
 

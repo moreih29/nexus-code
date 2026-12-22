@@ -13,8 +13,12 @@ import { lastImageVersion, localImageVersionKey } from "../editor/preview/image-
 import { useChatFiles } from "./chat-files";
 
 const FRESH_MS = 30_000;
+const MAX_LOOKUPS = 32;
+const RETRY_AFTER_MS = [250, 1000];
 
-export type FileLookup = (workspaceId: string, relPath: string) => Promise<boolean>;
+export type FileLookup = (workspaceId: string, relPath: string) => Promise<boolean | null>;
+
+const DEFINITE_ERRORS: ReadonlySet<string> = new Set(["fs-error", "invalid-args", "cancelled"]);
 
 const lookUpInWorkspace: FileLookup = async (workspaceId, relPath) => {
   if (isAbsoluteOutsidePath(relPath)) {
@@ -22,10 +26,11 @@ const lookUpInWorkspace: FileLookup = async (workspaceId, relPath) => {
       workspaceId,
       absolutePath: relPath,
     }).catch(() => null);
-    return there?.ok === true && there.value;
+    return there?.ok ? there.value : null;
   }
   const stat = await ipcCallResult("fs", "stat", { workspaceId, relPath }).catch(() => null);
-  return stat?.ok === true && stat.value.type !== "dir";
+  if (stat?.ok) return stat.value.type !== "dir";
+  return stat && DEFINITE_ERRORS.has(stat.kind) ? false : null;
 };
 
 export function lookupPath(path: string, root: string): string | null {
@@ -58,18 +63,43 @@ export function isUnknownFile(path: string, root: string): boolean {
   );
 }
 
+const EMPTY_PATHS: ReadonlySet<string> = new Set();
+
 export function createFilePresence(
   lookUp: FileLookup = lookUpInWorkspace,
   now: () => number = Date.now,
+  retryAfter: readonly number[] = RETRY_AFTER_MS,
 ) {
   const found = new Map<string, number>();
-  const asking = new Map<string, Promise<boolean>>();
+  const asking = new Map<string, Promise<boolean | null>>();
+  const waiting: (() => void)[] = [];
+  let going = 0;
+  const inTurn = async (workspaceId: string, relPath: string): Promise<boolean | null> => {
+    if (going >= MAX_LOOKUPS) await new Promise<void>((resolve) => waiting.push(resolve));
+    else going++;
+    try {
+      return await lookUp(workspaceId, relPath).catch(() => null);
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else going--;
+    }
+  };
+  const ask = async (workspaceId: string, relPath: string): Promise<boolean | null> => {
+    let there = await inTurn(workspaceId, relPath);
+    for (const delay of retryAfter) {
+      if (there !== null) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      there = await inTurn(workspaceId, relPath);
+    }
+    return there;
+  };
   return {
     known(workspaceId: string, path: string): true | undefined {
       const at = found.get(`${workspaceId}\u0000${path}`);
       return at !== undefined && now() - at < FRESH_MS ? true : undefined;
     },
-    async isThere(workspaceId: string, root: string, path: string): Promise<boolean> {
+    async isThere(workspaceId: string, root: string, path: string): Promise<boolean | null> {
       const key = `${workspaceId}\u0000${path}`;
       const fresh = this.known(workspaceId, path);
       if (fresh !== undefined) return fresh;
@@ -77,14 +107,12 @@ export function createFilePresence(
       if (relPath === null) return false;
       let pending = asking.get(key);
       if (!pending) {
-        pending = lookUp(workspaceId, relPath)
-          .catch(() => false)
-          .then((there) => {
-            if (there) found.set(key, now());
-            else found.delete(key);
-            asking.delete(key);
-            return there;
-          });
+        pending = ask(workspaceId, relPath).then((there) => {
+          if (there) found.set(key, now());
+          else if (there === false) found.delete(key);
+          asking.delete(key);
+          return there;
+        });
         asking.set(key, pending);
       }
       return pending;
@@ -92,40 +120,46 @@ export function createFilePresence(
   };
 }
 
-const MAX_LOOKUPS = 32;
+type Presence = Pick<ReturnType<typeof createFilePresence>, "isThere">;
 
-export async function filesFound(
-  presence: Pick<ReturnType<typeof createFilePresence>, "isThere">,
+async function pathsAnswering(
+  presence: Presence,
   workspaceId: string,
   root: string,
   paths: readonly string[],
-  max = MAX_LOOKUPS,
+  wanted: (there: boolean | null, path: string) => boolean,
 ): Promise<ReadonlySet<string>> {
-  const found = new Set<string>();
-  let next = 0;
-  const lookUpNext = async () => {
-    while (next < paths.length) {
-      const path = paths[next++];
-      if (await presence.isThere(workspaceId, root, path)) found.add(path);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(max, paths.length) }, lookUpNext));
-  return new Set(paths.filter((path) => found.has(path)));
+  const answers = await Promise.all(paths.map((path) => presence.isThere(workspaceId, root, path)));
+  return new Set(paths.filter((path, index) => wanted(answers[index] ?? null, path)));
+}
+
+export function filesFound(
+  presence: Presence,
+  workspaceId: string,
+  root: string,
+  paths: readonly string[],
+  shown: ReadonlySet<string> = EMPTY_PATHS,
+): Promise<ReadonlySet<string>> {
+  return pathsAnswering(
+    presence,
+    workspaceId,
+    root,
+    paths,
+    (there, path) => there ?? shown.has(path),
+  );
 }
 
 export async function filesGone(
-  presence: Pick<ReturnType<typeof createFilePresence>, "isThere">,
+  presence: Presence,
   workspaceId: string,
   root: string,
   paths: readonly string[],
 ): Promise<ReadonlySet<string>> {
   const looked = paths.filter((path) => pathToLookUp(path, root) !== null);
-  const found = await filesFound(presence, workspaceId, root, looked);
-  return new Set(looked.filter((path) => !found.has(path)));
+  return pathsAnswering(presence, workspaceId, root, looked, (there) => there === false);
 }
 
 const presence = createFilePresence();
-const EMPTY_PATHS: ReadonlySet<string> = new Set();
 
 function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return a.size === b.size && [...b].every((path) => a.has(path));
@@ -135,8 +169,9 @@ export function filesThere(
   workspaceId: string,
   root: string,
   paths: readonly string[],
+  shown?: ReadonlySet<string>,
 ): Promise<ReadonlySet<string>> {
-  return filesFound(presence, workspaceId, root, paths);
+  return filesFound(presence, workspaceId, root, paths, shown);
 }
 
 export function useFoundFiles(
@@ -173,7 +208,7 @@ export function useFoundFiles(
     const wanted = key === "" ? [] : key.split("\n");
     const looked = files
       ? files.there(wanted, shown.current)
-      : filesThere(workspaceId, root, wanted);
+      : filesThere(workspaceId, root, wanted, shown.current);
     void looked.then((next) => {
       if (!live || signal?.aborted) return;
       setFound({ scope, paths: next });

@@ -138,12 +138,14 @@ export class BrowserPlaces {
   private tree: StoredBookmark[] = [];
   private saving: ReturnType<typeof setTimeout> | null = null;
   private mirrored = false;
+  private unreadable = false;
 
   constructor(private readonly file: string) {}
 
   private all(): Map<string, StoredPlace> {
     if (this.places) return this.places;
     const places = new Map<string, StoredPlace>();
+    this.unreadable = false;
     try {
       const stored = JSON.parse(fs.readFileSync(this.file, "utf8")) as {
         places?: StoredPlace[];
@@ -170,9 +172,15 @@ export class BrowserPlaces {
           });
         }
       }
-    } catch {}
+    } catch (error) {
+      this.unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
+    }
     this.places = places;
     return places;
+  }
+
+  private keptFile(): string {
+    return `${this.file}.unreadable`;
   }
 
   private save(): void {
@@ -180,6 +188,10 @@ export class BrowserPlaces {
     this.saving = null;
     const places = [...this.all().values()];
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    if (this.unreadable) {
+      if (fs.existsSync(this.file)) fs.renameSync(this.file, this.keptFile());
+      this.unreadable = false;
+    }
     const scratch = `${this.file}.${process.pid}.tmp`;
     fs.writeFileSync(scratch, JSON.stringify({ places, bookmarks: this.tree }), { mode: 0o600 });
     fs.renameSync(scratch, this.file);
@@ -439,7 +451,15 @@ export class BrowserPlaces {
       cleared++;
     }
     if (cleared > 0) this.save();
+    if (since <= 0) this.dropUnreadable();
     return cleared;
+  }
+
+  private dropUnreadable(): void {
+    fs.rmSync(this.keptFile(), { force: true });
+    if (!this.unreadable) return;
+    fs.rmSync(this.file, { force: true });
+    this.unreadable = false;
   }
 
   counts(): BrowserPlaceCounts {
@@ -457,7 +477,9 @@ export class BrowserPlaces {
     this.saving = null;
     this.places = new Map();
     this.tree = [];
+    this.unreadable = false;
     fs.rmSync(this.file, { force: true });
+    fs.rmSync(this.keptFile(), { force: true });
   }
 
   search(query: string, now: number = Date.now()): BrowserPlace[] {

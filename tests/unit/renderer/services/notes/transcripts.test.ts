@@ -191,3 +191,20 @@ test("a recording saved elsewhere while the transcript is still loading is not l
     useWorkspacesStore.setState({ workspaces });
   }
 });
+
+test("a transcript that failed to load is read again the next time", async () => {
+  const workspaceId = crypto.randomUUID();
+  const recordings = [
+    { id: "rmhz00cc0abcd", startedAt: 1, language: "en", takes: [], speakers: {}, lines: [] },
+  ];
+  const read = spyOn(notesApi, "readTranscript")
+    .mockRejectedValueOnce(new Error("too many open files"))
+    .mockResolvedValue({ version: 1, recordings });
+  try {
+    expect((await loadTranscript(workspaceId, "note")).recordings).toEqual([]);
+    expect((await loadTranscript(workspaceId, "note")).recordings).toHaveLength(1);
+  } finally {
+    read.mockRestore();
+    dropTranscript(workspaceId, "note");
+  }
+});

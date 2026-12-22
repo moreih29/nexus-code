@@ -22,12 +22,12 @@ import {
   newNoteId,
   readdirSafe,
   readNote,
-  recordingSummary,
   type SavedLineReport,
   summaryOf,
   writeAtomic,
   writeNote,
 } from "./store-support";
+import { recordingSummary } from "./store-transcript";
 
 export abstract class NotesStoreBase {
   protected readonly documentTurns = new Map<string, Promise<void>>();

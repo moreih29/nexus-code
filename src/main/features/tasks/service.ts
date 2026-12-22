@@ -157,8 +157,8 @@ async function worktreeHasChanges(repo: GitRepository, worktreePath: string): Pr
   try {
     return await repo.worktreeHasChanges(worktreePath);
   } catch (error) {
-    if (error instanceof GitError) return false;
-    throw error;
+    if (!(error instanceof GitError)) throw error;
+    return error.kind !== "not-repo" && !/cannot change to .*No such file/is.test(error.stderr);
   }
 }
 

@@ -153,7 +153,10 @@ export function outsideExistsHandler(
     if (path === null || isAutoMountPath(path)) return false;
     if ((await networkLinkOf(path).catch(() => "")) !== null) return false;
     const fs = await manager.getFs(workspaceId);
-    const read = await fs.readAbsoluteRange(path, 0, 0).catch(() => null);
+    const read = await fs.readAbsoluteRange(path, 0, 0).catch((error: unknown) => {
+      if (fsCallError(error)) return null;
+      throw error;
+    });
     return read !== null && read.kind !== "missing";
   };
 }
