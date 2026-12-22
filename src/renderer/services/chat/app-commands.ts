@@ -56,8 +56,33 @@ export const APP_COMMANDS: readonly AppCommand[] = [
   { name: "exit", aliases: ["quit"] },
 ];
 
-function namesOf(command: { name: string; aliases?: string[] }): string[] {
+export function namesOf(command: {
+  readonly name: string;
+  readonly aliases?: readonly string[];
+}): string[] {
   return [command.name, ...(command.aliases ?? [])].map((n) => n.toLowerCase());
+}
+
+const TYPED_RE = /^\/(\S+)(?:\s+([\s\S]*))?$/;
+
+export function typedCommandOf(text: string): { name: string; args: string } | null {
+  const match = TYPED_RE.exec(text.trim());
+  return match?.[1] ? { name: match[1].toLowerCase(), args: match[2]?.trim() ?? "" } : null;
+}
+
+export function commandNamed<
+  C extends { readonly name: string; readonly aliases?: readonly string[] },
+>(table: readonly C[], typed: string): C | undefined {
+  return table.find((c) => namesOf(c).includes(typed));
+}
+
+export function commandTyped(
+  table: readonly { readonly name: string; readonly aliases?: readonly string[] }[],
+  text: string,
+): { name: string; args: string } | null {
+  const typed = typedCommandOf(text);
+  const command = typed && commandNamed(table, typed.name);
+  return command ? { name: command.name, args: typed.args } : null;
 }
 
 const UNLISTED = new Set(["insights"]);
@@ -80,18 +105,11 @@ export function appCommandsBeside(
   }));
 }
 
-const COMMAND_RE = /^\/(\S+)(?:\s+([\s\S]*))?$/;
-
 export function parseAppCommand(
   text: string,
   cli: readonly CommandInfo[],
 ): { name: string; args: string } | null {
-  const match = COMMAND_RE.exec(text.trim());
-  if (!match) return null;
-  const typed = match[1].toLowerCase();
-  if (cli.some((c) => namesOf(c).includes(typed))) return null;
-  const command = APP_COMMANDS.find((c) => namesOf(c).includes(typed));
-  return command ? { name: command.name, args: (match[2] ?? "").trim() } : null;
+  return commandTyped(cli, text) ? null : commandTyped(APP_COMMANDS, text);
 }
 
 const SHOWN_WHEN_BARE: Readonly<Record<string, RevealPart>> = {
@@ -104,9 +122,9 @@ const SHOWN_WHEN_BARE: Readonly<Record<string, RevealPart>> = {
 };
 
 export function revealOf(text: string, parts?: readonly RevealPart[]): RevealPart | null {
-  const match = COMMAND_RE.exec(text.trim());
-  if (!match || (match[2] ?? "").trim()) return null;
-  const part = SHOWN_WHEN_BARE[match[1].toLowerCase()];
+  const typed = typedCommandOf(text);
+  if (!typed || typed.args) return null;
+  const part = SHOWN_WHEN_BARE[typed.name];
   return part && (!parts || parts.includes(part)) ? part : null;
 }
 

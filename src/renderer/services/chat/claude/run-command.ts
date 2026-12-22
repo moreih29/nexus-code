@@ -2,10 +2,9 @@ import i18next from "i18next";
 import { showToast } from "../../../components/ui/toast";
 import { openClaudeTab } from "../../../state/operations/tabs";
 import { useTabsStore } from "../../../state/stores/tabs";
-import { showChanges } from "../../agent-sessions/actions";
 import { closeTabWithConfirm } from "../../editor/save/close-tab";
 import {
-  APP_COMMANDS,
+  appCommandsBeside,
   branchTitle,
   COMMAND_LINKS,
   directoryArg,
@@ -14,11 +13,16 @@ import {
   subtaskPrompt,
   terminalCommandOf,
 } from "../app-commands";
-import { copyAnswer, exportConversation } from "../conversation-commands";
-import type { ChatItem, ToolCall } from "../model";
-import { chatKey, revealPart, useChatStore } from "../store";
 import {
-  hooksMarkdown,
+  type CommandAgent,
+  type CommandContext,
+  runSharedCommand,
+  showInCard,
+  titleOfCommand,
+} from "../shared-commands";
+import { revealPart } from "../store";
+import {
+  claudeHooksOf,
   memoryFilesOf,
   permissionFiles,
   permissionsMarkdown,
@@ -36,17 +40,37 @@ import {
   showTasks,
 } from "./run-command-cards";
 
-export interface AppCommandContext {
-  controller: ChatController;
-  workspaceId: string;
-  tabId: string;
-  cwd: string;
-  rootPath: string;
-  items: readonly ChatItem[];
-  tools: Readonly<Record<string, ToolCall>>;
-  summarize: (tool: ToolCall) => string;
-  openFileTab: (path: string) => void;
+export interface AppCommandContext extends CommandContext<ChatController> {
   openUrl: (url: string) => void;
+}
+
+function claudeCommands(ctx: AppCommandContext): CommandAgent {
+  const { controller } = ctx;
+  const t = i18next.t.bind(i18next);
+  return {
+    name: "Claude",
+    helpIntro: t("chat.commands.help_intro"),
+    commands: async () => appCommandsBeside([], (name) => t(`chat.commands.describe.${name}`)),
+    conversation: async () => {
+      await controller.loadWholeHistory();
+      const { history, model } = controller.state;
+      return {
+        items: [...(history?.items ?? []), ...model.items],
+        tools: { ...history?.tools, ...model.tools },
+      };
+    },
+    skills: async () => skillsOf(await controller.ask("get_context_usage")),
+    hooks: async () => claudeHooksOf(await controller.ask("get_hooks_listing")),
+    fork: () => {
+      const sessionId = controller.currentSession();
+      if (!sessionId) return null;
+      return openClaudeTab(ctx.workspaceId, {
+        cwd: ctx.cwd,
+        fork: { sessionId },
+        ...controller.inherited(),
+      }).id;
+    },
+  };
 }
 
 export async function runAppCommand(
@@ -55,7 +79,7 @@ export async function runAppCommand(
 ): Promise<void> {
   const t = i18next.t.bind(i18next);
   const { controller } = ctx;
-  const title = `/${command.name}${command.args ? ` ${command.args}` : ""}`;
+  const title = titleOfCommand(command);
   const link = COMMAND_LINKS[command.name];
   if (link) {
     ctx.openUrl(link);
@@ -94,39 +118,18 @@ export async function runAppCommand(
     });
     return;
   }
+  if (await runSharedCommand(command, ctx, claudeCommands(ctx))) return;
   switch (command.name) {
     case "btw": {
       if (!command.args) {
         showToast({ kind: "warning", message: t("chat.commands.btw_empty") });
         return;
       }
-      const id = controller.showCard({ title, loading: true });
-      try {
-        const answer = await controller.askAside(command.args);
-        controller.updateCard(id, { loading: false, text: answer ?? t("chat.commands.btw_none") });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
+      await showInCard(controller, title, async () => ({
+        text: (await controller.askAside(command.args)) ?? t("chat.commands.btw_none"),
+      }));
       return;
     }
-    case "copy":
-      copyAnswer(ctx.items, command.args);
-      return;
-    case "export":
-      await controller.loadWholeHistory();
-      await exportConversation(
-        {
-          ...ctx,
-          items: [...(controller.state.history?.items ?? []), ...controller.state.model.items],
-          tools: { ...controller.state.history?.tools, ...controller.state.model.tools },
-        },
-        command.args,
-        "Claude",
-      );
-      return;
-    case "diff":
-      showChanges(ctx.workspaceId);
-      return;
     case "status":
       revealPart(controller.key, "status");
       return;
@@ -151,37 +154,27 @@ export async function runAppCommand(
       if (enabled) revealPart(controller.key, "status");
       return;
     }
-    case "memory": {
-      const id = controller.showCard({ title, loading: true });
-      try {
+    case "memory":
+      await showInCard(controller, title, async () => {
         const files = memoryFilesOf(await controller.ask("get_context_usage"));
-        controller.updateCard(id, {
-          loading: false,
+        return {
           files: files.map((file) => ({
             path: file.path,
             label: file.type ? `${file.type} · ${file.path}` : file.path,
           })),
           text: files.length === 0 ? t("chat.commands.memory_none") : undefined,
-        });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
+        };
+      });
       return;
-    }
-    case "permissions": {
-      const id = controller.showCard({ title, loading: true });
-      try {
+    case "permissions":
+      await showInCard(controller, title, async () => {
         const state = permissionsOf(await controller.ask("list_permission_rules"));
-        controller.updateCard(id, {
-          loading: false,
+        return {
           text: permissionsMarkdown(state, t, controller.addedDirectories()),
           files: permissionFiles(state).map((path) => ({ path, label: path })),
-        });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
+        };
+      });
       return;
-    }
     case "add-dir": {
       const path = directoryArg(command.args, ctx.cwd);
       if (!path) {
@@ -195,18 +188,6 @@ export async function runAppCommand(
       showToast({ kind: "info", message: t("chat.commands.added_dir", { path }) });
       return;
     }
-    case "hooks": {
-      const id = controller.showCard({ title, loading: true });
-      try {
-        controller.updateCard(id, {
-          loading: false,
-          text: hooksMarkdown(await controller.ask("get_hooks_listing"), t),
-        });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
-      return;
-    }
     case "sandbox": {
       const arg = command.args.toLowerCase();
       if (arg === "on" || arg === "off") {
@@ -218,35 +199,13 @@ export async function runAppCommand(
         showToast({ kind: "warning", message: t("chat.commands.sandbox_usage") });
         return;
       }
-      const id = controller.showCard({ title, loading: true });
-      try {
-        const on = sandboxOn(await controller.ask("get_settings"));
-        controller.updateCard(id, {
-          loading: false,
-          text: t(on ? "chat.commands.sandbox_is_on" : "chat.commands.sandbox_is_off"),
-        });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
-      return;
-    }
-    case "fork": {
-      const sessionId = controller.currentSession();
-      if (!sessionId) {
-        showToast({ kind: "warning", message: t("chat.commands.fork_none") });
-        return;
-      }
-      const tab = openClaudeTab(ctx.workspaceId, {
-        cwd: ctx.cwd,
-        fork: { sessionId },
-        ...ctx.controller.inherited(),
-      });
-      if (command.args) {
-        const draft = { text: command.args, images: [], nonce: Date.now() };
-        useChatStore
-          .getState()
-          .update(chatKey(ctx.workspaceId, tab.id), (prev) => ({ ...prev, draft }));
-      }
+      await showInCard(controller, title, async () => ({
+        text: t(
+          sandboxOn(await controller.ask("get_settings"))
+            ? "chat.commands.sandbox_is_on"
+            : "chat.commands.sandbox_is_off",
+        ),
+      }));
       return;
     }
     case "branch": {
@@ -294,37 +253,6 @@ export async function runAppCommand(
       }
       return;
     }
-    case "skills": {
-      const id = controller.showCard({ title, loading: true });
-      try {
-        const skills = skillsOf(await controller.ask("get_context_usage"));
-        controller.updateCard(id, {
-          loading: false,
-          sections: [
-            {
-              title: t("chat.commands.skills_title", { count: skills.length }),
-              empty: t("chat.commands.skills_none"),
-              rows: skills.map((skill) => ({
-                id: `${skill.source}/${skill.name}`,
-                label: skill.name,
-                detail: skill.source,
-                actions: skill.path
-                  ? [
-                      {
-                        label: t("chat.commands.open"),
-                        run: () => ctx.openFileTab(skill.path ?? ""),
-                      },
-                    ]
-                  : [],
-              })),
-            },
-          ],
-        });
-      } catch (err) {
-        controller.updateCard(id, { loading: false, error: (err as Error).message });
-      }
-      return;
-    }
     case "plugin": {
       const [verb, ...rest] = command.args.split(/\s+/).filter(Boolean);
       if (!verb) {
@@ -339,19 +267,5 @@ export async function runAppCommand(
       await showPlugins(ctx, "/plugin");
       return;
     }
-    case "help": {
-      const lines = APP_COMMANDS.map(
-        (c) =>
-          `- \`/${c.name}${c.argumentHint ? ` ${c.argumentHint}` : ""}\` — ${t(`chat.commands.describe.${c.name}`)}`,
-      );
-      controller.showCard({
-        title,
-        text: `${t("chat.commands.help_intro")}\n\n${lines.join("\n")}`,
-      });
-      return;
-    }
-    case "exit":
-      await closeTabWithConfirm(ctx.workspaceId, ctx.tabId, { askIfRunning: false });
-      return;
   }
 }

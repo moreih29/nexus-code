@@ -6,8 +6,10 @@ import type {
 } from "../../../../packages/remote-protocol/src";
 import type { ipcCallResult } from "../../ipc/client";
 import type { AppCommand } from "../chat/app-commands";
+import { commandNamed, typedCommandOf } from "../chat/app-commands";
 import { CODEX_REMOTE_COMMANDS, parseCodexCommand } from "../chat/codex/commands";
 import type { ChatItem, ChatModel, CommandInfo, ImageBlock, ModelInfo } from "../chat/model";
+import { commandLines } from "../chat/shared-commands";
 import type { CommandCard } from "../chat/store";
 import type { QueuedMessage } from "../chat/transport/queue";
 
@@ -80,14 +82,11 @@ export function commandOf(
   | { kind: "command"; name: string; args?: string }
   | { kind: "set"; sets: "model" | "effort" | "permissionMode"; value?: string }
   | null {
-  const match = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(text.trim());
-  if (!match) return null;
-  const [, name, rest] = match;
-  const args = rest?.trim() || undefined;
-  const typed = name?.toLowerCase();
+  const typed = typedCommandOf(text);
+  if (!typed) return null;
+  const args = typed.args || undefined;
   const command =
-    commands.find((c) => c.name.toLowerCase() === typed) ??
-    commands.find((c) => c.aliases?.some((alias) => alias.toLowerCase() === typed));
+    commands.find((c) => c.name.toLowerCase() === typed.name) ?? commandNamed(commands, typed.name);
   if (!command && agent === "codex") {
     const known = parseCodexCommand(text);
     if (known && CODEX_REMOTE_COMMANDS.has(known.name)) {
@@ -127,12 +126,14 @@ export function helpText(
   commands: readonly ChatCommand[],
   hereNames: readonly string[],
 ): string {
-  const lines = [
-    ...commands.filter((c) => c.runs === "command").map((c) => [c.name, c.args, c.description]),
-    ...hereNames.map((name) => [name, undefined, describe(agent, name)]),
-  ].map(([name, args, description]) => `- \`/${name}${args ? ` ${args}` : ""}\` — ${description}`);
+  const lines = commandLines([
+    ...commands
+      .filter((c) => c.runs === "command")
+      .map(({ name, args, description }) => ({ name, argumentHint: args, description })),
+    ...hereNames.map((name) => ({ name, description: describe(agent, name) })),
+  ]);
   const intro = i18next.t(
     agent === "claude" ? "chat.commands.help_intro" : "chat.codex.commands.help_intro",
   );
-  return `${intro}\n\n${lines.join("\n")}`;
+  return `${intro}\n\n${lines}`;
 }
