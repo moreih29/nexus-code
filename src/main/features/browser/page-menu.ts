@@ -92,13 +92,25 @@ export function runPageMenuAction(
 
 const hosts = new WeakMap<WebContents, PageMenuHost>();
 
+const held = new WeakMap<WebContents, number>();
+
+export function holdPageMenu(contents: WebContents): () => void {
+  held.set(contents, (held.get(contents) ?? 0) + 1);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    held.set(contents, (held.get(contents) ?? 1) - 1);
+  };
+}
+
 export function installPageMenu(contents: WebContents, host: PageMenuHost): void {
   const installed = hosts.has(contents);
   hosts.set(contents, host);
   if (installed) return;
   contents.on("context-menu", (_event, params) => {
     const host = hosts.get(contents);
-    if (!host) return;
+    if (!host || (held.get(contents) ?? 0) > 0) return;
     const at = { x: params.x, y: params.y };
     const template = pageMenuItems(
       params,

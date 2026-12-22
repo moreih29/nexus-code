@@ -1,5 +1,7 @@
 import type { WebContents } from "electron";
+import { type LeaveAsk, leaveAsk } from "../../browser/leave-guard";
 import { CliError } from "../context";
+import { type ConsoleEntry, failureText } from "./console-log";
 import type { PageTrees } from "./driver-frames";
 import {
   type ActionResult,
@@ -10,6 +12,7 @@ import {
   DOWNLOAD_START_MS,
   delay,
   type EvaluateResult,
+  LEAVE_ASKED,
   LOAD_MS,
   type Located,
   label,
@@ -17,6 +20,7 @@ import {
   NAVIGATION_START_MS,
   OBJECT_GROUP,
   once,
+  openedText,
   PAGE_START_MS,
   type PageInfo,
   type PageMark,
@@ -235,8 +239,26 @@ export abstract class CdpDriverLocate extends CdpDriverWatch {
     throw new CliError(`${el.label} is covered by ${cover}; close what covers it, or pass --force`);
   }
 
+  protected logOf(contents: WebContents): readonly ConsoleEntry[] {
+    for (const known of this.consoles.values()) {
+      if (known.contents === contents) return known.log.read(false);
+    }
+    return [];
+  }
+
+  protected failure(contents: WebContents, before: PageMark): string | null {
+    return failureText(this.logOf(contents), before.logged);
+  }
+
   protected mark(contents: WebContents): PageMark {
-    return { url: contents.getURL(), navigations: this.navigations.get(contents) ?? 0 };
+    return {
+      url: contents.getURL(),
+      navigations: this.navigations.get(contents) ?? 0,
+      download: this.downloads.get(contents),
+      opened: this.openedPages.get(contents)?.length ?? 0,
+      ask: leaveAsk(contents),
+      logged: this.logOf(contents).at(-1),
+    };
   }
 
   protected async after(
@@ -249,11 +271,17 @@ export abstract class CdpDriverLocate extends CdpDriverWatch {
     if (started) await this.awaitDownload(contents);
     const url = contents.getURL();
     const navigated = url !== before.url;
-    const download = started ? this.downloads.get(contents) : undefined;
+    const seen = this.downloads.get(contents);
+    const download = seen === before.download ? undefined : seen;
     const lines = [text];
     if (navigated) lines.push(`Now at ${url}`);
-    const unsettled = this.unsettled(contents);
+    const unsettled = this.unsettled(contents, before.ask);
     if (unsettled) lines.push(unsettled);
+    for (const page of (this.openedPages.get(contents) ?? []).slice(before.opened)) {
+      lines.push(openedText(page));
+    }
+    const failure = this.failure(contents, before);
+    if (failure) lines.push(failure);
     if (download) {
       lines.push(`Downloading ${download.url} (${download.type}) to ${download.file}.`);
     }
@@ -278,7 +306,9 @@ export abstract class CdpDriverLocate extends CdpDriverWatch {
     }
   }
 
-  protected unsettled(contents: WebContents): string | null {
+  protected unsettled(contents: WebContents, known?: LeaveAsk): string | null {
+    const ask = leaveAsk(contents);
+    if (ask && ask !== known) return LEAVE_ASKED;
     return unsettledText(this.dialogs.get(contents), contents.isLoading());
   }
 

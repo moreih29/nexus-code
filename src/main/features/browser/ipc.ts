@@ -10,6 +10,7 @@ import { appWindowOf, getActiveAppWindow } from "../window/app-windows";
 import { agentPages } from "./agent-pages";
 import { noticeDownloads } from "./downloads";
 import { installBrowserKeyInterceptor } from "./keyboard";
+import { askBeforeLeaving } from "./leave-prompt";
 import { installPageLogin, PageLogins } from "./page-logins";
 import { installPageMenu } from "./page-menu";
 import { findInPage, printPage, zoomDirectionOf, zoomPage, zoomPercent } from "./page-tools";
@@ -223,6 +224,7 @@ export function registerBrowserChannel(
           runBrowserCommand(registry, command, t, emit),
         );
         installPageLogin(wc, tabId, logins, () => owners.get(tabId) === owner, emit);
+        askBeforeLeaving(wc, () => getActiveAppWindow());
         installPageMenu(wc, {
           openTab: (target, asPrivate) =>
             emit("openTab", { url: target, ...(asPrivate ? { private: true } : {}) }),
