@@ -139,7 +139,13 @@ export abstract class AgentControllerBase<
 
   protected update(update: (prev: ChatTabState) => ChatTabState): void {
     if (this.disposed) return;
+    const { items } = this.state.model;
     useChatStore.getState().update(this.key, update);
+    if (
+      this.state.model.items !== items &&
+      this.state.queue.some((item) => item.status === "unconfirmed")
+    )
+      this.update((prev) => clearObservedQueued(prev, (id) => this.sawQueuedMessage(id)));
   }
 
   protected changingMessage(): string {
@@ -203,11 +209,6 @@ export abstract class AgentControllerBase<
     this.changed(before, model, lines);
     if (model.lastResult !== before.lastResult && lines.some((line) => this.endsTurn(line, model)))
       this.hooks.onTurnEnd?.(model);
-    if (
-      model.items !== before.items &&
-      this.state.queue.some((item) => item.status === "unconfirmed")
-    )
-      this.update((prev) => clearObservedQueued(prev, (id) => this.sawQueuedMessage(id)));
     if (this.queueMayMove(before, model)) this.sendNextQueued();
     if (model.process === "exited" && before.process !== "exited") {
       this.programLost();

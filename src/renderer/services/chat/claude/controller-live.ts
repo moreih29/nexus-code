@@ -109,7 +109,9 @@ export abstract class ChatControllerLive extends ChatControllerSession {
   }
 
   protected sawQueuedMessage(id: string): boolean {
-    return this.state.model.items.some((item) => item.kind === "user" && item.sentUuid === id);
+    return this.state.model.items.some(
+      (item) => item.kind === "user" && (item.sentUuid === id || item.uuid === id),
+    );
   }
 
   async interrupt(): Promise<unknown> {

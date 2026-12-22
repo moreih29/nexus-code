@@ -1,8 +1,11 @@
 import i18next from "i18next";
 import { z } from "zod";
+import type { RelaySender } from "../../../shared/chat/relay";
 import type { ComposerContents, LocalDraft } from "../../components/chat/composer-draft";
 import { type KeptWork, keptWork } from "../kept-work";
-import { useChatStore } from "./store";
+import { isWaiting } from "./model";
+import { type ChatTabState, useChatStore } from "./store";
+import { holdUnread } from "./tab-core";
 import type { QueuedMessage } from "./transport/queue";
 
 const MAX_KEPT_FILE_BYTES = 20 * 1024 * 1024;
@@ -51,7 +54,18 @@ function restoredQueue(value: unknown): QueuedMessage[] {
   });
 }
 
-export function keepChats(tabExists: (key: string) => boolean, work: KeptWork = keptWork) {
+function queueToKeep(tab: ChatTabState, senderOf: (id: string) => RelaySender | undefined) {
+  const queued = new Set(tab.queue);
+  return holdUnread(tab, senderOf).queue.map((item) =>
+    queued.has(item) ? item : { ...item, status: "sending" as const },
+  );
+}
+
+export function keepChats(
+  tabExists: (key: string) => boolean,
+  work: KeptWork = keptWork,
+  senderOf: (key: string, id: string) => RelaySender | undefined = () => undefined,
+) {
   for (const [key, value] of work.all("queue")) {
     const queue = tabExists(key) ? restoredQueue(value) : [];
     if (queue.length === 0) work.forget("queue", key);
@@ -65,9 +79,12 @@ export function keepChats(tabExists: (key: string) => boolean, work: KeptWork = 
   return useChatStore.subscribe(({ tabs }, { tabs: before }) => {
     if (tabs === before) return;
     for (const key of Object.keys(tabs)) {
-      const queue = tabs[key]?.queue;
-      if (queue === before[key]?.queue) continue;
-      if (queue?.length) work.keep("queue", key, () => queue);
+      const tab = tabs[key];
+      const previous = before[key];
+      if (!tab || (tab.queue === previous?.queue && tab.model.items === previous.model.items))
+        continue;
+      if (tab.queue.length > 0 || tab.model.items.some(isWaiting))
+        work.keep("queue", key, () => queueToKeep(tab, (id) => senderOf(key, id)));
       else work.forget("queue", key);
     }
     for (const key of Object.keys(before)) {
