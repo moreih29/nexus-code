@@ -1,4 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { RecentErrors } from "../../../src/main/infra/recent-errors";
+import { keepRecentErrors } from "../../../src/main/infra/recent-errors-file";
 import {
   ALIVE_MS,
   type RunEndDeps,
@@ -94,15 +99,18 @@ describe("watchSessionEnd", () => {
     const win = emitter();
     const run = { because: mock(), quit: mock() };
     const logger = { info: mock(), warn: mock() };
-    watchSessionEnd(win as Parameters<typeof watchSessionEnd>[0], run, logger);
+    const flush = mock();
+    watchSessionEnd(win as Parameters<typeof watchSessionEnd>[0], run, logger, flush);
     win.emit("query-session-end", { reasons: ["close-app"] });
     expect(logger.warn).toHaveBeenCalledWith("Windows asks to end the session (close-app)");
     expect(run.because).not.toHaveBeenCalled();
     expect(run.quit).not.toHaveBeenCalled();
+    expect(flush).not.toHaveBeenCalled();
     win.emit("session-end", { reasons: ["shutdown", "critical"] });
     expect(logger.warn).toHaveBeenCalledWith("Windows is ending the session (shutdown+critical)");
     expect(run.because).toHaveBeenCalledWith("Windows ended the session (shutdown+critical)");
     expect(run.quit).toHaveBeenCalledWith(logger);
+    expect(flush).toHaveBeenCalledTimes(1);
     win.emit("session-end", {});
     expect(run.because).toHaveBeenLastCalledWith("Windows ended the session (no reason given)");
   });
@@ -118,11 +126,33 @@ test("a run Windows ended with its session is not taken for a cut-short one at t
   const first = beginRun("m", "1.0.0", { warn: mock() }, () => 1000, markerFs);
   const win = emitter();
   const info = mock();
-  watchSessionEnd(win as Parameters<typeof watchSessionEnd>[0], first, { info, warn: mock() });
+  watchSessionEnd(
+    win as Parameters<typeof watchSessionEnd>[0],
+    first,
+    { info, warn: mock() },
+    mock(),
+  );
   win.emit("session-end", { reasons: ["shutdown"] });
   expect(String(info.mock.calls[0]?.[0])).toContain("(Windows ended the session (shutdown))");
   const warn = mock();
   const next = beginRun("m", "1.0.0", { warn }, () => 5000, markerFs);
   expect(warn).not.toHaveBeenCalled();
   expect(next.cutShortSince).toBeNull();
+});
+
+test("an error recorded just before Windows ends the session is saved before the process goes", () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "session-end-")), "recent-errors.json");
+  const errors = new RecentErrors(() => 1000);
+  const kept = keepRecentErrors(errors, file, "1.0.0", () => {});
+  const win = emitter();
+  watchSessionEnd(
+    win as Parameters<typeof watchSessionEnd>[0],
+    { because: mock(), quit: mock() },
+    { info: mock(), warn: mock() },
+    kept.flush,
+  );
+  errors.record("agent", "chat_exit:-1");
+  expect(existsSync(file)).toBe(false);
+  win.emit("session-end", { reasons: ["shutdown"] });
+  expect(readFileSync(file, "utf8")).toContain("chat_exit:-1");
 });

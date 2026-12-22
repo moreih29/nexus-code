@@ -142,7 +142,9 @@ export function startRunRecord(userData: string, logger: Logger, agents: LiveAge
     power: powerMonitor,
   });
   if (process.platform === "win32") {
-    app.on("browser-window-created", (_event, win) => watchSessionEnd(win, run, logger));
+    app.on("browser-window-created", (_event, win) =>
+      watchSessionEnd(win, run, logger, () => kept.flush()),
+    );
   }
   return run;
 }

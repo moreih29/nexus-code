@@ -73,6 +73,7 @@ export function watchSessionEnd(
   win: SessionEndWindow,
   run: Pick<Run, "because" | "quit">,
   logger: Pick<Logger, "info" | "warn">,
+  flush: () => void,
 ): void {
   const why = (event: { reasons?: readonly string[] }) =>
     event.reasons?.length ? event.reasons.join("+") : "no reason given";
@@ -83,5 +84,6 @@ export function watchSessionEnd(
     logger.warn(`Windows is ending the session (${why(event)})`);
     run.because(`Windows ended the session (${why(event)})`);
     run.quit(logger);
+    flush();
   });
 }
