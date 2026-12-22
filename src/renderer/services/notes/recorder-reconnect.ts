@@ -2,9 +2,11 @@ import i18next from "i18next";
 import { takeFile } from "../../../shared/notes/transcript";
 import { showToast } from "../../components/ui/toast";
 import { reportError } from "../recent-errors/report";
-import { endTake, finishRecording, startTake } from "./recorder";
+import { endSession, endTake, finishRecording, startTake } from "./recorder";
+import { keepUnfinished } from "./recorder-events";
 import {
   closeDroppedTake,
+  endTakeAudio,
   recordAudio,
   releaseMicrophone,
   tellReconnecting,
@@ -13,6 +15,7 @@ import {
 import {
   type Active,
   DROPPED_TAKE_MAX_MS,
+  type Ending,
   live,
   RECONNECT_TELL_MS,
   RETRIED_FAILURES,
@@ -29,21 +32,33 @@ import { clearVoiceSuggestions } from "./voice-memory";
 const t = (key: string, options?: Record<string, unknown>) =>
   i18next.t(`notes:recorder.${key}`, options ?? {});
 
-export async function dropped(a: Active): Promise<void> {
-  a.sessionId = null;
-  clearTimeout(a.endTimer);
-
-  clearInterval(a.levelTimer);
+function startReconnect(a: Active, planned: boolean): Reconnect {
   const r: Reconnect = {
     frames: [],
     since: Date.now(),
     failures: 0,
     attempting: false,
     told: false,
+    planned,
     ending: null,
   };
   a.reconnect = r;
   r.splitTimer = setTimeout(() => splitDroppedTake(a, r), DROPPED_TAKE_MAX_MS);
+  return r;
+}
+
+export function handOver(a: Active): void {
+  if (!a.sessionId || a.ending || a.reconnect) return;
+  startReconnect(a, true);
+  endSession(a, a.sessionId);
+}
+
+export async function dropped(a: Active): Promise<void> {
+  keepUnfinished(a);
+  a.sessionId = null;
+  clearTimeout(a.endTimer);
+  clearInterval(a.levelTimer);
+  const r = a.reconnect ?? startReconnect(a, false);
   set({ partial: null, level: 0, reconnecting: true });
   if (a.voices) {
     await a.voices.settled();
@@ -63,12 +78,14 @@ export async function reconnect(a: Active, r: Reconnect): Promise<void> {
   if (!failure) {
     a.reconnect = null;
     clearTimeout(r.splitTimer);
-    reportError(
-      "voice",
-      ["note", "reconnected"],
-      undefined,
-      `after ${r.failures} failed attempts in ${Math.round((Date.now() - r.since) / 1000)} s`,
-    );
+    if (!r.planned || r.failures > 0) {
+      reportError(
+        "voice",
+        ["note", "reconnected"],
+        undefined,
+        `after ${r.failures} failed attempts in ${Math.round((Date.now() - r.since) / 1000)} s`,
+      );
+    }
     if (r.told) showToast({ kind: "info", message: t("reconnect.back") });
     if (r.ending) endTake(r.ending);
     return;
@@ -109,15 +126,20 @@ export function splitDroppedTake(a: Active, r: Reconnect): void {
   set({ baseMs: at, takeSince: now });
 }
 
-export function endReconnect(a: Active, r: Reconnect, ending: "pause" | "stop"): void {
+export function endReconnect(a: Active, r: Reconnect, ending: Ending): void {
   r.ending = ending;
   clearTimeout(r.timer);
   clearTimeout(r.splitTimer);
+  if (a.sessionId && !r.attempting) {
+    a.reconnect = null;
+    endTakeAudio(a, ending);
+    return;
+  }
   if (r.attempting) set({ phase: ending === "pause" ? "pausing" : "stopping" });
   else void settleDropped(a, ending);
 }
 
-export async function settleDropped(a: Active, ending: "pause" | "stop"): Promise<void> {
+export async function settleDropped(a: Active, ending: Ending): Promise<void> {
   clearTimeout(a.reconnect?.timer);
   clearTimeout(a.reconnect?.splitTimer);
   a.reconnect = null;

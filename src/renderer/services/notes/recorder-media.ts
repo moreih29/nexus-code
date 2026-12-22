@@ -88,10 +88,10 @@ export function endTakeAudio(a: Active, ending: Ending): void {
   const elapsed = Math.max(0, Date.now() - a.takeSince);
   a.takeLengthMs = elapsed;
   stopCapture(a);
-  if (ending !== "chain") releaseMicrophone(a);
+  releaseMicrophone(a);
   setTake((tk) => ({ ...tk, seconds: Math.max(tk.seconds, elapsed / 1000) }));
   set({
-    phase: ending === "chain" ? "starting" : ending === "pause" ? "pausing" : "stopping",
+    phase: ending === "pause" ? "pausing" : "stopping",
     baseMs: a.offsetMs + elapsed,
     takeSince: null,
     level: 0,

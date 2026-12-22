@@ -249,7 +249,7 @@ test.each([
     voiceEvent({ id: ready.id, event: { t: "final", text: "two", speaker: "2" } });
     if (chaining) {
       voiceEvent({ id: ready.id, event: { t: "limit", reason: "session" } });
-      expect(useRecorderStore.getState().phase).toBe("starting");
+      expect(useRecorderStore.getState().phase).toBe("recording");
     }
     voiceEvent({ id: ready.id, event: { t: "closed", code: VOICE_CLOSE_SIGNED_OUT } });
     await idle.promise;
@@ -533,6 +533,9 @@ test("a new take never stores a legacy upload token", async () => {
   }
 });
 
+const linesOf = () =>
+  useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines.map((line) => line.text);
+
 test("a long disconnect preserves the local recording across takes", async () => {
   const hardware = mockHardware();
   const restoreMedia = withMediaRecorder();
@@ -580,6 +583,88 @@ test("a long disconnect preserves the local recording across takes", async () =>
     clock.mockRestore();
     timers.restore();
     restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("a session at its time limit hands over without stopping the microphone or the file", async () => {
+  const hardware = mockHardware();
+  const restoreMedia = withMediaRecorder();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  let starts = 0;
+  startVoice = () => ({ ...ready, id: `voice-${++starts}` });
+  const sent = () => calls.filter((call) => call === "voiceAudio").length;
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    const send = hardware.start.mock.calls[0]![2];
+    send(new Uint8Array(4800));
+    expect(sent()).toBe(1);
+    clock.mockReturnValue(20_000);
+    voiceEvent({ id: "voice-1", event: { t: "limit", reason: "session" } });
+    send(new Uint8Array(4800));
+    send(new Uint8Array(4800));
+    expect(sent()).toBe(1);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+    expect(FakeMediaRecorder.made.map((m) => m.state)).toEqual(["recording"]);
+
+    clock.mockReturnValue(23_000);
+    voiceEvent({
+      id: "voice-1",
+      event: { t: "final", text: "before", speaker: "1", startMs: 8000, endMs: 10_000 },
+    });
+    voiceEvent({ id: "voice-1", event: { t: "closed", code: 1000 } });
+    await until(() => takesOf().length === 2);
+
+    expect(sent()).toBe(3);
+    expect(hardware.start).toHaveBeenCalledTimes(1);
+    expect(hardware.stopTrack).not.toHaveBeenCalled();
+    expect(takesOf()).toMatchObject([{ offsetMs: 0, seconds: 13 }, { offsetMs: 13_000 }]);
+    expect(linesOf()).toEqual(["before"]);
+    expect(useRecorderStore.getState()).toMatchObject({ phase: "recording", reconnecting: false });
+  } finally {
+    clock.mockRestore();
+    restoreMedia();
+    hardware.restore();
+  }
+});
+
+test("pausing while a session hands over keeps its last words", async () => {
+  const hardware = mockHardware();
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    voiceEvent({ id: ready.id, event: { t: "limit", reason: "session" } });
+    pauseRecording();
+    expect(useRecorderStore.getState().phase).toBe("pausing");
+    expect(hardware.stopTrack).toHaveBeenCalledTimes(1);
+    voiceEvent({ id: ready.id, event: { t: "final", text: "last words", speaker: "1" } });
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1000 } });
+    await until(() => useRecorderStore.getState().phase === "paused");
+    expect(linesOf()).toEqual(["last words"]);
+    expect(calls.filter((call) => call === "voiceStart")).toHaveLength(1);
+  } finally {
+    hardware.restore();
+  }
+});
+
+test("words not yet final stay as a line when the connection drops", async () => {
+  const hardware = mockHardware();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    if (!voiceEvent) throw new Error("missing voice listener");
+    clock.mockReturnValue(15_000);
+    voiceEvent({ id: ready.id, event: { t: "partial", text: "half", speaker: "1" } });
+    clock.mockReturnValue(19_000);
+    voiceEvent({ id: ready.id, event: { t: "partial", text: "half a sentence", speaker: "1" } });
+    voiceEvent({ id: ready.id, event: { t: "closed", code: 1006 } });
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines).toMatchObject([
+      { text: "half a sentence", startMs: 3000, endMs: 9000 },
+    ]);
+    expect(useRecorderStore.getState().partial).toBeNull();
+  } finally {
+    clock.mockRestore();
     hardware.restore();
   }
 });

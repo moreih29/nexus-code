@@ -65,7 +65,7 @@ export function recorderElapsedMs(s: RecorderState, now = Date.now()): number {
   return s.baseMs + (s.takeSince ? now - s.takeSince : 0);
 }
 
-export type Ending = "pause" | "stop" | "chain";
+export type Ending = "pause" | "stop";
 
 export type TakeFailure = VoiceFailure | CaptureError["reason"] | "dropped" | "gone";
 
@@ -86,7 +86,8 @@ export interface Reconnect {
   failures: number;
   attempting: boolean;
   told: boolean;
-  ending: "pause" | "stop" | null;
+  planned: boolean;
+  ending: Ending | null;
   timer?: ReturnType<typeof setTimeout>;
   splitTimer?: ReturnType<typeof setTimeout>;
 }
@@ -111,6 +112,7 @@ export interface Active {
   capture: Capture | null;
   media: MediaRecorder | null;
   sessionId: string | null;
+  unfinished: { speaker?: string; text: string; startMs: number } | null;
   startingVoice: StartingVoice | null;
   offsetMs: number;
   replayMs: number;
