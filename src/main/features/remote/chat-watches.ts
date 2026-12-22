@@ -5,11 +5,16 @@ import {
   type RpcParams,
   type RpcResult,
 } from "../../../../packages/remote-protocol/src";
+import { createLogger } from "../../../shared/log/main";
+import { shortId } from "../../../shared/util/short-id";
 import type { CliServices } from "../cli/context";
 import { DeviceWatches } from "./device-watches";
 import { fitsInFrame, RpcFailure } from "./room";
 import { DEFAULT_READ_ITEMS, fitOversizeCodexChildren, fitPage } from "./serving/chat-details";
 import { fitsAsResult, tabOf, unavailable } from "./serving/common";
+import { fitPanel, MAX_PANEL_BYTES } from "./serving/fit-panel";
+
+const log = createLogger("remote-chat-watches");
 
 export const MAX_WATCHES_PER_DEVICE = 8;
 
@@ -29,7 +34,18 @@ export class ChatWatches extends DeviceWatches<Watch> {
     super(deps.services, "chat.unwatch", MAX_WATCHES_PER_DEVICE);
   }
 
-  async watch(
+  async watch(from: string, params: RpcParams<"chat.watch">): Promise<RpcResult<"chat.watch">> {
+    try {
+      return await this.open(from, params);
+    } catch (error) {
+      log.warn(
+        `Could not watch a chat tab=${shortId(params.tabId)} peer=${shortId(from)}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw error;
+    }
+  }
+
+  private async open(
     from: string,
     { workspaceId, tabId, limit, appends }: RpcParams<"chat.watch">,
   ): Promise<RpcResult<"chat.watch">> {
@@ -58,7 +74,11 @@ export class ChatWatches extends DeviceWatches<Watch> {
         throw new RpcFailure(RpcErrorCode.Unavailable, "the watch ended while it was opening");
       }
       watch.total = page.total;
-      const result = { ...page, watchId };
+      const result = {
+        ...page,
+        ...(page.panel ? { panel: fitPanel(page.panel, MAX_PANEL_BYTES) } : {}),
+        watchId,
+      };
       if (fitsAsResult(result)) return result;
       const fittedChildren = fitOversizeCodexChildren(result);
       if (fittedChildren) return fittedChildren;
@@ -91,7 +111,12 @@ export class ChatWatches extends DeviceWatches<Watch> {
     }
     watch.rev += 1;
     watch.total = change.total;
-    const update: ChatUpdate = { watchId, rev: watch.rev, ...change };
+    const update: ChatUpdate = {
+      watchId,
+      rev: watch.rev,
+      ...change,
+      ...(change.panel ? { panel: fitPanel(change.panel, MAX_PANEL_BYTES) } : {}),
+    };
     if (fitsInFrame({ jsonrpc: "2.0", method: "chat.update", params: update })) {
       await this.deps.notify(watch.from, update);
       return;

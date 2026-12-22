@@ -24,6 +24,7 @@ import {
   unavailable,
   workspaceOf,
 } from "./common";
+import { fitPanel } from "./fit-panel";
 import { ReadBudget } from "./read-budget";
 
 export const DEFAULT_READ_ITEMS = 200;
@@ -252,13 +253,6 @@ export async function chatPanel(
     return fitPanel({ ...panel, session: safe });
   }
   return fitPanel(panel);
-}
-function fitPanel(panel: RpcResult<"chat.panel">): RpcResult<"chat.panel"> {
-  let { changedFiles } = panel;
-  while (changedFiles.length > 0 && !fitsAsResult({ ...panel, changedFiles })) {
-    changedFiles = changedFiles.slice(0, Math.floor(changedFiles.length / 2));
-  }
-  return { ...panel, changedFiles };
 }
 
 function cut(text: string, max: number): string {

@@ -14,6 +14,7 @@ import {
 import type { RelayedMessage } from "../../../shared/chat/relay";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import type { LimitResume } from "../../../shared/types/layout";
+import { cutText, cutTextEnd } from "../../../shared/util/cut-text";
 import type { CodexModel, CodexRateLimits } from "../chat/codex/model";
 import type {
   AssistantItem,
@@ -35,6 +36,14 @@ export const DEFAULT_READ_ITEMS = 200;
 const MAX_STATUS_TEXT = 8 * 1024;
 
 const MAX_OUTPUT_PATH = 4096;
+
+const TASK_TEXT_START = 400;
+const TASK_TEXT_END = 100;
+
+function shortTaskText(text: string): string {
+  if (text.length <= TASK_TEXT_START + TASK_TEXT_END) return text;
+  return `${cutText(text, TASK_TEXT_START)} … ${cutTextEnd(text, TASK_TEXT_END)}`;
+}
 
 export interface ChatSource {
   agent: ChatAgent;
@@ -178,13 +187,13 @@ export function viewTaskOf(task: TaskInfo, tools: Record<string, ToolCall> = {})
   return {
     taskId: task.taskId,
     type: task.type,
-    description: task.description,
+    description: shortTaskText(task.description),
     status: task.status,
     ...(task.toolUseId ? { toolUseId: task.toolUseId } : {}),
     ...(task.startedAt !== undefined ? { startedAt: task.startedAt } : {}),
     ...(task.endedAt !== undefined ? { endedAt: task.endedAt } : {}),
-    ...(task.summary ? { summary: task.summary } : {}),
-    ...(task.activity ? { activity: task.activity } : {}),
+    ...(task.summary ? { summary: shortTaskText(task.summary) } : {}),
+    ...(task.activity ? { activity: shortTaskText(task.activity) } : {}),
     ...(outputFile && outputFile.length <= MAX_OUTPUT_PATH ? { outputFile } : {}),
   };
 }
