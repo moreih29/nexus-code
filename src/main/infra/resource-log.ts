@@ -11,8 +11,10 @@ export const PROGRAMS_FROM_MB = 1024;
 
 export interface ProgramNote {
   readonly name: string;
+  readonly under?: string;
   readonly count: number;
   readonly mb: number;
+  readonly oldestMin: number;
 }
 
 export interface TreeNote {
@@ -24,6 +26,7 @@ export interface TreeNote {
   readonly mb: number;
   readonly processes: number;
   readonly programs?: readonly ProgramNote[];
+  readonly quietMin?: number;
 }
 
 export interface AgentNote {
@@ -55,7 +58,12 @@ export function treeLabel(tree: TreeNote): string {
 
 function programsText(tree: TreeNote): string {
   if (!tree.programs?.length) return "";
-  return `: ${tree.programs.map(({ name, count, mb }) => `${name} x${count} ${mb} MB`).join(", ")}`;
+  const programs = tree.programs.map(
+    ({ name, under, count, mb, oldestMin }) =>
+      `${name}${under ? ` under ${under}` : ""} x${count} ${mb} MB oldest ${oldestMin}m`,
+  );
+  const quiet = tree.quietMin === undefined ? "" : `, last output ${tree.quietMin}m ago`;
+  return `${quiet}: ${programs.join(", ")}`;
 }
 
 function localTrees(sample: ResourceSample): TreeNote[] {
@@ -88,6 +96,7 @@ export function sampleLine(sample: ResourceSample): string {
         mb: tree.mb,
         processes: tree.processes,
         ...(tree.programs && tree.mb >= PROGRAMS_FROM_MB ? { programs: tree.programs } : {}),
+        ...(tree.quietMin === undefined ? {} : { quietMin: tree.quietMin }),
       })),
     })),
   });
@@ -218,4 +227,23 @@ export function appendResourceLine(
     }
     lines.append(file, `${line}\n`);
   } catch {}
+}
+
+const lastOutputs = new Map<string, number>();
+
+export function noteChatOutput(workspaceId: string, tabId: string, at = Date.now()): void {
+  lastOutputs.set(`${workspaceId}:${tabId}`, at);
+}
+
+export function forgetChatOutput(workspaceId: string, tabId: string): void {
+  lastOutputs.delete(`${workspaceId}:${tabId}`);
+}
+
+export function quietMinutes(
+  workspaceId: string,
+  tabId: string | undefined,
+  now = Date.now(),
+): number | undefined {
+  const at = lastOutputs.get(`${workspaceId}:${tabId}`);
+  return at === undefined ? undefined : Math.max(0, Math.round((now - at) / 60_000));
 }

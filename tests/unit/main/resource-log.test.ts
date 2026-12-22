@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   appendResourceLine,
+  forgetChatOutput,
   type LineFile,
   memoryNote,
+  noteChatOutput,
+  quietMinutes,
   type ResourceSample,
   ResourceWatch,
   SUMMARY_EVERY,
@@ -84,6 +87,14 @@ describe("resource log", () => {
     );
   });
 
+  test("minutes since a chat's last output, until it ends", () => {
+    expect(quietMinutes("w", "t", 0)).toBeUndefined();
+    noteChatOutput("w", "t", 60_000);
+    expect(quietMinutes("w", "t", 360_000)).toBe(5);
+    forgetChatOutput("w", "t");
+    expect(quietMinutes("w", "t", 360_000)).toBeUndefined();
+  });
+
   test("a large tree names its programs in the warning and the line, a small one does not", () => {
     const withTree = (mb: number) =>
       sample({
@@ -97,9 +108,10 @@ describe("resource log", () => {
                 pid: 11,
                 mb,
                 processes: 13,
+                quietMin: 42,
                 programs: [
-                  { name: "node", count: 12, mb: 1800 },
-                  { name: "codex", count: 1, mb: 300 },
+                  { name: "node", under: "zsh", count: 12, mb: 1800, oldestMin: 180 },
+                  { name: "codex", count: 1, mb: 300, oldestMin: 200 },
                 ],
               },
             ],
@@ -107,8 +119,8 @@ describe("resource log", () => {
         ],
       });
     expect(new ResourceWatch().note(withTree(2100)).warnings).toEqual([
-      "chat codex holds 2100 MB in 13 processes (workspace=8dd9f4b1, where=local, pid=11): " +
-        "node x12 1800 MB, codex x1 300 MB",
+      "chat codex holds 2100 MB in 13 processes (workspace=8dd9f4b1, where=local, pid=11), " +
+        "last output 42m ago: node under zsh x12 1800 MB oldest 180m, codex x1 300 MB oldest 200m",
     ]);
     const programs = (mb: number) =>
       JSON.parse(sampleLine(withTree(mb))).agents[0].trees[0].programs;

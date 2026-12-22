@@ -12,6 +12,8 @@ func Table() (map[int]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	uptimeData, _ := os.ReadFile("/proc/uptime")
+	uptime := parseUptime(uptimeData)
 	pageSize := uint64(os.Getpagesize())
 	table := make(map[int]Entry, len(dirs))
 	for _, dir := range dirs {
@@ -23,7 +25,7 @@ func Table() (map[int]Entry, error) {
 		if err != nil {
 			continue
 		}
-		if entry, ok := parseProcStat(data, pageSize); ok {
+		if entry, ok := parseProcStat(data, pageSize, uptime); ok {
 			table[pid] = entry
 		}
 	}
