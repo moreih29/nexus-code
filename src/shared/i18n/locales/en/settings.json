@@ -606,7 +606,7 @@
       "tooShort": "At least {{min}} characters",
       "length": "{{count}} / {{max}}",
       "includeErrors": "Include recent errors",
-      "includeErrorsDescription": "Error messages with paths and keys hidden · Cleared when the app quits",
+      "includeErrorsDescription": "With freezes, memory warnings and crashes · Paths and keys hidden · Deleted after 7 days",
       "contact": "Reply by email",
       "preview": "What's sent",
       "facts": {

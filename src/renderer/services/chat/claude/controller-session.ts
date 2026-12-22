@@ -133,6 +133,16 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
 
   async switchProfile(profileId: string): Promise<void> {
     if (sameProfile(profileId, this.target.profileId)) return;
+    await this.startOver(profileId);
+  }
+
+  async newSession(): Promise<void> {
+    await this.startOver(this.profileId);
+    this.hooks.onMoves?.([]);
+  }
+
+  private async startOver(profileId: string): Promise<void> {
+    const switching = !sameProfile(profileId, this.target.profileId);
     await this.changeSession(async () => {
       this.sessionId = undefined;
       this.sessionName = undefined;
@@ -152,7 +162,7 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
         model: { ...emptyModel(), lastSeq: prev.model.lastSeq },
       }));
       await this.startChangedSession({});
-      this.hooks.onProfile?.(profileId);
+      if (switching) this.hooks.onProfile?.(profileId);
       this.hooks.onTitle?.(this.sessionName ?? "");
       this.publishSessionTarget();
     });
@@ -249,7 +259,7 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
   protected publishSessionTarget(): void {
     const fork = this.target.fork;
     if (fork) this.hooks.onTarget?.({ fork });
-    else if (this.sessionId) this.hooks.onTarget?.({ sessionId: this.sessionId });
+    else this.hooks.onTarget?.(this.sessionId ? { sessionId: this.sessionId } : {});
   }
 
   async continueInProfile(profileId: string): Promise<void> {

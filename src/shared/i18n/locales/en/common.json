@@ -723,7 +723,9 @@
       "mark_read": "Mark as seen",
       "answer_failed": "Could not send the answer",
       "new_claude": "New Claude conversation",
-      "new_chat": "New conversation"
+      "new_chat": "New conversation",
+      "rename": "Rename conversation",
+      "rename_menu": "Rename Conversation…"
     },
     "task": {
       "no_conversations": "No conversations",
@@ -1168,7 +1170,9 @@
       "not_found": "Claude Code was not found where this workspace runs. Install it and try again.",
       "failed": "Claude could not be started.",
       "old_version": "Claude Code {{version}} is too old for this tab. {{min}} or later is needed.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "gone": "The record of this conversation was not found. Start a new one.",
+      "new": "New conversation"
     },
     "queue": {
       "aria": "Messages waiting to be read",

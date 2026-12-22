@@ -6,6 +6,8 @@ import { machineHost } from "../features/system-stats/local";
 import { vmStatUsed } from "../features/system-stats/parse";
 import type { LiveAgentChannel } from "../features/workspace/manager-base";
 import { noteCrashDumps } from "../infra/crash-dumps";
+import { appErrors } from "../infra/recent-errors";
+import { keepRecentErrors } from "../infra/recent-errors-file";
 import {
   type AgentNote,
   appendResourceLine,
@@ -108,7 +110,16 @@ async function takeSample(agents: LiveAgents): Promise<ResourceSample> {
 }
 
 export function startRunRecord(userData: string, logger: Logger, agents: LiveAgents): Run {
+  const kept = keepRecentErrors(
+    appErrors,
+    path.join(userData, "recent-errors.json"),
+    app.getVersion(),
+    (message) => logger.warn(message),
+  );
+  process.on("exit", () => kept.flush());
+  process.on("uncaughtException", () => kept.flush());
   const run = beginRun(path.join(userData, "running.json"), app.getVersion(), logger);
+  if (run.cutShortSince !== null) appErrors.record("app", "previous_run_cut_short");
   noteCrashDumps(app.getPath("crashDumps"), run.cutShortSince, logger);
   const resourceFile = path.join(app.getPath("logs"), "resources.log");
   watchRunEnd({
@@ -118,8 +129,11 @@ export function startRunRecord(userData: string, logger: Logger, agents: LiveAge
     memory: async () => {
       const sample = await takeSample(agents);
       appendResourceLine(resourceFile, sampleLine(sample));
-      const { warnings, summary } = resourceWatch.note(sample);
+      const { warnings, reports, summary } = resourceWatch.note(sample);
       for (const warning of warnings) logger.warn(warning);
+      for (const report of reports) {
+        appErrors.recordState("app", "memory_high", undefined, report);
+      }
       if (summary) logger.info(summary);
       return memoryNote(sample);
     },

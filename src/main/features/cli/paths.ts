@@ -1,8 +1,8 @@
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { CliInvocation } from "../../../shared/cli/protocol";
 import { toSlashPath } from "../../../shared/fs/drive-path";
-import type { WorkspaceMeta } from "../../../shared/types/workspace";
+import { attachHostOf, type WorkspaceMeta } from "../../../shared/types/workspace";
 import { type CliContext, CliError } from "./context";
 
 export function onAppMachine(ctx: CliContext): boolean {
@@ -42,6 +42,36 @@ export function absolutePath(ctx: CliContext, workspace: WorkspaceMeta, input: s
   const base = workspace.id === ctx.caller.workspaceId ? ctx.invocation.cwd : workspace.rootPath;
   const rules = hostPath(workspace);
   return rules.resolve(base, rules === path.win32 ? fromGitBash(input, ctx.invocation) : input);
+}
+
+function within(workspace: WorkspaceMeta, folder: string): boolean {
+  const p = hostPath(workspace);
+  const leaves = (rel: string) => rel === ".." || rel.startsWith(`..${p.sep}`) || p.isAbsolute(rel);
+  if (!leaves(p.relative(workspace.rootPath, folder))) return true;
+  return (
+    workspace.location.kind === "local" &&
+    p === path &&
+    !leaves(p.relative(followed(workspace.rootPath), followed(folder)))
+  );
+}
+
+function inGitCheckout(folder: string): boolean {
+  if (existsSync(path.join(folder, ".git"))) return true;
+  const parent = path.dirname(folder);
+  return parent !== folder && inGitCheckout(parent);
+}
+
+export function chatFolder(ctx: CliContext, workspace: WorkspaceMeta): string {
+  if (workspace.id !== ctx.caller.workspaceId) return workspace.rootPath;
+  const { cwd } = ctx.invocation;
+  const known = ctx.services
+    .listWorkspaces()
+    .some(
+      (other) =>
+        attachHostOf(workspace.location) === attachHostOf(other.location) && within(other, cwd),
+    );
+  if (known) return cwd;
+  return workspace.location.kind === "local" && inGitCheckout(cwd) ? cwd : workspace.rootPath;
 }
 
 export interface WorkspaceFile {

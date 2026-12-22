@@ -51,8 +51,12 @@ export interface ResourceSample {
 
 const shortId = (id: string | undefined): string => (id ?? "").slice(0, 8);
 
+function treeKind(tree: TreeNote): string {
+  return tree.name ? `${tree.kind} ${tree.name}` : tree.kind;
+}
+
 export function treeLabel(tree: TreeNote): string {
-  const what = tree.name ? `${tree.kind} ${tree.name}` : tree.kind;
+  const what = treeKind(tree);
   return tree.tabId ? `${what} ${shortId(tree.tabId)}` : what;
 }
 
@@ -140,14 +144,28 @@ export class ResourceWatch {
   private low = false;
   private samples = 0;
 
-  note(sample: ResourceSample): { warnings: string[]; summary: string | null } {
+  note(sample: ResourceSample): {
+    warnings: string[];
+    reports: string[];
+    summary: string | null;
+  } {
     const warnings: string[] = [];
+    const reports: string[] = [];
     const seen = new Set<string>();
-    const check = (key: string, mb: number, from: number, text: () => string) => {
+    const check = (
+      key: string,
+      mb: number,
+      from: number,
+      text: () => string,
+      report: () => string = text,
+    ) => {
       seen.add(key);
       const at = step(mb, from);
       const before = this.warned.get(key) ?? -1;
-      if (at > before) warnings.push(text());
+      if (at > before) {
+        warnings.push(text());
+        reports.push(report());
+      }
       if (at >= 0) this.warned.set(key, Math.max(at, before));
     };
     check("main", sample.mainMb, WARN_FROM_MB.main, () => {
@@ -159,30 +177,45 @@ export class ResourceWatch {
     this.lastTree.clear();
     for (const agent of sample.agents) {
       const workspace = shortId(agent.workspaceId);
-      check(`agent:${agent.workspaceId}:${agent.pid}`, agent.mb, WARN_FROM_MB.agent, () => {
-        return (
-          `a workspace agent holds ${agent.mb} MB ` +
-          `(workspace=${workspace}, where=${agent.where}, pid=${agent.pid}, goroutines=${agent.goroutines})`
-        );
-      });
+      check(
+        `agent:${agent.workspaceId}:${agent.pid}`,
+        agent.mb,
+        WARN_FROM_MB.agent,
+        () => {
+          return (
+            `a workspace agent holds ${agent.mb} MB ` +
+            `(workspace=${workspace}, where=${agent.where}, pid=${agent.pid}, goroutines=${agent.goroutines})`
+          );
+        },
+        () => `a workspace agent holds ${agent.mb} MB (goroutines=${agent.goroutines})`,
+      );
       for (const tree of agent.trees) {
         if (tree.tabId) this.lastTree.set(`${agent.workspaceId}:${tree.tabId}`, tree.mb);
-        check(`tree:${agent.workspaceId}:${tree.pid}`, tree.mb, WARN_FROM_MB.tree, () => {
-          return (
-            `${treeLabel(tree)} holds ${tree.mb} MB in ${tree.processes} processes ` +
-            `(workspace=${workspace}, where=${agent.where}, pid=${tree.pid})${programsText(tree)}`
-          );
-        });
+        check(
+          `tree:${agent.workspaceId}:${tree.pid}`,
+          tree.mb,
+          WARN_FROM_MB.tree,
+          () => {
+            return (
+              `${treeLabel(tree)} holds ${tree.mb} MB in ${tree.processes} processes ` +
+              `(workspace=${workspace}, where=${agent.where}, pid=${tree.pid})${programsText(tree)}`
+            );
+          },
+          () =>
+            `${treeKind(tree)} holds ${tree.mb} MB in ${tree.processes} processes${programsText(tree)}`,
+        );
       }
     }
     for (const key of [...this.warned.keys()]) if (!seen.has(key)) this.warned.delete(key);
     const low = sample.totalMb > 0 && sample.freeMb < sample.totalMb * LOW_MEMORY_SHARE;
     if (low && !this.low) {
-      warnings.push(`the system is low on memory: ${sample.freeMb} of ${sample.totalMb} MB free`);
+      const line = `the system is low on memory: ${sample.freeMb} of ${sample.totalMb} MB free`;
+      warnings.push(line);
+      reports.push(line);
     }
     if (low || sample.freeMb >= sample.totalMb * LOW_MEMORY_SHARE * 2) this.low = low;
     const summary = this.samples++ % SUMMARY_EVERY === 1 ? summaryLine(sample) : null;
-    return { warnings, summary };
+    return { warnings, reports, summary };
   }
 
   lastTreeMb(workspaceId: string, tabId: string): number | undefined {

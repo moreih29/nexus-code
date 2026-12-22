@@ -2,6 +2,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { limitLog } from "../../shared/log/limit";
 import type { Logger } from "../../shared/log/types";
 import { takeBusyNotes } from "./busy-notes";
+import { appErrors, type RecordError } from "./recent-errors";
 
 export const LOOP_CHECK_MS = 10_000;
 export const LOOP_RESOLUTION_MS = 20;
@@ -25,6 +26,7 @@ export interface LoopMonitorDeps {
   power?: PowerEvents;
   cpuMs?: () => number;
   takeBusy?: () => string[];
+  recordState?: RecordError;
 }
 
 export interface PowerEvents {
@@ -50,6 +52,7 @@ export function startEventLoopMonitor(logger: Logger, deps: LoopMonitorDeps = {}
       const { user, system } = process.cpuUsage();
       return (user + system) / 1000;
     });
+  const recordState = deps.recordState ?? appErrors.recordState;
   const takeBusy = deps.takeBusy ?? takeBusyNotes;
   const limited = limitLog(logger, { intervalMs: LOOP_LINE_INTERVAL_MS, now });
 
@@ -79,12 +82,11 @@ export function startEventLoopMonitor(logger: Logger, deps: LoopMonitorDeps = {}
       return;
     }
     if (p99 > LOOP_P99_WARN_MS || max > LOOP_MAX_WARN_MS) {
-      limited.log(
-        "warn",
-        "event-loop-lag",
+      const line =
         `main event loop was slow: p99=${Math.round(p99)}ms max=${Math.round(max)}ms over ${LOOP_CHECK_MS / 1000}s, ` +
-          `cpu=${cpu}ms, ${busy.length > 0 ? `held by: ${busy.join(", ")}` : "holder unknown"}`,
-      );
+        `cpu=${cpu}ms, ${busy.length > 0 ? `held by: ${busy.join(", ")}` : "holder unknown"}`;
+      limited.log("warn", "event-loop-lag", line);
+      recordState("app", "main_held", undefined, line);
     }
   }, LOOP_CHECK_MS);
 

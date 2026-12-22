@@ -52,7 +52,7 @@ import {
   useChatPanelPlace,
   useShownAgent,
 } from "./chat-shell";
-import { ChatPhaseBanner, ChatSignedOutBanner } from "./chat-state-banner";
+import { ChatPhaseBanner, ChatSignedOutBanner, phaseStatusOf } from "./chat-state-banner";
 import { useInstructionsChip, useProfileActions } from "./chat-tab-actions";
 import { CodexDefaultsDialog } from "./codex-config-dialog";
 import {
@@ -296,17 +296,10 @@ export function CodexTabView({ workspaceId, tabId, props, isVisible }: CodexTabV
       )}
       <ChatPhaseBanner
         scope={bannerScope}
-        status={{
-          agent: "codex",
-          process: state.model.process,
-          phase: state.phase,
-          error: state.error,
-          version: state.version,
-          exit: state.model.exit,
-          phaseRevision: state.phaseRevision,
-        }}
+        status={phaseStatusOf("codex", state)}
         onRestart={() => void controller.restart()}
         onRetry={() => void controller.open()}
+        onNew={() => void controller.newThread().catch(() => {})}
         className="shrink-0 pt-1"
       />
       <ChatSignedOutBanner

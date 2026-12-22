@@ -2,6 +2,7 @@ import { limitLog } from "../../shared/log/limit";
 import { createLogger } from "../../shared/log/renderer";
 import type { Logger } from "../../shared/log/types";
 import { useTabsStore } from "../state/stores/tabs";
+import { reportError } from "./recent-errors/report";
 
 export const STALL_MS = 1_000;
 const SLEPT_MS = 120_000;
@@ -51,12 +52,15 @@ export function noteStalls(
   entries: readonly SlowEntry[],
   log: ReturnType<typeof limitLog>,
   page: () => { hidden: boolean; tabs: number },
+  report: (line: string) => void,
 ): void {
   for (const entry of entries) {
     if (entry.duration < STALL_MS || entry.duration > SLEPT_MS) continue;
     const seen = page();
     if (entry.entryType === "longtask" && !seen.hidden) continue;
-    log.log("warn", entry.entryType, stallLine(entry, seen));
+    const line = stallLine(entry, seen);
+    log.log("warn", entry.entryType, line);
+    report(line);
   }
 }
 
@@ -68,11 +72,15 @@ function pageNow(): { hidden: boolean; tabs: number } {
   return { hidden: document.hidden, tabs };
 }
 
+function reportStall(line: string): void {
+  reportError("render", ["page_held"], undefined, line);
+}
+
 export function installPageStallLogger(logger: Logger = createLogger("page-stalls")): void {
   if (typeof PerformanceObserver === "undefined") return;
   const limited = limitLog(logger, { intervalMs: LINE_INTERVAL_MS });
   const observer = new PerformanceObserver((list) =>
-    noteStalls(list.getEntries() as unknown as SlowEntry[], limited, pageNow),
+    noteStalls(list.getEntries() as unknown as SlowEntry[], limited, pageNow, reportStall),
   );
   for (const type of ["long-animation-frame", "longtask"]) {
     if (PerformanceObserver.supportedEntryTypes.includes(type)) {

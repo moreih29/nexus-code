@@ -36,9 +36,11 @@ test.each([
   const lines: string[] = [];
   const write = (at: string) => (line: string) => lines.push(`${at} ${line}`);
   let t = 50;
+  const reported: string[] = [];
   const steps = startupSteps(
     { error: write("error"), warn: write("warn"), info: write("info"), debug: write("debug") },
     () => t,
+    (area, code, _status, message) => void reported.push(`${area} ${code} ${message}`),
   );
   t += 20;
   steps.mark("git");
@@ -49,4 +51,7 @@ test.each([
   expect(lines).toEqual([
     `${level} startup took ${ms + 25}ms: git 20ms, keychain ${ms}ms, window 5ms`,
   ]);
+  expect(reported).toEqual(
+    level === "warn" ? [`app startup_slow ${lines[0]?.slice("warn ".length)}`] : [],
+  );
 });

@@ -118,6 +118,10 @@ describe("resource log", () => {
           },
         ],
       });
+    expect(new ResourceWatch().note(withTree(2100)).reports).toEqual([
+      "chat codex holds 2100 MB in 13 processes, last output 42m ago: " +
+        "node under zsh x12 1800 MB oldest 180m, codex x1 300 MB oldest 200m",
+    ]);
     expect(new ResourceWatch().note(withTree(2100)).warnings).toEqual([
       "chat codex holds 2100 MB in 13 processes (workspace=8dd9f4b1, where=local, pid=11), " +
         "last output 42m ago: node under zsh x12 1800 MB oldest 180m, codex x1 300 MB oldest 200m",
@@ -162,7 +166,9 @@ describe("resource log", () => {
       freeMb: 1000,
       agents: [{ ...sample().agents[0], mb: 1100, trees: [] }],
     });
-    expect(watch.note(heavy).warnings).toEqual([
+    const { warnings, reports } = watch.note(heavy);
+    expect(reports[2]).toBe("a workspace agent holds 1100 MB (goroutines=55)");
+    expect(warnings).toEqual([
       "the main process holds 1600 MB",
       "the app's own processes hold 5000 MB",
       "a workspace agent holds 1100 MB (workspace=8dd9f4b1, where=local, pid=10, goroutines=55)",

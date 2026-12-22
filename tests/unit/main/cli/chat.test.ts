@@ -104,6 +104,24 @@ describe("chat send", () => {
   });
 });
 
+describe("chat new's folder", () => {
+  const openedIn = async (cwd: string, argv: string[] = []) => {
+    const app = fakeApp();
+    const caller = { workspaceId: APP, tabId: SHELL_TAB };
+    await runCli(CLI_COMMANDS, contextFor(app, ["chat", "new", ...argv], caller, { cwd }));
+    return (uiArgs(app, "chat.open") as { cwd: string }).cwd;
+  };
+
+  test("is this directory in a workspace or a git checkout, else the workspace's", async () => {
+    expect(await openedIn("/w/app/src")).toBe("/w/app/src");
+    expect(await openedIn("/w/api")).toBe("/w/api");
+    expect(await openedIn("/w/app-notes")).toBe("/w/app");
+    expect(await openedIn("/elsewhere")).toBe("/w/app");
+    expect(await openedIn("/elsewhere", ["--cwd", "."])).toBe("/elsewhere");
+    expect(await openedIn(import.meta.dir)).toBe(import.meta.dir);
+  });
+});
+
 describe("chat wait", () => {
   test("waits on several tabs for the first one done, and tells which", async () => {
     const app = withChat({ state: "working" });

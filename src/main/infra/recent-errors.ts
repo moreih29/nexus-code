@@ -4,7 +4,6 @@ import {
   type BugReportErrorArea,
   type BugReportRecentError,
   cleanBugReportErrorMessage,
-  MAX_BUG_REPORT_ERROR_AGE,
   MAX_BUG_REPORT_ERROR_COUNT,
   MAX_BUG_REPORT_ERRORS,
 } from "../../../packages/remote-protocol/src";
@@ -24,6 +23,8 @@ export type RecordError = (
   status?: number,
   message?: string,
 ) => void;
+
+export const RECENT_ERROR_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const PATH = "<path>";
 const MAX_HOME_INPUT = 16 * 1024;
@@ -71,6 +72,7 @@ function httpStatus(status: number | undefined): number | undefined {
 
 export class RecentErrors {
   private entries: RecentError[] = [];
+  private changed: () => void = () => {};
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -78,7 +80,19 @@ export class RecentErrors {
     private readonly forgetHome: (text: string) => string = homeRedactor(homedir()),
   ) {}
 
-  readonly record: RecordError = (area, code, status, message) => {
+  readonly record: RecordError = (area, code, status, message) =>
+    this.add(area, code, status, message, true);
+
+  readonly recordState: RecordError = (area, code, status, message) =>
+    this.add(area, code, status, message, false);
+
+  private add(
+    area: BugReportErrorArea,
+    code: string,
+    status: number | undefined,
+    message: string | undefined,
+    apart: boolean,
+  ): void {
     if (!BUG_REPORT_ERROR_CODE_PATTERN.test(code)) return;
     const shownStatus = httpStatus(status);
     const shownMessage =
@@ -87,8 +101,7 @@ export class RecentErrors {
       (entry) =>
         entry.area === area &&
         entry.code === code &&
-        entry.status === shownStatus &&
-        entry.message === shownMessage,
+        (!apart || (entry.status === shownStatus && entry.message === shownMessage)),
     );
     const entry: RecentError = {
       at: this.now(),
@@ -99,11 +112,26 @@ export class RecentErrors {
       count: Math.min((same?.count ?? 0) + 1, MAX_BUG_REPORT_ERROR_COUNT),
     };
     this.entries = [...this.entries.filter((e) => e !== same), entry].slice(-this.cap);
-  };
+    this.changed();
+  }
+
+  onChange(listener: () => void): void {
+    this.changed = listener;
+  }
+
+  entriesNow(): readonly RecentError[] {
+    const oldest = this.now() - RECENT_ERROR_TTL_MS;
+    return this.entries.filter(({ at }) => at >= oldest);
+  }
+
+  restore(saved: readonly RecentError[]): void {
+    const now = this.now();
+    this.entries = [...saved.filter(({ at }) => at <= now), ...this.entries].slice(-this.cap);
+  }
 
   list(): BugReportRecentError[] {
     const now = this.now();
-    return this.entries
+    return this.entriesNow()
       .map(({ at, area, code, status, message, count }) => ({
         ago: Math.max(0, Math.floor((now - at) / 1000)),
         area,
@@ -112,7 +140,6 @@ export class RecentErrors {
         ...(message !== undefined ? { message } : {}),
         ...(count > 1 ? { count } : {}),
       }))
-      .filter(({ ago }) => ago <= MAX_BUG_REPORT_ERROR_AGE)
       .reverse();
   }
 }

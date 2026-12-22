@@ -6,7 +6,7 @@ import { shortId } from "../../../../shared/util/short-id";
 import { CliUsageError, exactArgs, type ParsedArgs } from "../args";
 import type { ChangeRequest } from "../consent";
 import { type CliContext, CliError, mayChange, placementFor, resolveWorkspace } from "../context";
-import { absolutePath } from "../paths";
+import { absolutePath, chatFolder } from "../paths";
 import { type CliCommand, type CliOutput, output } from "../registry";
 import { DEVICE_FLAG, deviceFlag, resolveDevice } from "../remote";
 import { mayExecute, sandboxLevel } from "../sandbox";
@@ -38,7 +38,8 @@ export const chatNew: CliCommand = {
   path: ["chat", "new"],
   summary: "Open a Claude or Codex tab, sending it a prompt if given",
   details:
-    "The tab opens behind this terminal unless --show, in this directory unless --cwd. With\n" +
+    "The tab opens behind this terminal unless --show, in this directory unless --cwd (in the\n" +
+    "workspace's folder when this directory is in no workspace or git checkout). With\n" +
     "--prompt its program starts at once, shown or not, and is sent the prompt as its composer\n" +
     "sends it. Its id is printed for chat wait/read/send. --model, --effort and --mode are\n" +
     "set before the prompt. A verified local chat tab can grant a mode up to its current\n" +
@@ -91,12 +92,7 @@ export const chatNew: CliCommand = {
     }
     const workspace = resolveWorkspace(ctx, flags.workspace as string | undefined);
     const dir = flags.cwd as string | undefined;
-    const cwd =
-      dir !== undefined
-        ? absolutePath(ctx, workspace, dir)
-        : workspace.id === ctx.caller.workspaceId
-          ? ctx.invocation.cwd
-          : workspace.rootPath;
+    const cwd = dir !== undefined ? absolutePath(ctx, workspace, dir) : chatFolder(ctx, workspace);
     const instructions =
       instructionFile === undefined ? undefined : await readInstructionsFile(ctx, instructionFile);
     const body = [prompt, given ? attachedLabel(given) : "", instructions]

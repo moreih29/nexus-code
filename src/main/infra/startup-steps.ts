@@ -1,4 +1,5 @@
 import type { Logger } from "../../shared/log/types";
+import { appErrors, type RecordError } from "./recent-errors";
 
 export const STARTUP_WARN_MS = 5_000;
 
@@ -10,6 +11,7 @@ export interface StartupSteps {
 export function startupSteps(
   logger: Logger,
   now: () => number = () => performance.now(),
+  recordState: RecordError = appErrors.recordState,
 ): StartupSteps {
   const startedAt = now();
   let last = startedAt;
@@ -24,9 +26,10 @@ export function startupSteps(
     done(name) {
       mark(name);
       const total = Math.round(last - startedAt);
-      logger[total >= STARTUP_WARN_MS ? "warn" : "info"](
-        `startup took ${total}ms: ${steps.join(", ")}`,
-      );
+      const slow = total >= STARTUP_WARN_MS;
+      const line = `startup took ${total}ms: ${steps.join(", ")}`;
+      logger[slow ? "warn" : "info"](line);
+      if (slow) recordState("app", "startup_slow", undefined, line);
     },
   };
 }

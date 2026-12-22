@@ -13,7 +13,7 @@ import { useContextMenuHandoff } from "../ui/use-context-menu-handoff";
 
 export function sessionMenuItems(actions: { rename(): void; close(): void }): MenuItemSpec[] {
   return [
-    { kind: "item", label: i18next.t("tabBar.rename_tab_menu"), onSelect: actions.rename },
+    { kind: "item", label: i18next.t("agentList.list.rename_menu"), onSelect: actions.rename },
     { kind: "separator" },
     { kind: "item", label: i18next.t("tabBar.close"), onSelect: actions.close },
   ];
@@ -53,7 +53,7 @@ export function useSessionRename<T extends { readonly title: string }>(
   const request = useMemo<PromptRequest | null>(
     () =>
       renaming && {
-        title: t("tabBar.rename_tab"),
+        title: t("agentList.list.rename"),
         defaultValue: renaming.title,
         confirmLabel: t("action.save"),
       },
