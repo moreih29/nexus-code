@@ -202,6 +202,46 @@ describe("chrome import", () => {
     expect(() => readChromeProfile(dataDir, "../Default", root, open)).toThrow();
   });
 
+  test("reads the bookmarks Chrome keeps for the signed-in account with the ones on this device", () => {
+    writeProfile("Default");
+    fs.writeFileSync(
+      path.join(dataDir, "Default", "AccountBookmarks"),
+      JSON.stringify({
+        roots: {
+          bookmark_bar: {
+            type: "folder",
+            children: [{ type: "url", name: "Team", url: "https://team.example.com/" }],
+          },
+          other: {
+            type: "folder",
+            name: "Other bookmarks",
+            children: [{ type: "url", name: "Wiki", url: "https://wiki.example.com/" }],
+          },
+        },
+      }),
+    );
+    const found = readChromeProfile(dataDir, "Default", path.join(root, "scratch"), open);
+    expect(found.bookmarks).toEqual([
+      { title: "Team", url: "https://team.example.com/" },
+      { title: "Docs", url: "https://docs.example.com/start" },
+      { title: "Work", children: [{ title: "Deep", url: "https://deep.example.com/" }] },
+      {
+        title: "Other bookmarks",
+        offBar: true,
+        children: [
+          { title: "Wiki", url: "https://wiki.example.com/" },
+          { title: "Later", url: "https://later.example.com/" },
+        ],
+      },
+    ]);
+  });
+
+  test("lists a profile whose bookmarks are only the account's", () => {
+    fs.mkdirSync(path.join(dataDir, "Profile 3"), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, "Profile 3", "AccountBookmarks"), "{}");
+    expect(listChromeProfiles(dataDir).map((profile) => profile.id)).toEqual(["Profile 3"]);
+  });
+
   test("a profile with bookmarks only imports those", () => {
     writeProfile("Profile 2", false);
     const found = readChromeProfile(dataDir, "Profile 2", root, open);
