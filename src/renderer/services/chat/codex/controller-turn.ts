@@ -3,7 +3,6 @@ import { type RelaySender, relayedText } from "../../../../shared/chat/relay";
 import { type HeldMessage, nextId, type SendOptions } from "../controller/support";
 import { whyNotRunning } from "../conversation-gone";
 import type { ImageBlock } from "../model";
-import { isSaid } from "../model";
 import type { ChatTabState } from "../store";
 import { ChatNotSentError, isChatWriteRejected, type QueuedMessage } from "../transport/queue";
 import { CodexControllerSessions } from "./controller-sessions";
@@ -130,7 +129,7 @@ export abstract class CodexControllerTurn extends CodexControllerSessions {
     ];
     if (!this.titled && text.trim()) {
       this.titled = true;
-      if (!this.model.items.some(isSaid)) {
+      if (!this.hasSaid()) {
         this.hooks.onFirstMessage?.(shownUserText(text).trim());
       }
     }
