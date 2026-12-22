@@ -4,7 +4,7 @@ import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { voiceAvailability, voiceAvailabilityNow } from "../voice/availability";
 import { CaptureError, openMicrophone, startCapture } from "../voice/capture";
 import { MAX_BUFFERED_FRAMES } from "../voice/pcm";
-import { onEvent } from "./recorder-events";
+import { keepUnfinished, onEvent } from "./recorder-events";
 import {
   closeDroppedTake,
   endTakeAudio,
@@ -13,7 +13,7 @@ import {
   stopCapture,
   tellTakeFailure,
 } from "./recorder-media";
-import { endReconnect } from "./recorder-reconnect";
+import { dropped, endReconnect } from "./recorder-reconnect";
 import {
   type Active,
   type Ending,
@@ -89,6 +89,7 @@ export async function startRecording(
     capture: null,
     media: null,
     sessionId: null,
+    unfinished: null,
     startingVoice: null,
     offsetMs: 0,
     replayMs: 0,
@@ -232,12 +233,13 @@ async function startVoiceTake(
         sampleRate,
         (audio) => {
           if (live.active !== a) return;
-          if (a.sessionId) {
-            void ipcCallResult("remote", "voiceAudio", { id: a.sessionId, audio });
-          } else if (a.reconnect && !a.reconnect.ending) {
+          if (a.reconnect) {
+            if (a.reconnect.ending) return;
             const frames = a.reconnect.frames;
             frames.push(audio);
             if (frames.length > MAX_BUFFERED_FRAMES) frames.shift();
+          } else if (a.sessionId) {
+            void ipcCallResult("remote", "voiceAudio", { id: a.sessionId, audio });
           }
         },
         {
@@ -245,7 +247,7 @@ async function startVoiceTake(
           ...(voices
             ? {
                 onSamples: (s: Float32Array) => {
-                  if (a.sessionId) voices.hear(s);
+                  if (a.sessionId && !a.reconnect) voices.hear(s);
                 },
               }
             : {}),
@@ -322,18 +324,22 @@ export function endTake(ending: Ending): void {
   const a = live.active;
   if (!a?.sessionId || a.ending) return;
   endTakeAudio(a, ending);
-  const id = a.sessionId;
+  endSession(a, a.sessionId);
+}
+
+export function endSession(a: Active, id: string): void {
   void ipcCallResult("remote", "voiceStop", { id });
   a.endTimer = setTimeout(() => {
     if (live.active === a && a.sessionId === id) {
       void ipcCallResult("remote", "voiceCancel", { id });
-      void finishTake(a);
+      void (a.reconnect ? dropped(a) : finishTake(a));
     }
   }, TAKE_END_TIMEOUT_MS);
 }
 
 export async function finishTake(a: Active, signedOut = false): Promise<void> {
   if (!a.sessionId) return;
+  keepUnfinished(a);
   a.sessionId = null;
   clearTimeout(a.endTimer);
   const ending = signedOut ? "stop" : (a.ending ?? "pause");
@@ -354,15 +360,6 @@ export async function finishTake(a: Active, signedOut = false): Promise<void> {
       clearVoiceSuggestions(a);
   }
   if (ending !== "stop") refreshLiveNames(a, baseMs, true);
-  if (ending === "chain") {
-    set({ partial: null });
-    const failure = await startTake(a);
-    if (failure && live.active === a) {
-      failedTake(a, failure);
-      if (live.active === a) set({ phase: "paused", level: 0 });
-    }
-    return;
-  }
   if (ending === "pause") {
     set({ phase: "paused", baseMs, takeSince: null, partial: null, level: 0 });
     await flushTranscript(a.workspaceId, a.noteId, true);
