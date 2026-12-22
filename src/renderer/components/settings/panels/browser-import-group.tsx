@@ -147,9 +147,22 @@ export function BrowserImportGroup() {
         description={t("browserImport.description")}
       >
         {profiles !== null && profiles.length === 0 && (
-          <p className="text-app-ui-sm text-muted-foreground">
-            {t(blocked ? "browserImport.blocked" : "browserImport.notFound")}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-app-ui-sm text-muted-foreground">
+              {t(blocked ? "browserImport.blocked" : "browserImport.notFound")}
+            </p>
+            {blocked && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void ipcCallResult("browserPlaces", "openChromeAccessSettings", undefined)
+                }
+              >
+                {t("browserImport.openSettings")}
+              </Button>
+            )}
+          </div>
         )}
         {ownProfiles.length > 0 && profiles !== null && profiles.length > 0 && (
           <div className="mb-2 flex items-center justify-between gap-2">
