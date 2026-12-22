@@ -17,8 +17,9 @@ export function useClaudeSessions(
   cwd: string,
   enabled: boolean,
   profileIds: readonly string[],
-): readonly ClaudeSession[] | null {
-  const [sessions, setSessions] = useState<readonly ClaudeSession[] | null>(null);
+): { listed: readonly ClaudeSession[] | null; failed: boolean } {
+  const [failed, setFailed] = useState(false);
+  const [listed, setListed] = useState<readonly ClaudeSession[] | null>(null);
   const key = profileIds.join("\n");
   useEffect(() => {
     if (!enabled) return;
@@ -35,19 +36,21 @@ export function useClaudeSessions(
       ),
     ).then((lists) => {
       if (!live) return;
-      if (lists.every((list) => list === null)) return;
+      const none = lists.every((list) => list === null);
+      setFailed(none);
+      if (none) return;
       const seen = new Set<string>();
       const merged = lists
         .flatMap((list) => list ?? [])
         .sort((a, b) => b.lastModified - a.lastModified)
         .filter((session) => !seen.has(session.sessionId) && seen.add(session.sessionId));
-      setSessions(merged);
+      setListed(merged);
     });
     return () => {
       live = false;
     };
   }, [workspaceId, cwd, enabled, key]);
-  return sessions;
+  return { listed, failed };
 }
 
 export async function deleteClaudeSession(

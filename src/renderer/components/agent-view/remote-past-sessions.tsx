@@ -33,9 +33,11 @@ function profilesOf(
 
 type PastSession = ListedSession & { tabId?: string };
 
-export function usePastSessions(
-  target: Pick<RemoteTarget, "deviceId" | "workspaceId" | "kind">,
-): PastSession[] | null {
+export function usePastSessions(target: Pick<RemoteTarget, "deviceId" | "workspaceId" | "kind">): {
+  listed: PastSession[] | null;
+  failed: boolean;
+} {
+  const [failed, setFailed] = useState(false);
   const [listed, setListed] = useState<PastSession[] | null>(null);
   const { deviceId, workspaceId, kind } = target;
   const agent: ChatAgent = kind === "codex" ? "codex" : "claude";
@@ -50,6 +52,7 @@ export function usePastSessions(
       }),
     ).then((result) => {
       if (!live) return;
+      setFailed(!result.ok);
       setListed(
         result.ok
           ? result.value.sessions.map((session) => ({
@@ -62,14 +65,14 @@ export function usePastSessions(
               ...(session.tabId ? { tabId: session.tabId } : {}),
               profileId: profileIdOf(session.profile, agent),
             }))
-          : [],
+          : null,
       );
     });
     return () => {
       live = false;
     };
   }, [deviceId, workspaceId, agent]);
-  return listed;
+  return { listed, failed };
 }
 
 function profileNameOf(profileId: string | undefined): string | undefined {
@@ -135,7 +138,7 @@ export function RemoteSessionList({
 }) {
   const { t } = useTranslation();
   const open = useContext(RemoteSessionHostContext)?.openSession ?? openRemoteSession;
-  const listed = usePastSessions(target);
+  const { listed, failed: loadFailed } = usePastSessions(target);
   const resume = useResumePast(target);
   const [failed, setFailed] = useState<string | null>(null);
   const agent: ChatAgent = target.kind === "codex" ? "codex" : "claude";
@@ -161,6 +164,7 @@ export function RemoteSessionList({
       <SessionPicker
         agent={agent}
         listed={listed}
+        loadFailed={loadFailed}
         openIn={openIn}
         onShowTab={(tabId, session) => {
           const { cwd: _cwd, state: _state, ...where } = target;

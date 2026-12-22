@@ -1472,6 +1472,7 @@
       "show_others": "Conversations from other profiles · {{count}}",
       "title_query": "Earlier conversations · “{{query}}”",
       "loading": "Loading conversations…",
+      "load_failed": "Couldn’t load earlier conversations.",
       "none_in_profile": "No conversations in this folder for this profile.",
       "none": "No conversations to resume in this folder.",
       "delete": "Delete this conversation",

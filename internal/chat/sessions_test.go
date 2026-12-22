@@ -184,3 +184,27 @@ func TestSessionsTellAConversationTheAppStartedFromOneAnAgentStarted(t *testing.
 		t.Fatalf("sessions = %+v", got)
 	}
 }
+
+func TestSessionsKeepANamedConversationAnAgentStartedAndLimitOnlyTheUsersOwn(t *testing.T) {
+	config := t.TempDir()
+	cwd := "/home/me/named"
+	project := filepath.Join(config, "projects", "-home-me-named")
+	header := `[nexus] The \"Plan\" tab (Claude) sent this, not the user. Your answer here is what it reads.\n\n`
+	writeSession(t, project, "11111111-1111-4111-8111-111111111111", time.Now(),
+		`{"type":"user","message":{"content":"`+header+`A summary"}}`,
+		`{"type":"custom-title","customTitle":"moon"}`,
+	)
+	writeSession(t, project, "22222222-2222-4222-8222-222222222222", time.Now().Add(-time.Minute),
+		`{"type":"user","message":{"content":"`+header+`Fix the build"}}`,
+	)
+	writeSession(t, project, "33333333-3333-4333-8333-333333333333", time.Now().Add(-time.Hour),
+		`{"type":"user","message":{"content":"My own"}}`,
+	)
+	got := sessionsOf(t, config, cwd, 2)
+	if len(got) != 3 {
+		t.Fatalf("got %d sessions", len(got))
+	}
+	if got[0].Title != "moon" || got[0].OpenedByAgent || !got[1].OpenedByAgent || got[2].Title != "My own" {
+		t.Fatalf("sessions = %+v", got)
+	}
+}

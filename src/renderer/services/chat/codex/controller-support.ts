@@ -78,6 +78,7 @@ export interface CodexTabTarget {
 export interface CodexTabHooks {
   instructions?: (threadId?: string) => string;
   onThread?: (threadId: string, temporary?: boolean) => void;
+  onCopied?: (from: string, to: string, at: number) => void;
   onFirstMessage?: (text: string) => void;
   onTitle?: (title: string) => void;
   onProfile?: (profileId: string) => void;
@@ -265,6 +266,7 @@ export function isSupportedCodex(version: string | null | undefined): boolean {
 }
 
 export const THREAD_LIST_LIMIT = 50;
+export const THREAD_LIST_PAGES = 6;
 
 export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
   if (!Array.isArray(data)) return [];
@@ -277,7 +279,8 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
     );
     const opener =
       typeof thread.preview === "string" ? relaySenderOf(thread.preview.trimStart()) : undefined;
-    const title = text(thread.name) ?? preview;
+    const name = text(thread.name);
+    const title = name ?? preview;
     if (!id || !title) return [];
     const branch = text((thread.gitInfo as { branch?: unknown } | null)?.branch);
     const updated = typeof thread.updatedAt === "number" ? thread.updatedAt : 0;
@@ -287,7 +290,7 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
         sessionId: id,
         title: cutText(title.split("\n")[0], 200),
         ...(preview ? { firstPrompt: preview } : {}),
-        ...(opener && opener.kind !== "app" ? { openedByAgent: true } : {}),
+        ...(!name && opener && opener.kind !== "app" ? { openedByAgent: true } : {}),
         ...(branch ? { gitBranch: branch } : {}),
         lastModified: updated * 1000,
         ...(path ? { path } : {}),

@@ -9,6 +9,7 @@ import {
   type CodexController,
   CodexForkedHistoryError,
 } from "../../services/chat/codex/controller";
+import { movedOriginals } from "../../services/chat/moved-originals";
 import { revealTabById } from "../../services/chat/open-beside";
 import {
   type ListedSession,
@@ -19,6 +20,7 @@ import {
 } from "../../services/chat/sessions";
 import { codexThreads } from "../../services/remote/history";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
+import { useMovedConversationsStore } from "../../state/stores/moved-conversations";
 import { cn } from "../../utils/cn";
 import { relativeTime } from "../../utils/time-format";
 import { ProfileDot, profileName } from "../agent-profiles/profile-badge";
@@ -45,13 +47,14 @@ const CONFIRM_BUTTON_CLASS =
 export function SessionList(props: ListProps & { cwd: string }) {
   const config = useAgentProfilesStore((s) => s.config);
   const profileIds = useMemo(() => profilesOf(config, "claude").map((p) => p.id), [config]);
-  const listed = useClaudeSessions(props.workspaceId, props.cwd, true, profileIds);
+  const { listed, failed } = useClaudeSessions(props.workspaceId, props.cwd, true, profileIds);
   const openIn = useSessionTabs(props.workspaceId, props.tabId);
   return (
     <SessionPicker
       {...props}
       agent="claude"
       listed={listed}
+      loadFailed={failed}
       openIn={openIn}
       onDelete={(session) => deleteClaudeSession(props.workspaceId, props.cwd, session)}
     />
@@ -63,18 +66,20 @@ export function CodexSessionList(props: ListProps & { controller: CodexControlle
   const config = useAgentProfilesStore((s) => s.config);
   const profileIds = useMemo(() => profilesOf(config, "codex").map((p) => p.id), [config]);
   const [listed, setListed] = useState<ListedSession[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     void codexThreads(workspaceId, cwd, profileIds, controller).then(
       (sessions) => {
         if (!live) return;
+        setFailed(false);
         setListed(sessions);
         withTranscriptSizes(workspaceId, sessions).then(
           (sized) => live && setListed(sized),
           () => {},
         );
       },
-      () => live && setListed([]),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
@@ -86,6 +91,8 @@ export function CodexSessionList(props: ListProps & { controller: CodexControlle
       {...props}
       agent="codex"
       listed={listed}
+      loadFailed={failed}
+      exceptSessionId={controller.currentThread()}
       openIn={openIn}
       onDelete={(session) => controller.deleteThread(session.sessionId)}
       canDelete={(session) => session.profileId === profileId}
@@ -96,6 +103,7 @@ export function CodexSessionList(props: ListProps & { controller: CodexControlle
 export function SessionPicker({
   agent,
   listed,
+  loadFailed = false,
   openIn,
   workspaceId,
   profileId,
@@ -110,6 +118,7 @@ export function SessionPicker({
 }: ListProps & {
   agent: ChatAgent;
   listed: readonly ListedSession[] | null;
+  loadFailed?: boolean;
   openIn: ReadonlyMap<string, string>;
   onDelete?: DeleteSession;
   canDelete?: (session: ListedSession) => boolean;
@@ -128,9 +137,15 @@ export function SessionPicker({
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(() => new Set());
+  const moves = useMovedConversationsStore((s) => s.moves);
+  const moved = useMemo(
+    () => movedOriginals(listed ?? [], moves, exceptSessionId),
+    [listed, moves, exceptSessionId],
+  );
   const here = (listed ?? []).filter(
     (s) =>
       !s.openedByAgent &&
+      !moved.has(s.sessionId) &&
       s.sessionId !== exceptSessionId &&
       !deleted.has(s.sessionId) &&
       sessionMatches(s, query),
@@ -166,6 +181,12 @@ export function SessionPicker({
   const shownProfile = marked ? (only === undefined ? profileId : only) : null;
   const sessions = shownProfile ? here.filter((s) => s.profileId === shownProfile) : here;
 
+  if (!picking && loadFailed)
+    return (
+      <p className="mt-3 text-app-ui-sm text-muted-foreground" data-testid="chat-sessions-failed">
+        {t("chat.sessions.load_failed")}
+      </p>
+    );
   if (!picking && (!listed || here.length === 0)) return null;
   if (!open) {
     const others = sessions.length === 0;
@@ -247,11 +268,13 @@ export function SessionPicker({
       )}
       {sessions.length === 0 && (
         <div className="px-2 py-1.5 text-app-ui-sm text-muted-foreground">
-          {listed === null
-            ? t("chat.sessions.loading")
-            : here.length > 0
-              ? t("chat.sessions.none_in_profile")
-              : t("chat.sessions.none")}
+          {loadFailed
+            ? t("chat.sessions.load_failed")
+            : listed === null
+              ? t("chat.sessions.loading")
+              : here.length > 0
+                ? t("chat.sessions.none_in_profile")
+                : t("chat.sessions.none")}
         </div>
       )}
       <ul className="flex flex-col">

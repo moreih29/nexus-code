@@ -401,6 +401,7 @@ describe("a Codex tab switched to another profile", () => {
 describe("a Claude tab's conversation gone on with in another profile", () => {
   function claude(target: { sessionId?: string; fork?: { sessionId: string; at?: string } } = {}) {
     const seen: {
+      copied?: [string, string];
       profile?: string;
       title?: string;
       target?: unknown;
@@ -423,6 +424,9 @@ describe("a Claude tab's conversation gone on with in another profile", () => {
         },
         onTarget: (t) => {
           seen.target = t;
+        },
+        onCopied: (from, to) => {
+          seen.copied = [from, to];
         },
         onMoves: (moves) => {
           seen.moves = moves;
@@ -476,6 +480,19 @@ describe("a Claude tab's conversation gone on with in another profile", () => {
     expect(state.model.items).toEqual([]);
     expect(state.model.lastSeq).toBeGreaterThan(7);
     expect(state.queue).toEqual([]);
+  });
+
+  test("tells which conversation was left behind once its copy has an id", async () => {
+    const { c, seen } = claude();
+    await c.continueInProfile("work");
+    expect(seen.copied).toBeUndefined();
+    c.receive({
+      seq: ++claudeSeq,
+      dir: "out",
+      message: { type: "system", subtype: "init", session_id: "copy" },
+    } as never);
+    await Bun.sleep(50);
+    expect(seen.copied).toEqual(["old", "copy"]);
   });
 
   test("the exit of the program it stops is not part of the conversation", async () => {

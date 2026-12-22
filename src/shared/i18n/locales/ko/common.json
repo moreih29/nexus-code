@@ -1472,6 +1472,7 @@
       "show_others": "다른 프로필의 대화 · {{count}}개",
       "title_query": "이전 대화 · “{{query}}”",
       "loading": "대화 불러오는 중…",
+      "load_failed": "이전 대화를 불러오지 못했습니다.",
       "none_in_profile": "이 프로필의 이 폴더에 대화가 없습니다.",
       "none": "이 폴더에 이어갈 대화가 없습니다.",
       "delete": "이 대화 삭제",

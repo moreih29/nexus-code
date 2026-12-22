@@ -16,6 +16,7 @@ import {
   log,
   RESUME_TIMEOUT_MS,
   THREAD_LIST_LIMIT,
+  THREAD_LIST_PAGES,
   threadsOf,
 } from "./controller-support";
 import {
@@ -267,22 +268,37 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
     const aliases = canonical && canonical !== cwd ? [cwd, canonical] : [cwd];
     const lists = await Promise.all(
       aliases.map(async (directory) => {
-        const result = await this.request("thread/list", {
-          cwd: directory,
-          sortKey: "updated_at",
-          limit: THREAD_LIST_LIMIT,
-          modelProviders: [],
-          ...(own ? { excludedThreadIds: [own] } : {}),
-        });
-        return threadsOf(result.data);
+        const threads: Omit<ListedSession, "profileId">[] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < THREAD_LIST_PAGES; page++) {
+          const result = await this.request("thread/list", {
+            cwd: directory,
+            sortKey: "updated_at",
+            limit: THREAD_LIST_LIMIT,
+            modelProviders: [],
+            ...(own ? { excludedThreadIds: [own] } : {}),
+            ...(cursor ? { cursor } : {}),
+          });
+          threads.push(...threadsOf(result.data));
+          const next = result.nextCursor;
+          if (typeof next !== "string" || !next || next === cursor) break;
+          if (threads.filter((t) => !t.openedByAgent).length >= THREAD_LIST_LIMIT) break;
+          cursor = next;
+        }
+        return threads;
       }),
     );
     const seen = new Set<string>();
+    let userThreads = 0;
     return lists
       .flat()
       .sort((a, b) => b.lastModified - a.lastModified)
-      .filter((thread) => !seen.has(thread.sessionId) && seen.add(thread.sessionId))
-      .slice(0, THREAD_LIST_LIMIT);
+      .filter((thread) => {
+        if (seen.has(thread.sessionId) || userThreads >= THREAD_LIST_LIMIT) return false;
+        seen.add(thread.sessionId);
+        if (!thread.openedByAgent) userThreads++;
+        return true;
+      });
   }
 
   async deleteThread(threadId: string): Promise<void> {

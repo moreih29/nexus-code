@@ -48,6 +48,16 @@ export const WindowBoundsSchema = z.object({
 
 export const WORKSPACE_SIDEBAR_FOLDED_PEERS_MAX = 100;
 
+export const MOVED_CONVERSATIONS_MAX = 500;
+
+const MovedConversationSchema = z.object({
+  from: z.string().min(1).max(128),
+  to: z.string().min(1).max(128),
+  at: NumberSchema,
+});
+
+export type MovedConversation = z.infer<typeof MovedConversationSchema>;
+
 export const AppStateSchema = z.object({
   windowBounds: WindowBoundsSchema.optional(),
   lastActiveWorkspaceId: z.string().optional(),
@@ -135,6 +145,8 @@ export const AppStateSchema = z.object({
   agentListViewDefault: z.string().max(32).optional(),
 
   agentListViewByWorkspace: z.record(z.guid(), z.string().max(32)).optional(),
+
+  movedConversations: z.array(MovedConversationSchema).max(MOVED_CONVERSATIONS_MAX).optional(),
 
   agentView: AgentViewSnapshotSchema.optional(),
 

@@ -252,12 +252,16 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
         card: undefined,
         model: { ...emptyCodexModel(), lastSeq: this.model.lastSeq },
       }));
+      const copiedAt = Date.now();
       if (!(await this.start({ resetLog: true }, false, forkSettings))) {
         throw new Error(this.state.error ?? "Codex could not continue in the destination profile");
       }
       this.hooks.onProfile?.(profileId);
       const copy = this.currentThread();
-      if (copy) this.hooks.onThread?.(copy);
+      if (copy) {
+        this.hooks.onThread?.(copy);
+        this.hooks.onCopied?.(threadId, copy, copiedAt);
+      }
       if (title) this.hooks.onTitle?.(title);
       this.hooks.onMoves?.(moves);
     });
