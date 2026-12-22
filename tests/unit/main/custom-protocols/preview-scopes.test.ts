@@ -61,7 +61,13 @@ describe("PreviewScopes", () => {
     expect(scopes.open(2, "ws", "/Users/me/r")).not.toBe(id);
     expect(scopes.open(1, "ws", "/Users/me")).toBeNull();
     expect(scopes.open(1, "ws", "relative/dir")).toBeNull();
-    expect(scopes.get(id as string)).toEqual({ workspaceId: "ws", dir: "/Users/me/r" });
+    expect(scopes.get(id as string)).toEqual({
+      workspaceId: "ws",
+      dir: "/Users/me/r",
+      page: "",
+      reads: false,
+    });
+    expect(scopes.open(1, "ws", "/Users/me/r", { reads: true })).not.toBe(id);
   });
 
   test("a window holds only its own folders, and lets go of them all as it closes", () => {

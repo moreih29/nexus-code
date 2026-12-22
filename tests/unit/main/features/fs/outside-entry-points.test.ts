@@ -125,7 +125,9 @@ describe.if(WINDOWS)(
             }),
           ).toMatchObject({ kind: "missing" });
           expect((await protocol(new Request(outsideUrl(asked)))).status).toBe(404);
-          expect(await preview.openScope({ workspaceId: WS, dir: asked })).toBeNull();
+          expect(
+            await preview.openScope({ workspaceId: WS, dir: asked, page: "", reads: true }),
+          ).toBeNull();
           expect(
             await outsideExistsHandler(manager)({ workspaceId: WS, absolutePath: asked }),
           ).toBe(false);
@@ -147,7 +149,9 @@ describe.if(WINDOWS)(
         });
         expect(await resolveOutsideGrant(WS, granted)).toBe(granted);
         expect(realpath).toHaveBeenCalled();
-        expect(await preview.openScope({ workspaceId: WS, dir: tmp })).not.toBeNull();
+        expect(
+          await preview.openScope({ workspaceId: WS, dir: tmp, page: "", reads: true }),
+        ).not.toBeNull();
         expect(realpathNative).toHaveBeenCalled();
       } finally {
         realpath.mockRestore();

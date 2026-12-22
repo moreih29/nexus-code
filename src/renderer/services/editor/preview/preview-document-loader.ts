@@ -1,8 +1,13 @@
+export interface PreviewReach {
+  readonly scope?: string;
+  readonly web: boolean;
+}
+
 export interface PreviewDocumentStore {
   put(
     html: string,
     token: string | undefined,
-    scope?: string,
+    reach: PreviewReach,
   ): Promise<{ token: string; url: string } | null>;
   release(token: string): void;
 }
@@ -15,7 +20,7 @@ export interface PreviewFrame {
 export class PreviewDocumentLoader {
   private token: string | null = null;
   private shown: string | null = null;
-  private pending: { html: string; scope?: string } | null = null;
+  private pending: { html: string; reach: PreviewReach } | null = null;
   private putting = false;
   private closed = false;
 
@@ -24,9 +29,9 @@ export class PreviewDocumentLoader {
     private readonly frame: () => PreviewFrame | null,
   ) {}
 
-  load(html: string, scope?: string): Promise<void> {
+  load(html: string, reach: PreviewReach): Promise<void> {
     if (this.closed) return Promise.resolve();
-    this.pending = { html, ...(scope ? { scope } : {}) };
+    this.pending = { html, reach };
     return this.drain();
   }
 
@@ -44,7 +49,7 @@ export class PreviewDocumentLoader {
     try {
       for (let next = this.pending; next !== null; next = this.pending) {
         this.pending = null;
-        const put = await this.store.put(next.html, this.token ?? undefined, next.scope);
+        const put = await this.store.put(next.html, this.token ?? undefined, next.reach);
         if (put === null) continue;
         if (this.closed) {
           this.store.release(put.token);

@@ -758,6 +758,9 @@
     "truncated": "Preview truncated at {{kb}} KB. Switch to Raw to see the full file.",
     "table_empty": "No rows.",
     "html_title": "HTML preview",
+    "blocked_files": "This page loads from the web, so it can't read workspace files. If you allow it, file contents could be sent out.",
+    "blocked_web": "This page can read workspace files, so it can't load from the web. If you allow it, file contents could be sent out.",
+    "allow_both": "Allow",
     "svg_alt": "SVG preview"
   },
   "jsonPreview": {

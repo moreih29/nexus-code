@@ -53,6 +53,21 @@ export function previewSafeHtml(source: string): string {
     .replace(BASE_TAG, "");
 }
 
+const WEB_LOADS = [
+  /<(?:script|img|link|source|video|audio|input|image|use)\b[^>]*\s(?:src|href|srcset|poster|xlink:href)\s*=\s*["']?\s*(?:https:)?\/\//i,
+  /url\(\s*["']?\s*(?:https:)?\/\//i,
+  /@import\s+["']\s*(?:https:)?\/\//i,
+  /\bfrom\s*["']https:\/\//,
+  /\bimport\s*\(?\s*["'`]https:\/\//,
+  /"[^"]*"\s*:\s*"https:\/\/[^"]+\.m?js[^"]*"/,
+  /["'`]https:\/\/[^"'`\s]+\.(?:m?js|css|woff2?|png|jpe?g|gif|webp|svg|avif|mp3|mp4|webm)\b/i,
+];
+
+export function loadsFromWeb(source: string): boolean {
+  const safe = previewSafeHtml(source);
+  return WEB_LOADS.some((load) => load.test(safe));
+}
+
 export interface PreviewScopeCandidate {
   readonly dir: string;
   readonly sub: string;
