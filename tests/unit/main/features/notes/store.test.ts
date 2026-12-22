@@ -293,6 +293,21 @@ describe("a photo from the user's phone", () => {
     expect(await store.prune(here, note.id)).toEqual([]);
   });
 
+  test("a save that cannot read a note held by another program fails as such, and is not taken for a gone note", async () => {
+    const note = await store.create(here, "held");
+    const held = Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+    const read = spyOn(fs, "readFile").mockImplementationOnce(() => Promise.reject(held));
+    try {
+      const saving = store.save(here, note.id, { doc: doc("while held") });
+      await expect(saving).rejects.toMatchObject({ code: "EBUSY" });
+      await expect(saving).rejects.not.toBeInstanceOf(NoteError);
+    } finally {
+      read.mockRestore();
+    }
+    await store.save(here, note.id, { doc: doc("while held") });
+    expect((await store.read(here, note.id)).doc).toEqual(doc("while held"));
+  });
+
   test("goes nowhere for a note that is not there", async () => {
     await expect(
       store.addPhoto(here, "n0000000000", new Uint8Array([1]), "png"),

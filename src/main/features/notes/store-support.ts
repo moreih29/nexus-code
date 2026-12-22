@@ -36,6 +36,7 @@ import {
   type NoteSummary,
 } from "../../../shared/notes/types";
 import { renameOnceUnlocked } from "../../infra/storage/state-file";
+import { NoteError, noteGone } from "./note-error";
 
 export const log = createLogger("notes");
 
@@ -144,15 +145,7 @@ export function newerLiveAnswer(
 
 export const PRUNE_AFTER_MS = 10 * 60 * 1000;
 
-export class NoteError extends Error {
-  constructor(
-    readonly code: "not-found" | "bad-request" | "conflict",
-    message: string,
-    readonly data?: unknown,
-  ) {
-    super(message);
-  }
-}
+export { NoteError, noteGone };
 
 export function locationDirName(key: string): string {
   return createHash("sha256").update(key).digest("hex").slice(0, 16);
