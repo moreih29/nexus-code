@@ -13,6 +13,7 @@ import {
   PRUNE_AFTER_MS,
   safeName,
 } from "../../../../../src/main/features/notes/store";
+import { readLinks } from "../../../../../src/main/features/notes/store-support";
 import type { TranscriptRecording } from "../../../../../src/shared/notes/transcript";
 import type { NoteLocation } from "../../../../../src/shared/notes/types";
 
@@ -557,4 +558,39 @@ describe("a transcript that cannot be read", () => {
     expect(await fs.readdir(note.dir)).not.toContain("transcript.md");
     expect((await store.list(here)).map(({ id }) => id)).toEqual([note.id]);
   });
+});
+
+test("a document written over one its tab has not seen is refused; its title is not", async () => {
+  const note = await store.create(here, "Plan");
+  const seenUpdatedAt = note.updatedAt;
+  const first = await store.save(here, note.id, { doc: doc("one"), seenUpdatedAt });
+  await expect(store.save(here, note.id, { doc: doc("two"), seenUpdatedAt })).rejects.toMatchObject(
+    { code: "conflict" },
+  );
+  await store.save(here, note.id, { title: "New plan" });
+  expect(await store.read(here, note.id)).toMatchObject({ title: "New plan", doc: doc("one") });
+  await store.save(here, note.id, { doc: doc("two"), seenUpdatedAt: first.updatedAt });
+  expect((await store.read(here, note.id)).doc).toEqual(doc("two"));
+});
+
+test("an unreadable note comes back from its Markdown, with the damaged file kept", async () => {
+  const note = await store.create(here, "release_notes [WIP]");
+  await store.save(here, note.id, { doc: doc("kept words") });
+  const file = path.join(note.dir, "note.json");
+  await fs.writeFile(file, '{"version":1,"id"');
+  const fresh = new NotesStore(path.join(root, "notes"));
+  expect((await fresh.list(here)).map(({ title }) => title)).toEqual(["release_notes [WIP]"]);
+  expect((await fresh.read(here, note.id)).doc).toEqual(doc("kept words"));
+  const kept = (await fs.readdir(note.dir)).filter((name) => name.includes("unreadable"));
+  expect(kept).toHaveLength(1);
+  expect(await fs.readFile(path.join(note.dir, kept[0] ?? ""), "utf8")).toBe('{"version":1,"id"');
+});
+
+test("unreadable links are set aside, not written over", async () => {
+  const note = await store.create(here, "Plan");
+  await fs.writeFile(path.join(note.dir, "links.json"), "{broken");
+  expect((await readLinks(note.dir)).conversations).toEqual({});
+  const kept = (await fs.readdir(note.dir)).filter((name) => name.startsWith("links.json"));
+  expect(kept).toHaveLength(1);
+  expect(await fs.readFile(path.join(note.dir, kept[0] ?? ""), "utf8")).toBe("{broken");
 });

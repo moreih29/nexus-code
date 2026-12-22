@@ -263,14 +263,15 @@ test("a task's linked chat reports into the parent's note and broadcasts link ch
       value: [],
     });
     const place = { locationKey: parent.key, noteId };
+    const savedNote = { ...place, change: "saved", updatedAt: expect.any(Number) };
     expect(broadcast.mock.calls).toEqual([
       ["notes", "linksChanged", place],
       ["notes", "linksChanged", place],
       ["notes", "linksChanged", place],
       ["notes", "lineReported", { ...place, ...report, updatedAt: reportedAt }],
       ["notes", "changed", { ...place, change: "saved" }],
-      ["notes", "changed", { ...place, change: "saved" }],
-      ["notes", "changed", { ...place, change: "saved" }],
+      ["notes", "changed", savedNote],
+      ["notes", "changed", savedNote],
       ["notes", "linksChanged", place],
     ]);
   } finally {

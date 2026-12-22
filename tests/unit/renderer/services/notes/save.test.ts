@@ -4,6 +4,7 @@ import {
   registerNoteSave,
 } from "../../../../../src/renderer/services/notes/save";
 import { installLayoutClosePersistence } from "../../../../../src/renderer/state/persistence";
+import type { TimerScheduler } from "../../../../../src/shared/util/timer-scheduler";
 
 test.each([
   true,
@@ -61,4 +62,70 @@ test("flushing waits for in-flight note edits and the changes queued during the 
   expect(await closing).toBe(true);
   expect(await writing).toBe(true);
   expect(save.mock.calls).toEqual([[{ title: "Old" }], [{ title: "New" }]]);
+});
+
+function manualTimers() {
+  let next: { run: () => void; ms: number } | undefined;
+  return {
+    scheduler: {
+      setTimeout(run: () => void, ms: number) {
+        next = { run, ms };
+        return next;
+      },
+      clearTimeout() {
+        next = undefined;
+      },
+    } as unknown as TimerScheduler,
+    waits: () => next?.ms,
+    async run() {
+      const due = next;
+      next = undefined;
+      due?.run();
+      await new Promise((done) => setTimeout(done, 0));
+    },
+  };
+}
+
+test("a failed save is tried again, later each time, also after its tab closed", async () => {
+  const timers = manualTimers();
+  let working = false;
+  const saved: unknown[] = [];
+  const note = createNoteAutoSave(
+    async (change) => {
+      if (!working) throw new Error("disk full");
+      saved.push(change);
+    },
+    () => {},
+    timers.scheduler,
+  );
+  const done = mock(() => {});
+  note.schedule({ title: "Plan" });
+  await timers.run();
+  expect(timers.waits()).toBe(2000);
+  await timers.run();
+  expect(timers.waits()).toBe(5000);
+  note.leave(done);
+  await Bun.sleep(0);
+  expect(timers.waits()).toBe(15_000);
+  expect(done).not.toHaveBeenCalled();
+  working = true;
+  await timers.run();
+  expect(saved).toEqual([{ title: "Plan" }]);
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(timers.waits()).toBeUndefined();
+});
+
+test("a note that is gone is not tried again", async () => {
+  const timers = manualTimers();
+  const note = createNoteAutoSave(
+    () => Promise.reject(Object.assign(new Error("no note"), { kind: "not-found" })),
+    () => {},
+    timers.scheduler,
+  );
+  const done = mock(() => {});
+  note.schedule({ title: "Plan" });
+  note.leave(done);
+  await Bun.sleep(0);
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(timers.waits()).toBeUndefined();
 });

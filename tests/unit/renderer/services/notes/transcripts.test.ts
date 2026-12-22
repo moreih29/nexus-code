@@ -3,6 +3,7 @@ import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
   applyStoredRecording,
   dropTranscript,
+  flushPendingTranscripts,
   flushTranscript,
   loadTranscript,
   nameSpeaker,
@@ -206,5 +207,75 @@ test("a transcript that failed to load is read again the next time", async () =>
   } finally {
     read.mockRestore();
     dropTranscript(workspaceId, "note");
+  }
+});
+
+test("a transcript changed in another window is merged and saved again", async () => {
+  const workspaceId = crypto.randomUUID();
+  const recording: TranscriptRecording = {
+    id: "rmhz00cc0abcd",
+    startedAt: 1,
+    language: "en",
+    takes: [],
+    speakers: {},
+    lines: [{ speaker: "1", startMs: 0, endMs: 4000, text: "Hello" }],
+  };
+  const lines = [{ speaker: "1", startMs: 0, endMs: 4000, text: "Hello there" }];
+  const read = spyOn(notesApi, "readTranscript")
+    .mockResolvedValueOnce({ version: 1, recordings: [recording] })
+    .mockResolvedValue({ version: 1, recordings: [{ ...recording, lines }] });
+  const save = spyOn(notesApi, "saveTranscript")
+    .mockRejectedValueOnce(Object.assign(new Error("changed"), { kind: "conflict" }))
+    .mockResolvedValue();
+  try {
+    await loadTranscript(workspaceId, "note");
+    nameSpeaker(workspaceId, "note", recording.id, "1", "Pat");
+    expect(await flushPendingTranscripts()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+    const [shown] = (await loadTranscript(workspaceId, "note")).recordings;
+    expect(shown).toMatchObject({ speakers: { "1": "Pat" }, lines: [{ text: "Hello there" }] });
+    expect(save.mock.calls[1]?.[2]).toEqual([
+      {
+        id: recording.id,
+        before: expect.objectContaining({
+          speakers: {},
+          lines: [expect.objectContaining(lines[0])],
+        }),
+        after: shown,
+      },
+    ]);
+  } finally {
+    dropTranscript(workspaceId, "note");
+    read.mockRestore();
+    save.mockRestore();
+  }
+});
+
+test("a transcript that could not be saved stays waiting and is saved the next time", async () => {
+  const workspaceId = crypto.randomUUID();
+  const read = spyOn(notesApi, "readTranscript").mockResolvedValue({ version: 1, recordings: [] });
+  const save = spyOn(notesApi, "saveTranscript")
+    .mockRejectedValueOnce(new Error("disk full"))
+    .mockResolvedValue();
+  const recording: TranscriptRecording = {
+    id: "rmhz00cc0abcd",
+    startedAt: 1,
+    language: "en",
+    takes: [],
+    speakers: {},
+    lines: [],
+  };
+  try {
+    await loadTranscript(workspaceId, "note");
+    updateTranscript(workspaceId, "note", (file) => ({ ...file, recordings: [recording] }));
+    expect(await flushPendingTranscripts()).toBe(false);
+    expect(await flushPendingTranscripts()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(await flushPendingTranscripts()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+  } finally {
+    dropTranscript(workspaceId, "note");
+    read.mockRestore();
+    save.mockRestore();
   }
 });

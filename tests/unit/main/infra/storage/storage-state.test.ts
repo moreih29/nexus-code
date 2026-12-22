@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
-import { renameWhenUnlocked } from "../../../../../src/main/infra/storage/state-file";
+import {
+  renameOnceUnlocked,
+  renameWhenUnlocked,
+} from "../../../../../src/main/infra/storage/state-file";
 import { type AppState, AppStateSchema } from "../../../../../src/main/infra/storage/state-service";
 import { StateWriter } from "../../../../../src/main/infra/storage/state-writer";
 import { GitPanelStateUpdateSchema } from "../../../../../src/shared/git/types-operations";
@@ -758,4 +761,15 @@ describe("renameWhenUnlocked", () => {
     expect(readState(filePath).sidebarWidth).toBe(270);
     expect(fs.readdirSync(appDir)).toEqual(["state.json"]);
   });
+});
+
+it("renameOnceUnlocked waits for a file Windows still has open", async () => {
+  let tries = 0;
+  const rename = async () => {
+    if (++tries < 3) throw Object.assign(new Error("locked"), { code: "EPERM" });
+  };
+  await renameOnceUnlocked("from", "to", "win32", rename);
+  expect(tries).toBe(3);
+  tries = 0;
+  await expect(renameOnceUnlocked("from", "to", "darwin", rename)).rejects.toThrow("locked");
 });

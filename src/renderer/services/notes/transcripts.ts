@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { create } from "zustand";
+import { mergeTranscripts } from "../../../shared/notes/merge";
 import {
   EMPTY_TRANSCRIPT,
   numberSpeakers,
@@ -11,8 +12,11 @@ import { cutText } from "../../../shared/util/cut-text";
 import { showToast } from "../../components/ui/toast";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { notesApi } from "./api";
+import { failureKind } from "./document-sync";
+import { SAVE_RETRY_MS } from "./save";
 
 export const TRANSCRIPT_SAVE_DELAY_MS = 800;
+const MAX_CONFLICTS = 5;
 
 interface TranscriptsState {
   byNote: Record<string, TranscriptFile>;
@@ -33,7 +37,13 @@ const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const writes = new Map<string, Promise<void>>();
 const savedFiles = new Map<string, TranscriptFile>();
 const storedWhileLoading = new Map<string, TranscriptRecording[]>();
+const failures = new Map<string, number>();
 let toldSaveFailure = false;
+
+const withSpeakerNumbers = (file: TranscriptFile): TranscriptFile => ({
+  ...file,
+  recordings: file.recordings.map((r) => (r.speakerNumbers ? r : numberSpeakers(r))),
+});
 
 export function loadTranscript(workspaceId: string, noteId: string): Promise<TranscriptFile> {
   const key = transcriptKey(workspaceId, noteId);
@@ -52,10 +62,7 @@ export function loadTranscript(workspaceId: string, noteId: string): Promise<Tra
         if (loading.get(key) !== pending) return EMPTY_TRANSCRIPT;
         const now = useTranscriptsStore.getState().byNote[key];
         if (now) return now;
-        const numbered = {
-          ...file,
-          recordings: file.recordings.map((r) => (r.speakerNumbers ? r : numberSpeakers(r))),
-        };
+        const numbered = withSpeakerNumbers(file);
         savedFiles.set(key, numbered);
         useTranscriptsStore.setState((s) => ({ byNote: { ...s.byNote, [key]: numbered } }));
         const stored = storedWhileLoading.get(key) ?? [];
@@ -123,24 +130,41 @@ export function flushTranscript(
   if (!file) return before;
   const write = before.then(async () => {
     if (!useTranscriptsStore.getState().byNote[key]) return;
-    const saved = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
-    const edits = changedRecordings(saved, file);
-    if (!edits.length && !announce) return;
-    await notesApi.saveTranscript(workspaceId, noteId, edits, announce);
-    if (useTranscriptsStore.getState().byNote[key]) savedFiles.set(key, file);
+    let next = file;
+    for (let conflicts = 0; ; conflicts++) {
+      const saved = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
+      const edits = changedRecordings(saved, next);
+      if (!edits.length && !announce) return;
+      try {
+        await notesApi.saveTranscript(workspaceId, noteId, edits, announce);
+        if (useTranscriptsStore.getState().byNote[key]) savedFiles.set(key, next);
+        return;
+      } catch (error) {
+        if (failureKind(error) !== "conflict" || conflicts >= MAX_CONFLICTS) throw error;
+      }
+      const stored = withSpeakerNumbers(await notesApi.readTranscript(workspaceId, noteId));
+      const shown = useTranscriptsStore.getState().byNote[key];
+      if (!shown) return;
+      const base = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
+      next = mergeTranscripts(base, shown, stored);
+      savedFiles.set(key, stored);
+      useTranscriptsStore.setState((s) => ({ byNote: { ...s.byNote, [key]: next } }));
+    }
   });
   const reported = write.then(
     () => {
+      failures.delete(key);
       toldSaveFailure = false;
     },
     (error: unknown) => {
       console.warn("[notes] transcript not saved", error);
+      retryLater(workspaceId, noteId, key, error);
       if (toldSaveFailure) return;
       toldSaveFailure = true;
       showToast({
         kind: "error",
         message:
-          error instanceof Error && "kind" in error && error.kind === "conflict"
+          failureKind(error) === "conflict"
             ? i18next.t("notes:transcript.saveConflict")
             : i18next.t("notes:transcript.saveFailed", {
                 message: error instanceof Error ? error.message : String(error),
@@ -153,6 +177,29 @@ export function flushTranscript(
     if (writes.get(key) === reported) writes.delete(key);
   });
   return reportFailure ? write : reported;
+}
+
+function retryLater(workspaceId: string, noteId: string, key: string, error: unknown): void {
+  const kind = failureKind(error);
+  if (kind === "not-found" || kind === "bad-request") return;
+  if (timers.has(key) || !useTranscriptsStore.getState().byNote[key]) return;
+  const failed = failures.get(key) ?? 0;
+  failures.set(key, failed + 1);
+  const wait = SAVE_RETRY_MS[Math.min(failed, SAVE_RETRY_MS.length - 1)];
+  timers.set(
+    key,
+    setTimeout(() => void flushTranscript(workspaceId, noteId), wait),
+  );
+}
+
+export async function flushPendingTranscripts(): Promise<boolean> {
+  const results = await Promise.allSettled(
+    [...new Set([...timers.keys(), ...writes.keys()])].map((key) => {
+      const slash = key.indexOf("/");
+      return flushTranscript(key.slice(0, slash), key.slice(slash + 1), false, true);
+    }),
+  );
+  return results.every(({ status }) => status === "fulfilled");
 }
 
 function changedRecordings(saved: TranscriptFile, file: TranscriptFile): TranscriptEdit[] {
@@ -250,6 +297,7 @@ export function dropTranscript(workspaceId: string, noteId: string): void {
   loading.delete(key);
   storedWhileLoading.delete(key);
   savedFiles.delete(key);
+  failures.delete(key);
   clearTimeout(timers.get(key));
   timers.delete(key);
   useTranscriptsStore.setState((s) => {

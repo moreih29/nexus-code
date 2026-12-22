@@ -163,6 +163,7 @@ export const NotesArgs = {
     title: z.string().max(500).optional(),
     doc: NoteDocSchema.optional(),
     baseUpdatedAt: NonnegativeNumberSchema.optional(),
+    seenUpdatedAt: NonnegativeNumberSchema.optional(),
   }),
   remove: z.object(note),
   prune: z.object(note),
@@ -233,6 +234,7 @@ export const NoteChangedSchema = z.object({
   noteId: z.string().optional(),
   workspaceIds: z.array(WorkspaceIdSchema).optional(),
   change: z.enum(["created", "saved", "removed"]),
+  updatedAt: z.number().optional(),
 });
 export type NoteChanged = z.infer<typeof NoteChangedSchema>;
 
