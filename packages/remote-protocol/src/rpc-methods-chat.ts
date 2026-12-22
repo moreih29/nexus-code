@@ -26,6 +26,7 @@ import {
   MAX_UPLOAD_BYTES,
   MAX_WAIT_MS,
   ReadBy,
+  RequestKeySchema,
   TabRef,
 } from "./rpc-sessions.js";
 import {
@@ -425,7 +426,12 @@ export const chatMethods = {
   },
   "chat.fork": {
     capability: "chat.control",
-    params: z.object({ ...TabRef, ...ReadBy, itemKey: z.string().optional() }),
+    params: z.object({
+      ...TabRef,
+      ...ReadBy,
+      itemKey: z.string().optional(),
+      key: RequestKeySchema.optional(),
+    }),
     result: z.object({ tabId: z.string(), draft: z.string().optional() }),
   },
   "chat.background": {
@@ -449,6 +455,7 @@ export const chatMethods = {
       permissionMode: z.string().min(1).max(100).optional(),
       profile: z.string().min(1).max(100).optional(),
       folder: z.string().min(1).max(4096).optional(),
+      key: RequestKeySchema.optional(),
       from: AgentSenderSchema.optional(),
     }),
     result: z.object({

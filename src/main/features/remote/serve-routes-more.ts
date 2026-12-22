@@ -107,7 +107,7 @@ export async function routeMore(route: Route) {
       }
       const { workspaceId } = request.params as { workspaceId: string };
       if (!workspaceOf(s, workspaceId)) {
-        throw new RpcFailure(RpcErrorCode.NotFound, "no such workspace");
+        throw new RpcFailure(RpcErrorCode.NotFound, "no such workspace", { missing: "workspace" });
       }
       if (request.method === "notes.list") {
         return listNotes(notes, request.params as RpcParams<"notes.list">);

@@ -25,6 +25,7 @@ import {
   MAX_IMAGE_EDGE,
   MAX_WAIT_MS,
   ReadBy,
+  RequestKeySchema,
   TabRef,
   TerminalKeySchema,
 } from "./rpc-sessions.js";
@@ -118,6 +119,7 @@ export const fileMethods = {
       command: z.string().min(1).max(10_000).optional(),
       title: z.string().min(1).max(200).optional(),
       profile: z.string().min(1).max(100).optional(),
+      key: RequestKeySchema.optional(),
       from: AgentSenderSchema.optional(),
     }),
     result: z.object({ tabId: z.string() }),

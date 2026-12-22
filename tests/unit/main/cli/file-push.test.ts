@@ -12,7 +12,7 @@ import { CLI_COMMANDS } from "../../../../src/main/features/cli/commands";
 import type { CliDevice } from "../../../../src/main/features/cli/context";
 import { runCli } from "../../../../src/main/features/cli/registry";
 import { RpcFailure } from "../../../../src/main/features/remote/room";
-import { contextFor, type FakeApp, fakeApp, SHELL_TAB } from "./fake-services";
+import { APP, contextFor, type FakeApp, fakeApp, SHELL_TAB } from "./fake-services";
 
 const HOST: CliDevice = {
   id: "host",
@@ -210,4 +210,30 @@ test("outside recursive push shares one transfer ID with its destination probe",
   expect(params[0]).toMatchObject({ path: destination, writeTarget: true, anywhere: true });
   expect(params[0]?.transferId).toBeString();
   expect(params.map((entry) => entry.transferId)).toEqual(Array(3).fill(params[0]?.transferId));
+});
+
+test.each([
+  ["auto", "deny", 1, 0],
+  ["auto", "once", 1, 2],
+  ["fullAccess", "deny", 0, 2],
+] as const)("asks once before a %s agent's files leave (%s)", async (mode, answer, asked, sent) => {
+  const tabId = "c0de0001-0000-4000-8000-000000000001";
+  await writeFile(path.join(cwd, "first"), "one");
+  await writeFile(path.join(cwd, "second"), "two");
+  const { app, saved } = peer(["dest"]);
+  app.sandboxes.set(tabId, { agent: "codex", current: mode });
+  app.tabs[APP] = [
+    ...(app.tabs[APP] ?? []),
+    { id: tabId, type: "codex", title: "Codex", groupId: "g1", shown: false },
+  ];
+  app.answers.push(answer);
+  const argv = ["file", "push", "--device", "host", "--workspace", "ws", "first", "second", "dest"];
+  await runCli(
+    CLI_COMMANDS,
+    contextFor(app, argv, { workspaceId: APP, tabId, verified: true }, { cwd }),
+  );
+  expect(app.asked.map((request) => request.change.kind)).toEqual(
+    Array(asked).fill("sandboxExecution"),
+  );
+  expect(saved.size).toBe(sent);
 });

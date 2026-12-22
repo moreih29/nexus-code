@@ -39,9 +39,9 @@ function notes() {
     addRecording: async (_workspaceId, noteId, recording) => {
       saved.set(`${noteId}/${recording.id}`, recording);
     },
-    hasRecording: async (_workspaceId, noteId, recordingId) => {
+    recordingLines: async (_workspaceId, noteId, recordingId) => {
       if (noteId === "nmissing") throw Object.assign(new Error("no note"), { code: "not-found" });
-      return saved.has(`${noteId}/${recordingId}`);
+      return saved.get(`${noteId}/${recordingId}`)?.lines.length;
     },
     addTakeAudio: async (_workspaceId, noteId, audio) => {
       if (noteId === "nmissing") throw new NoteError("not-found", "no note");
@@ -98,6 +98,12 @@ describe("notes.create", () => {
     const { writes } = notes();
     const intake = new NoteIntake();
     const args = { workspaceId: "gone", key: "key-0001" };
+    await expect(intake.create(writes, "phone", args)).rejects.toMatchObject({
+      data: { missing: "workspace" },
+    });
+    await expect(
+      deleteNote(writes, { workspaceId: "w1", noteId: "nmissing" }),
+    ).rejects.toMatchObject({ data: { missing: "note" } });
     expect(await code(intake.create(writes, "phone", args))).toBe(RpcErrorCode.NotFound);
     expect(await code(intake.create(writes, "phone", args))).toBe(RpcErrorCode.NotFound);
   });
@@ -110,7 +116,7 @@ describe("notes.recording.add", () => {
     await intake.addRecording(writes, "phone", "홍길동의 휴대폰", part(0, false));
     expect(saved.size).toBe(0);
     const done = await intake.addRecording(writes, "phone", "홍길동의 휴대폰", part(1, true));
-    expect(done).toEqual({ noteId: "n100000", recordingId: ID });
+    expect(done).toEqual({ noteId: "n100000", recordingId: ID, lines: 2 });
     const recording = saved.get(`n100000/${ID}`);
     expect(recording?.lines.map((l) => l.startMs)).toEqual([0, 1000]);
     expect(recording).toMatchObject({
@@ -131,6 +137,25 @@ describe("notes.recording.add", () => {
     await intake.addRecording(writes, "phone", undefined, part(3, false, [line("9", 1, "다름")]));
     await intake.addRecording(writes, "phone", undefined, part(0, true, [line("9", 1, "다름")]));
     expect(saved.get(`n100000/${ID}`)).toBe(kept);
+    const longer = part(0, true, [line("1", 0), line("1", 1000), line("1", 2000)]);
+    expect(await intake.addRecording(writes, "phone", undefined, longer)).toMatchObject({
+      lines: 1,
+    });
+  });
+
+  test("takes a recording of sound alone when told so", async () => {
+    const { writes, saved } = notes();
+    const sound = part(0, true, []);
+    const recording = { ...sound.recording, durationMs: 60_000, audioOnly: true };
+    expect(
+      await new NoteIntake().addRecording(writes, "phone", undefined, { ...sound, recording }),
+    ).toMatchObject({ lines: 0 });
+    expect(saved.get(`n100000/${ID}`)).toMatchObject({
+      lines: [],
+      durationMs: 60_000,
+      audioRemoved: true,
+      skipSummary: true,
+    });
   });
 
   test("refuses a part out of order and takes the recording again from part 0", async () => {

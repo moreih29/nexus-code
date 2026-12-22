@@ -10,6 +10,7 @@ import { appErrors } from "../../infra/recent-errors";
 import { VoicePrints } from "../voice-print";
 import { getActiveAppWindow, getAppWindows } from "../window/app-windows";
 import { NoteError, NotesStore } from "./store";
+import { noteIdOf } from "./store-support";
 import { NotesSummary, type NotesSummaryOptions, type SummaryTarget } from "./summary";
 import {
   IMAGE_EXTS,
@@ -126,22 +127,30 @@ export function createNotesContext(opts: NotesChannelOptions) {
       return asset;
     });
 
-  const create: NotesFeature["create"] = (workspaceId, title) =>
+  const create: NotesFeature["create"] = (workspaceId, title, key) =>
     trackWrite(async () => {
       const location = locationOf(workspaceId);
-      const note = await store.create(location, title);
+      if (key !== undefined) {
+        const made = await store.read(location, noteIdOf(key)).catch(() => null);
+        if (made) return made;
+      }
+      const note = await store.create(location, title, key && noteIdOf(key));
       changed({ locationKey: location.key, noteId: note.id, change: "created" });
       return note;
     });
-  const hasRecording: NotesFeature["hasRecording"] = async (workspaceId, noteId, recordingId) => {
+  const recordingLines: NotesFeature["recordingLines"] = async (
+    workspaceId,
+    noteId,
+    recordingId,
+  ) => {
     const location = locationOf(workspaceId);
     await store.read(location, noteId);
     const file = await store.readTranscript(location, noteId);
-    return file.recordings.some((recording) => recording.id === recordingId);
+    return file.recordings.find((recording) => recording.id === recordingId)?.lines.length;
   };
   const addRecording: NotesFeature["addRecording"] = (workspaceId, noteId, recording) =>
     trackWrite(async () => {
-      if (await hasRecording(workspaceId, noteId, recording.id)) return;
+      if ((await recordingLines(workspaceId, noteId, recording.id)) !== undefined) return;
       const location = locationOf(workspaceId);
       await store.editTranscript(location, noteId, [{ id: recording.id, after: recording }]);
       broadcast("notes", "recordingStored", { locationKey: location.key, noteId, recording });
@@ -265,7 +274,7 @@ export function createNotesContext(opts: NotesChannelOptions) {
     attachPhoto,
     create,
     addRecording,
-    hasRecording,
+    recordingLines,
     addTakeAudio,
     remove,
     appendAtLocation,

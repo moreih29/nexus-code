@@ -1110,6 +1110,39 @@ describe("chat instructions", () => {
 });
 
 describe("sandbox execution approvals", () => {
+  const PEER = {
+    id: "face0001",
+    name: "Peer PC",
+    platform: "windows",
+    online: true,
+    self: false,
+    serves: ["files", "sessions", "agents"],
+    schema: "0.13.4",
+  } as const;
+
+  test.each([
+    ["auto", "deny", 1, 0],
+    ["auto", "once", 1, 1],
+    ["fullAccess", undefined, 0, 1],
+  ] as const)("a command on another computer from %s, answered %s", async (mode, answer, asked, sent) => {
+    const app = withChat();
+    const caller = addCaller(app, "codex", mode, true);
+    app.sandboxes.set(CALLER_TAB, { agent: "codex", current: mode });
+    if (answer) app.answers.push(answer);
+    app.peers.devices = [PEER];
+    app.peers.answer = async (_id, method) =>
+      method === "sessions.list"
+        ? { workspaces: [{ id: "befa0001", name: "project", path: "C:/work" }], sessions: [] }
+        : { tabId: "abcdef01" };
+    const argv = ["terminal", "new", "--device", "Peer PC", "--workspace", "project"];
+    const result = await nexus(app, argv, caller);
+    expect(app.asked.map((r) => [r.change.kind, r.change.detail])).toEqual(
+      Array(asked).fill(["sandboxExecution", "Peer PC"]),
+    );
+    expect(app.peers.requests.filter((r) => r.method === "terminal.open")).toHaveLength(sent);
+    expect(result.exitCode).toBe(sent ? 0 : 1);
+  });
+
   test.each([
     ["readOnly", undefined, true],
     ["auto", undefined, true],

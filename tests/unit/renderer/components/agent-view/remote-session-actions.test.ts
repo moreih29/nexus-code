@@ -108,16 +108,18 @@ describe("reordering another computer's sessions", () => {
 });
 
 describe("a new session on another computer", () => {
+  const key = expect.stringMatching(/^[\w-]{36}$/);
+
   test("a chat opens there with the profile picked, and shows in a panel as its row would", async () => {
     answers.peerChatNew = [ok({ tabId: "c9" })];
     expect(await newPeerChat(where, "codex", { id: "codex-ab12", name: "Work" })).toBe(true);
     expect(calls[0]).toEqual({
       method: "peerChatNew",
-      args: { deviceId: "d2", workspaceId: "w1", agent: "codex", profile: "codex-ab12" },
+      args: { deviceId: "d2", workspaceId: "w1", agent: "codex", profile: "codex-ab12", key },
     });
-    const key = remoteSessionKey({ ...where, tabId: "c9" });
-    expect(held()).toEqual([key]);
-    expect(useRemoteViewStore.getState().targets.get(key)).toEqual({
+    const shown = remoteSessionKey({ ...where, tabId: "c9" });
+    expect(held()).toEqual([shown]);
+    expect(useRemoteViewStore.getState().targets.get(shown)).toEqual({
       ...where,
       tabId: "c9",
       kind: "codex",
@@ -130,7 +132,7 @@ describe("a new session on another computer", () => {
   test("with no profile picked, the workspace's own: none is named", async () => {
     answers.peerChatNew = [ok({ tabId: "c1" })];
     await newPeerChat(where, "claude");
-    expect(calls[0]?.args).toEqual({ deviceId: "d2", workspaceId: "w1", agent: "claude" });
+    expect(calls[0]?.args).toEqual({ deviceId: "d2", workspaceId: "w1", agent: "claude", key });
     expect(
       useRemoteViewStore.getState().targets.get(remoteSessionKey({ ...where, tabId: "c1" })),
     ).not.toHaveProperty("profile");
@@ -141,8 +143,8 @@ describe("a new session on another computer", () => {
     await newPeerTerminal(where, { id: "pwsh", name: "PowerShell" });
     await newPeerTerminal(where);
     expect(calls.map((c) => c.args)).toEqual([
-      { deviceId: "d2", workspaceId: "w1", shell: "pwsh" },
-      { deviceId: "d2", workspaceId: "w1" },
+      { deviceId: "d2", workspaceId: "w1", shell: "pwsh", key },
+      { deviceId: "d2", workspaceId: "w1", key },
     ]);
     expect(
       useRemoteViewStore.getState().targets.get(remoteSessionKey({ ...where, tabId: "t7" })),

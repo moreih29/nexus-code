@@ -19,6 +19,7 @@ import { isFileTransferMethod } from "./file-io";
 import { FileWrites } from "./file-writes";
 import { NoteIntake } from "./note-intake";
 import { PhotoQuota } from "./notes";
+import { OnceByKey } from "./once-by-key";
 import { RpcFailure } from "./room";
 import { route } from "./serve-routes";
 import { ReadBudget } from "./serving/read-budget";
@@ -94,6 +95,8 @@ export { createWorkspace } from "./serving/workspaces";
 
 const AGENT_STAGED: ReadonlySet<string> = new Set(["chat.attach", "chat.upload.begin"]);
 
+const KEYED: ReadonlySet<string> = new Set(["chat.new", "chat.fork", "terminal.open"]);
+
 const AGENT_READS: ReadonlySet<string> = new Set([
   "sessions.list",
   "chat.read",
@@ -157,6 +160,7 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
   const fileWrites = watches.fileWrites ?? new FileWrites();
   const photoQuota = watches.photoQuota ?? new PhotoQuota();
   const noteIntake = new NoteIntake();
+  const once = new OnceByKey();
   const searching = new Map<string, number>();
   async function dispatch(services: CliServices, request: RemoteServeRequest) {
     const { from, method } = request;
@@ -281,6 +285,10 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
       request.method === "profiles.usage" && (request.params as RpcParams<"profiles.usage">).refresh
         ? PROFILE_USAGE_REFRESH_TIMEOUT_MS
         : READ_DEADLINES[request.method];
+    if (KEYED.has(request.method)) {
+      const { key } = request.params as { key?: string };
+      if (key) return once.run([request.from, request.method, key], () => dispatch(s, request));
+    }
     if (timeout === undefined) return dispatch(s, request);
     const budget = new ReadBudget(s, request.method, request.from, timeout);
     const reader: CliServices = {

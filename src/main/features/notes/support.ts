@@ -98,9 +98,13 @@ export interface NotesFeature {
   forgetWorkspace(workspaceId: string): void;
   dispose(): void;
   waitForWrites(): Promise<void>;
-  create(workspaceId: string, title: string): Promise<NoteContent>;
+  create(workspaceId: string, title: string, key?: string): Promise<NoteContent>;
   addRecording(workspaceId: string, noteId: string, recording: TranscriptRecording): Promise<void>;
-  hasRecording(workspaceId: string, noteId: string, recordingId: string): Promise<boolean>;
+  recordingLines(
+    workspaceId: string,
+    noteId: string,
+    recordingId: string,
+  ): Promise<number | undefined>;
   addTakeAudio(workspaceId: string, noteId: string, part: TakeAudioPart): Promise<number>;
   remove(workspaceId: string, noteId: string): Promise<void>;
   append(workspaceId: string, noteId: string, blocks: DocNode[], under?: string): Promise<void>;
