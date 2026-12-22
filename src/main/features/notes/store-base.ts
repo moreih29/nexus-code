@@ -21,6 +21,7 @@ import {
   log,
   NoteError,
   newNoteId,
+  noteGone,
   readdirSafe,
   readNote,
   type SavedLineReport,
@@ -94,9 +95,7 @@ export abstract class NotesStoreBase {
 
   async read(location: NoteLocation, id: string): Promise<NoteContent> {
     const dir = this.noteDir(location, id);
-    const note = await readNote(dir).catch(() => {
-      throw new NoteError("not-found", `no note ${id}`);
-    });
+    const note = await readNote(dir).catch(noteGone(id));
     return { ...summaryOf(note, await recordingSummary(dir)), doc: note.doc, dir };
   }
 
@@ -119,9 +118,7 @@ export abstract class NotesStoreBase {
     change: NoteSaveChange,
     onDocumentWritten?: (updatedAt: number) => void,
   ): Promise<NoteSummary> {
-    const note = await readNote(dir).catch(() => {
-      throw new NoteError("not-found", `no note ${id}`);
-    });
+    const note = await readNote(dir).catch(noteGone(id));
     if (change.title !== undefined) note.title = change.title.slice(0, 500);
     if (change.doc !== undefined) {
       if (change.doc?.type !== "doc") throw new NoteError("bad-request", "not a document");

@@ -29,6 +29,7 @@ import {
   locationDirName,
   NoteError,
   newSketchId,
+  noteGone,
   PRUNE_AFTER_MS,
   readdirSafe,
   readJson,
@@ -215,9 +216,7 @@ export class NotesStore extends NotesStoreCards {
   }
 
   protected async writeTranscript(dir: string, id: string, file: TranscriptFile): Promise<void> {
-    const note = await readNote(dir).catch(() => {
-      throw new NoteError("not-found", `no note ${id}`);
-    });
+    const note = await readNote(dir).catch(noteGone(id));
     await keepUnreadableTranscript(dir);
     await writeAtomic(path.join(dir, TRANSCRIPT_MD), transcriptMarkdown(file, note.title));
     await writeAtomic(path.join(dir, TRANSCRIPT_JSON), `${JSON.stringify(file)}\n`, true);
@@ -304,9 +303,7 @@ export class NotesStore extends NotesStoreCards {
 
   async prune(location: NoteLocation, id: string, now = Date.now()): Promise<string[]> {
     const dir = this.noteDir(location, id);
-    const note = await readNote(dir).catch(() => {
-      throw new NoteError("not-found", `no note ${id}`);
-    });
+    const note = await readNote(dir).catch(noteGone(id));
     const used = assetsOf(note.doc);
     const unused: string[] = [];
     for (const sub of [NOTE_DIRS.sketches, NOTE_DIRS.files, NOTE_DIRS.images]) {

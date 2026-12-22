@@ -154,6 +154,14 @@ export class NoteError extends Error {
   }
 }
 
+export function noteGone(id: string): (error: unknown) => never {
+  return (error) => {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code !== undefined && code !== "ENOENT" && code !== "ENOTDIR") throw error;
+    throw new NoteError("not-found", `no note ${id}`);
+  };
+}
+
 export function locationDirName(key: string): string {
   return createHash("sha256").update(key).digest("hex").slice(0, 16);
 }
