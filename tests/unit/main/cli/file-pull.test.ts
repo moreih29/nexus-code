@@ -580,7 +580,7 @@ describe("a sandboxed agent's pull", () => {
     const argv = ["file", "pull", REMOTE, target, ...TO_PEER];
     const result = await runCli(
       CLI_COMMANDS,
-      contextFor(app, argv, { workspaceId: APP, tabId: CODEX_TAB, verified: true }),
+      contextFor(app, argv, { workspaceId: APP, tabId: CODEX_TAB, verified: true }, { cwd: root }),
     );
     expect(app.asked.map((r) => [r.change.kind, r.change.detail])).toEqual(
       Array(asked).fill(["sandboxExecution", target]),
