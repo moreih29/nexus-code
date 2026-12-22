@@ -147,12 +147,12 @@ describe("migrations", () => {
   });
 });
 
-test("a lost workspace list is put back from the workspaces the saved state knows", () => {
-  const meta = (id: string): WorkspaceMeta => ({
+test("a lost workspace list is put back from the saved state and the folders still there", () => {
+  const meta = (id: string, rootPath = `/w/${id}`): WorkspaceMeta => ({
     id,
     name: `name of ${id}`,
-    location: { kind: "local", rootPath: `/w/${id}` },
-    rootPath: `/w/${id}`,
+    location: { kind: "local", rootPath },
+    rootPath,
     color: "auto",
     pinned: false,
     lastOpenedAt: "2026-01-01T00:00:00.000Z",
@@ -162,16 +162,25 @@ test("a lost workspace list is put back from the workspaces the saved state know
   });
   const known = crypto.randomUUID();
   const removed = crypto.randomUUID();
-  for (const id of [known, removed]) {
-    fs.mkdirSync(path.join(base, id));
-    fs.writeFileSync(path.join(base, id, "workspace.json"), JSON.stringify(meta(id)));
+  const [neverOpened, sameFolder] = [crypto.randomUUID(), crypto.randomUUID()].sort();
+  const folder = path.join(base, "repo");
+  fs.mkdirSync(folder);
+  for (const saved of [
+    meta(known),
+    meta(removed),
+    meta(neverOpened, folder),
+    meta(sameFolder, folder),
+  ]) {
+    fs.mkdirSync(path.join(base, saved.id));
+    fs.writeFileSync(path.join(base, saved.id, "workspace.json"), JSON.stringify(saved));
   }
   const storage = new GlobalStorage(memory());
   restoreWorkspaceList(quiet, storage, base, {
     layoutByWorkspace: { [known]: {} as never, [crypto.randomUUID()]: {} as never },
     lastActiveWorkspaceId: known,
   });
-  expect(storage.listWorkspaces().map(({ id, name }) => ({ id, name }))).toEqual([
-    { id: known, name: `name of ${known}` },
-  ]);
+  const listed = storage.listWorkspaces();
+  expect(listed).toHaveLength(2);
+  expect(listed.find(({ id }) => id === known)?.name).toBe(`name of ${known}`);
+  expect(listed.find(({ id }) => id !== known)?.rootPath).toBe(folder);
 });
