@@ -28,7 +28,10 @@ mock.module("../../../../../../src/renderer/ipc/client", () => ({
     if (method === "send") codex?.(args.message as Message);
     if (method === "stop") onStop?.();
     if (method === "replay") {
-      return Promise.resolve(replayResponse?.()).then((value) => ({ ok: true, value }));
+      return Promise.resolve(replayResponse?.() ?? { found: false }).then((value) => ({
+        ok: true,
+        value,
+      }));
     }
     if (method === "codexStart") {
       starts.push(args);

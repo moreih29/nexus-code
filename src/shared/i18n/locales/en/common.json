@@ -866,7 +866,10 @@
     "title": "Save conflict — {{filename}} changed on disk",
     "description": "The file changed on disk while you were editing.",
     "reload_from_disk": "Reload from Disk",
-    "overwrite": "Overwrite"
+    "overwrite": "Overwrite",
+    "deleted_title": "{{filename}} was deleted from disk",
+    "deleted_description": "The file was deleted from disk while you were editing.",
+    "create_again": "Create Again"
   },
   "updates": {
     "checking": "Checking for updates…",

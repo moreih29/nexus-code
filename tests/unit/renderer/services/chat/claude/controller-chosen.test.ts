@@ -8,6 +8,7 @@ mock.module("../../../../../../src/renderer/ipc/client", () => ({
   ...realIpc,
   ipcCallResult: (_channel: string, method: string, args: { message?: Message }) => {
     if (method === "send" && args.message) sent.push(args.message);
+    if (method === "replay") return Promise.resolve({ ok: true, value: { found: false } });
     if (method === "start") {
       return Promise.resolve({
         ok: true,
@@ -225,6 +226,8 @@ describe("the model and effort picked in a Claude tab", () => {
     });
     live.push(c);
     const sending = c.send("hi");
+    for (let i = 0; i < 50 && requests().length === 0; i++) await Bun.sleep(1);
+    c.receive({ seq: ++seq, dir: "sys", message: { event: "start" } });
     await answerNext(c, 0);
     await answerNext(c, 1, { effective: { effortLevel: "high" } });
     for (let n = 2; n < 5; n++) await answerNext(c, n);
