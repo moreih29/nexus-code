@@ -1714,7 +1714,7 @@ describe("serving a workspace's files found, and a commit", () => {
             return { count: 0 };
           },
         }) as unknown as RemoteRepository,
-      readUntracked: async () => "",
+      readUntracked: async () => ({ text: "", truncated: false }),
     },
   });
 

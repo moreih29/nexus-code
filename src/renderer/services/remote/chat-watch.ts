@@ -1,4 +1,5 @@
 import type {
+  AgentItemsChange,
   ChatAppend,
   ChatPage,
   ChatPanel,
@@ -16,7 +17,7 @@ import { useTabsStore } from "../../state/stores/tabs";
 import { supportsControl } from "../chat/claude/versions";
 import { codexHistoryAvailable, codexHistoryBusy, codexServerVersion } from "../chat/codex/history";
 import type { CodexModel } from "../chat/codex/model";
-import type { ToolCall } from "../chat/model";
+import type { AssistantItem, ToolCall } from "../chat/model";
 import { planUsageKeyFor, usePlanUsageStore, watchPlanUsageAfar } from "../chat/plan-usage";
 import { relayedOf } from "../chat/relayed";
 import { chatKey, useChatStore } from "../chat/store";
@@ -129,6 +130,18 @@ function statusChange(
   };
 }
 
+function agentItemsChangeOf(
+  was: readonly AssistantItem[],
+  now: readonly AssistantItem[],
+): AgentItemsChange {
+  return {
+    total: now.length,
+    items: now.flatMap((item, index) =>
+      was[index] === item ? [] : [{ index, item: viewAssistantOf(item) }],
+    ),
+  };
+}
+
 export function changesOf(was: Sent, now: Sent, appends = false, work = false): ChatChange | null {
   const before = was.window;
   const after = now.window;
@@ -155,8 +168,12 @@ export function changesOf(was: Sent, now: Sent, appends = false, work = false): 
     tasks[id] = viewTaskOf(task, byId);
   }
   const agentItems: ChatChange["agentItems"] = {};
+  const agentItemChanges: NonNullable<ChatChange["agentItemChanges"]> = {};
   for (const [id, list] of after.agents) {
-    if (before.agents.get(id) !== list) agentItems[id] = list.map(viewAssistantOf);
+    const old = before.agents.get(id);
+    if (old === list) continue;
+    if (work && old) agentItemChanges[id] = agentItemsChangeOf(old, list);
+    else agentItems[id] = list.map(viewAssistantOf);
   }
   const { status, streamAppends } = statusChange(was.status, now.status, appends);
   const panel = !work && now.panel !== was.panel ? JSON.parse(now.panel) : undefined;
@@ -172,7 +189,8 @@ export function changesOf(was: Sent, now: Sent, appends = false, work = false): 
     !streamAppends &&
     Object.keys(tools).length === 0 &&
     Object.keys(tasks).length === 0 &&
-    Object.keys(agentItems).length === 0
+    Object.keys(agentItems).length === 0 &&
+    Object.keys(agentItemChanges).length === 0
   ) {
     return null;
   }
@@ -185,6 +203,7 @@ export function changesOf(was: Sent, now: Sent, appends = false, work = false): 
     tools,
     tasks,
     agentItems,
+    ...(Object.keys(agentItemChanges).length > 0 ? { agentItemChanges } : {}),
     ...(panel ? { panel } : {}),
     ...(panelPatch ? { panelPatch } : {}),
   };

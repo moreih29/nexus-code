@@ -3,10 +3,11 @@ import {
   type ChatPanel,
   ChatPanelPatchSchema,
   ChatUpdateSchema,
+  patchAgentItems,
   patchPanel,
   RPC_METHODS,
 } from "../../../../../packages/remote-protocol/src";
-import type { TaskInfo } from "../../../../../src/renderer/services/chat/model";
+import type { AssistantItem, TaskInfo } from "../../../../../src/renderer/services/chat/model";
 import { emptyModel } from "../../../../../src/renderer/services/chat/model";
 import type { AgentRow } from "../../../../../src/renderer/services/chat/panel";
 import { emptyTabState, useChatStore } from "../../../../../src/renderer/services/chat/store";
@@ -179,6 +180,48 @@ describe("a running task's progress", () => {
       twin: `t${tick}`,
     }));
     expect(sent.filter((change) => change.panelPatch).length).toBeGreaterThan(8);
+  });
+});
+
+describe("a subagent's messages", () => {
+  const said = (key: string, text = key) =>
+    ({ kind: "assistant", key, messageId: key, blocks: [{ type: "text", text }] }) as AssistantItem;
+  const withAgent = (list: AssistantItem[]): ChatSource => {
+    const source = sourceOf([]);
+    const call = { type: "tool", toolUseId: "a1" };
+    const items = [{ ...said("m1"), blocks: [call] }] as unknown as AssistantItem[];
+    return {
+      ...source,
+      chat: { ...source.chat, model: { ...source.chat.model, items, agentItems: { a1: list } } },
+    };
+  };
+  const first = said("s1");
+  const second = said("s2");
+
+  test("only the new ones go to a watch that asked for it", () => {
+    const was = withAgent([first]);
+    const now = { ...was, chat: withAgent([first, second]).chat };
+    now.chat.model.items = was.chat.model.items;
+    const bounded = changesOf(sentOf(was, 0, true), sentOf(now, 0, true), false, true);
+    expect(bounded?.agentItems).toEqual({});
+    expect(bounded?.agentItemChanges?.a1?.total).toBe(2);
+    expect(bounded?.agentItemChanges?.a1?.items.map(({ index }) => index)).toEqual([1]);
+    const whole = changesOf(sentOf(was, 0), sentOf(now, 0));
+    expect(whole?.agentItems.a1).toHaveLength(2);
+    expect(whole).not.toHaveProperty("agentItemChanges");
+  });
+
+  test("join the list a reader holds, and leave one it does not hold", () => {
+    expect(patchAgentItems(["a", "b"], { total: 3, items: [{ index: 2, item: "c" }] })).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(patchAgentItems(["a", "b"], { total: 1, items: [] })).toEqual(["a"]);
+    expect(patchAgentItems(undefined, { total: 1, items: [{ index: 0, item: "a" }] })).toEqual([
+      "a",
+    ]);
+    expect(patchAgentItems(undefined, { total: 3, items: [{ index: 2, item: "c" }] })).toBeNull();
   });
 });
 

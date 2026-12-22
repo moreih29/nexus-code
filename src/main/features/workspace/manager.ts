@@ -86,6 +86,7 @@ export class WorkspaceManager extends WorkspaceManagerEdits {
     this.hooks.clear(id);
     this.connections.removeShimDirQuietly(id);
     this.globalStorage.removeWorkspace(id);
+    void this.workspaceStorage.removeForWorkspace(id);
 
     if (this.activeId === id) {
       const remaining = this.list().filter((workspace) => !workspace.task);

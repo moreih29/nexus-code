@@ -69,7 +69,7 @@ describe("the chats watched here", () => {
     ]);
   });
 
-  test("a change too large for a frame is skipped, so the watcher sees a rev missing", async () => {
+  test("a change with a text too large is sent with it cut", async () => {
     const { watches, sent } = setup();
     const { watchId } = await watches.watch("d1", chat);
     await watches.changed(watchId, {
@@ -77,6 +77,20 @@ describe("the chats watched here", () => {
       items: [
         { index: 0, item: { kind: "shell", key: "k", command: "x".repeat(MAX_MESSAGE_BYTES) } },
       ],
+    });
+    expect(sent.map(([, u]) => [u.rev, u.items.length])).toEqual([[1, 1]]);
+    expect(JSON.stringify(sent[0]?.[1].items)).toContain("… (+");
+  });
+
+  test("a change that can't be made to fit is skipped, so the watcher sees a rev missing", async () => {
+    const { watches, sent } = setup();
+    const { watchId } = await watches.watch("d1", chat);
+    await watches.changed(watchId, {
+      ...change,
+      items: Array.from({ length: 20_000 }, (_, index) => ({
+        index,
+        item: { kind: "shell", key: `k${index}`, command: "true" },
+      })),
     });
     expect(sent.map(([, u]) => [u.rev, u.items.length])).toEqual([[2, 0]]);
   });

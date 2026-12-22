@@ -1,10 +1,11 @@
 import type { z } from "zod";
-import type {
-  ChatPage,
-  ChatUpdate,
-  ImageRef,
-  ViewAssistantItem,
-  ViewItem,
+import {
+  type ChatPage,
+  type ChatUpdate,
+  type ImageRef,
+  patchAgentItems,
+  type ViewAssistantItem,
+  type ViewItem,
 } from "../../../../packages/remote-protocol/src";
 import type { ReceivedItemSchema } from "../../../../packages/remote-protocol/src/view";
 import type { RetryReason } from "../chat/api-errors";
@@ -283,8 +284,17 @@ export function applyUpdate(page: ChatPage, update: ChatUpdate): ChatPage | null
     items: items.slice(from).filter((item): item is ViewItem => item !== undefined),
     tools: { ...page.tools, ...update.tools },
     tasks: { ...page.tasks, ...update.tasks },
-    agentItems: { ...page.agentItems, ...update.agentItems },
+    agentItems: { ...page.agentItems, ...update.agentItems, ...agentItemsAfter(page, update) },
   };
+}
+
+function agentItemsAfter(page: ChatPage, update: ChatUpdate): ChatPage["agentItems"] {
+  const after: ChatPage["agentItems"] = {};
+  for (const [id, change] of Object.entries(update.agentItemChanges ?? {})) {
+    const items = patchAgentItems(page.agentItems[id], change);
+    if (items) after[id] = items;
+  }
+  return after;
 }
 
 function statusOf(was: ChatPage["status"], update: ChatUpdate): ChatPage["status"] | null {
@@ -336,6 +346,7 @@ export function changedFrom(page: ChatPage, update: ChatUpdate): number {
   const toolIds = [
     ...Object.keys(update.tools),
     ...Object.keys(update.agentItems),
+    ...Object.keys(update.agentItemChanges ?? {}),
     ...Object.values(update.tasks).map((task) => task.toolUseId),
   ];
   if (toolIds.length === 0) return from;

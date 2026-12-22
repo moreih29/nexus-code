@@ -7,6 +7,7 @@ import { sessionMethods } from "./rpc-methods-sessions.js";
 import { toolMethods } from "./rpc-methods-tools.js";
 
 export type {
+  AgentItemsChange,
   ChatAppend,
   ChatCommand,
   ChatConfig,
@@ -30,6 +31,7 @@ export type {
   TerminalUpdate,
 } from "./rpc-content.js";
 export {
+  AgentItemsChangeSchema,
   ChatAppendSchema,
   ChatCommandSchema,
   ChatConfigSchema,

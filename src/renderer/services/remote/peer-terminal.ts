@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { TerminalCaret } from "../../../../packages/remote-protocol/src";
+import { patchTerminalText, type TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { createLogger } from "../../../shared/log/renderer";
 import type { RoomState } from "../../../shared/remote/room";
 import { ipcCallResult, ipcListen, unwrapIpcResult } from "../../ipc/client";
 import { holdPeerWatch, usePeerWatch } from "./peer-watch";
 import { PEER_READ_MS, type PeerRead, peerRejoins } from "./room";
 import { TerminalTyping } from "./terminal-typing";
-import { applyTextChange } from "./terminal-watch";
 
 const log = createLogger("peer-terminal");
 
@@ -140,7 +139,13 @@ export function usePeerTerminal(
       };
       const stop = holdPeerWatch(
         JSON.stringify(["terminal", deviceId, workspaceId, tabId]),
-        () => ipcCallResult("remote", "peerTerminalWatch", { ...target, lines, ansi: true }),
+        () =>
+          ipcCallResult("remote", "peerTerminalWatch", {
+            ...target,
+            lines,
+            ansi: true,
+            scrolls: true,
+          }),
         (watchId) => ipcCallResult("remote", "peerTerminalUnwatch", { deviceId, watchId }),
         (result) => {
           if (result.ok) {
@@ -164,7 +169,7 @@ export function usePeerTerminal(
             now.status === "ready"
               ? {
                   status: "ready",
-                  value: screenOf(applyTextChange(now.value.text, update), update.caret),
+                  value: screenOf(patchTerminalText(now.value.text, update), update.caret),
                 }
               : now,
           );

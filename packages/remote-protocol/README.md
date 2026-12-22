@@ -206,6 +206,14 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.50.0: sending only what is new
+
+- For a watcher that sends `work: true`, `chat.update` tells a subagent's new messages in `agentItemChanges`, by the call that started it: `total` is how many it has now and `items` holds the new and changed ones with their place. A subagent not told before still comes whole in `agentItems`. `patchAgentItems(items, change)` applies one; it gives null when the reader does not hold the list up to there, and the reader then leaves its list as it is.
+- `terminal.watch` takes `scrolls: true`. `terminal.update` may then carry `dropped`: take that many UTF-16 code units off the front of the text, then apply `start` and `text` as before (`patchTerminalText`). Without it, a screen whose first line scrolled away comes whole.
+- A host cuts a text that would keep a chat from fitting in a message, a reply, a call's input or a permission's input, and ends it with ` … (+N)`, N being the characters left out. This goes to every watcher.
+
+An older host drops `scrolls`, and sends no `agentItemChanges` or `dropped`. Schema 0.49.0 was published without `agentItemChanges`, and no app was released with it. No capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.49.0: a chat's work, a page at a time
 
 A chat's side panel listed every background task and subagent, and came whole each time any of it changed. A watcher that sends `work: true` in `chat.watch` gets a panel that stays small instead:

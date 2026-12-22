@@ -9,9 +9,13 @@ export const MAX_TEXT_BYTES = 512 * 1024;
 
 const encoder = new TextEncoder();
 
+function wireBytes(text: string): number {
+  return encoder.encode(JSON.stringify(text)).length;
+}
+
 export function fitText(text: string, maxBytes = MAX_TEXT_BYTES): string {
   let shown = text;
-  while (encoder.encode(shown).length > maxBytes) {
+  while (wireBytes(shown) > maxBytes) {
     const cut = shown.slice(Math.floor(shown.length / 4));
     const line = cut.indexOf("\n");
     shown = line >= 0 ? cut.slice(line + 1) : cut;
@@ -38,8 +42,8 @@ function sameCaret(a: TerminalCaret | undefined, b: TerminalCaret | undefined): 
   return a?.line === b?.line && a?.column === b?.column;
 }
 
-export function screenChange(was: Screen, now: Screen): TerminalChange | null {
-  const text = textChange(was.text, now.text);
+export function screenChange(was: Screen, now: Screen, scrolls = false): TerminalChange | null {
+  const text = scrolls ? scrolledChange(was.text, now.text) : textChange(was.text, now.text);
   if (!text && sameCaret(was.caret, now.caret)) return null;
   const change = text ?? { start: was.text.length, text: "" };
   return now.caret ? { ...change, caret: now.caret } : change;
@@ -55,8 +59,31 @@ export function textChange(was: string, now: string): TerminalChange | null {
   return { start, text: now.slice(start) };
 }
 
-export function applyTextChange(was: string, change: TerminalChange): string {
-  return was.slice(0, change.start) + change.text;
+const SCROLL_PROBE_LINES = 3;
+const MAX_SCROLL_PLACES = 20;
+
+function firstLines(text: string, count: number): string {
+  let end = 0;
+  for (let i = 0; i < count; i++) {
+    const at = text.indexOf("\n", end);
+    if (at < 0) return "";
+    end = at + 1;
+  }
+  return text.slice(0, end);
+}
+
+export function scrolledChange(was: string, now: string): TerminalChange | null {
+  let best = textChange(was, now);
+  const probe = firstLines(now, SCROLL_PROBE_LINES);
+  if (!best || !probe) return best;
+  let at = was.indexOf(`\n${probe}`);
+  for (let places = 0; at >= 0 && places < MAX_SCROLL_PLACES; places++) {
+    const dropped = at + 1;
+    const change = textChange(was.slice(dropped), now) ?? { start: now.length, text: "" };
+    if (change.text.length < best.text.length) best = { ...change, dropped };
+    at = was.indexOf(`\n${probe}`, dropped);
+  }
+  return best;
 }
 
 interface Watch {
@@ -71,7 +98,7 @@ export function startTerminalWatch(
   lines: number,
   push: (change: TerminalChange) => void,
   onGone: () => void,
-  ansi = false,
+  { ansi = false, scrolls = false }: { ansi?: boolean; scrolls?: boolean } = {},
 ): Screen {
   stopTerminalWatch(watchId);
   const read = () =>
@@ -84,7 +111,7 @@ export function startTerminalWatch(
     timer = null;
     last = Date.now();
     const now = read();
-    const change = screenChange(sent, now);
+    const change = screenChange(sent, now, scrolls);
     sent = now;
     if (change) push(change);
   };

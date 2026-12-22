@@ -109,6 +109,15 @@ export class WorkspaceStorage {
     this.gitPanelStates.delete(workspaceId);
   }
 
+  async removeForWorkspace(workspaceId: string): Promise<void> {
+    this.closeForWorkspace(workspaceId);
+    await fs.promises
+      .rm(path.join(this.baseDir, workspaceId), { recursive: true, force: true, maxRetries: 3 })
+      .catch((error: unknown) => {
+        log.warn(`could not delete the storage of removed workspace ${workspaceId}: ${error}`);
+      });
+  }
+
   getMeta(workspaceId: string): WorkspaceMeta | undefined {
     const entry = this.entries.get(workspaceId);
     if (!entry) {
