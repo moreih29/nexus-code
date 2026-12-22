@@ -18,14 +18,21 @@ type AgentStats struct {
 	Goroutines int    `json:"goroutines"`
 }
 
+type ProgramStats struct {
+	Name     string `json:"name"`
+	Count    int    `json:"count"`
+	RSSBytes uint64 `json:"rssBytes"`
+}
+
 type TreeStats struct {
-	Kind        string `json:"kind"`
-	Name        string `json:"name,omitempty"`
-	WorkspaceID string `json:"workspaceId,omitempty"`
-	TabID       string `json:"tabId,omitempty"`
-	PID         int    `json:"pid"`
-	RSSBytes    uint64 `json:"rssBytes"`
-	Processes   int    `json:"processes"`
+	Kind        string         `json:"kind"`
+	Name        string         `json:"name,omitempty"`
+	WorkspaceID string         `json:"workspaceId,omitempty"`
+	TabID       string         `json:"tabId,omitempty"`
+	PID         int            `json:"pid"`
+	RSSBytes    uint64         `json:"rssBytes"`
+	Processes   int            `json:"processes"`
+	Programs    []ProgramStats `json:"programs,omitempty"`
 }
 
 type Census struct {
@@ -79,6 +86,7 @@ func Count(table map[int]Entry, roots []Root, self int) Census {
 			PID:         root.PID,
 			RSSBytes:    size.RSS,
 			Processes:   size.Processes,
+			Programs:    size.Programs,
 		})
 	}
 	sort.Slice(census.Trees, func(i, j int) bool {

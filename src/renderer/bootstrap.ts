@@ -259,6 +259,10 @@ export function bootstrapWorkbench(
 ): Promise<void> {
   const ready = hydrateAppState().then(bootstrapWorkspaces);
   startCliUiListener(ready);
+  void ready.then(
+    () => log.info(`the page was ready after ${Math.round(performance.now())}ms`),
+    () => {},
+  );
   return ready;
 }
 

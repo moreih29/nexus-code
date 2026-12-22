@@ -1,15 +1,19 @@
 package proctree
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 
 	hostproc "github.com/nexus-code/nexus-code/internal/process"
 )
 
+const maxPrograms = 5
+
 type Entry struct {
 	PPID int
 	RSS  uint64
+	Name string
 }
 
 type Root struct {
@@ -23,6 +27,7 @@ type Root struct {
 type Size struct {
 	RSS       uint64
 	Processes int
+	Programs  []ProgramStats
 }
 
 func TreeSizes(table map[int]Entry, roots []int) map[int]Size {
@@ -38,6 +43,7 @@ func TreeSizes(table map[int]Entry, roots []int) map[int]Size {
 			continue
 		}
 		var size Size
+		programs := map[string]ProgramStats{}
 		seen := map[int]bool{}
 		stack := []int{root}
 		for len(stack) > 0 {
@@ -49,11 +55,34 @@ func TreeSizes(table map[int]Entry, roots []int) map[int]Size {
 			seen[pid] = true
 			size.RSS += table[pid].RSS
 			size.Processes++
+			program := programs[table[pid].Name]
+			program.Count++
+			program.RSSBytes += table[pid].RSS
+			programs[table[pid].Name] = program
 			stack = append(stack, children[pid]...)
 		}
+		size.Programs = largestPrograms(programs)
 		sizes[root] = size
 	}
 	return sizes
+}
+
+func largestPrograms(programs map[string]ProgramStats) []ProgramStats {
+	list := make([]ProgramStats, 0, len(programs))
+	for name, program := range programs {
+		program.Name = name
+		if name == "" {
+			program.Name = "unknown"
+		}
+		list = append(list, program)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].RSSBytes != list[j].RSSBytes {
+			return list[i].RSSBytes > list[j].RSSBytes
+		}
+		return list[i].Name < list[j].Name
+	})
+	return list[:min(len(list), maxPrograms)]
 }
 
 func TreeRSS(table map[int]Entry, roots []int) map[int]uint64 {
@@ -66,7 +95,7 @@ func TreeRSS(table map[int]Entry, roots []int) map[int]uint64 {
 }
 
 func parseProcStat(data []byte, pageSize uint64) (Entry, bool) {
-	_, suffix := hostproc.SplitPIDStat(data)
+	name, suffix := hostproc.SplitPIDStat(data)
 	fields := strings.Fields(string(suffix))
 	if len(fields) < 22 {
 		return Entry{}, false
@@ -79,14 +108,14 @@ func parseProcStat(data []byte, pageSize uint64) (Entry, bool) {
 	if err != nil {
 		return Entry{}, false
 	}
-	return Entry{PPID: ppid, RSS: pages * pageSize}, true
+	return Entry{PPID: ppid, RSS: pages * pageSize, Name: string(name)}, true
 }
 
 func parsePSOutput(out []byte) map[int]Entry {
 	table := map[int]Entry{}
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) != 3 {
+		if len(fields) < 3 {
 			continue
 		}
 		pid, err1 := strconv.Atoi(fields[0])
@@ -95,7 +124,7 @@ func parsePSOutput(out []byte) map[int]Entry {
 		if err1 != nil || err2 != nil || err3 != nil {
 			continue
 		}
-		table[pid] = Entry{PPID: ppid, RSS: kib * 1024}
+		table[pid] = Entry{PPID: ppid, RSS: kib * 1024, Name: strings.Join(fields[3:], " ")}
 	}
 	return table
 }

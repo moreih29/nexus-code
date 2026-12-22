@@ -35,7 +35,7 @@ func Table() (map[int]Entry, error) {
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
 		pid := int(entry.ProcessID)
-		table[pid] = Entry{PPID: int(entry.ParentProcessID), RSS: workingSet(entry.ProcessID)}
+		table[pid] = Entry{PPID: int(entry.ParentProcessID), RSS: workingSet(entry.ProcessID), Name: windows.UTF16ToString(entry.ExeFile[:])}
 	}
 	return table, nil
 }

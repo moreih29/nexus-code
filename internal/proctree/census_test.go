@@ -1,6 +1,9 @@
 package proctree
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestCountSizesEachTreeLargestFirstAndSkipsOnesNotRunning(t *testing.T) {
 	table := map[int]Entry{
@@ -27,5 +30,22 @@ func TestCountSizesEachTreeLargestFirstAndSkipsOnesNotRunning(t *testing.T) {
 	}
 	if second.Name != "claude" || second.RSSBytes != 300 || second.Processes != 2 {
 		t.Fatalf("second = %+v", second)
+	}
+}
+
+func TestCountNamesTheProgramsOfATreeLargestFirst(t *testing.T) {
+	table := map[int]Entry{
+		10: {PPID: 1, RSS: 100, Name: "codex"},
+		11: {PPID: 10, RSS: 200, Name: "node"},
+		12: {PPID: 11, RSS: 300, Name: "node"},
+		13: {PPID: 10, RSS: 5},
+		14: {PPID: 10, RSS: 4, Name: "a"},
+		15: {PPID: 10, RSS: 3, Name: "b"},
+		16: {PPID: 10, RSS: 2, Name: "c"},
+	}
+	programs := Count(table, []Root{{Kind: "chat", PID: 10}}, 1).Trees[0].Programs
+	want := []ProgramStats{{"node", 2, 500}, {"codex", 1, 100}, {"unknown", 1, 5}, {"a", 1, 4}, {"b", 1, 3}}
+	if !slices.Equal(programs, want) {
+		t.Fatalf("programs = %+v", programs)
 	}
 }
