@@ -37,14 +37,23 @@ export async function withTranscriptSizes<T extends Pick<ListedSession, "path" |
   });
 }
 
+export function claudeTabConversation(
+  props: Extract<Tab, { type: "claude" }>["props"],
+): string | undefined {
+  if (props.sessionId) return props.sessionId;
+  const { fork } = props;
+  return fork?.profileId !== undefined && fork.at === undefined ? fork.sessionId : undefined;
+}
+
 export function sessionTabs(
   tabs: Readonly<Record<string, Tab>> | undefined,
   exceptTabId: string,
 ): Map<string, string> {
   const open = new Map<string, string>();
   for (const tab of Object.values(tabs ?? {})) {
-    if (tab.type !== "claude" || tab.id === exceptTabId || !tab.props.sessionId) continue;
-    open.set(tab.props.sessionId, tab.id);
+    if (tab.type !== "claude" || tab.id === exceptTabId) continue;
+    const sessionId = claudeTabConversation(tab.props);
+    if (sessionId) open.set(sessionId, tab.id);
   }
   return open;
 }

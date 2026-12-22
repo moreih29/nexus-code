@@ -31,6 +31,7 @@ import { Button } from "../ui/button";
 import { DropdownMenuContent, DropdownMenuRoot, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { SearchInput } from "../ui/search-input";
 import { AgentPeek } from "./agent-peek";
+import { LocalSessionMenus } from "./local-session-menu";
 import type { AgentListSelection } from "./selection";
 import { StatusView } from "./status-view";
 import { TaskView } from "./task-view";
@@ -98,26 +99,28 @@ export function AgentsPanel({ workspace }: { workspace: WorkspaceMeta }) {
         </div>
       </div>
       <div className="app-scrollbar min-h-0 flex-1 overflow-auto">
-        {view === "task" ? (
-          <TaskView
-            family={family}
-            changes={changes}
-            activity={activity}
-            waits={waits}
-            selection={selection}
-            onSelect={select}
-            query={query}
-          />
-        ) : (
-          <StatusView
-            family={family}
-            changes={changes}
-            activity={activity}
-            selection={selection}
-            onSelect={select}
-            query={query}
-          />
-        )}
+        <LocalSessionMenus>
+          {view === "task" ? (
+            <TaskView
+              family={family}
+              changes={changes}
+              activity={activity}
+              waits={waits}
+              selection={selection}
+              onSelect={select}
+              query={query}
+            />
+          ) : (
+            <StatusView
+              family={family}
+              changes={changes}
+              activity={activity}
+              selection={selection}
+              onSelect={select}
+              query={query}
+            />
+          )}
+        </LocalSessionMenus>
       </div>
       {peek && peeked && agent && (
         <AgentPeek

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import type { AgentListView } from "../../../shared/agent-list/view";
@@ -19,6 +19,7 @@ import {
 } from "../../state/stores/peer-workspace";
 import type { RemoteTarget } from "../../state/stores/remote-view";
 import { AgentRows } from "../agent-list/agent-rows";
+import { SessionMenu, useSessionRename } from "../agent-list/session-menu";
 import { ViewSwitch } from "../agent-list/view-switch";
 import {
   closePeerSession,
@@ -26,9 +27,8 @@ import {
   renamePeerSession,
 } from "../agent-view/remote-session-actions";
 import { agentRunsOf, FAILURE_SCHEMA } from "../agent-view/remote-session-lists";
-import { OpenRemoteSessionRow, SessionMenu } from "../agent-view/remote-session-row";
+import { OpenRemoteSessionRow } from "../agent-view/remote-session-row";
 import { EmptyState } from "../ui/empty-state";
-import { PromptDialog, type PromptRequest } from "../ui/prompt-dialog";
 import { SearchInput } from "../ui/search-input";
 import {
   PeerNewChat,
@@ -87,8 +87,7 @@ export function PeerSessionsPanel({
   const defaultView = useAgentListViewStore((s) => s.defaultView ?? DEFAULT_AGENT_LIST_VIEW);
   const view: AgentListView = agentListView ?? defaultView;
   const [query, setQuery] = useState("");
-  const [renaming, setRenaming] = useState<PeerSessionRef | null>(null);
-  const [renameBusy, setRenameBusy] = useState(false);
+  const rename = useSessionRename(renamePeerSession);
   const selected = tabs.find((tab) => peerTabId(tab) === activePath);
   const activeTabId = selected?.type === "peer.session" ? selected.target.tabId : undefined;
   const device: RoomPeer = peer ?? {
@@ -99,15 +98,6 @@ export function PeerSessionsPanel({
   };
   const results = useRemoteResults(peer ? [peer] : [], true, target.accountKey);
   const family = peerFamilyListing(target, listing, sessions);
-  const renameRequest = useMemo<PromptRequest | null>(
-    () =>
-      renaming && {
-        title: t("tabBar.rename_tab"),
-        defaultValue: renaming.title,
-        confirmLabel: t("action.save"),
-      },
-    [renaming, t],
-  );
 
   const open = (opened: RemoteTarget) => {
     if (opened.workspaceId === target.workspaceId) {
@@ -201,7 +191,7 @@ export function PeerSessionsPanel({
         <>
           {controls ? (
             <SessionMenu
-              onRename={() => setRenaming(ref)}
+              onRename={() => rename.start(ref)}
               onClose={() => void closePeerSession(ref)}
             >
               {row}
@@ -254,19 +244,7 @@ export function PeerSessionsPanel({
         </div>
       </div>
       <div className="app-scrollbar min-h-0 flex-1 overflow-auto">{body}</div>
-      <PromptDialog
-        request={renameRequest}
-        busy={renameBusy}
-        onCancel={() => setRenaming(null)}
-        onConfirm={(title) => {
-          if (!renaming) return;
-          setRenameBusy(true);
-          void renamePeerSession(renaming, title).then(() => {
-            setRenameBusy(false);
-            setRenaming(null);
-          });
-        }}
-      />
+      {rename.dialog}
     </div>
   );
 }
