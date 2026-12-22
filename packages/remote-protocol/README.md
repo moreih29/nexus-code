@@ -1107,7 +1107,7 @@ The image types a chat takes.
 
 **`MAX_LISTED_NOTES`**
 
-Most notes notes.list gives.
+Most notes notes.list gives (500).
 
 **`MAX_TRANSCRIPT_LINES`**
 
@@ -2413,7 +2413,8 @@ More files than a frame takes: the rest left out.
 
 **`RPC_METHODS."notes.list"`**
 
-A workspace's notes, the last changed first, at most MAX_LISTED_NOTES:
+A workspace's notes, the last changed first, at most MAX_LISTED_NOTES
+and no more than a frame takes:
 where notes.attach may put a photo.
 
 **`RPC_METHODS."notes.list".result.notes.title`**

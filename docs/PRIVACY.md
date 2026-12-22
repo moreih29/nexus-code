@@ -8,7 +8,7 @@ NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 
 
 ## 기기에 저장하는 정보
 
-설정, 워크스페이스 목록, 열린 탭 같은 앱 상태와 노트(글, 파일, 그림, 녹음)는 이 기기의 앱 데이터 폴더와 사용자 홈의 `.nexus-code` 폴더에만 저장합니다. 로그인 토큰과 계정 키는 운영체제의 키 저장소(macOS 키체인, Windows 데이터 보호 API, Linux 키링)로 암호화해 이 기기의 앱 데이터 폴더에만 저장합니다. Linux에서 키링을 쓸 수 없으면 저장하지 않고, 앱을 끌 때까지만 기억합니다. Microsoft Store에서 설치한 앱은 제거할 때 앱 데이터 폴더도 함께 지워집니다.
+설정, 워크스페이스 목록, 열린 탭, 저장하지 않은 편집 내용, 아직 보내지 않은 대화 글 같은 앱 상태와 노트(글, 파일, 그림, 녹음)는 이 기기의 앱 데이터 폴더와 사용자 홈의 `.nexus-code` 폴더에만 저장합니다. 로그인 토큰과 계정 키는 운영체제의 키 저장소(macOS 키체인, Windows 데이터 보호 API, Linux 키링)로 암호화해 이 기기의 앱 데이터 폴더에만 저장합니다. Linux에서 키링을 쓸 수 없으면 저장하지 않고, 앱을 끌 때까지만 기억합니다. Microsoft Store에서 설치한 앱은 제거할 때 앱 데이터 폴더도 함께 지워집니다.
 
 브라우저 탭의 북마크, 방문 기록, 다운로드 목록, 사이트 권한, 사이트 데이터(쿠키 포함)도 이 기기의 앱 데이터 폴더에만 저장합니다. 브라우저 탭에서 저장한 아이디와 비밀번호는 운영체제의 키 저장소로 암호화해 이 기기에만 저장하며, 키 저장소를 쓸 수 없으면 저장하지 않습니다. Chrome에서 가져오기나 동기화를 사용자가 실행하면 이 기기에 있는 Chrome의 북마크, 방문 기록, 로그인 상태, 저장한 비밀번호 파일을 읽어 앱 데이터 폴더로 복사합니다. 이 정보는 서버나 다른 곳으로 보내지 않습니다.
 
@@ -101,7 +101,7 @@ NexusCode sends no usage statistics or analytics to its developer. Error informa
 
 ## What stays on your device
 
-App state such as settings, the workspace list and open tabs, and your notes (text, files, drawings and recordings), are stored only in the app's data folder on this device and in the `.nexus-code` folder in your home folder. Your sign-in token and account key are encrypted with your operating system's key store (the macOS Keychain, the Windows Data Protection API, a Linux keyring) and stored only in the app's data folder on this device. On Linux without a keyring they are not stored, and are remembered only until the app quits. When you uninstall the app installed from the Microsoft Store, its data folder is removed with it.
+App state such as settings, the workspace list, open tabs, unsaved edits and chat messages not sent yet, and your notes (text, files, drawings and recordings), are stored only in the app's data folder on this device and in the `.nexus-code` folder in your home folder. Your sign-in token and account key are encrypted with your operating system's key store (the macOS Keychain, the Windows Data Protection API, a Linux keyring) and stored only in the app's data folder on this device. On Linux without a keyring they are not stored, and are remembered only until the app quits. When you uninstall the app installed from the Microsoft Store, its data folder is removed with it.
 
 The browser tab's bookmarks, history, download list, site permissions and site data (including cookies) are also stored only in the app's data folder on this device. Usernames and passwords you save in a browser tab are encrypted with your operating system's key store and stored only on this device; without a key store they are not saved. When you run the Chrome import or turn on Chrome sync, the app reads Chrome's bookmark, history, sign-in and saved-password files on this device and copies them into the app's data folder. None of this is sent to the server or anywhere else.
 
