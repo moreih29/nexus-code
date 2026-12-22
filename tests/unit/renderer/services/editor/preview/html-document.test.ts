@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildPreviewDocument,
   leadingDoctypeEnd,
+  loadsFromWeb,
   previewSafeHtml,
   previewScopeCandidates,
   STANDARD_DOCTYPE,
@@ -125,5 +126,28 @@ describe("scopedBase", () => {
     expect(scopedBase(base, "")).toBe(base);
     expect(scopedBase(base, "docs/my site")).toBe(`${base}docs/my%20site/`);
     expect(scopedBase(base, "문서/#1")).toBe(`${base}%EB%AC%B8%EC%84%9C/%231/`);
+  });
+});
+
+describe("loadsFromWeb", () => {
+  test.each([
+    '<script src="https://cdn.example.com/a.js"></script>',
+    '<script type="module">import x from "https://cdn.example.com/x"</script>',
+    '<link rel="stylesheet" href="//fonts.example.com/css2?family=A">',
+    "<style>@import url(https://fonts.example.com/a.css)</style>",
+    '<img alt="a" src=https://example.com/a>',
+    '<script>const s = document.createElement("script"); s.src = "https://cdn.example.com/a.js";</script>',
+  ])("%s", (html) => {
+    expect(loadsFromWeb(html)).toBe(true);
+  });
+
+  test.each([
+    '<a href="https://example.com">site</a>',
+    '<script src="./a.js"></script><img src="../b.png">',
+    '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+    '<link rel="preconnect" href="https://example.com">',
+    "<p>https://example.com</p>",
+  ])("not %s", (html) => {
+    expect(loadsFromWeb(html)).toBe(false);
   });
 });

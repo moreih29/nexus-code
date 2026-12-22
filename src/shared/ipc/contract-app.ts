@@ -209,11 +209,21 @@ export const appContracts = {
   preview: {
     call: {
       putHtml: call(
-        z.object({ token: z.string().optional(), html: z.string(), scope: z.string().optional() }),
+        z.object({
+          token: z.string().optional(),
+          html: z.string(),
+          scope: z.string().optional(),
+          web: z.boolean(),
+        }),
         z.object({ token: z.string(), url: z.string() }),
       ),
       openScope: call(
-        z.object({ workspaceId: z.string().min(1), dir: z.string().min(1).max(4096) }),
+        z.object({
+          workspaceId: z.string().min(1),
+          dir: z.string().min(1).max(4096),
+          page: z.string().max(4096),
+          reads: z.boolean(),
+        }),
         z.object({ scope: z.string(), base: z.string() }).nullable(),
       ),
       releaseHtml: call(z.object({ token: z.string() }), z.void()),

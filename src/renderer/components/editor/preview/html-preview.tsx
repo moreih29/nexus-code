@@ -11,10 +11,9 @@ import {
 import { findMatches } from "../../../services/editor/preview/find/find-matches";
 import {
   buildPreviewDocument,
-  type PreviewScopeCandidate,
+  loadsFromWeb,
   previewSafeHtml,
   previewScopeCandidates,
-  scopedBase,
 } from "../../../services/editor/preview/html-document";
 import {
   PreviewDocumentLoader,
@@ -24,6 +23,8 @@ import {
 import { peerOf, peerRoot } from "../../../services/remote/peer-workspace";
 import { useWorkspace } from "../../../state/stores/workspaces";
 import { type FindResult, usePreviewFindBar, usePreviewFinder } from "./preview-find";
+import { type BlockedReach, PreviewReachBar } from "./preview-reach-bar";
+import { type PreviewScope, usePreviewScope } from "./use-preview-scope";
 
 interface HtmlPreviewProps {
   source: string;
@@ -61,6 +62,14 @@ const HTML_PREVIEW_PREAMBLE = `<style>
   // Moving between previews can leave the parent window blurred throughout.
   window.addEventListener('focus', function () {
     parent.postMessage({ nexusHtmlPreview: 'focus' }, '*');
+  });
+
+  document.addEventListener('securitypolicyviolation', function (e) {
+    var reads = e.effectiveDirective === 'connect-src';
+    var uri = String(e.blockedURI || '');
+    var what = reads && uri.indexOf('nexus-workspace') === 0 ? 'files'
+      : !reads && uri.indexOf('https') === 0 ? 'web' : null;
+    if (what) parent.postMessage({ nexusHtmlPreview: 'blocked', what: what }, '*');
   });
 
   // The page's own window.open asks the host too, as its links do: the
@@ -235,6 +244,8 @@ interface ScrollPosition {
 
 const scrollByFile = new Map<string, ScrollPosition>();
 
+const allowedBoth = new Set<string>();
+
 function buildScrollMeta(scroll: ScrollPosition | undefined): string {
   if (!scroll) return "";
   const x = Math.max(0, Math.round(scroll.x) || 0);
@@ -243,42 +254,8 @@ function buildScrollMeta(scroll: ScrollPosition | undefined): string {
   return `<meta name="nexus-preview-scroll" content="${x},${y}">`;
 }
 
-interface PreviewScope {
-  scope: string;
-  base: string;
-}
-
 function buildBaseTag(scope: PreviewScope | null): string {
   return scope ? `<base href="${scope.base}">` : "";
-}
-
-function usePreviewScope(
-  workspaceId: string,
-  candidates: readonly PreviewScopeCandidate[],
-): PreviewScope | null | undefined {
-  const [held, setHeld] = useState<{ key: string; scope: PreviewScope | null } | null>(null);
-  const key = `${workspaceId}\0${candidates.map(({ dir, sub }) => `${dir}\0${sub}`).join("\0")}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the candidates
-  useEffect(() => {
-    let live = true;
-    const open = async (): Promise<PreviewScope | null> => {
-      for (const { dir, sub } of candidates) {
-        const result = await ipcCallResult("preview", "openScope", { workspaceId, dir }).catch(
-          () => null,
-        );
-        const scope = result?.ok ? result.value : null;
-        if (scope) return { scope: scope.scope, base: scopedBase(scope.base, sub) };
-      }
-      return null;
-    };
-    void open().then((scope) => {
-      if (live) setHeld({ key, scope });
-    });
-    return () => {
-      live = false;
-    };
-  }, [workspaceId, key]);
-  return held?.key === key ? held.scope : undefined;
 }
 
 function injectPreamble(source: string, baseTag: string, scrollMeta: string): string {
@@ -289,11 +266,11 @@ function injectPreamble(source: string, baseTag: string, scrollMeta: string): st
 }
 
 const previewDocumentStore: PreviewDocumentStore = {
-  async put(html, token, scope) {
+  async put(html, token, reach) {
     const result = await ipcCallResult("preview", "putHtml", {
       token,
       html,
-      ...(scope ? { scope } : {}),
+      ...reach,
     });
     return result.ok ? result.value : null;
   },
@@ -321,9 +298,15 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
     () => previewScopeCandidates(currentFileAbsPath, workspaceRoot),
     [currentFileAbsPath, workspaceRoot],
   );
-  const scope = usePreviewScope(workspaceId, candidates);
-  const baseTag = buildBaseTag(scope ?? null);
   const scrollKey = `${workspaceId}\0${currentFileAbsPath}`;
+  const isThumb = thumb !== undefined;
+  const fromWeb = useMemo(() => !isThumb && loadsFromWeb(source), [isThumb, source]);
+  const [blocked, setBlocked] = useState<{ file: string; what: BlockedReach } | null>(null);
+  const [, setAllowedAt] = useState(0);
+  const both = !isThumb && allowedBoth.has(scrollKey);
+  const web = both || fromWeb;
+  const scope = usePreviewScope(workspaceId, candidates, both || !fromWeb);
+  const baseTag = buildBaseTag(scope ?? null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const findBar = usePreviewFindBar();
   const findRef = useRef<{ query: string; caseSensitive: boolean } | null>(null);
@@ -368,6 +351,7 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
         current?: unknown;
         direction?: unknown;
         href?: unknown;
+        what?: unknown;
       };
       switch (msg.nexusHtmlPreview) {
         case "focus":
@@ -381,6 +365,11 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
           }
           return;
         }
+        case "blocked":
+          if (msg.what === "files" || msg.what === "web") {
+            setBlocked({ file: scrollKey, what: msg.what });
+          }
+          return;
         case "find-open":
           findBar.open();
           return;
@@ -420,18 +409,19 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
     };
   }, []);
 
-  const assignedRef = useRef<{ source: string; baseTag: string } | null>(null);
+  const assignedRef = useRef<{ source: string; baseTag: string; web: boolean } | null>(null);
   const scopeId = scope?.scope;
   useEffect(() => {
     const el = iframeRef.current;
     if (!el || scope === undefined) return;
     const assigned = assignedRef.current;
-    if (assigned && assigned.source === source && assigned.baseTag === baseTag) return;
+    if (assigned?.source === source && assigned.baseTag === baseTag && assigned.web === web) return;
     const assign = () => {
-      assignedRef.current = { source, baseTag };
+      assignedRef.current = { source, baseTag, web };
+      setBlocked(null);
       void loaderRef.current?.load(
         injectPreamble(source, baseTag, buildScrollMeta(scrollByFile.get(scrollKey))),
-        scopeId,
+        { web, ...(scopeId ? { scope: scopeId } : {}) },
       );
     };
     if (assigned === null) {
@@ -440,7 +430,7 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
     }
     const timer = setTimeout(assign, RELOAD_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [source, baseTag, scrollKey, scope, scopeId]);
+  }, [source, baseTag, scrollKey, scope, scopeId, web]);
 
   if (thumb) {
     return (
@@ -461,6 +451,15 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {blocked?.file === scrollKey && !both && (
+        <PreviewReachBar
+          blocked={blocked.what}
+          onAllow={() => {
+            allowedBoth.add(scrollKey);
+            setAllowedAt(Date.now());
+          }}
+        />
+      )}
       <iframe
         ref={iframeRef}
         sandbox="allow-scripts"

@@ -38,6 +38,17 @@ fs.writeFileSync(path.join(report, "index.html"), "<p>r</p>");
 fs.writeFileSync(path.join(report, "style.css"), "p{}");
 fs.writeFileSync(path.join(report, "img", "a.png"), "png");
 fs.writeFileSync(secret, "secret");
+const dotted = ["img/.env", ".git/config", ".out/.env", ".out/page.css", "node_modules/.pnpm/a.js"];
+for (const file of dotted) {
+  fs.mkdirSync(path.dirname(path.join(report, file)), { recursive: true });
+  fs.writeFileSync(path.join(report, file), "hidden");
+}
+fs.symlinkSync(path.join(report, ".git"), path.join(report, "plain"), "junction");
+fs.symlinkSync(
+  path.join(report, "node_modules", ".pnpm"),
+  path.join(report, "node_modules", "linked"),
+  "junction",
+);
 if (fileLinksAllowed) fs.symlinkSync(secret, path.join(report, "link.txt"));
 fs.symlinkSync(path.dirname(secret), path.join(report, "up"), "junction");
 afterAll(() => {
@@ -61,9 +72,9 @@ const workspace = {
   },
 } as unknown as WorkspaceManager;
 
-function scoped() {
+function scoped(opened: { page?: string; reads?: boolean } = { reads: true }) {
   const scopes = new PreviewScopes("/home/nobody");
-  const id = scopes.open(1, "ws", report);
+  const id = scopes.open(1, "ws", report, opened);
   if (!id) throw new Error("no scope");
   const handler = buildNexusWorkspaceHandler(workspace, undefined, scopes);
   const ask = (rest: string) => handler(new Request(`${previewScopeUrl(id)}${rest}`));
@@ -78,6 +89,27 @@ describe("nexus-workspace:// preview folders", () => {
     expect(await css.text()).toBe("p{}");
     expect(css.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect((await ask("img/a.png")).status).toBe(200);
+  });
+
+  test("serves no hidden file, also behind a link, but the page's own folder", async () => {
+    const statuses = async (page: string, ...asked: string[]) => {
+      const { ask } = scoped({ page, reads: true });
+      return Promise.all(asked.map(async (rest) => (await ask(rest)).status));
+    };
+    expect(await statuses("", "img/.env", ".git/config", "plain/config")).toEqual([404, 404, 404]);
+    expect(await statuses("", ".out/page.css", "node_modules/linked/a.js")).toEqual([404, 200]);
+    expect(await statuses(".out", ".out/page.css", ".out/.env", "style.css")).toEqual([
+      200, 404, 200,
+    ]);
+  });
+
+  test("a page that loads from the web cannot read what it loads here", async () => {
+    const { ask } = scoped({ reads: false });
+    const cors = async (rest: string) =>
+      (await ask(rest)).headers.get("Access-Control-Allow-Origin");
+    expect(await cors("img/a.png")).toBeNull();
+    expect(await cors("index.html")).toBeNull();
+    expect(await cors("style.css")).toBe("*");
   });
 
   test("serves nothing outside the folder, however the path is written", async () => {

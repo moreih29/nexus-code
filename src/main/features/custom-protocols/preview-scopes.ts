@@ -8,6 +8,8 @@ import { isWindowsNetworkPath, outsideReadPath } from "../fs/outside-grants";
 export interface PreviewScope {
   readonly workspaceId: string;
   readonly dir: string;
+  readonly page: string;
+  readonly reads: boolean;
 }
 
 interface HeldScope extends PreviewScope {
@@ -34,6 +36,28 @@ export function isBroadDir(dir: string, home: string): boolean {
   return own !== "/" && (own === at || own.startsWith(`${at}/`));
 }
 
+const PACKAGE_STORES = new Set([".pnpm", ".bun"]);
+
+export function reachesHidden(
+  segments: readonly string[],
+  page: readonly string[],
+  stores = false,
+): boolean {
+  let shared = 0;
+  while (shared < page.length && page[shared] === segments[shared]) shared++;
+  return segments
+    .slice(shared)
+    .some(
+      (name, at, rest) =>
+        name.startsWith(".") &&
+        !(stores && PACKAGE_STORES.has(name) && rest[at - 1] === "node_modules"),
+    );
+}
+
+function keyOf({ owner, workspaceId, dir, page, reads }: HeldScope): string {
+  return [owner, workspaceId, dir, page, reads].join("\0");
+}
+
 export class PreviewScopes {
   private readonly scopes = new Map<string, HeldScope>();
   private readonly byKey = new Map<string, string>();
@@ -52,10 +76,16 @@ export class PreviewScopes {
     return outsideReadPath(dir, windowsLocal);
   }
 
-  open(owner: number, workspaceId: string, dir: string): string | null {
+  open(
+    owner: number,
+    workspaceId: string,
+    dir: string,
+    { page = "", reads = false }: Partial<Pick<PreviewScope, "page" | "reads">> = {},
+  ): string | null {
     const clean = this.dirOf(workspaceId, dir);
     if (!clean || isBroadDir(clean, this.home)) return null;
-    const key = `${owner}\0${workspaceId}\0${clean}`;
+    const opened: HeldScope = { owner, workspaceId, dir: clean, page, reads };
+    const key = keyOf(opened);
     const held = this.byKey.get(key);
     if (held) {
       const scope = this.scopes.get(held);
@@ -70,14 +100,16 @@ export class PreviewScopes {
       this.drop(id);
     }
     const id = this.newId();
-    this.scopes.set(id, { owner, workspaceId, dir: clean });
+    this.scopes.set(id, opened);
     this.byKey.set(key, id);
     return id;
   }
 
   get(id: string): PreviewScope | undefined {
     const scope = this.scopes.get(id);
-    return scope && { workspaceId: scope.workspaceId, dir: scope.dir };
+    if (!scope) return undefined;
+    const { owner: _, ...opened } = scope;
+    return opened;
   }
 
   heldBy(owner: number, id: string): boolean {
@@ -106,6 +138,6 @@ export class PreviewScopes {
     const scope = this.scopes.get(id);
     if (!scope) return;
     this.scopes.delete(id);
-    this.byKey.delete(`${scope.owner}\0${scope.workspaceId}\0${scope.dir}`);
+    this.byKey.delete(keyOf(scope));
   }
 }
