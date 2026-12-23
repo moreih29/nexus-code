@@ -2,9 +2,7 @@ import i18next from "i18next";
 import { showConfirmDialog } from "../../../components/ui/confirm-dialog";
 import { showToast } from "../../../components/ui/toast";
 import { openCodexTab } from "../../../state/operations/tabs";
-import { useTabsStore } from "../../../state/stores/tabs";
 import { planChatSettings } from "../../cli/chat-settings";
-import { forkTitle } from "../app-commands";
 import { currentModelInfo } from "../model";
 import {
   type CommandAgent,
@@ -24,6 +22,7 @@ import {
   reviewTargetOf,
 } from "./commands";
 import type { CodexController } from "./controller";
+import { titledForkPoint } from "./titled-fork";
 
 export interface CodexCommandContext extends CommandContext<CodexController> {
   profileId?: string;
@@ -49,11 +48,10 @@ function codexCommands(ctx: CodexCommandContext): CommandAgent {
     hooks: async () => codexHooksOf(await controller.ask("hooks/list", { cwds })),
     fork: () => {
       if (!controller.currentThread() || controller.model.items.length === 0) return null;
-      const shown = useTabsStore.getState().byWorkspace[ctx.workspaceId]?.[ctx.tabId]?.title;
       return openCodexTab(ctx.workspaceId, {
         cwd: ctx.cwd,
         ...controller.inherited(),
-        fork: { ...controller.forkPoint(), ...forkTitle(shown) },
+        fork: titledForkPoint(controller, ctx.workspaceId, ctx.tabId),
       }).id;
     },
   };

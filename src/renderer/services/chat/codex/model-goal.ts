@@ -7,11 +7,10 @@ import {
   type Notice,
   placeByTime,
   pushNotice,
+  REST_OF_SECOND_MS,
 } from "../notices";
 import type { CodexDraft, CodexModel } from "./model";
 import { nextGoal } from "./model-threads";
-
-const REST_OF_SECOND_MS = 999;
 
 export function goalTold(
   draft: CodexDraft,
