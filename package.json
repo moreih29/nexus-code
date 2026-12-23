@@ -12,7 +12,7 @@
     "dev:fresh": "bun run clean && bun run scripts/build-agent.ts && electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "typecheck": "tsc -b tsconfig.json",
+    "typecheck": "bun run scripts/typecheck.ts",
     "lint": "biome lint . && bun run lint:tw",
     "lint:tw": "bun run scripts/check-tailwind-syntax.ts && bun run scripts/check-off-grid-spacing.ts && bun run scripts/check-typography-roles.ts",
     "format": "biome format --write .",
