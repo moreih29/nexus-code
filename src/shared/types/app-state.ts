@@ -17,6 +17,7 @@ import {
   LIMIT_RESUME_DEFAULTS,
   LIMIT_RESUME_MESSAGE_LINE,
 } from "../chat/limit-resume-settings";
+import { RelaySenderSchema } from "../chat/relay";
 import { THEME_SOURCES } from "../design-tokens";
 import { KeybindingOverridesSchema } from "../keybindings/overrides";
 import { LSP_MAX_ACTIVE_WORKSPACES_LIMIT, LspLanguageSettingsSchema } from "../lsp/settings";
@@ -51,6 +52,19 @@ export const WORKSPACE_SIDEBAR_FOLDED_PEERS_MAX = 100;
 export const MOVED_CONVERSATIONS_MAX = 500;
 
 export const AGENT_CONVERSATIONS_MAX = 1000;
+
+export const CODEX_COMMANDS_MAX = 500;
+
+export const CODEX_COMMAND_TEXT_MAX = 5000;
+
+const CodexCommandSchema = z.object({
+  threadId: z.string().min(1).max(128),
+  afterTurnId: z.string().max(128).optional(),
+  at: NumberSchema,
+  text: z.string().min(1).max(CODEX_COMMAND_TEXT_MAX),
+  from: RelaySenderSchema.optional(),
+});
+export type CodexCommand = z.infer<typeof CodexCommandSchema>;
 
 const MovedConversationSchema = z.object({
   from: z.string().min(1).max(128),
@@ -151,6 +165,8 @@ export const AppStateSchema = z.object({
   movedConversations: z.array(MovedConversationSchema).max(MOVED_CONVERSATIONS_MAX).optional(),
 
   agentConversations: z.array(z.string().min(1).max(128)).max(AGENT_CONVERSATIONS_MAX).optional(),
+
+  codexCommands: z.array(CodexCommandSchema).max(CODEX_COMMANDS_MAX).optional(),
 
   agentView: AgentViewSnapshotSchema.optional(),
 

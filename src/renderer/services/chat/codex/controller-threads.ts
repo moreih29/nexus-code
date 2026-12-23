@@ -1,6 +1,7 @@
 import type { CodexFork } from "../../../../shared/types/layout";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { useAgentConversationsStore } from "../../../state/stores/agent-conversations";
+import { useCodexCommandsStore } from "../../../state/stores/codex-commands";
 import { readOpenHistories, removeConversationAttachments } from "../attach-retention";
 import type { RewindPreview } from "../controller/support";
 import type { AssistantItem, ChatItem, UserItem } from "../model";
@@ -86,6 +87,18 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
             ? "Codex did not apply the destination profile's model provider"
             : "Codex returned an unexpected fork history",
       );
+    }
+    if (typeof copy?.id === "string") {
+      useCodexCommandsStore
+        .getState()
+        .copy(
+          threadId,
+          copy.id,
+          ({ afterTurnId }) =>
+            !expected ||
+            !afterTurnId ||
+            (expected.includes(afterTurnId) && afterTurnId !== lastTurnId),
+        );
     }
     return result;
   }
@@ -285,6 +298,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
       }
       throw error;
     });
+    useCodexCommandsStore.getState().forget(threadId);
     if (!read || !inherited) return;
     const { workspaceId, cwd, profileId } = this.target;
     void removeConversationAttachments(workspaceId, codexThreadItems(read), cwd, inherited, {

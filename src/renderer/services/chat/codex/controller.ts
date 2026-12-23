@@ -1,3 +1,4 @@
+import { useCodexCommandsStore } from "../../../state/stores/codex-commands";
 import { ControllerRegistry } from "../controller/registry";
 import type { ChatLine } from "../model";
 import { ingestCodexPush } from "../plan-usage";
@@ -14,6 +15,7 @@ import {
 import { codexHistoryAvailable, codexServerVersion } from "./history";
 import { invalidateCodexHistory } from "./history-catalog";
 import { applyCodexLines, type CodexModel, idKey, isThreadStatusChanged } from "./model";
+import { withKeptCommands } from "./model-typed";
 import type { ContinuedCodexChoices } from "./profile-fork";
 import { CodexReplyTooLongError } from "./turn-pages";
 
@@ -323,7 +325,10 @@ export class CodexController extends CodexControllerSettings {
   }
 
   protected applied(before: CodexModel, lines: readonly ChatLine[]): CodexModel {
-    return applyCodexLines(before, lines, undefined, this.state.version);
+    const model = applyCodexLines(before, lines, undefined, this.state.version);
+    return model.history === before.history
+      ? model
+      : withKeptCommands(model, useCodexCommandsStore.getState().commands);
   }
 
   protected override queueMayMove(before: CodexModel, model: CodexModel): boolean {

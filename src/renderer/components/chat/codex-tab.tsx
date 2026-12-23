@@ -134,7 +134,7 @@ export function CodexTabView(view: AgentTabViewProps<CodexTabProps>) {
   const historyBusy = codexHistoryBusy(state);
   const actions = codexHistoryAvailable(codexServerVersion(model, state.version))
     ? codexMessageActions(historyBusy, tab.rewind, (item) =>
-        forkCodexFrom(controller, workspaceId, props.cwd, item),
+        forkCodexFrom(controller, workspaceId, tabId, props.cwd, item),
       )
     : undefined;
 

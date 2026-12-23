@@ -34,6 +34,10 @@ function propsOf(tabId: string) {
   return useTabsStore.getState().byWorkspace[workspace.id]?.[tabId]?.props;
 }
 
+function titleOf(tabId: string) {
+  return useTabsStore.getState().byWorkspace[workspace.id]?.[tabId]?.title;
+}
+
 const ipcStub = { call: () => Promise.resolve(null), listen: () => {}, off: () => {} };
 
 let restore: () => void;
@@ -83,7 +87,11 @@ test.each([
   try {
     const fork = chatHandlers["chat.fork"];
     const caller = { kind: "terminal" as const, agent: "claude" as const, tabId: "caller" };
+    useTabsStore.getState().renameTab(ref.workspaceId, tabId, "Plan the trip");
     const child = await fork({ ...ref, openedBy: caller });
+    if (agent === "codex") {
+      expect(propsOf(child.tabId)).toHaveProperty("fork.title", "Plan the trip");
+    }
     childIds.push(child.tabId);
     expect(propsOf(child.tabId)).toHaveProperty("openedBy", caller);
     const user = await fork(ref);
@@ -119,6 +127,7 @@ test.each([
     const ref = { workspaceId: args.workspaceId, agent };
     const child = await resume({ ...ref, sessionId: "past", openedBy: opener });
     expect(propsOf(child.tabId)).toHaveProperty("openedBy", opener);
+    expect(titleOf(child.tabId)).toBe("past");
     const user = await resume({ ...ref, sessionId: "another" });
     expect(propsOf(user.tabId)).not.toHaveProperty("openedBy");
     expect(await resume({ ...ref, sessionId: "another", openedBy: opener })).toEqual(user);
