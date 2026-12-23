@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -55,6 +55,7 @@ const LOG_SOURCE_FORMAT = `${["%S", ...LOG_FIELDS].join("%x1f")}%x1e`;
 const DETAIL_FIELD_SEPARATOR = "\x00";
 const DETAIL_FORMAT = "%H%x00%P%x00%an%x00%ae%x00%cI%x00%s%x00%B%x00";
 const TEXT_CHUNK_MAX_BYTES = 1024 * 1024;
+const STUCK_GIT_MS = 20_000;
 
 const CONFLICT_TYPES: Record<string, GitConflictType> = {
   DD: "both-deleted",
@@ -240,6 +241,10 @@ function runLocalGit(
       child.kill();
     };
     options.signal?.addEventListener("abort", abort, { once: true });
+    reportStuckGit(child, options.args, (error) => {
+      cleanup();
+      reject(error);
+    });
 
     child.stdout.on("data", (chunk: Buffer) => {
       stdoutBytes += chunk.byteLength;
@@ -298,6 +303,10 @@ async function* streamLocalGit(
     child.kill();
   };
   options.signal?.addEventListener("abort", abort, { once: true });
+  reportStuckGit(child, options.args, (error) => {
+    pendingFailure = error;
+    child.stdout.destroy(error);
+  });
 
   child.stderr.on("data", (chunk: Buffer) => {
     stderrChunks.push(chunk);
@@ -331,6 +340,38 @@ async function* streamLocalGit(
   } finally {
     cleanup();
     if (!child.killed) child.kill();
+  }
+}
+
+function reportStuckGit(
+  child: ChildProcess,
+  args: readonly string[],
+  onStuck: (error: Error) => void,
+): void {
+  const seen: string[] = [];
+  child.once("spawn", () => seen.push("spawn"));
+  child.once("exit", (code, signal) => seen.push(`exit ${code ?? signal}`));
+  child.stdout?.once("end", () => seen.push("stdout end"));
+  child.stderr?.once("end", () => seen.push("stderr end"));
+  const timer = setTimeout(() => {
+    const message = `git ${args.join(" ")} did not close in ${STUCK_GIT_MS} ms (pid ${child.pid}, ${
+      isRunning(child.pid) ? "running" : "gone"
+    }, seen: ${seen.join(", ") || "nothing"})`;
+    console.error(message);
+    child.kill("SIGKILL");
+    onStuck(new Error(message));
+  }, STUCK_GIT_MS);
+  child.once("close", () => clearTimeout(timer));
+  child.once("error", () => clearTimeout(timer));
+}
+
+function isRunning(pid: number | undefined): boolean {
+  if (pid === undefined) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
   }
 }
 
