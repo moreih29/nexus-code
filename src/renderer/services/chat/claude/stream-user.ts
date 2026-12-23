@@ -1,3 +1,4 @@
+import { withoutRelayHeader } from "../../../../shared/chat/relay";
 import { claudeTurnResult } from "../../../../shared/claude/turn-result";
 import { claudeTurnFailure } from "../api-errors";
 import { type ClaudeGoal, goalFeedbackReason } from "../goal";
@@ -21,6 +22,7 @@ import {
   pushNotice,
   withNotice,
 } from "../notices";
+import { markMerged, ownWords } from "./merged-message";
 import { isCommandOutput, typedCommand } from "./stream-assistant";
 import { toolResult, userContent } from "./stream-control";
 import { SENDER_KINDS, time } from "./stream-model";
@@ -43,7 +45,7 @@ export function applyUserOut(
     const said = userContent(content).text;
     if (isCommandOutput(said)) return;
     const command = typedCommand(said);
-    if (command === "/clear") return;
+    if (command !== null && withoutRelayHeader(command) === "/clear") return;
     const uuid = str(message.uuid);
     const sent = (item: ChatItem) => item.kind === "user" && item.state === "sent";
     let index =
@@ -91,10 +93,12 @@ export function applyUserOut(
       }
     } else {
       const { text, images } = userContent(content);
+      const mergedInto = str(message.merged_into);
       draft.push({
         kind: "user",
         key: `u${seq}`,
-        text: command ?? text,
+        ...(mergedInto ? { mergedInto } : {}),
+        text: command ?? (message.fromTranscript === true ? text : ownWords(draft, text)),
         images,
         state: "taken",
         uuid,
@@ -102,6 +106,7 @@ export function applyUserOut(
         ...(m.turn?.id ? { turnId: m.turn.id } : {}),
       });
     }
+    if (message.fromTranscript !== true) markMerged(draft, said, uuid);
     return;
   }
 

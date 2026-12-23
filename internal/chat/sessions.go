@@ -21,7 +21,8 @@ const (
 	sessionsDefaultLimit = 50
 	sessionsMaxLimit     = 200
 	sessionsReadPerShown = 6
-	sessionReadBytes     = 64 << 10
+	sessionHeadBytes     = 256 << 10
+	sessionTailBytes     = 64 << 10
 	sessionTextMax       = 200
 	projectNameMax       = 200
 )
@@ -121,7 +122,7 @@ func globEscape(s string) string {
 }
 
 func readClaudeSession(projects, path string, want os.FileInfo) (ClaudeSession, bool) {
-	head, tail, err := readEnds(projects, path, want, sessionReadBytes)
+	head, tail, err := readEnds(projects, path, want, sessionHeadBytes, sessionTailBytes)
 	if err != nil {
 		return ClaudeSession{}, false
 	}
@@ -146,9 +147,11 @@ func readClaudeSession(projects, path string, want os.FileInfo) (ClaudeSession, 
 		}
 		if info.FirstPrompt == "" && entry.Type == "user" && !entry.IsMeta && !entry.IsCompactSummary {
 			prompt, name := promptOf(entry.Message.Content)
+			if command == "" && (prompt != "" || name != "") {
+				info.OpenedByAgent = sentByAgent(textOf(entry.Message.Content))
+			}
 			if prompt != "" {
 				info.FirstPrompt = prompt
-				info.OpenedByAgent = sentByAgent(textOf(entry.Message.Content))
 			} else if command == "" {
 				command = name
 			}
@@ -162,7 +165,7 @@ func readClaudeSession(projects, path string, want os.FileInfo) (ClaudeSession, 
 	title := firstOf(
 		info.CustomTitle,
 		lastField(tail, head, "aiTitle"),
-		withoutRelayHeader(lastField(tail, nil, "lastPrompt")),
+		promptTitle(lastField(tail, nil, "lastPrompt")),
 		info.FirstPrompt,
 		command,
 	)
@@ -208,11 +211,20 @@ func textOf(content json.RawMessage) string {
 		if block.Type == "tool_result" {
 			return ""
 		}
-		if block.Type == "text" && text == "" {
+		if block.Type != "text" {
+			continue
+		}
+		if text == "" {
 			text = block.Text
+		} else if isRelayHeader(text) {
+			text += "\n" + block.Text
 		}
 	}
 	return text
+}
+
+func isRelayHeader(text string) bool {
+	return strings.HasPrefix(text, relayMark) && !strings.Contains(strings.TrimSpace(text), "\n")
 }
 
 func sentByAgent(text string) bool {
@@ -223,7 +235,7 @@ func sentByAgent(text string) bool {
 	if at := strings.IndexByte(line, '\n'); at >= 0 {
 		line = line[:at]
 	}
-	return strings.Contains(line, " sent this, not the user.")
+	return strings.Contains(line, relaySent)
 }
 
 func promptOf(content json.RawMessage) (prompt, command string) {
@@ -237,7 +249,10 @@ func promptOf(content json.RawMessage) (prompt, command string) {
 	return oneLine(text), ""
 }
 
-const relayMark = "[nexus] "
+const (
+	relayMark = "[nexus] "
+	relaySent = " sent this, not the user."
+)
 
 func withoutRelayHeader(text string) string {
 	if !strings.HasPrefix(text, relayMark) {
@@ -247,6 +262,19 @@ func withoutRelayHeader(text string) string {
 		return text[at+2:]
 	}
 	return text
+}
+
+func promptTitle(text string) string {
+	if !strings.HasPrefix(text, relayMark) {
+		own, _, _ := strings.Cut(text, " "+relayMark)
+		return own
+	}
+	if said := withoutRelayHeader(text); said != text {
+		return said
+	}
+	_, after, _ := strings.Cut(text, relaySent)
+	_, said, _ := strings.Cut(after, "  ")
+	return said
 }
 
 func lastField(text, fallback []byte, key string) string {
@@ -282,22 +310,22 @@ func jsonStringAt(b []byte) (string, bool) {
 	return "", false
 }
 
-func readEnds(projects, path string, want os.FileInfo, n int64) (head, tail []byte, err error) {
+func readEnds(projects, path string, want os.FileInfo, first, last int64) (head, tail []byte, err error) {
 	file, info, err := claudefiles.Open(projects, path, want)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer file.Close()
-	if info.Size() <= 2*n {
+	if info.Size() <= first+last {
 		all, err := io.ReadAll(file)
 		return all, all, err
 	}
-	head = make([]byte, n)
+	head = make([]byte, first)
 	if _, err := io.ReadFull(file, head); err != nil {
 		return nil, nil, err
 	}
-	tail = make([]byte, n)
-	if _, err := file.ReadAt(tail, info.Size()-n); err != nil {
+	tail = make([]byte, last)
+	if _, err := file.ReadAt(tail, info.Size()-last); err != nil {
 		return nil, nil, err
 	}
 	return head, tail, nil

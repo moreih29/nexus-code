@@ -35,13 +35,14 @@ export const CONFIRM_TEXT_CLASS = "break-keep wrap-break-word";
 export function ConfirmDialogRoot(): React.JSX.Element {
   const { t } = useTranslation();
   const active = prompts.useActive();
+  const shown = prompts.useShown();
   const isResidualKeyboardClick = useResidualKeyboardClick(active);
 
   const open = active !== null;
-  const cancelLabel = active?.cancelLabel ?? t("action.cancel");
-  const confirmLabel = active?.confirmLabel ?? t("action.confirm");
-  const variant = active?.variant ?? "default";
-  const focusCancel = startsOnCancel({ variant, focus: active?.focus });
+  const cancelLabel = shown?.cancelLabel ?? t("action.cancel");
+  const confirmLabel = shown?.confirmLabel ?? t("action.confirm");
+  const variant = shown?.variant ?? "default";
+  const focusCancel = startsOnCancel({ variant, focus: shown?.focus });
 
   const handleOpenChange = (next: boolean): void => {
     if (!next) prompts.dismiss(active);
@@ -68,25 +69,25 @@ export function ConfirmDialogRoot(): React.JSX.Element {
       open={open}
       onOpenChange={handleOpenChange}
       size="sm"
-      {...(active?.description ? {} : { "aria-describedby": undefined })}
+      {...(shown?.description ? {} : { "aria-describedby": undefined })}
     >
       <DialogHeader
-        title={active?.title}
-        description={active?.description}
+        title={shown?.title}
+        description={shown?.description}
         descriptionClassName={CONFIRM_TEXT_CLASS}
       />
-      {active?.details && active.details.length > 0 && (
+      {shown?.details && shown.details.length > 0 && (
         <ul className="mt-3 max-h-40 overflow-y-auto rounded-(--radius-control) border border-border px-2 py-1 font-mono text-app-ui-sm text-muted-foreground">
-          {active.details.map((line) => (
+          {shown.details.map((line) => (
             <li key={line} className="truncate" title={line}>
               {line}
             </li>
           ))}
         </ul>
       )}
-      {active?.hint && (
+      {shown?.hint && (
         <p className={`mt-3 ${CONFIRM_TEXT_CLASS} text-app-ui-sm text-muted-foreground`}>
-          {active.hint}
+          {shown.hint}
         </p>
       )}
       <div className="mt-5 flex justify-end gap-2">

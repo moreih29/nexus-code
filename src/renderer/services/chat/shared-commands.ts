@@ -1,4 +1,5 @@
 import i18next from "i18next";
+import type { RelaySender } from "../../../shared/chat/relay";
 import { showToast } from "../../components/ui/toast";
 import { showChanges } from "../agent-sessions/actions";
 import { closeTabWithConfirm } from "../editor/save/close-tab";
@@ -27,6 +28,7 @@ export interface CardHolder {
 export interface CommandContext<Controller> extends ConversationCommandContext {
   controller: Controller;
   tabId: string;
+  from?: RelaySender;
 }
 
 export interface SkillRow {

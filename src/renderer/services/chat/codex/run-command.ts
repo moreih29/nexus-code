@@ -146,7 +146,7 @@ export async function runCodexCommand(
       });
       return;
     case "init":
-      await controller.send(CODEX_INIT_PROMPT);
+      await controller.send(CODEX_INIT_PROMPT, [], ctx.from);
       return;
     case "goal":
       await runGoal(ctx, title, command.args);

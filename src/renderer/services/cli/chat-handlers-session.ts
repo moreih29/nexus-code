@@ -14,7 +14,6 @@ import { scopesOf } from "../chat/permission-scopes";
 import { sameProfile } from "../chat/profile-moves";
 import { chatKey, useChatStore } from "../chat/store";
 import { closeTabWithConfirm } from "../editor/save/close-tab";
-import { chatCommandsOf, runRemoteCommand } from "../remote/chat-commands";
 import { ConfigRefusal, chatConfigOf, configSetOf } from "../remote/chat-config";
 import { imageOf, readChatImage } from "../remote/chat-image";
 import { conversationOf } from "../remote/chat-page";
@@ -26,7 +25,7 @@ import {
   tabWithSession,
 } from "../remote/history";
 import { cliProfileName } from "../remote/profile-name";
-import { placeOf, profileNamed, whenReady } from "./chat-action-settings";
+import { placeOf, profileNamed } from "./chat-action-settings";
 import {
   chatPropsOf,
   claudeTab,
@@ -41,6 +40,7 @@ import {
   workspaceRoot,
 } from "./chat-action-tabs";
 import type { ChatHandlers } from "./chat-handler-types";
+import { commandsOfTab, runCommandInTab } from "./chat-typed-command";
 import { UiRequestError } from "./handler";
 import { openTab } from "./placement";
 
@@ -356,16 +356,7 @@ export const sessionHandlers = {
 
   "chat.commands": async ({ workspaceId, tabId }) => {
     const target = await openedTab(workspaceId, tabId);
-    const key = chatKey(workspaceId, tabId);
-    const model = useChatStore.getState().tabs[key]?.model;
-    if (target.agent === "claude" && !model?.init && !model?.slashCommands) {
-      await whenReady(workspaceId, tabId, target.agent).catch(() => {});
-    }
-    const chat = useChatStore.getState().tabs[key];
-    if (!chat) throw new UiRequestError("that tab is gone");
-    const collaboration =
-      target.agent === "codex" && (await target.controller.availableCollaborationModes());
-    return { commands: chatCommandsOf(target.agent, chat.model, collaboration) };
+    return { commands: await commandsOfTab(workspaceId, tabId, target) };
   },
 
   "chat.fileSuggestions": async ({ workspaceId, tabId, query }) => {
@@ -375,9 +366,9 @@ export const sessionHandlers = {
     return { paths: await target.controller.fileSuggestions(query) };
   },
 
-  "chat.command": async ({ workspaceId, tabId, name, args }) => {
+  "chat.command": async ({ workspaceId, tabId, name, args, from }) => {
     const target = await openedTab(workspaceId, tabId);
-    return runRemoteCommand(workspaceId, tabId, target, name, args?.trim() ?? "");
+    return runCommandInTab(workspaceId, tabId, target, name, args?.trim() ?? "", from);
   },
 
   "chat.profile": async ({ workspaceId, tabId, profile, fresh, dryRun, stop }) => {

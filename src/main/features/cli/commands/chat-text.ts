@@ -1,6 +1,7 @@
 import type { CliChatChoices, CliChatInfo } from "../../../../shared/cli/ui";
 import { CHAT_MODES } from "../../../../shared/sessions/chat-modes";
 import type { ChatAgent } from "../../../../shared/sessions/task-agent";
+import { shortId } from "../../../../shared/util/short-id";
 import { clockAt, oneLine } from "../format";
 
 export const AGENT_NAMES: Readonly<Record<ChatAgent, string>> = {
@@ -89,4 +90,16 @@ export function choicesText(tab: { readonly title: string }, choices: CliChatCho
   const set = CHAT_MODES[choices.agent];
   lines.push(`modes: ${set.modes.filter((m) => m !== set.dangerous).join(", ")}`);
   return lines.join("\n");
+}
+
+export function ranText(
+  text: string,
+  tab: string,
+  { message, tabId }: { message?: string; tabId?: string },
+): string {
+  return [
+    `Ran ${text} in ${tab}.`,
+    ...(message ? [message] : []),
+    ...(tabId ? [`It opened tab ${shortId(tabId)}.`] : []),
+  ].join("\n");
 }

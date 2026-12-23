@@ -32,6 +32,7 @@ import { focusWorkspace } from "./state/operations/workspace-selection";
 import { hydrateLayoutSnapshots, registerStatePersistence } from "./state/persistence";
 import { useActiveStore } from "./state/stores/active";
 import { useAgentCliStore } from "./state/stores/agent-cli";
+import { useAgentConversationsStore } from "./state/stores/agent-conversations";
 import { useAgentInstructionsStore } from "./state/stores/agent-instructions";
 import { useAgentListViewStore } from "./state/stores/agent-list-view";
 import { loadProfilesHome, useAgentProfilesStore } from "./state/stores/agent-profiles";
@@ -211,6 +212,7 @@ async function bootstrapAppState(): Promise<void> {
   useAgentCliStore.getState().hydrate(state);
   useAgentListViewStore.getState().hydrate(state);
   useMovedConversationsStore.getState().hydrate(state);
+  useAgentConversationsStore.getState().hydrate(state);
   usePreviewDefaultsStore.getState().hydrate(state.previewViewDefaults);
 
   useBrowserPermissionsStore.getState().hydrate(state.browserPermissionGrants);

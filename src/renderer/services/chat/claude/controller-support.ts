@@ -146,15 +146,17 @@ export function userMessageOf(
   images: readonly ImageBlock[],
   now = false,
   id: string = crypto.randomUUID(),
+  header?: string,
 ): Record<string, unknown> {
   const content =
-    images.length === 0
+    images.length === 0 && !header
       ? text
       : [
           ...images.map((image) => ({
             type: "image",
             source: { type: "base64", media_type: image.mediaType, data: image.data },
           })),
+          ...(header ? [{ type: "text", text: `${header}\n` }] : []),
           ...(text ? [{ type: "text", text }] : []),
         ];
   return {

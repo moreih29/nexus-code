@@ -143,6 +143,7 @@ function agentContextNote(heading: string, inRoom: boolean): string {
     "to approve or deny a pending local tool request once. Cross-workspace settings still apply.",
     "Pass --instructions-file FILE to set the new tab's session instructions. Use nexus chat",
     "instructions TAB --show, --set-file FILE, or --clear to view or edit a tab's instructions.",
+    "A prompt or message that starts with a slash command, as /goal TEXT, runs it as if typed.",
     "What you send a tab reaches its agent after a line that says you sent it, and the tab",
     "shows it as yours, not the user's. A message to you that starts \"[nexus] ... sent this,",
     "not the user\" is another agent's: answer it as that line says (here, or with the command",

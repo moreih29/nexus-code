@@ -4,6 +4,7 @@ import { ChatController } from "../../../../../src/renderer/services/chat/claude
 import { CodexController } from "../../../../../src/renderer/services/chat/codex/controller";
 import { emptyTabState, useChatStore } from "../../../../../src/renderer/services/chat/store";
 import { chatHandlers } from "../../../../../src/renderer/services/cli/chat-actions";
+import * as typedCommand from "../../../../../src/renderer/services/cli/chat-typed-command";
 import * as history from "../../../../../src/renderer/services/remote/history";
 import { useAgentProfilesStore } from "../../../../../src/renderer/state/stores/agent-profiles";
 import { useLayoutStore } from "../../../../../src/renderer/state/stores/layout/store";
@@ -271,5 +272,25 @@ test("a new chat with a prompt and no settings returns its tab ID and startup fa
     target.mockRestore();
     open.mockRestore();
     send.mockRestore();
+  }
+});
+
+test("a tab opened with a command takes its title from it", async () => {
+  const opened = spyOn(CodexController.prototype, "open").mockResolvedValue(undefined);
+  const ran = spyOn(typedCommand, "runTypedCommand").mockResolvedValue({ name: "goal" });
+  const { tabId } = await chatHandlers["chat.open"]({
+    ...args,
+    agent: "codex",
+    prompt: "/goal All tests pass",
+    openedBy: opener,
+  });
+  try {
+    expect(ran).toHaveBeenCalledTimes(1);
+    const tab = useTabsStore.getState().byWorkspace[workspace.id]?.[tabId];
+    expect(tab?.title).toBe("/goal All tests pass");
+  } finally {
+    opened.mockRestore();
+    ran.mockRestore();
+    agentTab.agentTabController(workspace.id, tabId)?.controller.dispose();
   }
 });

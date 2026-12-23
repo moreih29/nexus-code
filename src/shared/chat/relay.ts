@@ -75,6 +75,10 @@ export function relayedText(from: RelaySender, text: string): string {
   return `${relayHeader(from)}\n\n${text}`;
 }
 
+export function isRelayHeader(text: string): boolean {
+  return text.startsWith(RELAY_MARK) && !text.trimEnd().includes("\n");
+}
+
 const QUOTED = String.raw`"(?:[^"\\]|\\.)*"`;
 const SENDER_LINE = new RegExp(
   String.raw`^(?:The (${QUOTED}) tab \((Claude|Codex)\)|(Claude Code|Codex) in the (${QUOTED}) terminal|(An agent in a terminal)|(The manager \(an agent the user runs\)))(?: on the computer (${QUOTED}))? sent this, not the user\.`,
