@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.52.0: the account's tier
+
+`GET /voice/usage` can carry `tier`, the account's tier (`free`, `plus` or `pro` today). It is a string and optional: an app shows a tier it does not know by its own name, and none for a server that sends none. `MAX_LISTED_NOTES` is 500, as hosts already answer.
+
 ### Schema 0.51.0: asking again without doing it twice
 
 - `chat.new`, `chat.fork` and `terminal.open` take an optional `key` of 8 to 64 characters. A host answers the same sender's same method and key with what it made the first time, so a request whose answer was lost can be sent again. A failed one is forgotten. The host remembers its last 200 keys until its app closes.
@@ -3605,6 +3609,12 @@ Dictation's.
 **`VoiceUsageSchema.note`**
 
 Notes' recordings', counted apart; missing from a server without them.
+
+**`VoiceUsageSchema.tier`**
+
+The account's tier: free, plus or pro today. A string, so a later tier
+still reads: show one you do not know by its own name. Missing from a
+server before tiers. Since 0.52.0.
 
 **`TranscriptSegmentSchema`**
 
