@@ -220,7 +220,10 @@ export function isSupportedCodex(version: string | null | undefined): boolean {
 export const THREAD_LIST_LIMIT = 50;
 export const THREAD_LIST_PAGES = 6;
 
-export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
+export function threadsOf(
+  data: unknown,
+  agentOpened: readonly string[] = [],
+): Omit<ListedSession, "profileId">[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((raw) => {
     const thread = (raw ?? {}) as Record<string, unknown>;
@@ -242,7 +245,9 @@ export function threadsOf(data: unknown): Omit<ListedSession, "profileId">[] {
         sessionId: id,
         title: cutText(title.split("\n")[0], 200),
         ...(preview ? { firstPrompt: preview } : {}),
-        ...(!name && opener && opener.kind !== "app" ? { openedByAgent: true } : {}),
+        ...(!name && ((opener && opener.kind !== "app") || agentOpened.includes(id))
+          ? { openedByAgent: true }
+          : {}),
         ...(branch ? { gitBranch: branch } : {}),
         lastModified: updated * 1000,
         ...(path ? { path } : {}),

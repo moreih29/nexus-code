@@ -1,10 +1,12 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import * as ipc from "../../../../../src/renderer/ipc/client";
 import type { AgentTabController } from "../../../../../src/renderer/services/chat/agent-tab";
 import { emptyCodexModel } from "../../../../../src/renderer/services/chat/codex/model";
 import type { UserItem } from "../../../../../src/renderer/services/chat/model";
 import { withRelayed } from "../../../../../src/renderer/services/chat/relayed";
 import { chatKey, useChatStore } from "../../../../../src/renderer/services/chat/store";
 import { runTypedCommand } from "../../../../../src/renderer/services/cli/chat-typed-command";
+import { useAgentConversationsStore } from "../../../../../src/renderer/state/stores/agent-conversations";
 import { useTabsStore } from "../../../../../src/renderer/state/stores/tabs";
 import type { RelayedMessage, RelaySender } from "../../../../../src/shared/chat/relay";
 
@@ -13,6 +15,7 @@ const WS = "ws-typed-command";
 afterEach(() => {
   useTabsStore.setState({ byWorkspace: {} });
   useChatStore.setState({ tabs: {} });
+  useAgentConversationsStore.setState({ ids: [] });
 });
 
 function codexTab(told: () => void = () => {}) {
@@ -83,6 +86,7 @@ test("a command another agent sent is kept as that agent's, not the user's", asy
   patch({ items: [typed("typed-1", 5)] });
   const from: RelaySender = { kind: "tab", agent: "claude", name: "Plan", tabId: "plan" };
   await run("/goal clear", false, from);
+  expect(useAgentConversationsStore.getState().ids).toEqual([]);
   const props = useTabsStore.getState().byWorkspace[WS]?.[id]?.props as {
     relayed?: RelayedMessage[];
   };
@@ -90,6 +94,25 @@ test("a command another agent sent is kept as that agent's, not the user's", asy
   const shown = withRelayed([typed("typed-1", 5), typed("typed-2", 9)], props.relayed);
   expect(shown.map((item) => item.kind)).toEqual(["user", "received"]);
   expect(withRelayed([typed("typed-2", 30)], props.relayed)[0]?.kind).toBe("user");
+});
+
+test("a Codex conversation an agent starts with a command is remembered as that agent's", async () => {
+  const goal: UserItem = {
+    kind: "user",
+    key: "typed-1",
+    text: "/goal Pass",
+    images: [],
+    state: "taken",
+    at: 1,
+  };
+  const { run, patch } = codexTab(() => patch({ items: [goal], running: true }));
+  const saved = spyOn(ipc, "ipcCallResult").mockResolvedValue({ ok: true, value: undefined });
+  try {
+    await run("/goal Pass", false, { kind: "tab", agent: "claude", name: "Plan", tabId: "plan" });
+  } finally {
+    saved.mockRestore();
+  }
+  expect(useAgentConversationsStore.getState().ids).toEqual(["th"]);
 });
 
 test("text that is no command of the tab stays a message", async () => {

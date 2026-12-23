@@ -1,5 +1,6 @@
 import type { CodexFork } from "../../../../shared/types/layout";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
+import { useAgentConversationsStore } from "../../../state/stores/agent-conversations";
 import { readOpenHistories, removeConversationAttachments } from "../attach-retention";
 import type { RewindPreview } from "../controller/support";
 import type { AssistantItem, ChatItem, UserItem } from "../model";
@@ -250,7 +251,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
             ...(own ? { excludedThreadIds: [own] } : {}),
             ...(cursor ? { cursor } : {}),
           });
-          threads.push(...threadsOf(result.data));
+          threads.push(...threadsOf(result.data, useAgentConversationsStore.getState().ids));
           const next = result.nextCursor;
           if (typeof next !== "string" || !next || next === cursor) break;
           if (threads.filter((t) => !t.openedByAgent).length >= THREAD_LIST_LIMIT) break;

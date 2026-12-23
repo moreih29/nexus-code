@@ -1,3 +1,4 @@
+import { withoutRelayHeader } from "../../../../shared/chat/relay";
 import type { ClaudeGoal } from "../goal";
 import {
   type AssistantItem,
@@ -5,7 +6,10 @@ import {
   type ChatModel,
   emptyModel,
   type ToolCall,
+  type UserItem,
 } from "../model";
+import { messageIdOf, partsOfEntry, QueuedTexts } from "./merged-message";
+import { userContent } from "./stream-control";
 import {
   applyLines,
   applyTranscriptLines,
@@ -29,6 +33,7 @@ export function transcriptLines(
   liveCompacted = false,
 ): TranscriptLine[] {
   const lines: TranscriptLine[] = [];
+  const queuedTexts = new QueuedTexts();
   let pending: { at: number; line: TranscriptLine; command: boolean } | undefined;
   const settle = () => {
     if (pending) lines.splice(pending.at, 0, pending.line);
@@ -38,6 +43,7 @@ export function transcriptLines(
     const seq = (positions ? positions[index] : index) + 1;
     const entry = rec(raw);
     if (!entry || entry.isSidechain === true) continue;
+    queuedTexts.note(entry);
     if (pending) {
       const text = entry.type === "user" ? textOf(rec(entry.message)?.content) : "";
       const output = entry.type === "user" && isCommandOutput(text);
@@ -46,7 +52,11 @@ export function transcriptLines(
         pending = undefined;
         continue;
       }
-      if (entry.type === "user" && typedCommand(text) !== null) pending.command = true;
+      if (
+        entry.type === "user" &&
+        typedCommand(userContent(rec(entry.message)?.content).text) !== null
+      )
+        pending.command = true;
       else if (
         !output &&
         !(entry.type === "user" && entry.isCompactSummary === true) &&
@@ -91,8 +101,8 @@ export function transcriptLines(
     if (entry.type === "user") {
       const text = textOf(message.content);
       if (isCommandOutput(text)) continue;
-      const command = typedCommand(text);
-      if (command === "/clear") continue;
+      const command = typedCommand(userContent(message.content).text);
+      if (command !== null && withoutRelayHeader(command) === "/clear") continue;
       if (command !== null) message = { ...message, content: command };
     }
     if (entry.type === "assistant") {
@@ -119,6 +129,28 @@ export function transcriptLines(
     } else if (entry.type === "user") {
       const content = message.content;
       const results = Array.isArray(content) && content.some((b) => rec(b)?.type === "tool_result");
+      const parts = results ? null : partsOfEntry(content, entry.mergedSendUuids, queuedTexts);
+      if (parts) {
+        for (const [i, part] of parts.entries()) {
+          lines.push({
+            seq: seq - (parts.length - 1 - i) / parts.length,
+            dir: "out",
+            replay: true,
+            message: {
+              type: "user",
+              message: { ...message, content: part.content },
+              uuid: part.last ? entry.uuid : part.uuid,
+              ...(part.last ? {} : { merged_into: entry.uuid }),
+              timestamp: entry.timestamp,
+              isReplay: true,
+              isSynthetic: entry.isMeta === true,
+              origin: entry.origin,
+              fromTranscript: true,
+            },
+          });
+        }
+        continue;
+      }
       lines.push({
         seq,
         dir: "out",
@@ -359,20 +391,31 @@ export function modelUuids(model: ChatModel): Set<string> {
   return uuids;
 }
 
+const idOf = (item: UserItem | AssistantItem) =>
+  item.kind === "user" ? messageIdOf(item) : item.uuid;
+
+export function messageIdIn(model: ChatModel, uuid: string): string {
+  const merged = model.items.find((item) => item.kind === "user" && item.uuid === uuid);
+  return (merged?.kind === "user" ? messageIdOf(merged) : undefined) ?? uuid;
+}
+
 export function modelBefore(model: ChatModel, uuid: string): ChatModel {
+  const target = messageIdIn(model, uuid);
   const index = model.items.findIndex(
-    (item) => (item.kind === "user" || item.kind === "assistant") && item.uuid === uuid,
+    (item) => (item.kind === "user" || item.kind === "assistant") && idOf(item) === target,
   );
   const items = index < 0 ? model.items : model.items.slice(0, index);
   return { ...emptyModel(), items, tools: model.tools };
 }
 
 export function uuidBefore(model: ChatModel, uuid: string): string | undefined {
+  const target = messageIdIn(model, uuid);
   let last: string | undefined;
   for (const item of model.items) {
     if (item.kind !== "user" && item.kind !== "assistant") continue;
-    if (item.uuid === uuid) return last;
-    if (item.uuid) last = item.uuid;
+    const id = idOf(item);
+    if (id === target) return last;
+    if (id) last = id;
   }
   return undefined;
 }

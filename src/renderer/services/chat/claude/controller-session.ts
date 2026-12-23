@@ -5,7 +5,7 @@ import { lastMessageId, sameProfile, withMove } from "../profile-moves";
 import { ChatControllerProgram } from "./controller-program";
 
 import { type ForkPoint, forkCut, log, rewindOf, type StartArgs } from "./controller-support";
-import { joinHistory, modelBefore } from "./history";
+import { joinHistory, messageIdIn, modelBefore } from "./history";
 
 export abstract class ChatControllerSession extends ChatControllerProgram {
   async rewind(
@@ -52,7 +52,7 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
         files
           ? async () => {
               const result = rewindOf(
-                await this.request("rewind_files", { user_message_id: uuid }),
+                await this.request("rewind_files", { user_message_id: messageIdIn(all, uuid) }),
               );
               if (!result.canRewind) throw new Error(result.error ?? "the files were not rewound");
               restoredFiles = true;

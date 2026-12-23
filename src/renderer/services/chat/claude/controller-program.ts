@@ -11,7 +11,7 @@ import {
   startChat,
 } from "./controller-support";
 import { ChatControllerTranscript } from "./controller-transcript";
-import { joinHistory, uuidBefore } from "./history";
+import { joinHistory, messageIdIn, uuidBefore } from "./history";
 import { effortToApply, remoteAtStartup } from "./settings-defaults";
 import { isSupportedClaude } from "./versions";
 
@@ -185,8 +185,9 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
   forkPoint(uuid: string, { before }: { before: boolean }): ForkPoint | null {
     const sessionId = this.sessionId ?? this.target.fork?.sessionId;
     if (!sessionId) return null;
-    if (!before) return { sessionId, at: uuid };
-    const at = uuidBefore(joinHistory(this.state.history, this.state.model), uuid);
+    const all = joinHistory(this.state.history, this.state.model);
+    if (!before) return { sessionId, at: messageIdIn(all, uuid) };
+    const at = uuidBefore(all, uuid);
     if (!at && this.earlierHistoryUnknown) {
       throw new Error("Read earlier messages before using this point");
     }
@@ -216,9 +217,9 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
   }
 
   async previewRewind(uuid: string): Promise<RewindPreview> {
-    this.rewindHistory(uuid);
+    const user_message_id = messageIdIn(this.rewindHistory(uuid), uuid);
     this.forkPoint(uuid, { before: true });
     if (!(await this.ensureRunning())) throw new Error("the program is not running");
-    return rewindOf(await this.request("rewind_files", { user_message_id: uuid, dry_run: true }));
+    return rewindOf(await this.request("rewind_files", { user_message_id, dry_run: true }));
   }
 }

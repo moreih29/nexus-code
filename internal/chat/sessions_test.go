@@ -208,3 +208,43 @@ func TestSessionsKeepANamedConversationAnAgentStartedAndLimitOnlyTheUsersOwn(t *
 		t.Fatalf("sessions = %+v", got)
 	}
 }
+
+func TestSessionsTellWhoSentTheCommandAConversationStartsWith(t *testing.T) {
+	config := t.TempDir()
+	project := filepath.Join(config, "projects", "-home-me-app")
+	now := time.Now().Truncate(time.Second)
+	header := `{"type":"text","text":"[nexus] The \"Plan\" tab (Claude) sent this, not the user. Your answer here is what it reads.\n"}`
+	writeSession(t, project, "11111111-1111-4111-8111-111111111111", now,
+		`{"type":"user","message":{"content":[`+header+`,{"type":"text","text":"<command-name>/goal</command-name>\n<command-args>Pass</command-args>"}]}}`,
+		`{"type":"user","message":{"content":"Thanks"}}`,
+	)
+	writeSession(t, project, "22222222-2222-4222-8222-222222222222", now.Add(-time.Hour),
+		`{"type":"user","message":{"content":"<command-name>/goal</command-name>\n<command-args>Pass</command-args>"}}`,
+		`{"type":"user","message":{"content":"[nexus] The \"Plan\" tab (Claude) sent this, not the user. Your answer here is what it reads.\n\nGo on"}}`,
+	)
+	got := sessionsOf(t, config, "/home/me/app", 0)
+	if len(got) != 2 {
+		t.Fatalf("got %d sessions", len(got))
+	}
+	if got[0].Title != "Thanks" || !got[0].OpenedByAgent {
+		t.Errorf("an agent's command: %+v", got[0])
+	}
+	if got[1].Title != "Go on" || got[1].OpenedByAgent {
+		t.Errorf("the user's command: %+v", got[1])
+	}
+}
+
+func TestAPromptTitleLeavesOutWhoSentIt(t *testing.T) {
+	header := `[nexus] The "Plan" tab (Claude) sent this, not the user. Your answer here is what it reads; to write to it later: nexus chat send 1 -`
+	for text, want := range map[string]string{
+		"Fix the build":                       "Fix the build",
+		header + "\n\nFix the build":          "Fix the build",
+		header + "  Fix the build":            "Fix the build",
+		header:                                "",
+		"Say apple. " + header + "  Say pear": "Say apple.",
+	} {
+		if got := promptTitle(text); got != want {
+			t.Errorf("promptTitle(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
