@@ -181,7 +181,13 @@ export async function runChatCommand(
   return services
     .ui(
       "chat.command",
-      { workspaceId, tabId, name: command.name, ...(args ? { args } : {}) },
+      {
+        workspaceId,
+        tabId,
+        name: command.name,
+        ...(args ? { args } : {}),
+        ...(relay ? { from: relay } : {}),
+      },
       SETTINGS_TIMEOUT_MS,
     )
     .catch(chatExecutionFailure);

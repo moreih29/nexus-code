@@ -1,4 +1,5 @@
 import { relayedText } from "../../../../shared/chat/relay";
+import { commandTyped, listedCommands } from "../app-commands";
 import { nextId, type SendOptions } from "../controller/support";
 import { emptyModel, type ImageBlock } from "../model";
 import { wantPlanUsage } from "../plan-usage";
@@ -72,7 +73,12 @@ export abstract class ChatControllerLive extends ChatControllerSession {
       this.titled = true;
       this.hooks.onFirstMessage?.(first);
     }
-    const message = userMessageOf(from ? relayedText(from, text) : text, images, now, id);
+    const message = userMessageOf(
+      from && !this.isOwnCommand(text) ? relayedText(from, text) : text,
+      images,
+      now,
+      id,
+    );
     if (from) this.hooks.onRelayed?.({ id: String(message.uuid), from, at: Date.now() });
     this.writingUserMessage += 1;
     try {
@@ -89,6 +95,11 @@ export abstract class ChatControllerLive extends ChatControllerSession {
     }
     if (id) this.hooks.onPeerWritten?.(id);
     if (first && !this.named && !this.ownName) void this.nameSession(first);
+  }
+
+  private isOwnCommand(text: string): boolean {
+    const { init, slashCommands } = this.model;
+    return commandTyped(listedCommands(init?.commands ?? slashCommands ?? []), text) !== null;
   }
 
   protected async nameSession(text: string): Promise<void> {

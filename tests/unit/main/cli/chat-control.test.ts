@@ -451,6 +451,17 @@ describe("chat commands and chat command", () => {
     const none = await nexus(app, ["chat", "command", "eeee", "nope"]);
     expect(none.stderr).toContain("has no command /nope");
   });
+
+  test("a message that ran a command prints what it said and the tab it opened", async () => {
+    const app = withChat();
+    app.uiAnswers.set("chat.send", {
+      command: { name: "fork", message: "Forked.", tabId: "ffffffff-1" },
+    });
+    const ran = await nexus(app, ["chat", "send", "eeee", "/fork"]);
+    expect(ran.stdout).toBe(
+      "Ran /fork in Fix the login (eeeeeeee).\nForked.\nIt opened tab ffffffff.\n",
+    );
+  });
 });
 
 describe("chat history and chat resume", () => {

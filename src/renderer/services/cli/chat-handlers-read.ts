@@ -23,10 +23,12 @@ import {
 import { useTabsStore } from "../../state/stores/tabs";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { agentInstructionTarget, agentTabController } from "../chat/agent-tab";
+import { typedCommandOf } from "../chat/app-commands";
 import { CodexReplyError } from "../chat/codex/controller";
 import { fileMention } from "../chat/composer-input";
 import { planUsageKeyFor } from "../chat/plan-usage";
 import { chatKey, useChatStore } from "../chat/store";
+import { titleOf } from "../chat/tab-title";
 import { followClaudeSessions } from "../chat/terminal-twin";
 import { sendFirstMessage, sendToAgentTab, submissionAt } from "../chat/transport/submission";
 import { originalOf } from "../remote/chat-original";
@@ -51,6 +53,7 @@ import {
   withProfile,
 } from "./chat-action-tabs";
 import type { ChatHandlers } from "./chat-handler-types";
+import { runTypedCommand } from "./chat-typed-command";
 import { chatEntriesOf, chatSubmissionInfo, chatToolOf } from "./chat-view";
 import { UiRequestError } from "./handler";
 import { openTab } from "./placement";
@@ -122,6 +125,14 @@ export const readHandlers = {
           allowDangerousMode: user || allowDangerousMode,
           confirmMode: text !== "",
         });
+      }
+      const typed = !user && typedCommandOf(text) !== null;
+      if (typed && !setting) await target.controller.open();
+      if (typed && (await runTypedCommand(workspaceId, tabId, target, text, false, from))) {
+        useTabsStore.getState().setProcessTitle(workspaceId, tabId, titleOf(text));
+        return { tabId };
+      }
+      if (setting || typed) {
         if (text !== "") await sendToAgentTab(workspaceId, tabId, target, text, from);
       } else {
         await sendFirstMessage(workspaceId, tabId, target, text, from);
@@ -287,6 +298,17 @@ export const readHandlers = {
     );
     const mentions = paths.map(fileMention).join(" ");
     const body = mentions === "" ? text : text.trim() ? `${text}\n\n${mentions}` : mentions;
+    if (!user && !images?.length) {
+      const command = await runTypedCommand(
+        workspaceId,
+        tabId,
+        target,
+        body,
+        when === "after",
+        from,
+      );
+      if (command) return { command };
+    }
     const trustedSubmission = user && !from ? submission : undefined;
     try {
       return await sendToAgentTab(

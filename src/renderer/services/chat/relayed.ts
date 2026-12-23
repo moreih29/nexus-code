@@ -5,7 +5,7 @@ import {
   relaySenderOf,
   withoutRelayHeader,
 } from "../../../shared/chat/relay";
-import type { ChatItem, MessageSource, UserItem } from "./model";
+import { type ChatItem, type MessageSource, TYPED_COMMAND_KEY, type UserItem } from "./model";
 
 function recordFinder(
   records: readonly RelayedMessage[],
@@ -17,6 +17,10 @@ function recordFinder(
   }
   const used = new Map<string, number>();
   return (item) => {
+    if (item.key.startsWith(TYPED_COMMAND_KEY)) {
+      const typed = byId.get(item.key);
+      return typed?.at === (item.at ?? 0) ? typed : undefined;
+    }
     const direct =
       (item.uuid !== undefined ? byId.get(item.uuid) : undefined) ??
       (item.sentUuid !== undefined ? byId.get(item.sentUuid) : undefined) ??
