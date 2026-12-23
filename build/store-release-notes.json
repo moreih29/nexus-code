@@ -1,5 +1,5 @@
 {
-  "version": "0.58.0",
-  "ko-kr": "• 백그라운드 작업이 많은 대화가 폰이나 다른 컴퓨터에서 열리지 않던 문제를 고쳤습니다.\n• 앱이 갑자기 꺼져도 저장하지 않은 파일, 쓰던 글, 대기 중이던 메시지가 돌아옵니다.\n• 녹음 중이거나 대화가 작업 중일 때 앱을 끄려 하면 먼저 물어봅니다.\n• 같은 노트를 두 탭에서 고치거나 저장에 실패해도 쓴 내용이 남습니다.\n• 녹음 중에 소리 크기를 흐르는 파형으로 보여 줍니다.",
-  "en-us": "• Chats with many background tasks open again on your phone and other computers.\n• Unsaved files, drafts and waiting messages come back after the app quits unexpectedly.\n• The app asks before quitting while a recording or a chat is running.\n• A note keeps every edit, even from two tabs or after a failed save.\n• The recorder shows sound as a flowing wave."
+  "version": "0.59.0",
+  "ko-kr": "• 에이전트가 다른 세션에 일을 줄 때 /goal 같은 명령을 쓸 수 있습니다.\n• 내 메시지와 에이전트의 메시지가 대화를 다시 열었을 때 하나로 합쳐져 보이던 문제를 고쳤습니다.\n• 이전 대화 목록의 제목에 안내 줄이 나오던 문제를 고쳤습니다.",
+  "en-us": "• Agents can use commands such as /goal when they give work to another session.\n• Your messages and an agent's no longer show as one message when you reopen a chat.\n• Titles in the list of past chats no longer show who sent the first message."
 }
