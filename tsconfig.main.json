@@ -1,16 +1,14 @@
 {
   "compilerOptions": {
-    "composite": true,
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "tsconfig.main.tsbuildinfo",
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
     "skipLibCheck": true,
-    "outDir": "out/main",
     "rootDir": "src/main",
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
     "lib": ["ES2022"],
     "types": ["node"]
   },
