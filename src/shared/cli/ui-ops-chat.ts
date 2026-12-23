@@ -148,7 +148,7 @@ export interface CliUiChatOps {
     result: { paths: string[] };
   };
   "chat.command": {
-    args: { workspaceId: string; tabId: string; name: string; args?: string };
+    args: { workspaceId: string; tabId: string; name: string; args?: string; from?: RelaySender };
     result: { message?: string; card?: boolean; tabId?: string };
   };
   "chat.profile": {
@@ -354,7 +354,13 @@ export interface CliUiChatOps {
       submission?: { clientNonce: string; clientDeviceId: string };
       wait?: { receiptAt?: number };
     };
-    result: { heldId?: string; itemKey?: string; rejected?: string; submissionId?: string };
+    result: {
+      heldId?: string;
+      itemKey?: string;
+      rejected?: string;
+      submissionId?: string;
+      command?: { name: string; message?: string; tabId?: string };
+    };
   };
   "chat.unqueue": {
     args: { workspaceId: string; tabId: string; id: string };

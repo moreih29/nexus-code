@@ -79,6 +79,32 @@ describe("a message another agent sends a Claude tab", () => {
   });
 });
 
+test("a command another agent sends goes as typed, and is still kept as that agent's", async () => {
+  const records: RelayedMessage[] = [];
+  const c = new ChatController(
+    { workspaceId: "ws-relay", tabId: `t${++seq}`, cwd: "/p", sessionId: "s" },
+    { onRelayed: (record) => records.push(record) },
+  );
+  live.push(c);
+  useChatStore.getState().update(c.key, (prev) => ({
+    ...prev,
+    phase: "ready",
+    model: {
+      ...prev.model,
+      process: "running",
+      slashCommands: [{ name: "goal", description: "" }] as typeof prev.model.slashCommands,
+    },
+  }));
+  await c.send("/goal All tests pass", [], FROM);
+  await c.send("/tmp/report.md is ready", [], FROM);
+  const sent = written.filter((m) => m.type === "user") as { message: { content: string } }[];
+  expect(sent.map((m) => m.message.content)).toEqual([
+    "/goal All tests pass",
+    `${HEADER}\n\n/tmp/report.md is ready`,
+  ]);
+  expect(records.map((record) => record.from)).toEqual([FROM, FROM]);
+});
+
 test.each([
   ["read", [{ kind: "user", key: "h", text: "First", images: [], state: "taken" }]],
   ["other agents wrote", [{ kind: "received", key: "h", text: "First", from: { kind: "peer" } }]],

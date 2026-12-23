@@ -10,7 +10,7 @@ import { CliUsageError, exactArgs } from "../args";
 import { CliError, resolveWorkspace } from "../context";
 import { type CliCommand, output } from "../registry";
 import { DEVICE_FLAG, deviceFlag, requirePeerCli, resolveDevice } from "../remote";
-import { mayExecute } from "../sandbox";
+import { chatInputTarget, mayExecute } from "../sandbox";
 import { senderOf } from "../sender";
 import {
   ATTACH_FLAGS,
@@ -37,7 +37,7 @@ import {
   waitOutput,
   waitTimeout,
 } from "./chat-shared";
-import { AGENT_NAMES, chatStateText } from "./chat-text";
+import { AGENT_NAMES, chatStateText, ranText } from "./chat-text";
 import { WORKSPACE_FLAG } from "./flags";
 
 export const chatRead: CliCommand = {
@@ -216,7 +216,8 @@ export const chatSend: CliCommand = {
   summary: "Send a Claude or Codex tab a message",
   args: "<tab> [text...]",
   details:
-    "As its composer sends it: during a turn, the agent reads it after the tool it runs. --now\n" +
+    "As its composer sends it: during a turn, the agent reads it after the tool it runs. A text\n" +
+    "that starts with a slash command (chat commands lists them), as /goal TEXT, runs it. --now\n" +
     "puts it into the turn at once. With no text, --now has a Claude tab read its unread\n" +
     "messages. --after holds it until the turn ends. For held messages, use the printed id\n" +
     'with chat unsend and chat edit. "-" reads the text from standard input. --file attaches a\n' +
@@ -298,11 +299,11 @@ export const chatSend: CliCommand = {
         detail: tab.title,
         body: [text, attachedLabel(given)].filter(Boolean).join("\n\n"),
       },
-      { target: tab },
+      chatInputTarget(text, tab),
     );
     const sender = await senderOf(ctx);
     const from = sender ? { ...sender, waits: timeoutMs !== null } : undefined;
-    const { heldId, submissionId } = await ctx.services.ui(
+    const { heldId, submissionId, command } = await ctx.services.ui(
       "chat.send",
       {
         ...target,
@@ -316,14 +317,23 @@ export const chatSend: CliCommand = {
       SEND_TIMEOUT_MS,
     );
     const named = `${tab.title} (${shortId(tab.id)})`;
-    const sent = heldId
-      ? `Held ${when === "after" ? "for after the turn of" : "by"} ${named}, as ${heldId}.`
-      : `Sent to ${named}.`;
+    const sent = command
+      ? ranText(text, named, command)
+      : heldId
+        ? `Held ${when === "after" ? "for after the turn of" : "by"} ${named}, as ${heldId}.`
+        : `Sent to ${named}.`;
     const json = {
       ...target,
       text,
       ...(attached.length > 0 ? { files: attached.map((file) => file.name) } : {}),
       ...(heldId ? { heldId } : {}),
+      ...(command
+        ? {
+            command: command.name,
+            ...(command.message ? { message: command.message } : {}),
+            ...(command.tabId ? { opened: command.tabId } : {}),
+          }
+        : {}),
     };
     if (timeoutMs === null) return output(sent, json);
     const result = await waitOnChat(ctx, workspace, tab, timeoutMs, submissionId);

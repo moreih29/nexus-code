@@ -229,7 +229,7 @@ export async function runAppCommand(
         showToast({ kind: "warning", message: t("chat.commands.subtask_empty") });
         return;
       }
-      await controller.send(subtaskPrompt(command.args));
+      await controller.send(subtaskPrompt(command.args), [], ctx.from);
       return;
     case "tasks":
     case "workflows":

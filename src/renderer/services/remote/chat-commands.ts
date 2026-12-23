@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import type { ChatCommand } from "../../../../packages/remote-protocol/src";
+import type { RelaySender } from "../../../shared/chat/relay";
 import { toolSummary } from "../../components/chat/tool-row";
 import { type ToastInput, watchToasts } from "../../components/ui/toast";
 import { useTabsStore } from "../../state/stores/tabs";
@@ -103,6 +104,7 @@ export async function runRemoteCommand(
   target: AgentTabController,
   typed: string,
   args: string,
+  from?: RelaySender,
 ): Promise<{ message?: string; card?: boolean; tabId?: string }> {
   const name = remoteCommandNamed(target.agent, typed);
   if (!name) {
@@ -139,6 +141,7 @@ export async function runRemoteCommand(
       tools,
       summarize: (tool: ToolCall) => toolSummary(tool, props.cwd),
       openFileTab: () => {},
+      ...(from ? { from } : {}),
     };
     if (target.agent === "claude") {
       await runAppCommand(

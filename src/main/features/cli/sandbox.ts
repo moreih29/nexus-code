@@ -127,6 +127,12 @@ export async function mayExecute(
   ctx.signal?.throwIfAborted();
 }
 
+const OPENS_CONVERSATION = /^\/(?:fork|new|clear)(?:\s|$)/i;
+
+export function chatInputTarget(text: string, tab: CliTabInfo): { target?: CliTabInfo } {
+  return OPENS_CONVERSATION.test(text) ? {} : { target: tab };
+}
+
 const EXECUTES_THERE: Partial<Record<RpcMethod, CliChange["kind"]>> = {
   "chat.answer": "permissionAllow",
   "chat.command": "chatInput",

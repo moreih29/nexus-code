@@ -18,13 +18,13 @@ import {
   requirePeerCli,
   resolveDevice,
 } from "../remote";
-import { mayExecute } from "../sandbox";
+import { chatInputTarget, mayExecute } from "../sandbox";
 import { openerOf, senderOf } from "../sender";
 import { chatAgentFlag, resolveChat, SEND_TIMEOUT_MS } from "./chat";
 import { setRemoteControl } from "./chat-control-edit";
 import { chatTarget, named, otherChat, when } from "./chat-control-support";
 import { peerCliChat } from "./chat-remote-wait";
-import { AGENT_NAMES } from "./chat-text";
+import { AGENT_NAMES, ranText } from "./chat-text";
 import { WORKSPACE_FLAG } from "./flags";
 
 const RUNS: Readonly<Record<ChatCommand["runs"], string>> = {
@@ -127,7 +127,7 @@ export const chatCommandRun: CliCommand = {
         detail: target.tab.title,
         body: text,
       },
-      lower === "fork" || lower === "new" || lower === "clear" ? {} : { target: target.tab },
+      chatInputTarget(text, target.tab),
     );
     const { commands } = await ctx.services.ui("chat.commands", target.ref, SEND_TIMEOUT_MS);
     const command =
@@ -139,8 +139,8 @@ export const chatCommandRun: CliCommand = {
     if (command.runs === "settings") {
       throw new CliError(`/${name} is set with chat set --${command.sets ?? name}`);
     }
+    const from = await senderOf(ctx);
     if (command.runs === "send") {
-      const from = await senderOf(ctx);
       await ctx.services.ui(
         "chat.send",
         { ...target.ref, text, ...(from ? { from: { ...from, waits: false } } : {}) },
@@ -154,15 +154,10 @@ export const chatCommandRun: CliCommand = {
     }
     const { message, tabId } = await ctx.services.ui(
       "chat.command",
-      { ...target.ref, name: command.name, ...(args ? { args } : {}) },
+      { ...target.ref, name: command.name, ...(args ? { args } : {}), ...(from ? { from } : {}) },
       SEND_TIMEOUT_MS,
     );
-    const lines = [
-      `Ran ${text} in ${named(target)}.`,
-      ...(message ? [message] : []),
-      ...(tabId ? [`It opened tab ${shortId(tabId)}.`] : []),
-    ];
-    return output(lines.join("\n"), {
+    return output(ranText(text, named(target), { message, tabId }), {
       ...target.ref,
       command: command.name,
       ...(message ? { message } : {}),
