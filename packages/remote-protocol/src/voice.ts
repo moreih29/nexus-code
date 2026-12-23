@@ -63,6 +63,7 @@ export const VoiceUsageSchema = z.object({
   note: z
     .object({ usedSeconds: NonnegativeNumberSchema, limitSeconds: NonnegativeNumberSchema })
     .optional(),
+  tier: z.string().min(1).max(32).optional(),
 });
 export type VoiceUsage = z.infer<typeof VoiceUsageSchema>;
 

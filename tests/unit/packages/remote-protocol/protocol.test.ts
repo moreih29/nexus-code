@@ -1164,6 +1164,9 @@ describe("the voice socket", () => {
     expect(VoiceUsageSchema.parse(older)).toEqual(older);
     const both = { ...older, note: { usedSeconds: 7500, limitSeconds: 72000 } };
     expect(VoiceUsageSchema.parse(both)).toEqual(both);
+    for (const tier of ["plus", "later-tier"]) {
+      expect(VoiceUsageSchema.parse({ ...older, tier })).toEqual({ ...older, tier });
+    }
   });
 
   test("a second pass: pending, done with its segments, or failed", async () => {
