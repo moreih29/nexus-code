@@ -1,9 +1,8 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/renderer/*"],
-      "monaco-editor/esm/*": ["node_modules/monaco-editor/esm/*"]
+      "@/*": ["./src/renderer/*"],
+      "monaco-editor/esm/*": ["./node_modules/monaco-editor/esm/*"]
     }
   },
   "files": [],
