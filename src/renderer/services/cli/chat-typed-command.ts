@@ -1,10 +1,11 @@
 import type { ChatCommand } from "../../../../packages/remote-protocol/src";
 import type { RelaySender } from "../../../shared/chat/relay";
+import { useAgentConversationsStore } from "../../state/stores/agent-conversations";
 import { useTabsStore } from "../../state/stores/tabs";
 import type { AgentTabController } from "../chat/agent-tab";
 import { commandNamed, typedCommandOf } from "../chat/app-commands";
 import { goalCommandOf } from "../chat/codex/commands";
-import { TYPED_COMMAND_KEY, type UserItem } from "../chat/model";
+import { opensTurn, TYPED_COMMAND_KEY, type UserItem } from "../chat/model";
 import { chatKey, useChatStore } from "../chat/store";
 import { chatCommandsOf, runRemoteCommand } from "../remote/chat-commands";
 import { whenReady } from "./chat-action-settings";
@@ -82,10 +83,16 @@ export async function runCommandInTab(
   const key = chatKey(workspaceId, tabId);
   const shown = new Set(typedItemsOf(key).map((item) => item.key));
   const before = useChatStore.getState().tabs[key]?.model.turn?.id;
+  const chat = useChatStore.getState().tabs[key];
+  const first = ![...(chat?.history?.items ?? []), ...(chat?.model.items ?? [])].some(opensTurn);
   const ran = await runRemoteCommand(workspaceId, tabId, target, name, args, from);
   if (target.agent === "codex" && STARTS_TURN[name]?.(args)) await turnStarted(key, before);
   if (from && target.agent === "codex") {
     target.controller.flushNow();
+    const threadId = target.controller.currentThread();
+    if (first && threadId && typedItemsOf(key).length > 0) {
+      useAgentConversationsStore.getState().add(threadId);
+    }
     for (const item of typedItemsOf(key)) {
       if (shown.has(item.key)) continue;
       useTabsStore

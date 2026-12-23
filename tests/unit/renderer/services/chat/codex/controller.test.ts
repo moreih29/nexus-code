@@ -209,6 +209,10 @@ describe("codex threads to go on with", () => {
   test("a thread with a name stays in the list even when another tab sent its first message", () => {
     const preview = '[nexus] The "Plan" tab (Claude) sent this, not the user.\n\nA summary';
     const [named] = threadsOf([{ id: "t1", name: "moon", preview, updatedAt: 1 }]);
+    const goal = { id: "t9", preview: "All tests pass", updatedAt: 1 };
+    expect(threadsOf([goal], ["t9"])[0]?.openedByAgent).toBe(true);
+    expect(threadsOf([goal])[0]).not.toHaveProperty("openedByAgent");
+    expect(threadsOf([{ ...goal, name: "moon" }], ["t9"])[0]).not.toHaveProperty("openedByAgent");
     expect(named?.title).toBe("moon");
     expect(named).not.toHaveProperty("openedByAgent");
   });

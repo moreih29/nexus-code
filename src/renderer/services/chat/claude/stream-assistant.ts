@@ -1,3 +1,4 @@
+import { withoutRelayHeader } from "../../../../shared/chat/relay";
 import type { AssistantBlock, ChatModel } from "../model";
 import { type Draft, num, type Rec, rec, str } from "../model-draft";
 import { pushNotice } from "../notices";
@@ -169,9 +170,10 @@ export function isCommandOutput(text: string): boolean {
 }
 
 export function typedCommand(text: string): string | null {
-  const name = /^\s*<command-name>([^<]*)<\/command-name>/.exec(text)?.[1]?.trim();
+  const said = withoutRelayHeader(text);
+  const name = /^\s*<command-name>([^<]*)<\/command-name>/.exec(said)?.[1]?.trim();
   if (!name) return null;
-  const args = /<command-args>([^<]*)<\/command-args>/.exec(text)?.[1]?.trim();
+  const args = /<command-args>([^<]*)<\/command-args>/.exec(said)?.[1]?.trim();
   const typed = name.startsWith("/") ? name : `/${name}`;
-  return args ? `${typed} ${args}` : typed;
+  return text.slice(0, text.length - said.length) + (args ? `${typed} ${args}` : typed);
 }

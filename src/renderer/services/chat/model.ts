@@ -51,6 +51,7 @@ export interface ImageLoader {
 export interface UserItem {
   kind: "user";
   key: string;
+  mergedInto?: string;
   uuid?: string;
   text: string;
   images: ImageBlock[];

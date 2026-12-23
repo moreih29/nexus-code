@@ -1,4 +1,4 @@
-import { relayedText } from "../../../../shared/chat/relay";
+import { relayedText, relayHeader } from "../../../../shared/chat/relay";
 import { commandTyped, listedCommands } from "../app-commands";
 import { nextId, type SendOptions } from "../controller/support";
 import { emptyModel, type ImageBlock } from "../model";
@@ -73,11 +73,13 @@ export abstract class ChatControllerLive extends ChatControllerSession {
       this.titled = true;
       this.hooks.onFirstMessage?.(first);
     }
+    const command = from !== undefined && this.isOwnCommand(text);
     const message = userMessageOf(
-      from && !this.isOwnCommand(text) ? relayedText(from, text) : text,
+      from && !command ? relayedText(from, text) : text,
       images,
       now,
       id,
+      from && command ? relayHeader(from) : undefined,
     );
     if (from) this.hooks.onRelayed?.({ id: String(message.uuid), from, at: Date.now() });
     this.writingUserMessage += 1;

@@ -50,6 +50,8 @@ export const WORKSPACE_SIDEBAR_FOLDED_PEERS_MAX = 100;
 
 export const MOVED_CONVERSATIONS_MAX = 500;
 
+export const AGENT_CONVERSATIONS_MAX = 1000;
+
 const MovedConversationSchema = z.object({
   from: z.string().min(1).max(128),
   to: z.string().min(1).max(128),
@@ -147,6 +149,8 @@ export const AppStateSchema = z.object({
   agentListViewByWorkspace: z.record(z.guid(), z.string().max(32)).optional(),
 
   movedConversations: z.array(MovedConversationSchema).max(MOVED_CONVERSATIONS_MAX).optional(),
+
+  agentConversations: z.array(z.string().min(1).max(128)).max(AGENT_CONVERSATIONS_MAX).optional(),
 
   agentView: AgentViewSnapshotSchema.optional(),
 
