@@ -18,7 +18,7 @@ import { chatKey, useChatStore } from "../chat/store";
 import { clipTitle } from "../chat/tab-title";
 import { closeTabWithConfirm } from "../editor/save/close-tab";
 import { ConfigRefusal, chatConfigOf, configSetOf } from "../remote/chat-config";
-import { imageOf, readChatImage } from "../remote/chat-image";
+import { fitImage, imageOf, readChatImage } from "../remote/chat-image";
 import { conversationOf } from "../remote/chat-page";
 import {
   claudeSessions,
@@ -358,6 +358,9 @@ export const sessionHandlers = {
     if (!image) throw new UiRequestError(`no such image in that ${placeOf(runId)}`);
     return readChatImage(image, { maxChars, maxEdge, versioned, ifVersion });
   },
+
+  "chat.fitImage": ({ mediaType, data, maxChars, maxEdge }) =>
+    fitImage({ mediaType, data }, { maxChars, maxEdge }),
 
   "chat.commands": async ({ workspaceId, tabId }) => {
     const target = await openedTab(workspaceId, tabId);

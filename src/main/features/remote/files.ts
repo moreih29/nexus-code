@@ -19,6 +19,7 @@ import {
   forbidden,
   IMAGE_CHARS,
   IMAGE_TYPES,
+  type ImageType,
   MAX_IMAGE_FILE_BYTES,
   outsideFileSource,
   type Place,
@@ -259,7 +260,14 @@ export async function readFile(
       as === "bytes"
         ? bytesPreview(absolute, from, preview.base64, preview.sizeBytes)
         : mediaType
-          ? imagePreview(files, absolute, mediaType, preview.base64, preview.sizeBytes, maxEdge)
+          ? await imagePreview(
+              files,
+              absolute,
+              mediaType,
+              preview.base64,
+              preview.sizeBytes,
+              maxEdge,
+            )
           : textPreview(absolute, preview.base64, preview.sizeBytes);
     return version === undefined ? content : { ...content, version };
   }
@@ -382,22 +390,24 @@ function bytesPreview(path: string, offset: number, data: string, size: number) 
   return { kind: "bytes" as const, path, data, offset, size };
 }
 
-function imagePreview(
+async function imagePreview(
   files: RemoteFiles,
   path: string,
-  mediaType: (typeof IMAGE_TYPES)[string],
+  mediaType: ImageType,
   data: string,
   size: number,
   maxEdge?: number,
-): Extract<RpcResult<"files.read">, { kind: "image" | "binary" }> {
+): Promise<Extract<RpcResult<"files.read">, { kind: "image" | "binary" }>> {
   if (size <= MAX_IMAGE_FILE_BYTES) {
     const bytes = Buffer.from(data, "base64");
     if (decodable(bytes)) {
       const fits = data.length <= IMAGE_CHARS;
       const shrunk =
-        fits && maxEdge === undefined ? "as-is" : files.shrink(bytes, IMAGE_CHARS, maxEdge);
-      if (shrunk === "as-is" && fits) return { kind: "image", path, mediaType, data, size };
+        fits && maxEdge === undefined
+          ? "as-is"
+          : await files.shrink(bytes, mediaType, IMAGE_CHARS, maxEdge);
       if (shrunk && shrunk !== "as-is") return { kind: "image", path, ...shrunk, size };
+      if (fits) return { kind: "image", path, mediaType, data, size };
     }
   }
   return { kind: "binary", path, size };
