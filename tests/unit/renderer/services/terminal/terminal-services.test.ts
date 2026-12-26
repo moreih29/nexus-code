@@ -338,6 +338,7 @@ function makeTerminalControllerDeps(
         termResizes.push({ cols, rows });
       },
       scrollLines: () => {},
+      registerMarker: () => ({ line: 0, dispose: () => {} }),
     }),
     createFitAddon: () => ({
       dispose: () => {},

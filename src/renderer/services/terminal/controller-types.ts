@@ -58,6 +58,7 @@ export interface TerminalLike {
   focus: () => void;
   resize: (cols: number, rows: number) => void;
   scrollLines: (amount: number) => void;
+  registerMarker: (cursorYOffset?: number) => { readonly line: number; dispose: () => void };
 }
 
 export type FitAddonLike = Pick<FitAddon, "dispose" | "fit" | "proposeDimensions">;

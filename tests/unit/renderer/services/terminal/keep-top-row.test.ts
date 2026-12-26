@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resizeRowsKeepingTop } from "../../../../../src/renderer/services/terminal/keep-top-row";
 
-function terminal(viewportY: number, growsBack: boolean) {
+function terminal(viewportY: number, growsBack: boolean, full = false) {
   const active = {
     type: "normal" as const,
     baseY: 170,
@@ -10,6 +10,7 @@ function terminal(viewportY: number, growsBack: boolean) {
     getLine: () => undefined,
   };
   let drawnTop = viewportY;
+  let trimmed = 0;
   const term = {
     cols: 80,
     rows: 30,
@@ -20,11 +21,25 @@ function terminal(viewportY: number, growsBack: boolean) {
       if (by < 0 && !growsBack) return;
       active.baseY += by;
       active.viewportY += by;
+      if (!full || by < 0) return;
+      trimmed += by;
+      active.baseY -= by;
+      active.viewportY -= by;
     },
     scrollLines(amount: number) {
       drawnTop = Math.min(active.baseY, drawnTop + amount);
       active.viewportY = drawnTop;
     },
+    registerMarker(offset = 0) {
+      const row = active.baseY + offset + trimmed;
+      return {
+        get line() {
+          return row - trimmed;
+        },
+        dispose() {},
+      };
+    },
+    topRow: () => active.viewportY + trimmed,
   };
   return term;
 }
@@ -38,6 +53,18 @@ test.each([
     resizeRowsKeepingTop(term, rows);
     expect(term.rows).toBe(rows);
     expect(term.buffer.active.viewportY).toBe(70);
+  }
+});
+
+test.each([
+  ["Windows", false],
+  ["others", true],
+])("the row being read stays on top as a full scrollback drops rows on %s", (_os, growsBack) => {
+  const term = terminal(70, growsBack, true);
+  for (const rows of [12, 30, 12, 30]) {
+    resizeRowsKeepingTop(term, rows);
+    expect(term.rows).toBe(rows);
+    expect(term.topRow()).toBe(70);
   }
 });
 
