@@ -3,7 +3,15 @@ import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { VOICE_NAME_LINE_MS } from "../../../shared/notes/voice-names";
 import { VOICE_CLOSE_SIGNED_OUT, type VoiceEvent } from "../../../shared/remote/voice";
 import { showToast } from "../../components/ui/toast";
-import { everyPart, hear, NOTHING_HEARD, settle, WAITING_MS, withoutStale } from "./heard";
+import {
+  everyPart,
+  type HeardPart,
+  hear,
+  NOTHING_HEARD,
+  settle,
+  WAITING_MS,
+  withoutStale,
+} from "./heard";
 import { finishTake, stopRecording } from "./recorder";
 import { releaseMicrophone, tellEnded } from "./recorder-media";
 import { dropped, handOver } from "./recorder-reconnect";
@@ -89,8 +97,17 @@ function dropStale(a: Active): void {
 export function keepUnfinished(a: Active): void {
   const parts = everyPart(a.heard);
   setHeard(a, NOTHING_HEARD);
-  for (const [i, { text, startMs, label }] of parts.entries())
-    addLine(a, { text, startMs, endMs: parts[i + 1]?.startMs, speaker: label });
+  const settledMs = (recordingOf(a)?.lines.at(-1)?.endMs ?? 0) - (a.offsetMs - a.replayMs);
+  const startOf = (part: HeardPart) => Math.max(part.startMs, settledMs);
+  for (const [i, part] of parts.entries()) {
+    const next = parts[i + 1];
+    addLine(a, {
+      text: part.text,
+      startMs: startOf(part),
+      endMs: next && startOf(next),
+      speaker: part.label,
+    });
+  }
 }
 
 export function onEvent({ id, event }: VoiceEvent): void {
@@ -133,6 +150,7 @@ export function onEvent({ id, event }: VoiceEvent): void {
         showToast({ kind: "error", message: t("failure.recognition") });
       return;
     case "done":
+      setHeard(a, NOTHING_HEARD);
       setTake((tk) => ({
         ...tk,
         seconds: Math.max(tk.seconds, event.seconds - a.replayMs / 1000),

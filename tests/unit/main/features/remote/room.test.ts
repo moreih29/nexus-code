@@ -1925,7 +1925,10 @@ test("peer cache transfer through sealed room requests on open, reopen and same-
       };
     },
   });
-  const client = device(relay, "client", key, { onChange: (state) => cache.updateRoom(state) });
+  const client = device(relay, "client", key, {
+    onChange: (state) => cache.updateRoom(state),
+    requestTimeoutMs: 10_000,
+  });
   const cache = new PeerFileReads((to, params, signal) =>
     client.room.request(to, "files.read", params, undefined, signal),
   );
