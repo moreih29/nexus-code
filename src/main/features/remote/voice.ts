@@ -176,6 +176,7 @@ export class VoiceSessions {
       v: String(VOICE_VERSION),
       lang: language,
       review: "1",
+      can: "lines",
       ...(this.deps.purpose === "note" ? { purpose: "note" } : {}),
       ticket,
     }).toString();

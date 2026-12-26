@@ -108,7 +108,7 @@ describe("voice input's socket", () => {
     const { voice, socket } = setup({});
     const started = voice.start("ko");
     const s = await socket();
-    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&ticket=t-1");
+    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&can=lines&ticket=t-1");
     s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 600 });
     const result = await started;
     expect(result).toMatchObject({ status: "ready", sampleRate: 16000, maxSeconds: 600 });
@@ -344,11 +344,13 @@ describe("voice input's socket", () => {
     const { voice, socket } = setup({ route });
     const first = voice.start("ko");
     const s = await socket();
-    expect(s.url).toBe("wss://proxy.example/voice?v=1&lang=ko&review=1&ticket=t-1");
+    expect(s.url).toBe("wss://proxy.example/voice?v=1&lang=ko&review=1&can=lines&ticket=t-1");
     s.emit("error", new Error("ECONNREFUSED"));
     expect(await first).toMatchObject({ status: "failed", reason: "network" });
     voice.start("ko");
-    expect((await socket()).url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&ticket=t-1");
+    expect((await socket()).url).toBe(
+      "wss://nexus.example/voice?v=1&lang=ko&review=1&can=lines&ticket=t-1",
+    );
   });
 
   test("a new session takes the place of one its page left behind", async () => {
@@ -428,7 +430,9 @@ describe("a note's recording", () => {
     const { voice, events, socket } = setup({ purpose: "note" });
     const started = voice.start("ko");
     const s = await socket();
-    expect(s.url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&purpose=note&ticket=t-1");
+    expect(s.url).toBe(
+      "wss://nexus.example/voice?v=1&lang=ko&review=1&can=lines&purpose=note&ticket=t-1",
+    );
     s.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 3600 });
     const result = await started;
     if (result.status !== "ready") throw new Error("not ready");
