@@ -2,7 +2,7 @@
 
 [English](#nexuscode-privacy-policy)
 
-시행일: 2026년 12월 22일
+시행일: 2026년 12월 26일
 
 NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 오류 정보는 사용자가 버그 신고를 보낼 때만 보냅니다. 앱은 로그인하지 않고도 쓸 수 있고, 그때는 **설정 → 원격**에서 로그인 방법 목록을 불러올 때 말고는 개발자가 운영하는 서버와 통신하지 않습니다. 이 요청에는 계정이나 기기에 관한 정보가 들어 있지 않습니다. NexusCode 계정으로 로그인해 원격, 음성 입력, 노트 녹음, 모바일 앱, 버그 신고를 쓸 때만 아래 [NexusCode 계정](#nexuscode-계정)에 적은 정보가 개발자가 운영하는 서버(이하 "서버")를 거칩니다.
 
@@ -31,7 +31,7 @@ NexusCode는 사용 통계와 분석을 개발자에게 보내지 않습니다. 
 - **원격**: 기기 사이에 오가는 내용(에이전트 세션, 터미널 화면, 파일, 사진)은 종단간 암호화되어 서버를 거쳐 전달됩니다. 서버는 어느 기기에서 어느 기기로 가는지와 크기, 시각만 알 수 있고, 내용을 열거나 저장하지 않습니다.
 - **음성 입력**: 말하는 동안 소리를 서버를 거쳐 음성 인식 서비스 Soniox로 보내 실시간으로 받아씁니다. 서버는 소리와 받아쓴 글을 저장하지 않습니다. 음성 입력에 쓴 시간은 기록합니다. 사용자가 등록한 **음성 인식 단어**는 계정을 지울 때까지 서버에 저장합니다. 받아쓸 때 이 단어 목록도 소리와 함께 Soniox에 보냅니다.
 - **음성 인식 용어** — 받아쓰기를 사용한 대화에서 기기가 최근 AI 답변 6개에서 단어 후보를 추립니다. 답변이 바뀌면 후보를 갱신할 수 있습니다. 노트는 해당 제목과 메모 포함을 선택한 경우의 메모에서 후보를 추립니다. 후보에는 이름이 포함될 수 있습니다. 컴퓨터 및 워크스페이스 이름 목록은 사용하지 않습니다. 서버를 통해 후보를 OpenRouter의 DeepSeek 모델 제공자에게 보내 용어를 선별하고 선택한 용어를 Soniox에 보냅니다. 선별 중에는 기기에서 추린 단어를 사용할 수 있습니다.
-- **음성 재판정** — 서버가 지원하면 발화의 전사문과 용어를 OpenRouter를 통해 DeepSeek 모델 제공자에게 보내 교정 후보를 찾습니다. 최대 3초의 해당 음성 구간과 후보 표현은 OpenRouter를 통해 Google Gemini로 보내 발음을 비교합니다. 두 모델 모두 요청 내용 미보관 경로만 요청하고 데이터 수집을 거부합니다.
+- **음성 재판정** — 서버가 지원하면 받아쓴 글을 다시 확인합니다. **음성 입력**에서는 말한 문장의 소리(문장마다 최대 약 20초)를 OpenRouter를 통해 ElevenLabs로 보내 다시 받아씁니다. 결과가 처음 받아쓴 글과 다르면 그 문장의 소리와 두 글을 OpenRouter를 통해 Google Gemini로 보내 어느 쪽이 맞는지 비교합니다. **노트 녹음**에서는 발화의 전사문과 용어를 OpenRouter를 통해 DeepSeek 모델 제공자에게 보내 교정 후보를 찾고, 최대 3초의 해당 음성 구간과 후보 표현을 OpenRouter를 통해 Google Gemini로 보내 발음을 비교합니다. 모든 요청은 요청 내용 미보관 경로만 요청하고 데이터 수집을 거부합니다.
 - **회의 요약 및 질문** — 데스크톱 앱에서 요약을 실행하거나 회의에 질문하면 선택한 Claude 프로필을 통해 노트 제목과 해당 회의의 녹취록, 질문이 있는 경우 질문 내용을 보냅니다. 직접 작성한 메모는 포함을 선택할 때만 보냅니다. 이 요청은 NexusCode 서버를 거치지 않습니다.
 - **노트 녹음**: 녹음하는 동안의 소리는 음성 입력처럼 Soniox로 보내 실시간으로 받아쓰고, 목소리를 구별해 말한 사람별로 나눕니다(누구인지 알아내지는 않습니다). 앱도 컴퓨터에서 목소리를 소리로 구별합니다. 줄마다 목소리 특징(성문)을 컴퓨터 안에서 계산하며, 이 값은 컴퓨터 밖으로 나가지 않습니다. 녹음하는 동안과 화자를 다시 묶거나 목소리로 이름을 찾을 때는 성문을 메모리에서만 쓰고 저장하지 않습니다. 목소리 기억을 허락하면 이름 붙인 사람의 성문을 사람마다 최근 녹음 5개까지 컴퓨터에 암호화해 저장하고, 다음 녹음에서 그 이름을 제안하는 데 씁니다. 이때 녹음 원본은 따로 두지 않습니다. 기억한 목소리는 설정 › 노트에서 지울 수 있고, 기본 설정에서는 1년 동안 녹음에서 듣지 못한 사람의 성문을 지웁니다. 현재 데스크톱 앱은 녹음 종료 후 전체 파일을 다시 보내지 않습니다. 이전 버전에서 이미 보낸 파일은 기존 절차에 따라 처리됩니다. 이 파일은 녹취록이 나오면 바로 지우고, 녹취록은 앱이 가져가면 지우며, 늦어도 파일을 보내고 하루 안에 모두 지웁니다. 서버는 그동안 녹음 길이와 처리 상태만 보관합니다.
 - **사용량**: 음성 입력과 노트 녹음에 쓴 시간을 달마다 기록합니다.
@@ -69,7 +69,7 @@ Soniox는 받은 소리와 글을 모델 학습에 쓰지 않습니다.
 | Amazon Web Services, Inc. | 연결 중계 | 대한민국(서울) | 위 계정 정보와 음성(전달만) | 저장하지 않음 |
 | Cloudflare, Inc. | 서버와 데이터베이스 운영 | 미국 등 Cloudflare의 데이터 센터 | 위 계정 정보, 원격의 암호화된 내용(전달만) | 계정을 지울 때까지(가입 요청, 버그 신고, 관리 기록은 위에 적은 기간) |
 | Soniox | 음성 인식 | 미국 | 음성 입력과 노트 녹음의 소리, 노트 녹음 파일, 음성 인식 단어 | 실시간 소리는 받아쓰는 동안, 녹음 파일과 그 녹취록은 최대 하루 |
-| OpenRouter, DeepSeek 모델 제공자, Google Gemini | 용어 추출 및 음성 재판정 | 미국 등 | 단어 후보, 발화 전사문, 해당 음성 구간 및 후보 표현 | 요청 내용 미보관 경로만 사용 |
+| OpenRouter, ElevenLabs, DeepSeek 모델 제공자, Google Gemini | 용어 추출 및 음성 재판정 | 미국 등 | 단어 후보, 발화 전사문, 음성 입력 문장의 소리, 노트의 해당 음성 구간 및 후보 표현 | 요청 내용 미보관 경로만 사용 |
 | Google, GitHub | 로그인 | 미국 | 사용자가 그 서비스에서 직접 로그인합니다 | 각 서비스의 방침에 따름 |
 | Apple Inc. | 로그인, 푸시 알림 전달 | 미국 등 | Apple에서 직접 로그인(계정을 지울 때 Apple에 토큰 폐기 요청) · 휴대폰의 푸시 토큰, 정해진 알림 문구와 종류 | 로그인은 Apple의 방침에 따름 · 푸시는 전달 대기 중 임시 보관(최대 15분으로 설정) |
 
@@ -79,7 +79,7 @@ Microsoft Store에서 설치한 앱은 Store가 업데이트하며, 앱이 따�
 
 ## 다른 서비스
 
-Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenRouter, GitHub, Google, 그리고 사용자가 접속하는 호스트와 웹 사이트는 각자의 개인정보처리방침을 따릅니다.
+Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenRouter, ElevenLabs, GitHub, Google, 그리고 사용자가 접속하는 호스트와 웹 사이트는 각자의 개인정보처리방침을 따릅니다.
 
 ## 문의
 
@@ -95,7 +95,7 @@ Microsoft Store, Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenR
 
 # NexusCode Privacy Policy
 
-Effective December 22, 2026
+Effective December 26, 2026
 
 NexusCode sends no usage statistics or analytics to its developer. Error information is sent only when you send a bug report. The app works without signing in, and then it does not talk to any server the developer runs, except to list the ways to sign in when you open **Settings → Remote**; that request carries nothing about you or your device. Only when you sign in to a NexusCode account to use remote, voice input, note recording, the mobile app or bug reports does the information under [NexusCode account](#nexuscode-account) go through the developer's server (the "server").
 
@@ -123,7 +123,7 @@ What the server handles when you sign in and use account features.
 - **Remote**: what passes between your devices (agent sessions, terminal screens, files, photos) is end-to-end encrypted and relayed by the server. The server can tell only which device it goes from and to, its size and its time; it cannot read it and does not store it.
 - **Voice input**: while you speak, the sound goes through the server to the speech-to-text service Soniox, which transcribes it as you speak. The server does not store the sound or the transcript. It records how long you used voice input. The server keeps the **speech recognition words** you add until you delete your account. It sends the list to Soniox along with the audio for transcription.
 - **Speech hints** — In chats where you use dictation, the device selects candidate words from the last six AI replies and may refresh them when replies change. For notes it uses the note title and, if you choose to include it, the memo. Candidates may include names. Lists of computer and workspace names are excluded. The server sends candidates to a provider of the DeepSeek model via OpenRouter for selection. Soniox receives the selected terms or locally selected words while selection is pending.
-- **Audio review** — When supported, the server sends utterance transcripts and terms via OpenRouter to a DeepSeek model provider to identify possible corrections. It sends audio clips of up to three seconds and candidate expressions to Google Gemini via OpenRouter to compare pronunciations. Both requests require zero data retention and disallow data collection.
+- **Audio review** — When supported, the server checks the transcript again. For **voice input**, it sends the sound of each sentence you speak (up to about 20 seconds a sentence) to ElevenLabs via OpenRouter to be transcribed again. If the result differs from the first transcript, it sends the sound of that sentence and both texts to Google Gemini via OpenRouter to compare which one matches. For **note recording**, it sends utterance transcripts and terms via OpenRouter to a DeepSeek model provider to identify possible corrections, and audio clips of up to three seconds and candidate expressions to Google Gemini via OpenRouter to compare pronunciations. All of these requests require zero data retention and disallow data collection.
 - **Meeting summaries and questions** — When you run a summary or ask a meeting question, the desktop app sends the note title, the relevant transcript and any question through your selected Claude profile. It includes your written notes only when selected. These requests bypass the NexusCode server.
 - **Note recording**: while you record, the sound goes to Soniox and is transcribed as voice input is, with voices told apart so the text is split by speaker (it does not identify anyone). The app also tells the voices apart on your computer by how they sound: it works out a voice print of each line there, which never leaves the computer. While you record, and when you regroup speakers or look for names by voice, voice prints are kept in memory only and not saved. If you allow the app to remember voices, it saves the voice prints of the people you named, from up to their 5 most recent recordings each, encrypted on your computer, and uses them to suggest those names in later recordings. It keeps no copy of the recordings for this. You can delete remembered voices in Settings › Notes, and by default the voice prints of anyone not heard in a recording for a year are deleted. The current desktop app does not upload the entire recording again after recording stops. Files already sent by older versions finish processing as before. The file is deleted as soon as its text is ready, the text once the app has it, and both within a day of the file being sent at the latest. Until then the server keeps only the recording's length and how far its transcription is.
 - **Usage**: the time you used voice input and note recording is recorded each month.
@@ -161,7 +161,7 @@ The relay decrypts the TLS connection and can see the same information as the Cl
 | Amazon Web Services, Inc. | Connection relay | Republic of Korea (Seoul) | The account information and voice data above (relayed only) | Not stored |
 | Cloudflare, Inc. | Runs the server and its database | Cloudflare data centers, including in the US | The account information above, and remote's encrypted content (relayed only) | Until you delete your account (sign-up requests, bug reports and the admin log: as above) |
 | Soniox | Speech-to-text | United States | The sound of voice input and note recording, note recordings' files, and speech recognition words | Live audio for the duration of transcription. Files and their text for up to a day. |
-| OpenRouter, DeepSeek model providers, Google Gemini | Term extraction and audio review | United States and elsewhere | Candidate words, utterance transcripts, short audio clips and proposed corrections | Zero data retention routes only |
+| OpenRouter, ElevenLabs, DeepSeek model providers, Google Gemini | Term extraction and audio review | United States and elsewhere | Candidate words, utterance transcripts, the sound of voice input sentences, short audio clips from notes and proposed corrections | Zero data retention routes only |
 | Google, GitHub | Sign-in | United States | You sign in at their service directly | As their policies say |
 | Apple Inc. | Sign-in, push notification delivery | United States and elsewhere | Direct sign-in at Apple (the server asks Apple to revoke the token on account deletion) · Phone push token, fixed notification text and kind | Sign-in follows Apple's policy · Push notifications are held for delivery (delivery window set to at most 15 minutes) |
 
@@ -171,7 +171,7 @@ The Microsoft Store updates the app installed from it; that app does not check f
 
 ## Other services
 
-The Microsoft Store, the Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenRouter, GitHub, Google, and the hosts and websites you connect to follow their own privacy policies.
+The Microsoft Store, the Apple App Store, Amazon Web Services, Cloudflare, Soniox, OpenRouter, ElevenLabs, GitHub, Google, and the hosts and websites you connect to follow their own privacy policies.
 
 ## Contact
 
