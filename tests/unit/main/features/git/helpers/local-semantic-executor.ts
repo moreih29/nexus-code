@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -221,6 +221,7 @@ function runLocalGit(
   const bin = options.bin ?? defaultBin;
   const stdoutCapBytes = options.stdoutCapBytes ?? 10 * 1024 * 1024;
   throwIfAborted(options.signal);
+  if (!options.signal) return runLocalGitAtOnce(options, bin, stdoutCapBytes);
 
   return new Promise((resolve, reject) => {
     const child = spawn(bin, [...options.args], {
@@ -278,6 +279,32 @@ function runLocalGit(
       reject(localGitExitError(options.args, stdout, stderr, code, signal));
     });
   });
+}
+
+async function runLocalGitAtOnce(
+  options: Omit<RunGitOptions, "bin">,
+  bin: string,
+  stdoutCapBytes: number,
+): Promise<RunGitResult> {
+  const result = spawnSync(bin, [...options.args], {
+    cwd: options.cwd,
+    env: localGitEnv(options.env, options.interactive ?? false),
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: Number.POSITIVE_INFINITY,
+    timeout: STUCK_GIT_MS,
+  });
+  if (result.error) throw result.error;
+  if (result.stdout.byteLength > stdoutCapBytes) {
+    throw new GitError("output-too-large", "Git output exceeded test read limit", {
+      argv: options.args,
+    });
+  }
+  const stdout = result.stdout.toString("utf8");
+  const stderr = result.stderr.toString("utf8");
+  if (result.status !== 0) {
+    throw localGitExitError(options.args, stdout, stderr, result.status, result.signal);
+  }
+  return { stdout, stderr, code: 0 };
 }
 
 async function* streamLocalGit(
