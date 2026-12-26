@@ -82,13 +82,13 @@ function addLine(a: Active, heard: HeardText): void {
 }
 
 function dropStale(a: Active): void {
-  if (live.active !== a) return;
+  if (live.active !== a || a.ending) return;
   const heard = withoutStale(a.heard, Date.now());
   if (heard !== a.heard) setHeard(a, heard);
 }
 
 export function keepUnfinished(a: Active): void {
-  const parts = partsOf(withoutStale(a.heard, Date.now()));
+  const parts = partsOf(a.heard);
   setHeard(a, NOTHING_HEARD);
   for (const [i, { text, startMs, label }] of parts.entries())
     addLine(a, { text, startMs, endMs: parts[i + 1]?.startMs, speaker: label });

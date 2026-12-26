@@ -18,7 +18,7 @@ import type { VoiceTracker } from "./voice-print";
 
 export const AUDIO_SLICE_MS = 3000;
 export const AUDIO_BITS_PER_SECOND = 32_000;
-export const TAKE_END_TIMEOUT_MS = 10_000;
+export const TAKE_END_TIMEOUT_MS = 13_000;
 export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10_000] as const;
 export const RECONNECT_TELL_MS = 30_000;
 export const DROPPED_TAKE_MAX_MS = 110_000;
@@ -116,6 +116,7 @@ export interface Active {
   summaryOnce?: boolean;
   take: number;
   stream: MediaStream | null;
+  microphoneLost?: boolean;
   capture: Capture | null;
   media: MediaRecorder | null;
   sessionId: string | null;
