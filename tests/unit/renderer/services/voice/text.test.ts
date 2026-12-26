@@ -12,6 +12,8 @@ describe("dictated text in a composer", () => {
     const live = dictatedText(place, "Hello world. How", " are yo");
     expect(live.text).toBe("Hello world. How are yo");
     expect(live.text.slice(live.partialStart, live.partialEnd)).toBe(" are yo");
+    expect(live.heardStart).toBe(0);
+    expect(dictatedText(placeOf("Fix it", 3), "all of", "").heardStart).toBe(4);
     const ko = dictatedText(place, "안녕하세요 반갑습니다", " 오늘");
     expect(ko.text).toBe("안녕하세요 반갑습니다 오늘");
   });

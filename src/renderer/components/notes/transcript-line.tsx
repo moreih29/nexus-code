@@ -13,6 +13,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "../ui/dropdown-menu";
+import { type InkTrail, LineInk, PartialInk } from "./transcript-ink";
 
 function Marked({ text, marks }: { text: string; marks: readonly number[] }) {
   if (marks.length === 0) return text;
@@ -51,6 +52,8 @@ export const LineRow = memo(function LineRow({
   narrowed,
   lit,
   summaryTask = false,
+  trail,
+  newest = false,
   onSpeaker,
   onQuote,
   onTask,
@@ -71,6 +74,8 @@ export const LineRow = memo(function LineRow({
   narrowed: boolean;
   lit: boolean;
   summaryTask?: boolean;
+  trail?: InkTrail;
+  newest?: boolean;
   onSpeaker?: (recordingId: string, line: TranscriptLine, point: DropdownMenuPoint) => void;
   onQuote?: (recordingId: string, line: TranscriptLine) => void;
   onTask?: (recordingId: string, line: TranscriptLine) => void;
@@ -171,7 +176,11 @@ export const LineRow = memo(function LineRow({
           {name}
         </span>
       )}
-      <Marked text={line.text} marks={marks} />
+      {trail && marks.length === 0 ? (
+        <LineInk text={line.text} newest={newest} trail={trail} />
+      ) : (
+        <Marked text={line.text} marks={marks} />
+      )}
       {onTask && (
         <button
           type="button"
@@ -209,6 +218,7 @@ export function PartialRow({
   color,
   text,
   marks,
+  trail,
 }: {
   name: string;
   suggested?: boolean;
@@ -216,17 +226,28 @@ export function PartialRow({
   color: string;
   text: string;
   marks: readonly number[];
+  trail: InkTrail;
 }) {
   return (
-    <div className="text-app-ui-sm leading-5 text-muted-foreground italic">
+    <div className="text-app-ui-sm leading-5 text-foreground">
       <span
-        className={cn("mr-1.5 font-medium", !undecided && "not-italic")}
+        className={cn(
+          "mr-1.5 font-medium",
+          (suggested || undecided) && "text-muted-foreground",
+          undecided && "italic",
+        )}
         style={suggested || undecided ? undefined : { color }}
         data-undecided={undecided || undefined}
       >
         {name}
       </span>
-      <Marked text={text} marks={marks} />
+      {marks.length === 0 ? (
+        <PartialInk text={text} trail={trail} />
+      ) : (
+        <span className="text-muted-foreground">
+          <Marked text={text} marks={marks} />
+        </span>
+      )}
     </div>
   );
 }

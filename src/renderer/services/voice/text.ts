@@ -17,9 +17,15 @@ export function dictatedText(
   place: DictationPlace,
   finals: string,
   partial: string,
-): { text: string; partialStart: number; partialEnd: number } {
+): { text: string; heardStart: number; partialStart: number; partialEnd: number } {
   const heard = finals + partial;
-  const head = place.before + gapBefore(place.before, heard) + finals;
+  const lead = place.before + gapBefore(place.before, heard);
+  const head = lead + finals;
   const text = head + partial + place.after;
-  return { text, partialStart: head.length, partialEnd: head.length + partial.length };
+  return {
+    text,
+    heardStart: lead.length,
+    partialStart: head.length,
+    partialEnd: head.length + partial.length,
+  };
 }

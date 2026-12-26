@@ -391,13 +391,14 @@ export const Composer = memo(function Composer({
               aria-label={t("chat.composer.aria", agent)}
               className={cn(
                 "app-scrollbar block w-full resize-none bg-transparent px-3 py-2 text-app-body outline-none placeholder:text-muted-foreground",
-                dictation.partial && "text-transparent caret-transparent",
+                dictation.heard && "text-transparent caret-foreground",
+                listening && "caret-transparent",
               )}
             />
-            {dictation.partial && (
+            {dictation.heard && (
               <DictationOverlay
                 text={text}
-                partial={dictation.partial}
+                heard={dictation.heard}
                 areaRef={areaRef}
                 className="px-3 py-2 text-app-body"
               />

@@ -41,6 +41,7 @@ import { TranscriptToolbar } from "./transcript-toolbar";
 
 export type { TranscriptReading } from "./transcript-panel-types";
 
+import { InkTrail } from "./transcript-ink";
 import { Row } from "./transcript-row";
 import {
   type Cast,
@@ -223,6 +224,11 @@ export const TranscriptPanel = memo(function TranscriptPanel({
 
   const viewKey = `${speaker?.recordingId ?? ""}\n${speaker?.person ?? ""}\n${query.trim()}`;
   const live = liveId !== null;
+  const [trail] = useState(() => new InkTrail());
+  const newestLine = useMemo(
+    () => rows.findLast((row) => row.kind === "line" && row.recording.id === liveId)?.key,
+    [rows, liveId],
+  );
 
   const { setReveal, lit, setLit, total, onScroll } = useTranscriptScroll({
     scroller,
@@ -414,6 +420,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                     suggestions={suggestions.get(row.recording.id) ?? NO_VOICE_SUGGESTIONS}
                     narrowed={narrowed}
                     lit={lit === row.key}
+                    trail={trail}
+                    newest={row.key === newestLine}
                     summaryTask={taskRows.has(row.key)}
                     summarizing={
                       summaries[row.recording.id]?.state === "running" ||
