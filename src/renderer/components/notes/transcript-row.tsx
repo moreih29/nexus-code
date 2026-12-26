@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { speakerName } from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
+import { useRecordingPaused } from "../../services/notes/recorder-state";
 import { Button } from "../ui/button";
 import type { DropdownMenuPoint } from "../ui/dropdown-menu";
 import { takeAt } from "./meeting-panel";
@@ -198,10 +199,16 @@ export function Row({
         </Button>
       );
     case "quiet":
-      return (
-        <p className="py-1 text-app-ui-sm text-muted-foreground">
-          {live ? t("transcript.listening") : t("transcript.nothing")}
-        </p>
-      );
+      return <Quiet live={live} />;
   }
+}
+
+function Quiet({ live }: { live: boolean }) {
+  const { t } = useTranslation("notes");
+  const paused = useRecordingPaused();
+  return (
+    <p className="py-1 text-app-ui-sm text-muted-foreground">
+      {live && !paused ? t("transcript.listening") : t("transcript.nothing")}
+    </p>
+  );
 }

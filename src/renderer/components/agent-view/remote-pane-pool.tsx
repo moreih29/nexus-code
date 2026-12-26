@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { parseRemoteFileKey } from "../../../shared/fs/remote-file-key";
 import { Grid, type SplitNode } from "../../engine";
 import { isRemoteKey } from "../../services/agent-view/layout";
 import { PeerWatching } from "../../services/remote/peer-workspace";
 import { useRemoteTarget } from "../../state/stores/remote-view";
-import { usePortalPlace } from "../workspace/content/move-portal-target";
+import { PortalPlace } from "../workspace/content/portal-place";
 import { AGENT_VIEW_SLOTS, useSlotElement } from "../workspace/content/slot-registry";
 import { useViewPark } from "../workspace/content/view-park";
 import { RemoteFilePane } from "./remote-file-pane";
@@ -40,15 +39,15 @@ function RemotePaneHost({
 }) {
   const slot = useSlotElement(AGENT_VIEW_SLOTS, leafId);
   const park = useViewPark();
-  const portalTarget = usePortalPlace(front ? (slot ?? park) : park);
   const visible = front && viewShown;
-  return createPortal(
-    isRemoteKey(paneKey) ? (
-      <RemoteSession sessionKey={paneKey} visible={visible} />
-    ) : (
-      <RemoteFile fileKey={paneKey} visible={visible} />
-    ),
-    portalTarget,
+  return (
+    <PortalPlace parent={front ? (slot ?? park) : park}>
+      {isRemoteKey(paneKey) ? (
+        <RemoteSession sessionKey={paneKey} visible={visible} />
+      ) : (
+        <RemoteFile fileKey={paneKey} visible={visible} />
+      )}
+    </PortalPlace>
   );
 }
 

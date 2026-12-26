@@ -269,6 +269,7 @@ function makeTerminalControllerDeps(
       element: undefined,
       textarea,
       rows: 24,
+      cols: 80,
       parser: {
         registerOscHandler: (id: number, cb: (data: string) => boolean) => {
           oscHandlers.set(id, cb);
@@ -336,6 +337,7 @@ function makeTerminalControllerDeps(
       resize: (cols, rows) => {
         termResizes.push({ cols, rows });
       },
+      scrollLines: () => {},
     }),
     createFitAddon: () => ({
       dispose: () => {},

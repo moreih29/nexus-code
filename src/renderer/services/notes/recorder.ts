@@ -9,6 +9,7 @@ import { sendLast } from "./recorder-last";
 import {
   closeDroppedTake,
   endTakeAudio,
+  forgetInterruption,
   recordAudio,
   releaseMicrophone,
   stopCapture,
@@ -83,6 +84,7 @@ export async function startRecording(
       await resumeRecording();
     return;
   }
+  forgetInterruption();
   listen();
   const recordingId = newRecordingId();
   const mine: Active = {
@@ -155,6 +157,7 @@ export async function startRecording(
 export async function resumeRecording(): Promise<void> {
   const a = live.active;
   if (!a || useRecorderStore.getState().phase !== "paused") return;
+  forgetInterruption();
   set({ phase: "starting" });
   const failure = await startTake(a);
   if (failure && live.active === a) {
