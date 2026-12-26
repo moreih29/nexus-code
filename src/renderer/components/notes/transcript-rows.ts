@@ -50,10 +50,10 @@ export interface Cast {
 
 export function castOf(
   recording: Pick<TranscriptRecording, "lines" | "speakers" | "speakerNumbers">,
-  extra?: string | null,
+  extra: readonly string[] = [],
 ): Cast {
   const voices = speakersOf(recording);
-  if (extra && !voices.includes(extra)) voices.push(extra);
+  for (const key of extra) if (!voices.includes(key)) voices.push(key);
   const ofKey = (key: string) => personOf(recording, key);
   const numberOf = (key: string) => recording.speakerNumbers?.[key] ?? key;
   const grouped = [...new Set(voices.map(ofKey))]
@@ -169,7 +169,11 @@ export type TranscriptRow =
 
 export interface LiveWords {
   readonly recordingId: string | null;
-  readonly partial: { readonly speaker: string; readonly text: string } | null;
+  readonly spoken: readonly {
+    readonly id: number;
+    readonly speaker: string;
+    readonly text: string;
+  }[];
 }
 
 export function transcriptRows(
@@ -197,20 +201,21 @@ export function transcriptRows(
       matches++;
       rows.push({ kind: "line", key: lineKey(recording.id, line), recording, line, marks });
     }
-    const partial = live.recordingId === recording.id ? live.partial : null;
-    if (partial && picked(partial.speaker)) {
-      const marks = marksIn(partial.text);
-      if (marks) {
-        rows.push({
-          kind: "partial",
-          key: `${recording.id}:partial`,
-          recording,
-          ...partial,
-          marks,
-        });
-      }
+    const spoken = live.recordingId === recording.id ? live.spoken : [];
+    for (const { id, speaker, text } of spoken) {
+      if (!picked(speaker)) continue;
+      const marks = marksIn(text);
+      if (!marks) continue;
+      rows.push({
+        kind: "partial",
+        key: `${recording.id}:partial:${id}`,
+        recording,
+        speaker,
+        text,
+        marks,
+      });
     }
-    if (lines.length === 0 && !partial) {
+    if (lines.length === 0 && spoken.length === 0) {
       rows.push({ kind: "quiet", key: `${recording.id}:quiet`, recording });
     }
     if (bulkSuggestions?.has(recording.id)) {

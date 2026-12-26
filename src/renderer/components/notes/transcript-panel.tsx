@@ -30,6 +30,7 @@ import { summaryTaskRows } from "./summary-task-times";
 import { LineMoveMenu } from "./transcript-line";
 import {
   NO_RECORDINGS,
+  NO_SPOKEN,
   NO_SUGGESTIONS,
   NO_SUMMARIES,
   NO_TASK_TIMES,
@@ -81,7 +82,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     (s) => !readOnly && s.phase !== "idle" && s.workspaceId === workspaceId && s.noteId === noteId,
   );
   const liveId = useRecorderStore((s) => (recordingHere ? s.recordingId : null));
-  const partial = useRecorderStore((s) => (recordingHere ? s.partial : null));
+  const spoken = useRecorderStore((s) => (recordingHere ? s.spoken : NO_SPOKEN));
   const undecidedLines = useRecorderStore((s) => (recordingHere ? s.undecided : NO_UNDECIDED));
   const undecided = useMemo(() => new Set(undecidedLines), [undecidedLines]);
   const panel = useRef<HTMLElement>(null);
@@ -148,11 +149,16 @@ export const TranscriptPanel = memo(function TranscriptPanel({
       ),
     [suggestions],
   );
-  const partialSpeaker = partial?.speaker ?? null;
+  const speaking = spoken.map((part) => part.speaker).join("\n");
   const casts = useMemo(
     () =>
-      new Map(recordings.map((r) => [r.id, castOf(r, r.id === liveId ? partialSpeaker : null)])),
-    [recordings, liveId, partialSpeaker],
+      new Map(
+        recordings.map((r) => [
+          r.id,
+          castOf(r, r.id === liveId && speaking ? speaking.split("\n") : []),
+        ]),
+      ),
+    [recordings, liveId, speaking],
   );
   const names = useMemo(
     () =>
@@ -176,8 +182,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const view = useMemo(() => ({ speaker, query }), [speaker, query]);
   const narrowed = isNarrowed(view);
   const { rows, matches } = useMemo(
-    () => transcriptRows(read, view, { recordingId: liveId, partial }, bulkSuggestions),
-    [read, view, liveId, partial, bulkSuggestions],
+    () => transcriptRows(read, view, { recordingId: liveId, spoken }, bulkSuggestions),
+    [read, view, liveId, spoken, bulkSuggestions],
   );
 
   useEffect(() => {

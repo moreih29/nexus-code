@@ -676,7 +676,32 @@ test("words not yet final stay as a line when the connection drops", async () =>
     expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines).toMatchObject([
       { text: "half a sentence", startMs: 3000, endMs: 9000 },
     ]);
-    expect(useRecorderStore.getState().partial).toBeNull();
+    expect(useRecorderStore.getState().spoken).toEqual([]);
+  } finally {
+    clock.mockRestore();
+    hardware.restore();
+  }
+});
+
+test("a line being checked stays while the next person speaks, and when the connection drops", async () => {
+  const hardware = mockHardware();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    const hearIt = (at: number, t: "partial" | "final", text: string, speaker: string) => {
+      clock.mockReturnValue(at);
+      voiceEvent?.({ id: ready.id, event: { t, text, speaker } });
+    };
+    const spoken = () => useRecorderStore.getState().spoken.map((part) => part.text);
+    hearIt(15_000, "partial", "First of all.", "1");
+    hearIt(17_000, "partial", "Yes I agree.", "2");
+    hearIt(18_000, "partial", "Something else", "1");
+    expect(spoken()).toEqual(["First of all.", "Yes I agree.", "Something else"]);
+    hearIt(18_500, "final", "First off, all.", "1");
+    expect(spoken()).toEqual(["Yes I agree.", "Something else"]);
+    voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1006 } });
+    expect(spoken()).toEqual([]);
+    expect(linesOf()).toEqual(["First off, all.", "Yes I agree.", "Something else"]);
   } finally {
     clock.mockRestore();
     hardware.restore();

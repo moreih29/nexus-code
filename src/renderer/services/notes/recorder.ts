@@ -4,6 +4,7 @@ import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { voiceAvailability, voiceAvailabilityNow } from "../voice/availability";
 import { CaptureError, openMicrophone, startCapture } from "../voice/capture";
 import { MAX_BUFFERED_FRAMES } from "../voice/pcm";
+import { NOTHING_HEARD } from "./heard";
 import { keepUnfinished, onEvent } from "./recorder-events";
 import {
   closeDroppedTake,
@@ -93,7 +94,7 @@ export async function startRecording(
     capture: null,
     media: null,
     sessionId: null,
-    unfinished: null,
+    heard: NOTHING_HEARD,
     startingVoice: null,
     offsetMs: 0,
     replayMs: 0,
@@ -311,7 +312,7 @@ async function startVoiceTake(
     phase: "recording",
     baseMs: a.offsetMs,
     takeSince: a.takeSince,
-    partial: null,
+    spoken: [],
     reconnecting: false,
   });
   return null;
@@ -365,7 +366,7 @@ export async function finishTake(a: Active, signedOut = false): Promise<void> {
   }
   if (ending !== "stop") refreshLiveNames(a, baseMs, true);
   if (ending === "pause") {
-    set({ phase: "paused", baseMs, takeSince: null, partial: null, level: 0 });
+    set({ phase: "paused", baseMs, takeSince: null, spoken: [], level: 0 });
     await flushTranscript(a.workspaceId, a.noteId, true);
     return;
   }

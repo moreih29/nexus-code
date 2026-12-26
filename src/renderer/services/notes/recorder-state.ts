@@ -11,6 +11,7 @@ import type { VoiceSample } from "../../../shared/notes/voices";
 import type { VoiceFailure } from "../../../shared/remote/voice";
 import { ipcCallResult } from "../../ipc/client";
 import type { Capture, CaptureError } from "../voice/capture";
+import { type Heard, type HeardPart, partsOf, renameSpeakers } from "./heard";
 import { transcriptKey, updateRecording, useTranscriptsStore } from "./transcripts";
 import { clearVoiceSuggestions, type RecordingRef, refreshVoiceSuggestions } from "./voice-memory";
 import type { VoiceTracker } from "./voice-print";
@@ -37,7 +38,7 @@ export interface RecorderState {
   recordingId: string | null;
   baseMs: number;
   takeSince: number | null;
-  partial: { speaker: string; text: string } | null;
+  spoken: readonly HeardPart[];
   undecided: readonly number[];
   level: number;
   reconnecting: boolean;
@@ -53,7 +54,7 @@ export const IDLE: RecorderState = {
   recordingId: null,
   baseMs: 0,
   takeSince: null,
-  partial: null,
+  spoken: [],
   undecided: [],
   level: 0,
   reconnecting: false,
@@ -118,7 +119,7 @@ export interface Active {
   capture: Capture | null;
   media: MediaRecorder | null;
   sessionId: string | null;
-  unfinished: { speaker?: string; text: string; startMs: number } | null;
+  heard: Heard;
   startingVoice: StartingVoice | null;
   offsetMs: number;
   replayMs: number;
@@ -147,6 +148,11 @@ export function newRecordingId(now = Date.now()): string {
 
 export function set(state: Partial<RecorderState>): void {
   useRecorderStore.setState(state);
+}
+
+export function setHeard(a: Active, heard: Heard): void {
+  a.heard = heard;
+  set({ spoken: partsOf(heard) });
 }
 
 export function update(change: (r: TranscriptRecording) => TranscriptRecording): void {
@@ -270,8 +276,7 @@ export function moveRecordingLines(
   });
   if (changed) clearVoiceSuggestions(ref);
   if (!a || !moved.length) return;
-  const partial = useRecorderStore.getState().partial;
-  if (partial && merged.has(partial.speaker)) set({ partial: { ...partial, speaker: to } });
+  if (merged.size) setHeard(a, renameSpeakers(a.heard, merged, to));
   if (a.voices) {
     regrouped(a, a.voices.pin(moved, to, recordingOf(a)?.speakers ?? {}, merged));
     refreshLiveNames(a, a.lastVoiceNameScan, true);
