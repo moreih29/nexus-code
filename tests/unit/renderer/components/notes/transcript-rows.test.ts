@@ -43,7 +43,7 @@ const second = recording("rmhz00cc0bbbb", {
   lines: [line("1", 0, "About the budget"), line("2", 10_000, "budget RELEASE")],
 });
 const read = readRecordings([first, second]);
-const noLive = { recordingId: null, partial: null };
+const noLive = { recordingId: null, spoken: [] };
 
 function shown(rows: readonly TranscriptRow[]): string[] {
   return rows.map((row) => {
@@ -101,7 +101,10 @@ describe("the transcript's rows", () => {
   });
 
   test("the words said now go under their recording, as the view leaves them", () => {
-    const live = { recordingId: second.id, partial: { speaker: "2", text: "and the budget" } };
+    const live = {
+      recordingId: second.id,
+      spoken: [{ id: 0, speaker: "2", text: "and the budget" }],
+    };
     expect(shown(transcriptRows(read, WHOLE_TRANSCRIPT, live).rows).slice(-1)).toEqual([
       "B:partial",
     ]);
@@ -126,7 +129,7 @@ describe("a recording's people", () => {
   });
 
   test("a voice speaking now is one of them before a line of it is final", () => {
-    expect(castOf(first, "4").people.map((p) => p.person)).toContain("#4");
+    expect(castOf(first, ["4"]).people.map((p) => p.person)).toContain("#4");
   });
 
   test("numbered voices keep their number's color whoever else comes or goes", () => {

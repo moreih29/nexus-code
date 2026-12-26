@@ -59,7 +59,7 @@ export async function dropped(a: Active): Promise<void> {
   clearTimeout(a.endTimer);
   clearInterval(a.levelTimer);
   const r = a.reconnect ?? startReconnect(a, false);
-  set({ partial: null, level: 0, reconnecting: true });
+  set({ spoken: [], level: 0, reconnecting: true });
   if (a.voices) {
     await a.voices.settled();
     if (live.active !== a || a.reconnect !== r) return;
@@ -152,7 +152,7 @@ export async function settleDropped(a: Active, ending: Ending): Promise<void> {
     reconnecting: false,
     baseMs,
     takeSince: null,
-    partial: null,
+    spoken: [],
     level: 0,
   });
   await a.mediaDone;

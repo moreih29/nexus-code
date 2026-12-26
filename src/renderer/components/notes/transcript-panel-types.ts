@@ -1,5 +1,6 @@
 import type { TranscriptLine, TranscriptRecording } from "../../../shared/notes/transcript";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
+import type { HeardPart } from "../../services/notes/heard";
 import type { RecordingSummaries } from "../../services/notes/use-summaries";
 import type { DropdownMenuPoint } from "../ui/dropdown-menu";
 import type { TranscriptTask } from "./editor/transcript-task";
@@ -12,6 +13,7 @@ export const NO_SUMMARIES: RecordingSummaries = {};
 
 export const NO_TASK_TIMES: SummaryTaskTimes = new Map();
 
+export const NO_SPOKEN: readonly HeardPart[] = [];
 export const NO_UNDECIDED: readonly number[] = [];
 
 export const NO_SUGGESTIONS: ReadonlyMap<string, readonly VoiceNameSuggestion[]> = new Map();
