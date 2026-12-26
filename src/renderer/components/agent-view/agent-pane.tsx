@@ -26,7 +26,7 @@ import { useAgentViewStore } from "@/state/stores/agent-view";
 import { useRemoteViewStore } from "@/state/stores/remote-view";
 import { useTabsStore } from "@/state/stores/tabs";
 import { listenForPaneActivation } from "@/utils/pane-activation";
-import { isRemoteFileKey, parseRemoteFileKey } from "../../../shared/fs/remote-file-key";
+import { isRemoteFileKey } from "../../../shared/fs/remote-file-key";
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import type { DropZone } from "../../types/workbench-dnd";
 import { IconButton } from "../ui/icon-button";
@@ -34,7 +34,7 @@ import { AGENT_VIEW_SLOTS, slotRegistry } from "../workspace/content/slot-regist
 import { DropIndicator } from "../workspace/dnd/drop-indicator";
 import { zoneFromCoords } from "../workspace/dnd/use-drop-target";
 import { OverflowTabsMenu } from "../workspace/tabs/overflow-tabs-menu";
-import { EmptyPane, goToTabLabel, OfflinePane, RemotePaneHost } from "./agent-pane-parts";
+import { EmptyPane, goToTabLabel, OfflinePane } from "./agent-pane-parts";
 import {
   AgentTab,
   AgentTabLabel,
@@ -54,7 +54,6 @@ import {
   ZONE_DIRECTION,
 } from "./drag";
 import { EndedBar } from "./ended-bar";
-import { RemoteFilePane } from "./remote-file-pane";
 import { DeviceChip } from "./remote-session-row";
 
 function update(change: (layout: AgentLayout) => AgentLayout): void {
@@ -75,7 +74,6 @@ export const AgentPane = memo(function AgentPane({
   const split = useAgentViewStore((s) => s.root.kind === "split");
   const lit = useAgentViewStore((s) => s.hoveredKey !== null && leaf.tabIds.includes(s.hoveredKey));
   const front = leaf.activeTabId !== null ? parseSessionKey(leaf.activeTabId) : null;
-  const frontFile = leaf.activeTabId !== null ? parseRemoteFileKey(leaf.activeTabId) : null;
   const frontEnded = leaf.activeTabId !== null ? ended.get(leaf.activeTabId) : undefined;
   const frontKind = useTabsStore((s) =>
     front ? s.byWorkspace[front.workspaceId]?.[front.tabId]?.type : undefined,
@@ -320,15 +318,6 @@ export const AgentPane = memo(function AgentPane({
       <div ref={slotRef} data-agent-slot={leaf.id} className="relative min-h-0 min-w-0 flex-1">
         {leaf.tabIds.length === 0 && <EmptyPane />}
         {front && <OfflinePane workspaceId={front.workspaceId} />}
-        {viewShown && frontFile && <RemoteFilePane key={leaf.activeTabId} file={frontFile} />}
-        {leaf.tabIds.filter(isRemoteKey).map((key) => (
-          <RemotePaneHost
-            key={key}
-            sessionKey={key}
-            front={key === leaf.activeTabId}
-            viewShown={viewShown}
-          />
-        ))}
         {dropZone && <DropIndicator zone={dropZone} />}
       </div>
       {frontKind === "terminal" && front && frontEnded && (

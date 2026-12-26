@@ -1,7 +1,8 @@
-import { memo, type ReactNode, useEffect, useState } from "react";
+import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppErrorSchema, appErrorFailed } from "../../../shared/error/app-error";
 import { useIpcAction } from "../../hooks/use-ipc-action";
+import { useRememberedScroll } from "../../hooks/use-remembered-scroll";
 import { surfaceError } from "../../services/error-surface/surface-error";
 import { openDiffTab } from "../../state/operations";
 import { connectWorkspace } from "../../state/operations/workspace-selection";
@@ -56,6 +57,8 @@ export const FilesPanel = memo(function FilesPanel({ peerPanel }: { peerPanel?: 
       surfaceError(connectionError, { surface: "toast" });
     }
   }, [connectionError]);
+  const body = useRef<HTMLDivElement>(null);
+  useRememberedScroll(body, activeWorkspace && `${activeWorkspace.id}:${filesPanelMode}`);
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
 
   const handleReconnect = (): void => {
@@ -80,7 +83,7 @@ export const FilesPanel = memo(function FilesPanel({ peerPanel }: { peerPanel?: 
                 if (mode === "search") setSearchFocusRequest((n) => n + 1);
               }}
             />
-            <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
+            <div ref={body} className="flex flex-1 min-h-0 flex-col overflow-hidden">
               {filesPanelMode === "notes" ? (
                 <ErrorBoundary logSource="notes-panel">
                   <div className="flex-1 min-h-0 overflow-hidden flex flex-col">

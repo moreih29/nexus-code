@@ -46,6 +46,8 @@ interface FileTreeProps {
   rootAbsPath: string;
 }
 
+const lastRevealed = new Map<string, string>();
+
 export function FileTree({ workspaceId, rootAbsPath }: FileTreeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tree = useFilesStore((s) => s.trees.get(workspaceId));
@@ -158,22 +160,20 @@ export function FileTree({ workspaceId, rootAbsPath }: FileTreeProps) {
     overscan: 10,
   });
 
-  const lastRevealedRef = useRef<string | null>(null);
-
   useEffect(() => {
     if (!activeEditorAbsPath) return;
     if (relativeTo(activeEditorAbsPath, rootAbsPath) === activeEditorAbsPath) return;
-    if (lastRevealedRef.current === activeEditorAbsPath) return;
+    if (lastRevealed.get(workspaceId) === activeEditorAbsPath) return;
     if (flat.some((f) => f.absPath === activeEditorAbsPath)) return;
     void reveal(workspaceId, activeEditorAbsPath);
   }, [activeEditorAbsPath, workspaceId, rootAbsPath, flat]);
 
   useEffect(() => {
     if (!activeEditorAbsPath) return;
-    if (lastRevealedRef.current === activeEditorAbsPath) return;
+    if (lastRevealed.get(workspaceId) === activeEditorAbsPath) return;
     const idx = flat.findIndex((f) => f.absPath === activeEditorAbsPath);
     if (idx < 0) return;
-    lastRevealedRef.current = activeEditorAbsPath;
+    lastRevealed.set(workspaceId, activeEditorAbsPath);
     revealEditorActiveFile(workspaceId, activeEditorAbsPath);
     virtualizer.scrollToIndex(idx, { align: "auto" });
   }, [activeEditorAbsPath, flat, virtualizer, workspaceId]);
