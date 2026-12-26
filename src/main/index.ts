@@ -379,6 +379,7 @@ const start = app.whenReady().then(async () => {
     live.remote?.wake();
     broadcast("system", "woke", { at: Date.now() });
   });
+  powerMonitor.on("suspend", () => broadcast("system", "sleeping", { at: Date.now() }));
   powerMonitor.on("unlock-screen", () => broadcast("system", "woke", { at: Date.now() }));
 
   void sweepStaleControlDirs();

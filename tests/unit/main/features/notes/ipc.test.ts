@@ -27,6 +27,7 @@ const child = Object.assign(new EventEmitter(), {
 });
 
 mock.module("electron", () => ({
+  powerSaveBlocker: { start: (): number => 1, stop: (): void => {} },
   app: { isPackaged: false, getAppPath: () => appPath },
   ipcMain: mockIpcMain,
   webContents: { getAllWebContents: mockGetAllWebContents },

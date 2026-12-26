@@ -24,10 +24,14 @@ class FakeSocket extends EventEmitter {
   send(data: string | Uint8Array) {
     this.sent.push(data);
   }
+  pings = 0;
   close(code?: number) {
     this.closedWith = code;
     this.readyState = 3;
     this.emit("close", code ?? 1005);
+  }
+  ping() {
+    this.pings += 1;
   }
   terminate() {
     this.readyState = 3;
@@ -347,13 +351,18 @@ describe("voice input's socket", () => {
     expect((await socket()).url).toBe("wss://nexus.example/voice?v=1&lang=ko&review=1&ticket=t-1");
   });
 
-  test("one session at a time", async () => {
-    const { voice, socket } = setup({});
-    const first = voice.start("ko");
-    expect(await voice.start("ko")).toMatchObject({ status: "failed", reason: "in-use" });
-    (await socket()).say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 1 });
+  test("a new session takes the place of one its page left behind", async () => {
+    const { voice, events, socket } = setup({});
+    const first = voice.start("ko", [], "one");
+    const old = await socket();
+    old.say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 1 });
     expect((await first).status).toBe("ready");
-    expect(await voice.start("ko")).toMatchObject({ status: "failed", reason: "in-use" });
+    const second = voice.start("ko", [], "two");
+    expect(events.at(-1)).toEqual({ id: "one", event: { t: "closed", code: 1000 } });
+    expect(old.closedWith).toBe(1000);
+    (await socket()).say({ t: "ready", format: "pcm_s16le", sampleRate: 16000, maxSeconds: 1 });
+    expect((await second).status).toBe("ready");
+    expect(voice.has("two")).toBe(true);
   });
 
   test("a dropped connection mid-session is told with its close code", async () => {

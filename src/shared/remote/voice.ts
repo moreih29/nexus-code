@@ -94,7 +94,7 @@ export const VoiceEventSchema = z.object({
   id: z.string(),
   event: z.union([
     VoiceServerMessageSchema,
-    z.object({ t: z.literal("closed"), code: IntegerSchema }),
+    z.object({ t: z.literal("closed"), code: IntegerSchema, lostMs: IntegerSchema.optional() }),
   ]),
 });
 export type VoiceEvent = z.infer<typeof VoiceEventSchema>;

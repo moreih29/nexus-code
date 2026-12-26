@@ -8,6 +8,7 @@ import { notesApi } from "../notes/api";
 import {
   pauseRecording,
   recorderElapsedMs,
+  recordsNote,
   resumeRecording,
   startRecording,
   stopRecording,
@@ -135,7 +136,7 @@ export const noteHandlers: { [K in NoteOp]: CliUiHandler<K> } = {
           throw new UiRequestError("the NexusCode server signed in to has no voice recognition");
         }
         const s = useRecorderStore.getState();
-        if (s.phase !== "idle" && (s.workspaceId !== workspaceId || s.noteId !== noteId)) {
+        if (s.phase !== "idle" && !recordsNote(s, workspaceId, noteId)) {
           throw new UiRequestError("another note records now: one at a time");
         }
         showNote(workspaceId, noteId);

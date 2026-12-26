@@ -113,7 +113,6 @@ export function tellFailure(
       });
       return;
     case "in-use":
-      return;
     case "response-too-large":
       showToast({ kind: "error", message: i18next.t("common:voice.failure.failed") });
       return;

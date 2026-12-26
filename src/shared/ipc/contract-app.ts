@@ -174,6 +174,7 @@ export const appContracts = {
     },
     listen: {
       woke: listen(z.object({ at: NumberSchema })),
+      sleeping: listen(z.object({ at: NumberSchema })),
     },
   },
 

@@ -65,6 +65,10 @@ export function partsOf(heard: Heard): HeardPart[] {
   return [...heard.waiting.filter(isShown), ...(heard.live ? [heard.live] : [])];
 }
 
+export function everyPart(heard: Heard): HeardPart[] {
+  return [...heard.waiting, ...(heard.live ? [heard.live] : [])];
+}
+
 export function renameSpeakers(heard: Heard, from: ReadonlySet<string>, to: string): Heard {
   const renamed = <T extends HeardPart>(part: T): T =>
     from.has(part.speaker) ? { ...part, speaker: to } : part;

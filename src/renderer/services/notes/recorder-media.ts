@@ -3,7 +3,7 @@ import { showToast } from "../../components/ui/toast";
 import { ipcCallResult } from "../../ipc/client";
 import { tellFailure } from "../voice/dictation";
 import { notesApi } from "./api";
-
+import { restartAudio } from "./recorder-microphone";
 import {
   type Active,
   AUDIO_BITS_PER_SECOND,
@@ -13,11 +13,34 @@ import {
   set,
   setTake,
   type TakeFailure,
-  useRecorderStore,
 } from "./recorder-state";
+
+const WRITE_RETRIES = 3;
+const WRITE_RETRY_MS = 500;
+const ENDED_FOR_MS = 60_000;
 
 const t = (key: string, options?: Record<string, unknown>) =>
   i18next.t(`notes:recorder.${key}`, options ?? {});
+
+export const message = t;
+
+export function alertRecording(kind: "paused" | "stopped" | "problem", body: string): void {
+  void ipcCallResult("notes", "recordingAlert", { title: t(`alert.${kind}`), body });
+}
+
+const ENDED_TEXT: Partial<Record<TakeFailure, string>> = {
+  "signed-out": "ended.signed-out",
+  quota: "limit.quota",
+  "no-microphone": "ended.no-microphone",
+  dropped: "failure.dropped",
+};
+
+export function tellEnded(failure: Exclude<TakeFailure, "gone">, ending: Ending): void {
+  const key = ENDED_TEXT[failure];
+  const text = key ? t(key) : i18next.t(`common:voice.failure.${failure}`);
+  showToast({ kind: "error", durationMs: ENDED_FOR_MS, message: text });
+  alertRecording(ending === "pause" ? "paused" : "stopped", text);
+}
 
 export function tellTakeFailure(failure: Exclude<TakeFailure, "gone">): void {
   if (failure === "dropped") showToast({ kind: "error", message: t("failure.dropped") });
@@ -49,43 +72,53 @@ export function recordAudio(a: Active, stream: MediaStream, file: string): Media
     audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
   });
   const { workspaceId, noteId } = a;
+  const unwritten: Blob[] = [];
   let failed = false;
+  const write = async () => {
+    try {
+      for (let piece = unwritten[0]; piece; piece = unwritten[0]) {
+        const audio = new Uint8Array(await piece.arrayBuffer());
+        await notesApi.appendAudio(workspaceId, noteId, file, audio);
+        unwritten.shift();
+        a.audioSaved = true;
+      }
+      failed = false;
+      if (live.active === a) set({ audioStatus: "saved" });
+    } catch (error) {
+      if (live.active === a) set({ audioStatus: "failed" });
+      console.warn("[notes] recording not written", error);
+      if (!failed) showToast({ kind: "error", message: t("failure.write") });
+      failed = true;
+    }
+  };
   media.ondataavailable = (e) => {
     if (!e.data.size) return;
-    const piece = e.data;
-    a.writes = a.writes.then(async () => {
-      try {
-        await notesApi.appendAudio(
-          workspaceId,
-          noteId,
-          file,
-          new Uint8Array(await piece.arrayBuffer()),
-        );
-        a.audioSaved = true;
-        if (live.active === a && useRecorderStore.getState().audioStatus !== "failed")
-          set({ audioStatus: "saved" });
-      } catch (error) {
-        if (live.active === a) set({ audioStatus: "failed" });
-        console.warn("[notes] recording not written", error);
-        if (!failed) showToast({ kind: "error", message: t("failure.write") });
-        failed = true;
-      }
-    });
+    unwritten.push(e.data);
+    a.writes = a.writes.then(write);
   };
   a.mediaDone = new Promise((resolve) => {
-    media.onstop = () => resolve();
+    media.onstop = () => {
+      a.writes = a.writes.then(async () => {
+        for (let i = 0; i < WRITE_RETRIES && unwritten.length && live.active === a; i++) {
+          await new Promise((next) => setTimeout(next, WRITE_RETRY_MS));
+          await write();
+        }
+      });
+      resolve();
+    };
     media.onerror = () => {
       if (live.active === a) set({ audioStatus: "failed" });
       resolve();
+      restartAudio(a, media);
     };
   });
   media.start(AUDIO_SLICE_MS);
   return media;
 }
 
-export function endTakeAudio(a: Active, ending: Ending): void {
+export function endTakeAudio(a: Active, ending: Ending, at = Date.now()): void {
   a.ending = ending;
-  const elapsed = Math.max(0, Date.now() - a.takeSince);
+  const elapsed = Math.max(0, at - a.takeSince);
   a.takeLengthMs = elapsed;
   stopCapture(a);
   releaseMicrophone(a);

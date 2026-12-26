@@ -34,6 +34,7 @@ import { LOOK_AREA_ATTR } from "./services/chat/look-area";
 import { initializeEditorServices } from "./services/editor";
 import { rehydrateLspForWorkspace } from "./services/editor/model/cache";
 import { countUnsavedBuffers } from "./services/editor/save/unsaved-guard";
+import { finishRecordingIn } from "./services/notes/recorder-interruptions";
 import { activateWorkspace, focusWorkspace } from "./state/operations/workspace-selection";
 import { useActiveStore } from "./state/stores/active";
 import { useAddWorkspaceUIStore } from "./state/stores/add-workspace-ui";
@@ -166,6 +167,7 @@ export function App() {
       );
       const confirmed = await showRemoveWorkspaceConfirm(name, unsaved, tasks.length);
       if (!confirmed) return;
+      await finishRecordingIn(id);
       void ipcCallResult("workspace", "remove", { id }).then((result) => {
         if (!result.ok) log.warn(`workspace remove failed: ${result.message}`);
       });
