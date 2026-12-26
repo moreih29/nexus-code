@@ -251,4 +251,9 @@ export async function readPeerWorkspaceText(
   };
 }
 
-export { usePeerChatFileChanges, usePeerFileRevision, usePeerText } from "./peer-file-live";
+export {
+  PeerWatching,
+  usePeerChatFileChanges,
+  usePeerFileRevision,
+  usePeerText,
+} from "./peer-file-live";

@@ -1,28 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { useRemoteTarget } from "@/state/stores/remote-view";
 import { useUIStore } from "@/state/stores/ui";
-import { cn } from "@/utils/cn";
 import { Button } from "../ui/button";
 import { OfflineWorkspace, useWorkspaceOffline } from "../workspace/offline-workspace";
-import { RemoteSessionPane } from "./remote-pane";
-
-export function RemotePaneHost({
-  sessionKey,
-  front,
-  viewShown,
-}: {
-  sessionKey: string;
-  front: boolean;
-  viewShown: boolean;
-}) {
-  const target = useRemoteTarget(sessionKey);
-  if (!target) return null;
-  return (
-    <div className={cn("absolute inset-0", !front && "hidden")} data-front={front || undefined}>
-      <RemoteSessionPane target={target} visible={viewShown && front} />
-    </div>
-  );
-}
 
 export function goToTabLabel(type: string | undefined): string {
   if (type === "editor") return "agentView.pane.show_file_tab";

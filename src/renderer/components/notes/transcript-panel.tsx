@@ -2,6 +2,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
+import { measureShown } from "@/utils/measure-shown";
 import { summaryOrigin } from "../../../shared/notes/summary";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { speakerName } from "../../../shared/notes/transcript-edits";
@@ -221,6 +222,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     getScrollElement: () => scroller.current,
     estimateSize: (i) => (rows[i]?.kind === "recording" ? 64 : 46),
     getItemKey: (i) => rows[i]?.key ?? i,
+    measureElement: measureShown,
     overscan: 10,
     paddingStart: 8,
     paddingEnd: 8,
