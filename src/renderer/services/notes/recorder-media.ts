@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import { showToast } from "../../components/ui/toast";
+import { dismissToast, showToast, type ToastKind } from "../../components/ui/toast";
 import { ipcCallResult } from "../../ipc/client";
 import { tellFailure } from "../voice/dictation";
 import { notesApi } from "./api";
@@ -38,8 +38,20 @@ const ENDED_TEXT: Partial<Record<TakeFailure, string>> = {
 export function tellEnded(failure: Exclude<TakeFailure, "gone">, ending: Ending): void {
   const key = ENDED_TEXT[failure];
   const text = key ? t(key) : i18next.t(`common:voice.failure.${failure}`);
-  showToast({ kind: "error", durationMs: ENDED_FOR_MS, message: text });
-  alertRecording(ending === "pause" ? "paused" : "stopped", text);
+  tellInterrupted("error", ending === "pause" ? "paused" : "stopped", text);
+}
+
+let interruption: number | null = null;
+
+export function tellInterrupted(kind: ToastKind, state: "paused" | "stopped", text: string): void {
+  forgetInterruption();
+  interruption = showToast({ kind, durationMs: ENDED_FOR_MS, message: text });
+  alertRecording(state, text);
+}
+
+export function forgetInterruption(): void {
+  if (interruption !== null) dismissToast(interruption);
+  interruption = null;
 }
 
 export function tellTakeFailure(failure: Exclude<TakeFailure, "gone">): void {

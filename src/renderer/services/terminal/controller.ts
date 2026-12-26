@@ -35,6 +35,7 @@ import {
   installInputTracking,
   installSelectionCopy,
 } from "./dom-hooks";
+import { resizeRowsKeepingTop } from "./keep-top-row";
 import { terminalKeyHandler } from "./key-handler";
 import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
@@ -456,13 +457,11 @@ class XtermTerminalController implements TerminalController {
   }
 
   private fitToContainer(): TerminalDimensions | null {
-    if (!this.fitAddon) return null;
-    if (this.options.container.clientWidth === 0 || this.options.container.clientHeight === 0) {
-      return null;
-    }
-    const dimensions = this.fitAddon.proposeDimensions();
+    const { clientWidth, clientHeight } = this.options.container;
+    const dimensions = clientWidth && clientHeight ? this.fitAddon?.proposeDimensions() : undefined;
     if (!dimensions) return null;
-    this.fitAddon.fit();
+    if (this.term) resizeRowsKeepingTop(this.term, dimensions.rows);
+    this.fitAddon?.fit();
     return { cols: dimensions.cols, rows: dimensions.rows };
   }
 
@@ -486,6 +485,7 @@ class XtermTerminalController implements TerminalController {
 
   private applyDims(dimensions: TerminalDimensions): void {
     if (this.lastDims?.cols === dimensions.cols && this.lastDims.rows === dimensions.rows) return;
+    if (this.term) resizeRowsKeepingTop(this.term, dimensions.rows);
     this.term?.resize(dimensions.cols, dimensions.rows);
     this.lastDims = dimensions;
     this.ptyClient?.resize(dimensions);

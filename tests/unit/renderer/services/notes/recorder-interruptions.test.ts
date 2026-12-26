@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import * as toasts from "../../../../../src/renderer/components/ui/toast";
 import { type ToastInput, watchToasts } from "../../../../../src/renderer/components/ui/toast";
 import { notesApi } from "../../../../../src/renderer/services/notes/api";
 import {
@@ -506,5 +507,22 @@ test("a task's recording is the parent's note too", () => {
     expect(recordsNote({ ...state, phase: "idle" }, parent, noteId)).toBe(false);
   } finally {
     useWorkspacesStore.setState({ workspaces: before });
+  }
+});
+
+test("going on with a recording takes away the notice that it paused", async () => {
+  const dismiss = spyOn(toasts, "dismissToast");
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    sleeping?.({ at: Date.now() });
+    say({ t: "closed", code: 1000 });
+    await until(() => phase() === "paused");
+    expect(dismiss).not.toHaveBeenCalled();
+    startVoice = () => ({ ...ready, id: "voice-2" });
+    await resumeRecording();
+    expect(phase()).toBe("recording");
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  } finally {
+    dismiss.mockRestore();
   }
 });

@@ -333,3 +333,6 @@ useRecorderStore.subscribe((s) => {
       : null;
   void ipcCallResult("notes", "recording", { now });
 });
+
+export const useRecordingPaused = (): boolean =>
+  useRecorderStore((s) => s.phase === "paused" || s.phase === "pausing");

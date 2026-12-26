@@ -1,19 +1,18 @@
-import { useEffect, useRef } from "react";
 import { readScrollPlace, restoreScrollPlace, type ScrollPlace } from "../../../utils/scroll-place";
 
 interface Scrolled {
   readonly views: Set<Element>;
-  places: readonly ScrollPlace[];
+  places: readonly ScrollPlace[] | null;
 }
 
 const portalTargets = new WeakMap<Element, Scrolled>();
 
-function createPortalTarget(): HTMLDivElement {
+export function createPortalTarget(): HTMLDivElement {
   const el = document.createElement("div");
   el.style.position = "absolute";
   el.style.inset = "0";
   el.style.isolation = "isolate";
-  const scrolled: Scrolled = { views: new Set(), places: [] };
+  const scrolled: Scrolled = { views: new Set(), places: null };
   portalTargets.set(el, scrolled);
   el.addEventListener(
     "scroll",
@@ -25,29 +24,23 @@ function createPortalTarget(): HTMLDivElement {
   return el;
 }
 
-function keepPlaces(node: HTMLElement): void {
+export function keepPlaces(node: HTMLElement): void {
   const scrolled = portalTargets.get(node);
-  if (!scrolled || node.clientHeight === 0) return;
+  if (!scrolled || scrolled.places || node.clientHeight === 0) return;
   for (const view of scrolled.views) if (!node.contains(view)) scrolled.views.delete(view);
   scrolled.places = [...scrolled.views].flatMap((view) => readScrollPlace(view) ?? []);
 }
 
-function returnToPlaces(node: HTMLElement): void {
+export function forgetPlaces(node: HTMLElement): void {
   const scrolled = portalTargets.get(node);
-  if (!scrolled || node.clientHeight === 0) return;
-  for (const place of scrolled.places) restoreScrollPlace(place);
-  scrolled.places = [];
+  if (scrolled && node.clientHeight > 0) scrolled.places = null;
 }
 
-export function usePortalPlace(parent: HTMLElement | null): HTMLElement {
-  const ref = useRef<HTMLElement | null>(null);
-  ref.current ??= createPortalTarget();
-  const target = ref.current;
-  useEffect(() => {
-    if (parent?.isConnected && target.parentElement !== parent) movePortalTarget(parent, target);
-  }, [parent, target]);
-  useEffect(() => () => target.remove(), [target]);
-  return target;
+function returnToPlaces(node: HTMLElement): void {
+  const scrolled = portalTargets.get(node);
+  if (!scrolled?.places || node.clientHeight === 0) return;
+  for (const place of scrolled.places) restoreScrollPlace(place);
+  scrolled.places = null;
 }
 
 export function movePortalTargets(from: HTMLElement, to: HTMLElement): void {
@@ -56,7 +49,7 @@ export function movePortalTargets(from: HTMLElement, to: HTMLElement): void {
   }
 }
 
-function movePortalTarget(parent: HTMLElement, node: HTMLElement): void {
+export function movePortalTarget(parent: HTMLElement, node: HTMLElement): void {
   keepPlaces(node);
   insert(parent, node);
   returnToPlaces(node);

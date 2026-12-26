@@ -1,5 +1,4 @@
 import { lazy, memo, Suspense, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { ClaudeTabView } from "@/components/chat/claude-tab";
 import { CodexTabView } from "@/components/chat/codex-tab";
 import { CommitTab } from "@/components/editor/commit-tab";
@@ -27,8 +26,8 @@ import { BrowserTabView } from "./browser-view";
 import { EditorView, ImageEditorView } from "./editor-view";
 import { FontEditorView } from "./font-editor-view";
 import { MediaEditorView } from "./media-editor-view";
-import { usePortalPlace } from "./move-portal-target";
 import { PdfEditorView } from "./pdf-editor-view";
+import { PortalPlace } from "./portal-place";
 import { DocumentEditorView } from "./preview-frame";
 import { AGENT_VIEW_SLOTS, useSlotElement } from "./slot-registry";
 import { useViewPark } from "./view-park";
@@ -89,8 +88,6 @@ export const ContentHost = memo(function ContentHost({
   const [shown, setShown] = useState(isVisible);
   if (isVisible && !shown) setShown(true);
   const deferred = !shown && tab !== undefined && builtWhenShown(tab);
-
-  const portalTarget = usePortalPlace(currentParent);
 
   const placed = tab?.type === "terminal" || tab?.type === "browser";
   const leafId = placed ? placedLeafId : null;
@@ -223,7 +220,7 @@ export const ContentHost = memo(function ContentHost({
     );
   }, [viewTab, workspaceId, isVisible, leafId, parentEl, deferred, shown]);
 
-  return createPortal(inner, portalTarget);
+  return <PortalPlace parent={currentParent}>{inner}</PortalPlace>;
 });
 
 function builtWhenShown(tab: Tab): boolean {
