@@ -34,7 +34,7 @@ import { retryAfterSeconds, SocketRetryAfter } from "./retry-after";
 import { askTicket } from "./ticket";
 
 export const READY_TIMEOUT_MS = 10_000;
-export const END_TIMEOUT_MS = 8_000;
+export const END_TIMEOUT_MS: Record<VoicePurpose, number> = { dictation: 8_000, note: 11_000 };
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
 export interface VoiceSocket {
@@ -313,7 +313,10 @@ export class VoiceSessions {
     if (open.socket.readyState === WebSocket.OPEN)
       open.socket.send(JSON.stringify({ t: "end", ...(send ? { send: true } : {}) }));
     if (open.endTimer) return;
-    open.endTimer = setTimeout(() => open.socket.close(1000), END_TIMEOUT_MS);
+    open.endTimer = setTimeout(
+      () => open.socket.close(1000),
+      END_TIMEOUT_MS[this.deps.purpose ?? "dictation"],
+    );
   }
 
   cancel(id?: string): void {

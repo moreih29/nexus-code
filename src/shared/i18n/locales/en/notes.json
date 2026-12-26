@@ -186,6 +186,7 @@
     "limit": {
       "quota": "Recording stopped at the monthly limit."
     },
+    "microphoneChanged": "The microphone was disconnected. Recording goes on with an available one.",
     "reconnect": {
       "title": "Recording connection lost",
       "slow": "Can’t reconnect to the server. The recording file keeps saving, and transcription continues once connected.",

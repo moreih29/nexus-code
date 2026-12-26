@@ -86,7 +86,9 @@ export async function reconnect(a: Active, r: Reconnect): Promise<void> {
         `after ${r.failures} failed attempts in ${Math.round((Date.now() - r.since) / 1000)} s`,
       );
     }
-    if (r.told) showToast({ kind: "info", message: t("reconnect.back") });
+    if (a.microphoneLost) showToast({ kind: "info", message: t("microphoneChanged") });
+    else if (r.told) showToast({ kind: "info", message: t("reconnect.back") });
+    a.microphoneLost = false;
     if (r.ending) endTake(r.ending);
     return;
   }
@@ -98,7 +100,7 @@ export async function reconnect(a: Active, r: Reconnect): Promise<void> {
   }
   if (!RETRIED_FAILURES.has(failure)) {
     tellTakeFailure(failure);
-    await settleDropped(a, "stop");
+    await settleDropped(a, failure === "no-microphone" ? "pause" : "stop");
     return;
   }
   r.failures += 1;
@@ -143,6 +145,7 @@ export async function settleDropped(a: Active, ending: Ending): Promise<void> {
   clearTimeout(a.reconnect?.timer);
   clearTimeout(a.reconnect?.splitTimer);
   a.reconnect = null;
+  a.microphoneLost = false;
   a.capture?.stop();
   a.capture = null;
   const baseMs = closeDroppedTake(a, Date.now());

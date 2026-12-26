@@ -169,12 +169,13 @@ export async function startTake(a: Active): Promise<TakeFailure | null> {
     if (!access) return "failed";
     if (!access.ok || access.value === "denied") return "denied";
     try {
-      const stream = await openMicrophone(a.deviceId);
+      const stream = await openRecordingMicrophone(a);
       if (live.active !== a) {
         for (const track of stream.getTracks()) track.stop();
         return "gone";
       }
       a.stream = stream;
+      for (const track of stream.getTracks()) track.onended = () => loseMicrophone(a, stream);
     } catch (error) {
       if (live.active !== a) return "gone";
       return error instanceof CaptureError ? error.reason : "failed";
@@ -189,6 +190,26 @@ export async function startTake(a: Active): Promise<TakeFailure | null> {
   } finally {
     a.startingVoice = null;
   }
+}
+
+async function openRecordingMicrophone(a: Active): Promise<MediaStream> {
+  try {
+    return await openMicrophone(a.deviceId);
+  } catch (error) {
+    const gone = error instanceof CaptureError && error.reason === "no-microphone";
+    if (!gone || !a.deviceId || a.take < 0) throw error;
+    return openMicrophone();
+  }
+}
+
+function loseMicrophone(a: Active, stream: MediaStream): void {
+  if (live.active !== a || a.stream !== stream) return;
+  a.capture?.stop();
+  a.capture = null;
+  clearInterval(a.levelTimer);
+  releaseMicrophone(a);
+  a.microphoneLost = true;
+  if (a.sessionId && !a.reconnect) void ipcCallResult("remote", "voiceCancel", { id: a.sessionId });
 }
 
 async function startVoiceTake(
@@ -271,6 +292,10 @@ async function startVoiceTake(
       void ipcCallResult("remote", "voiceCancel", { id });
       return error instanceof CaptureError ? error.reason : "failed";
     }
+  }
+  if (a.stream !== stream) {
+    void ipcCallResult("remote", "voiceCancel", { id });
+    return a.reconnect ? "dropped" : "no-microphone";
   }
   voices?.startTake();
   const now = Date.now();

@@ -244,6 +244,11 @@ async function startDictation(
     return giveUp();
   }
 
+  for (const track of stream.getTracks())
+    track.onended = () => {
+      if (session === mine) stopDictation();
+    };
+
   const closed = new Map<string, number>();
   mine.closedBeforeStart = closed;
   mine.releaseStream = stopStream;
