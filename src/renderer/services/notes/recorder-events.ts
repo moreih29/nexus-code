@@ -3,10 +3,9 @@ import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { VOICE_NAME_LINE_MS } from "../../../shared/notes/voice-names";
 import { VOICE_CLOSE_SIGNED_OUT, type VoiceEvent } from "../../../shared/remote/voice";
 import { showToast } from "../../components/ui/toast";
-import { tellFailure } from "../voice/dictation";
-import { hear, NOTHING_HEARD, partsOf, settle, WAITING_MS, withoutStale } from "./heard";
+import { everyPart, hear, NOTHING_HEARD, settle, WAITING_MS, withoutStale } from "./heard";
 import { finishTake, stopRecording } from "./recorder";
-import { releaseMicrophone } from "./recorder-media";
+import { releaseMicrophone, tellEnded } from "./recorder-media";
 import { dropped, handOver } from "./recorder-reconnect";
 import {
   type Active,
@@ -88,7 +87,7 @@ function dropStale(a: Active): void {
 }
 
 export function keepUnfinished(a: Active): void {
-  const parts = partsOf(a.heard);
+  const parts = everyPart(a.heard);
   setHeard(a, NOTHING_HEARD);
   for (const [i, { text, startMs, label }] of parts.entries())
     addLine(a, { text, startMs, endMs: parts[i + 1]?.startMs, speaker: label });
@@ -105,6 +104,7 @@ export function onEvent({ id, event }: VoiceEvent): void {
     }
     return;
   }
+  if ((event.t === "partial" || event.t === "final") && event.text.trim()) a.heardAt = Date.now();
   switch (event.t) {
     case "partial": {
       const before = a.heard.waiting.length;
@@ -124,13 +124,13 @@ export function onEvent({ id, event }: VoiceEvent): void {
       return;
     }
     case "limit":
-      if (event.reason === "quota") showToast({ kind: "info", message: t("limit.quota") });
+      if (event.reason === "quota") tellEnded("quota", "stop");
       if (event.reason === "session") handOver(a);
       else stopRecording();
       return;
     case "error":
-      if (event.code === "unauthorized") tellFailure("signed-out", "note");
-      else showToast({ kind: "error", message: t("failure.recognition") });
+      if (event.code !== "unauthorized")
+        showToast({ kind: "error", message: t("failure.recognition") });
       return;
     case "done":
       setTake((tk) => ({
@@ -143,10 +143,10 @@ export function onEvent({ id, event }: VoiceEvent): void {
     case "closed": {
       const signedOut = event.code === VOICE_CLOSE_SIGNED_OUT;
       if (!signedOut && !a.ending) {
-        void dropped(a);
+        void dropped(a, event.lostMs);
         return;
       }
-      if (signedOut) tellFailure("signed-out", "note");
+      if (signedOut) tellEnded("signed-out", "stop");
       void finishTake(a, signedOut);
       return;
     }

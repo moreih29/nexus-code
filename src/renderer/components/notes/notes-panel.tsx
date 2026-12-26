@@ -7,7 +7,7 @@ import type { NoteSummary } from "../../../shared/notes/types";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { notesApi } from "../../services/notes/api";
 import { noteTime } from "../../services/notes/note-time";
-import { useRecorderStore } from "../../services/notes/recorder";
+import { recordsNote, useRecorderStore } from "../../services/notes/recorder";
 import { openOrRevealNoteTab } from "../../state/operations";
 import { useLayoutStore } from "../../state/stores/layout";
 import { findLeaf } from "../../state/stores/layout/helpers";
@@ -194,11 +194,7 @@ function NoteRow({
 }) {
   const { t } = useTranslation("notes");
   const recording = useRecorderStore(
-    (s) =>
-      workspaceId !== undefined &&
-      s.phase !== "idle" &&
-      s.workspaceId === workspaceId &&
-      s.noteId === note.id,
+    (s) => workspaceId !== undefined && recordsNote(s, workspaceId, note.id),
   );
   return (
     <button

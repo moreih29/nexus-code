@@ -216,6 +216,7 @@ mock.module("electron", () => ({
   crashReporter: { start: (_options: unknown): void => {} },
   nativeImage: {},
   shell: {},
+  powerSaveBlocker: { start: (): number => 1, stop: (): void => {} },
   systemPreferences: {},
   safeStorage: {},
 

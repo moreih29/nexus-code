@@ -5,7 +5,7 @@ import { cn } from "@/utils/cn";
 import { summaryOrigin } from "../../../shared/notes/summary";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { speakerName } from "../../../shared/notes/transcript-edits";
-import { useRecorderStore } from "../../services/notes/recorder";
+import { recordsNote, useRecorderStore } from "../../services/notes/recorder";
 import { resumeSecondPasses } from "../../services/notes/second-pass";
 import {
   loadTranscript,
@@ -78,9 +78,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const file = useTranscriptsStore((s) =>
     readOnly ? reading : s.byNote[transcriptKey(workspaceId, noteId)],
   );
-  const recordingHere = useRecorderStore(
-    (s) => !readOnly && s.phase !== "idle" && s.workspaceId === workspaceId && s.noteId === noteId,
-  );
+  const recordingHere = useRecorderStore((s) => !readOnly && recordsNote(s, workspaceId, noteId));
   const liveId = useRecorderStore((s) => (recordingHere ? s.recordingId : null));
   const spoken = useRecorderStore((s) => (recordingHere ? s.spoken : NO_SPOKEN));
   const undecidedLines = useRecorderStore((s) => (recordingHere ? s.undecided : NO_UNDECIDED));

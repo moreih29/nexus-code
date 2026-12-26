@@ -8,6 +8,7 @@ import {
   markRecording,
   pauseRecording,
   recorderElapsedMs,
+  recordsNote,
   resumeRecording,
   startRecording,
   stopRecording,
@@ -48,7 +49,7 @@ export function RecordControls({
 }) {
   const { t } = useTranslation("notes");
   const phase = useRecorderStore((s) => s.phase);
-  const here = useRecorderStore((s) => s.workspaceId === workspaceId && s.noteId === noteId);
+  const here = useRecorderStore((s) => recordsNote(s, workspaceId, noteId));
   const reconnecting = useRecorderStore((s) => s.reconnecting);
   const availability = useVoiceAvailability();
   const voicePrint = useVoicePrintAvailable();
@@ -177,7 +178,7 @@ export function RecordControls({
             type="button"
             className={ICON_BUTTON}
             disabled={phase !== "recording"}
-            onClick={pauseRecording}
+            onClick={() => pauseRecording()}
             aria-label={t("recorder.pause")}
             title={t("recorder.pause")}
             data-testid="note-record-pause"

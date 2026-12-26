@@ -14,6 +14,7 @@ import { startCliUiListener } from "./services/cli/ui-requests";
 import { initGitErrorToasts } from "./services/error-surface/git-error-toasts";
 import { keptWork } from "./services/kept-work";
 import { watchInterruptedRecording } from "./services/notes/recorder-interrupted";
+import { watchRecordingInterruptions } from "./services/notes/recorder-interruptions";
 import { summarizeOwed } from "./services/notes/summary-owed";
 import { startRecordingStoredListener } from "./services/notes/transcripts";
 import { initUpdatesSubscriptions } from "./services/updates/operations";
@@ -95,6 +96,7 @@ async function bootstrapAppState(): Promise<void> {
   startTerminalExitListener();
 
   startNoteRemovalListener();
+  watchRecordingInterruptions();
   startRecordingStoredListener();
   watchInterruptedRecording();
 

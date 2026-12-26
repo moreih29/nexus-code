@@ -196,7 +196,22 @@
       "signed-out": "Sign in to start recording.",
       "recognition": "Something went wrong with the transcription.",
       "dropped": "The connection to the server dropped, so the recording paused. You can resume it.",
-      "write": "Couldn’t save the recording file. Transcription continues."
+      "write": "Couldn't save the recording file. Trying again.",
+      "audioStopped": "The recording file is no longer being saved. Transcription goes on."
+    },
+    "silent": "No sound is coming from the microphone. Check its connection and mute switch.",
+    "alert": {
+      "stopped": "Recording stopped",
+      "paused": "Recording paused",
+      "problem": "Check the recording"
+    },
+    "ended": {
+      "signed-out": "You were signed out, so recording stopped.",
+      "no-microphone": "No microphone was found, so recording is paused."
+    },
+    "interrupted": {
+      "sleep": "The computer went to sleep, so recording is paused.",
+      "workspace": "The workspace was removed, so recording stopped."
     },
     "after": {
       "on": "Auto-summary on",

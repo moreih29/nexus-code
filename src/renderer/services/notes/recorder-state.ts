@@ -63,9 +63,23 @@ export const IDLE: RecorderState = {
 export const useRecorderStore = create<RecorderState>(() => IDLE);
 
 export function recordingInProgress(): "on" | "paused" | undefined {
-  const { phase } = useRecorderStore.getState();
-  if (phase === "idle" || phase === "starting") return undefined;
+  const { phase, baseMs } = useRecorderStore.getState();
+  if (phase === "idle") return undefined;
+  if (phase === "starting") return baseMs > 0 ? "paused" : undefined;
   return phase === "paused" ? "paused" : "on";
+}
+
+export function recordsNote(
+  s: Pick<RecorderState, "phase" | "workspaceId" | "noteId">,
+  workspaceId: string,
+  noteId: string,
+): boolean {
+  return (
+    s.phase !== "idle" &&
+    s.noteId === noteId &&
+    s.workspaceId !== null &&
+    transcriptKey(s.workspaceId, noteId) === transcriptKey(workspaceId, noteId)
+  );
 }
 
 export function recorderElapsedMs(s: RecorderState, now = Date.now()): number {
@@ -99,6 +113,11 @@ export interface Reconnect {
   splitTimer?: ReturnType<typeof setTimeout>;
 }
 
+export interface SentFrame {
+  at: number;
+  audio: Uint8Array;
+}
+
 export interface StartingVoice {
   startId: string;
   id: string | null;
@@ -117,6 +136,13 @@ export interface Active {
   take: number;
   stream: MediaStream | null;
   microphoneLost?: boolean;
+  audioRestartedAt?: number;
+  frameAt?: number;
+  sent: SentFrame[];
+  heardAt: number;
+  lastFrames?: Uint8Array[];
+  sentLast?: boolean;
+  endWhenStarted?: Ending;
   capture: Capture | null;
   media: MediaRecorder | null;
   sessionId: string | null;
@@ -186,7 +212,7 @@ export function keysOf(a: Active): string[] {
 
 export function voiceOfLabel(a: Active, label: string, line?: { at: number; ms: number }): string {
   if (a.voices) return a.voices.provisional(label, keysOf(a), line);
-  const key = speakerKey(a.take, label);
+  const key = speakerKey(a.take, a.sentLast ? `${label}0` : label);
   return a.serverMerges.get(key) ?? key;
 }
 

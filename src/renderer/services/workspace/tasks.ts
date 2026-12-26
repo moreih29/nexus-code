@@ -5,6 +5,7 @@ import { ipcCallResult } from "../../ipc/client";
 import { activateWorkspace } from "../../state/operations/workspace-selection";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { openAgentTab, startAgentTab } from "../chat/agent-tab";
+import { finishRecordingIn } from "../notes/recorder-interruptions";
 import { openTerminal } from "../terminal/open-terminal";
 import { queueStartupInput } from "../terminal/pty-client";
 import { quoteShellArgument } from "../terminal/shell-quote";
@@ -109,6 +110,7 @@ export async function removeTaskKeeping(
   id: string,
   options: { force: boolean; deleteBranch: boolean | "merged" },
 ): Promise<TaskFailure | { keptBranch: string | null; deletedBranch: string | null }> {
+  await finishRecordingIn(id);
   const result = await ipcCallResult("task", "remove", { id, ...options });
   return result.ok ? result.value : { kind: result.kind, message: result.message };
 }
