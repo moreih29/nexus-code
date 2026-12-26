@@ -13,6 +13,7 @@ import {
   useRecorderStore,
 } from "../../../../../src/renderer/services/notes/recorder";
 import { watchInterruptedRecording } from "../../../../../src/renderer/services/notes/recorder-interrupted";
+import { live } from "../../../../../src/renderer/services/notes/recorder-state";
 import { summarizeOwed } from "../../../../../src/renderer/services/notes/summary-owed";
 import {
   flushPendingTranscripts,
@@ -96,11 +97,13 @@ afterEach(() => {
 function mockHardware() {
   const stopTrack = mock(() => {});
   const stopCapture = mock(() => {});
-  const stream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
+  const track: { stop: () => void; onended?: () => void } = { stop: stopTrack };
+  const stream = { getTracks: () => [track] } as unknown as MediaStream;
   const running = { level: () => 0, stop: stopCapture };
   const open = spyOn(capture, "openMicrophone").mockResolvedValue(stream);
   const start = spyOn(capture, "startCapture").mockResolvedValue(running);
   return {
+    track,
     stopTrack,
     stopCapture,
     stream,
@@ -676,9 +679,108 @@ test("words not yet final stay as a line when the connection drops", async () =>
     expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines).toMatchObject([
       { text: "half a sentence", startMs: 3000, endMs: 9000 },
     ]);
-    expect(useRecorderStore.getState().partial).toBeNull();
+    expect(useRecorderStore.getState().spoken).toEqual([]);
   } finally {
     clock.mockRestore();
+    hardware.restore();
+  }
+});
+
+test("a line being checked stays while the next person speaks, and when the connection drops", async () => {
+  const hardware = mockHardware();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    const hearIt = (at: number, t: "partial" | "final", text: string, speaker: string) => {
+      clock.mockReturnValue(at);
+      voiceEvent?.({ id: ready.id, event: { t, text, speaker } });
+    };
+    const spoken = () => useRecorderStore.getState().spoken.map((part) => part.text);
+    hearIt(15_000, "partial", "First of all.", "1");
+    hearIt(17_000, "partial", "Yes I agree.", "2");
+    hearIt(18_000, "partial", "Something else", "1");
+    expect(spoken()).toEqual(["First of all.", "Yes I agree.", "Something else"]);
+    hearIt(18_500, "final", "First off, all.", "1");
+    expect(spoken()).toEqual(["Yes I agree.", "Something else"]);
+    voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1006 } });
+    expect(spoken()).toEqual([]);
+    expect(linesOf()).toEqual(["First off, all.", "Yes I agree.", "Something else"]);
+  } finally {
+    clock.mockRestore();
+    hardware.restore();
+  }
+});
+
+test("a line kept when the connection drops begins after the last final one", async () => {
+  const hardware = mockHardware();
+  const clock = spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    clock.mockReturnValue(18_200);
+    voiceEvent?.({
+      id: ready.id,
+      event: { t: "final", text: "All settled.", speaker: "1", startMs: 6000, endMs: 8000 },
+    });
+    voiceEvent?.({ id: ready.id, event: { t: "partial", text: "And then", speaker: "1" } });
+    clock.mockReturnValue(19_000);
+    voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1006 } });
+    expect(useTranscriptsStore.getState().byNote[key]?.recordings[0]?.lines).toMatchObject([
+      { text: "All settled.", startMs: 6000, endMs: 8000 },
+      { text: "And then", startMs: 8000, endMs: 9000 },
+    ]);
+  } finally {
+    clock.mockRestore();
+    hardware.restore();
+  }
+});
+
+test("nothing still being checked is kept once the server has settled every line", async () => {
+  const hardware = mockHardware();
+  try {
+    await startRecording(workspaceId, noteId, "en");
+    const send = (t: "partial" | "final", text: string) =>
+      voiceEvent?.({ id: ready.id, event: { t, text, speaker: "1" } });
+    send("partial", "Um, well");
+    send("partial", "Ship it on Tuesday.");
+    send("partial", "Then rest.");
+    pauseRecording();
+    send("final", "Ship it on Tuesday.");
+    voiceEvent?.({ id: ready.id, event: { t: "done", seconds: 5 } });
+    voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1000 } });
+    await until(() => useRecorderStore.getState().phase === "paused");
+    expect(linesOf()).toEqual(["Ship it on Tuesday."]);
+  } finally {
+    hardware.restore();
+  }
+});
+
+test.each([
+  ["goes on with another microphone", true, "recording"],
+  ["pauses when no microphone is left", false, "paused"],
+] as const)("a recording whose microphone is unplugged %s", async (_name, another, phase) => {
+  const hardware = mockHardware();
+  try {
+    await startRecording(workspaceId, noteId, "en", "auto", { deviceId: "usb" });
+    const asked: (string | undefined)[] = [];
+    const next = { getTracks: () => [{ stop() {} }] } as unknown as MediaStream;
+    hardware.open.mockImplementation(async (deviceId) => {
+      asked.push(deviceId);
+      if (deviceId || !another) throw new capture.CaptureError("no-microphone", "gone");
+      return next;
+    });
+    voiceEvent?.({ id: ready.id, event: { t: "partial", text: "Last words", speaker: "1" } });
+    hardware.track.onended?.();
+    expect(calls).toContain("voiceCancel");
+    startVoice = () => ({ ...ready, id: "voice-2" });
+    voiceEvent?.({ id: ready.id, event: { t: "closed", code: 1000 } });
+    await until(
+      () =>
+        useRecorderStore.getState().phase === phase && !useRecorderStore.getState().reconnecting,
+    );
+    expect(asked).toEqual(["usb", undefined]);
+    expect(linesOf()).toEqual(["Last words"]);
+    expect(live.active?.stream ?? null).toBe(another ? next : null);
+  } finally {
     hardware.restore();
   }
 });

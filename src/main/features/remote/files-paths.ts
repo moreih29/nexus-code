@@ -20,9 +20,11 @@ export const MAX_IMAGE_FILE_BYTES = 32 * 1024 * 1024;
 
 export const SNIFF_BYTES = 8000;
 
-export const IMAGE_TYPES: Readonly<
-  Record<string, "image/png" | "image/jpeg" | "image/gif" | "image/webp">
-> = {
+export type ImageType = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+
+export type ShrunkImage = { mediaType: ImageType; data: string } | "as-is" | null;
+
+export const IMAGE_TYPES: Readonly<Record<string, ImageType>> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -36,9 +38,10 @@ export interface RemoteFiles {
   named?: (workspaceId: string) => Promise<readonly string[]>;
   shrink: (
     bytes: Buffer,
+    mediaType: ImageType,
     maxChars: number,
     maxEdge?: number,
-  ) => { mediaType: "image/jpeg"; data: string } | "as-is" | null;
+  ) => ShrunkImage | Promise<ShrunkImage>;
 }
 
 export type Place = { kind: "workspace"; rel: string } | { kind: "folder"; absolute: string };

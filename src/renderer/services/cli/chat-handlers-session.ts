@@ -3,19 +3,22 @@ import { profileOf, profilesOf } from "../../../shared/agent-profiles/profiles";
 import { chatPropsWithProfile } from "../../state/operations/tabs";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { useMovedConversationsStore } from "../../state/stores/moved-conversations";
+import { useTabsStore } from "../../state/stores/tabs";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { agentTabController } from "../chat/agent-tab";
 import type { ForkPoint } from "../chat/claude/controller";
 import { firstVersionOf } from "../chat/claude/versions";
 import { CodexConfigRefusal } from "../chat/codex/config";
+import { titledForkPoint } from "../chat/codex/titled-fork";
 import type { UserItem } from "../chat/model";
 import { movedOriginals } from "../chat/moved-originals";
 import { scopesOf } from "../chat/permission-scopes";
 import { sameProfile } from "../chat/profile-moves";
 import { chatKey, useChatStore } from "../chat/store";
+import { clipTitle } from "../chat/tab-title";
 import { closeTabWithConfirm } from "../editor/save/close-tab";
 import { ConfigRefusal, chatConfigOf, configSetOf } from "../remote/chat-config";
-import { imageOf, readChatImage } from "../remote/chat-image";
+import { fitImage, imageOf, readChatImage } from "../remote/chat-image";
 import { conversationOf } from "../remote/chat-page";
 import {
   claudeSessions,
@@ -92,7 +95,7 @@ export const sessionHandlers = {
       if (item && item.kind !== "user" && item.kind !== "assistant") {
         throw new UiRequestError("Select a Codex user message or final answer");
       }
-      const fork = target.controller.forkPoint(item);
+      const fork = titledForkPoint(target.controller, workspaceId, tabId, item);
       const newTab = openTab(
         workspaceId,
         {
@@ -336,7 +339,9 @@ export const sessionHandlers = {
               threadId: sessionId,
             }),
           } as const);
-    return { tabId: openTab(workspaceId, tab, { background: true }) };
+    const newTab = openTab(workspaceId, tab, { background: true });
+    useTabsStore.getState().setProcessTitle(workspaceId, newTab, clipTitle(session.title) || null);
+    return { tabId: newTab };
   },
 
   "chat.image": async ({
@@ -353,6 +358,9 @@ export const sessionHandlers = {
     if (!image) throw new UiRequestError(`no such image in that ${placeOf(runId)}`);
     return readChatImage(image, { maxChars, maxEdge, versioned, ifVersion });
   },
+
+  "chat.fitImage": ({ mediaType, data, maxChars, maxEdge }) =>
+    fitImage({ mediaType, data }, { maxChars, maxEdge }),
 
   "chat.commands": async ({ workspaceId, tabId }) => {
     const target = await openedTab(workspaceId, tabId);

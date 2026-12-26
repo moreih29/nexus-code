@@ -29,6 +29,10 @@ export function usageResetsAt(period: string): Date | null {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]), 1));
 }
 
+export function tierName(tier: string): string {
+  return tier.charAt(0).toUpperCase() + tier.slice(1);
+}
+
 const NEAR_LIMIT = 90;
 
 function UsageMeter({
@@ -92,7 +96,14 @@ export function VoiceUsageMeters({ usage }: { usage: VoiceUsage | "unavailable" 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="truncate text-app-body text-foreground">{t("remote.voice.usage")}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-app-body text-foreground">{t("remote.voice.usage")}</span>
+          {ready?.tier && (
+            <span className="shrink-0 whitespace-nowrap rounded-full border border-border px-1.5 text-app-micro text-muted-foreground">
+              {tierName(ready.tier)}
+            </span>
+          )}
+        </span>
         {aside && <span className="shrink-0 text-app-ui-sm text-muted-foreground">{aside}</span>}
       </div>
       {ready && (

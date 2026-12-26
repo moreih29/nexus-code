@@ -168,6 +168,13 @@ export function useSpeakerEditing({
   return { pick, name, accept, moving, openMove, closeMove, moveTargets, move, merge };
 }
 
+interface RowPlace {
+  readonly key: string;
+  readonly passed: number;
+}
+
+const REWRAP_MS = 400;
+
 export function useTranscriptScroll({
   scroller,
   virtualizer,
@@ -184,6 +191,9 @@ export function useTranscriptScroll({
   viewKey: string;
 }) {
   const stuck = useRef(true);
+  const shownTop = useRef<RowPlace | null>(null);
+  const shownWidth = useRef(0);
+  const held = useRef<RowPlace | null>(null);
   const wholeTop = useRef<{ key: string; into: number } | null>(null);
   const wholeAt = useRef<{ top: typeof wholeTop.current; stuck: boolean } | null>(null);
   const wasNarrowed = useRef(false);
@@ -195,6 +205,7 @@ export function useTranscriptScroll({
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
+    held.current = null;
     if (reveal && handled.current !== reveal) {
       handled.current = reveal;
       wholeAt.current = null;
@@ -226,11 +237,45 @@ export function useTranscriptScroll({
     el.scrollTop = row && top ? row.start + top.into : 0;
   }, [viewKey, reveal]);
 
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    shownWidth.current = el.clientWidth;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const release = () => {
+      held.current = null;
+    };
+    const observer = new ResizeObserver(() => {
+      const width = el.clientWidth;
+      if (width === 0 || width === shownWidth.current) return;
+      shownWidth.current = width;
+      held.current = shownTop.current;
+      clearTimeout(timer);
+      timer = setTimeout(release, REWRAP_MS);
+    });
+    observer.observe(el);
+    el.addEventListener("wheel", release, { passive: true });
+    el.addEventListener("pointerdown", release);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      el.removeEventListener("wheel", release);
+      el.removeEventListener("pointerdown", release);
+    };
+  }, [scroller]);
+
   const total = virtualizer.getTotalSize();
   // biome-ignore lint/correctness/useExhaustiveDependencies: new rows and their sizes move the end
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (stuck.current) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    const at = held.current;
+    const row = at && virtualizer.measurementsCache[rows.findIndex((r) => r.key === at.key)];
+    if (at && row) el.scrollTop = row.start + at.passed * row.size;
   }, [total, rows]);
 
   useEffect(() => {
@@ -240,9 +285,13 @@ export function useTranscriptScroll({
   }, [lit]);
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
+    if (el.clientWidth === 0 || el.clientWidth !== shownWidth.current || held.current) return;
     stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < STUCK_PX;
+    const top = virtualizer.getVirtualItems().find((item) => item.end > el.scrollTop);
+    shownTop.current = top
+      ? { key: String(top.key), passed: (el.scrollTop - top.start) / Math.max(1, top.size) }
+      : null;
     if (!narrowed) {
-      const top = virtualizer.getVirtualItems().find((item) => item.end > el.scrollTop);
       wholeTop.current = top ? { key: String(top.key), into: el.scrollTop - top.start } : null;
     }
   };

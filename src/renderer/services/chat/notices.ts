@@ -42,6 +42,8 @@ export function goalEndedNotice(
   };
 }
 
+export const REST_OF_SECOND_MS = 999;
+
 export function placeByTime(items: readonly ChatItem[], at: number | undefined): number {
   if (at === undefined) return items.length;
   return items.findLastIndex((item) => (item.at ?? 0) <= at) + 1;

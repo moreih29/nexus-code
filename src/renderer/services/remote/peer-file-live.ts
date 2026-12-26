@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { type PeerWorkspace, peerOf } from "../../../shared/fs/peer-url";
 import type { ToolCall } from "../chat/model";
 import { changedFilesOf } from "../chat/panel";
@@ -260,8 +268,15 @@ function useSnapshot(
   return useSyncExternalStore(subscribe, get, get);
 }
 
+export const PeerWatching = createContext(true);
+
 export function usePeerText(workspaceId: string, path: string): PeerText | null {
-  return useSnapshot(workspaceId, path, "text")?.text ?? null;
+  const text = useSnapshot(workspaceId, path, "text", useContext(PeerWatching))?.text ?? null;
+  const [last, setLast] = useState({ workspaceId, path, text });
+  if (text && (text !== last.text || last.path !== path || last.workspaceId !== workspaceId)) {
+    setLast({ workspaceId, path, text });
+  }
+  return text ?? (last.path === path && last.workspaceId === workspaceId ? last.text : null);
 }
 
 function isTransientPeerRead(text: PeerText): boolean {
@@ -307,7 +322,8 @@ export function usePeerFileRevision(
   enabled = true,
   connection = 0,
 ): number {
-  return useSnapshot(workspaceId, path, "version", enabled, connection)?.revision ?? 0;
+  const watching = useContext(PeerWatching);
+  return usePeerWorkspaceRevision(workspaceId, path, enabled && watching, connection);
 }
 
 export function usePeerImageVersion(

@@ -23,6 +23,7 @@ import { isPreviewable } from "../editor/preview/previewable";
 import { closeTabWithConfirm } from "../editor/save/close-tab";
 import { countUnsavedBuffers } from "../editor/save/unsaved-guard";
 import { requestEditorReveal } from "../editor/tabs/pending-reveal";
+import { finishRecordingIn } from "../notes/recorder-interruptions";
 import { runningProgram } from "../terminal/close-confirm";
 import { loadShellMenu, type ShellEntry, shellNamed } from "../terminal/installed-shells";
 import { closeTerminal } from "../terminal/open-terminal";
@@ -361,6 +362,7 @@ export const actionHandlers: {
         `it has ${unsaved} unsaved file${unsaved === 1 ? "" : "s"}; save or close them in the app`,
       );
     }
+    await finishRecordingIn(workspaceId);
     await callOrFail(ipcCallResult("workspace", "remove", { id: workspaceId }));
     return {};
   },

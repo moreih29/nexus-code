@@ -1,5 +1,5 @@
 import * as path from "node:path";
-import { BrowserWindow, dialog, Notification, shell } from "electron";
+import { BrowserWindow, dialog, Notification, powerSaveBlocker, shell } from "electron";
 import { ipcOk } from "../../../shared/ipc/result";
 import { workspaceLocationKey } from "../../../shared/types/workspace";
 import { validateArgs } from "../../infra/ipc-router";
@@ -8,11 +8,13 @@ import {
   showDesktopNotification,
 } from "../../infra/platform/desktop-notifications";
 import type { NotesContext } from "./context";
+import { KeepAwake } from "./keep-awake";
 import { c, MIME, type NoteCall, noteLocationOf } from "./support";
 
 export function noteFileCalls(ctx: NotesContext): Record<string, NoteCall> {
   const { opts, store, locationOf, changed, voicePrints, recordings, pendingRecordings, watched } =
     ctx;
+  const keepAwake = new KeepAwake(powerSaveBlocker);
   return {
     addFiles: async (args: unknown) => {
       const { workspaceId, noteId, paths } = validateArgs(c.addFiles.args, args);
@@ -124,16 +126,21 @@ export function noteFileCalls(ctx: NotesContext): Record<string, NoteCall> {
       const sender = ctx?.sender;
       if (!sender || sender.isDestroyed()) return ipcOk(undefined);
       const senderId = sender.id;
-      if (!now) {
+      keepAwake.set(senderId, now !== null && !now.paused);
+      const forget = () => {
+        keepAwake.set(senderId, false);
         pendingRecordings.delete(senderId);
         recordings.delete(senderId);
+      };
+      if (!now) {
+        forget();
         return ipcOk(undefined);
       }
       if (!watched.has(senderId)) {
         watched.add(senderId);
+        sender.on("render-process-gone", forget);
         sender.once("destroyed", () => {
-          pendingRecordings.delete(senderId);
-          recordings.delete(senderId);
+          forget();
           watched.delete(senderId);
         });
       }

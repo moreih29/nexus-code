@@ -301,6 +301,10 @@ export interface CliUiChatOps {
     };
     result: CliChatImage & { version?: string; notModified?: true };
   };
+  "chat.fitImage": {
+    args: { mediaType: string; data: string; maxChars: number; maxEdge?: number };
+    result: CliChatImage;
+  };
   "chat.toolCall": {
     args: {
       workspaceId: string;

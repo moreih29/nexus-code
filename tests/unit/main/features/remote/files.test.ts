@@ -315,7 +315,7 @@ describe("reading a file", () => {
     const asked: (number | undefined)[] = [];
     const sized = (answer: "as-is" | string) => ({
       ...files(tree),
-      shrink: (_bytes: Buffer, _chars: number, maxEdge?: number) => {
+      shrink: (_bytes: Buffer, _type: string, _chars: number, maxEdge?: number) => {
         asked.push(maxEdge);
         return answer === "as-is" ? answer : { mediaType: "image/jpeg" as const, data: answer };
       },
@@ -340,6 +340,17 @@ describe("reading a file", () => {
       await readFile(sized("dGh1bWI="), root, { workspaceId: ws, path: "pic.png" }),
     ).toMatchObject({ mediaType: "image/png" });
     expect(asked).toHaveLength(3);
+  });
+
+  test("with maxEdge, an image that cannot be drawn smaller comes as it is if it fits", async () => {
+    const thumbnail = (path: string) =>
+      readFile(files(tree), root, { workspaceId: ws, path, maxEdge: 512 });
+    expect(await thumbnail("pic.png")).toMatchObject({
+      kind: "image",
+      mediaType: "image/png",
+      data: png.toString("base64"),
+    });
+    expect(await thumbnail("huge.png")).toMatchObject({ kind: "binary" });
   });
 
   test("as bytes, a piece of whatever it holds, from where asked", async () => {

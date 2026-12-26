@@ -4,7 +4,7 @@ import { createListenerBus } from "../../../../shared/util/listener-bus";
 let parkEl: HTMLElement | null = null;
 const bus = createListenerBus();
 
-const viewPark: {
+export const viewPark: {
   set(el: HTMLElement | null): void;
   get(): HTMLElement | null;
   subscribe(listener: () => void): () => void;

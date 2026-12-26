@@ -11,6 +11,7 @@ import type { Agents } from "../../services/agent-view/agents";
 import type { EndedAgent } from "../../services/agent-view/ended";
 import { ResizeHandleRatio } from "../ui/resize-handle-ratio";
 import { AgentPane } from "./agent-pane";
+import { RemotePanePool } from "./remote-pane-pool";
 
 export function AgentView({ shown }: { shown: boolean }) {
   const root = useAgentViewStore((s) => s.root);
@@ -30,6 +31,7 @@ export function AgentView({ shown }: { shown: boolean }) {
       data-testid="agent-view"
     >
       <AgentNode node={root} agents={agents} ended={ended} />
+      <RemotePanePool root={root} shown={shown} />
     </div>
   );
 }

@@ -113,7 +113,6 @@ export function tellFailure(
       });
       return;
     case "in-use":
-      return;
     case "response-too-large":
       showToast({ kind: "error", message: i18next.t("common:voice.failure.failed") });
       return;
@@ -243,6 +242,11 @@ async function startDictation(
     stopStream();
     return giveUp();
   }
+
+  for (const track of stream.getTracks())
+    track.onended = () => {
+      if (session === mine) stopDictation();
+    };
 
   const closed = new Map<string, number>();
   mine.closedBeforeStart = closed;

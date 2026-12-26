@@ -26,12 +26,14 @@ export interface BufferLike extends AnsiBufferLike {
   readonly cursorX?: number;
   readonly cursorY?: number;
   readonly baseY?: number;
+  readonly viewportY?: number;
 }
 
 export interface TerminalLike {
   readonly element?: HTMLElement;
   readonly textarea?: HTMLTextAreaElement;
   readonly rows: number;
+  readonly cols: number;
   readonly parser: ParserLike;
   readonly buffer: { active: BufferLike };
   readonly modes: { readonly bracketedPasteMode: boolean; readonly sendFocusMode: boolean };
@@ -55,6 +57,8 @@ export interface TerminalLike {
   attachCustomKeyEventHandler: (handler: (event: KeyboardEvent) => boolean) => void;
   focus: () => void;
   resize: (cols: number, rows: number) => void;
+  scrollLines: (amount: number) => void;
+  registerMarker: (cursorYOffset?: number) => { readonly line: number; dispose: () => void };
 }
 
 export type FitAddonLike = Pick<FitAddon, "dispose" | "fit" | "proposeDimensions">;

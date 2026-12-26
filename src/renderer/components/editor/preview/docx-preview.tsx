@@ -11,6 +11,7 @@ import { readWorkspaceBinary } from "../../../services/editor/preview/read-binar
 import { peerOf } from "../../../services/remote/peer-workspace";
 import { useWorkspace } from "../../../state/stores/workspaces";
 import { cn } from "../../../utils/cn";
+import { keepScrollPlace, type PlaceKeeper } from "../../../utils/scroll-place";
 import { EmptyState } from "../../ui/empty-state";
 import { wordListMarkers } from "./docx-lists";
 import { wordMathTokens } from "./docx-math";
@@ -88,6 +89,7 @@ function DocxDocument({ workspaceId, relPath, filePath }: DocxDocumentProps) {
   );
 
   const zoomRef = useRef(0);
+  const keeper = useRef<PlaceKeeper | null>(null);
   const fit = useCallback(() => {
     const wrapper = hostRef.current?.shadowRoot?.querySelector<HTMLElement>(".docx-wrapper");
     const container = scrollRef.current;
@@ -99,18 +101,23 @@ function DocxDocument({ workspaceId, relPath, filePath }: DocxDocumentProps) {
     }
     const room = container.clientWidth - 2 * PAGE_GUTTER_PX;
     const zoom = Math.min(1, Math.max(MIN_ZOOM, room / pageWidth.current));
-    const top = container.scrollTop;
-    wrapper.style.zoom = String(zoom);
     zoomRef.current = zoom;
-    if (before > 0 && zoom !== before) container.scrollTop = top * (zoom / before);
+    keeper.current?.change(() => {
+      wrapper.style.zoom = String(zoom);
+    });
   }, []);
 
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
+    const kept = keepScrollPlace(container);
+    keeper.current = kept;
     const observer = new ResizeObserver(fit);
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      kept.stop();
+    };
   }, [fit]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -209,7 +216,7 @@ function DocxDocument({ workspaceId, relPath, filePath }: DocxDocumentProps) {
       <div
         ref={scrollRef}
         className={cn(
-          "app-scrollbar absolute inset-0 overflow-auto",
+          "app-scrollbar absolute inset-0 overflow-auto [overflow-anchor:none]",
           status.kind !== "ready" && "invisible",
         )}
       >

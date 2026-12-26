@@ -3,6 +3,7 @@ import type { RpcNotificationParams } from "../../../../packages/remote-protocol
 import { RpcErrorCode } from "../../../../packages/remote-protocol/src";
 import type { GitStatus } from "../../../shared/git/types";
 import { type IpcResult, ipcErr, ipcOk } from "../../../shared/ipc/result";
+import { createLogger } from "../../../shared/log/main";
 import type { AccountKeyState } from "../../../shared/remote/account";
 import { deviceLabel } from "../../../shared/remote/account";
 import type { RoomState } from "../../../shared/remote/room";
@@ -15,6 +16,7 @@ import type { Keychain } from "../keychain/gate";
 import type { RemoteAccount } from "./account";
 import { KeyError } from "./account-keys-support";
 import { ServerError, SignedOutError, UnreachableError } from "./errors";
+import type { RemoteFiles, ShrunkImage } from "./files-paths";
 import type { RemoteRepository } from "./git";
 import { flattenOnWhite } from "./image-flatten";
 import type { RemoteNotes } from "./notes";
@@ -22,6 +24,8 @@ import { grantFailure } from "./peer-file-grants";
 import type { PhonePushActivity } from "./phone-push";
 import type { RemoteRoom } from "./room";
 import { RpcFailure } from "./room";
+
+const log = createLogger("remote-files");
 
 export function signInOptions(): { loginHint?: string } {
   const loginHint = process.env.NEXUS_REMOTE_LOGIN_HINT?.trim();
@@ -104,11 +108,7 @@ export async function keyFlow<T = AccountKeyState>(flow: () => Promise<T>): Prom
   }
 }
 
-export function shrinkImage(
-  bytes: Buffer,
-  maxChars: number,
-  maxEdge?: number,
-): { mediaType: "image/jpeg"; data: string } | "as-is" | null {
+function shrinkImage(bytes: Buffer, maxChars: number, maxEdge?: number): ShrunkImage {
   const image = nativeImage.createFromBuffer(bytes);
   if (image.isEmpty()) return null;
   const { width, height } = image.getSize();
@@ -131,6 +131,25 @@ export function shrinkImage(
     scale *= Math.sqrt(maxChars / data.length) * 0.9;
   }
   return null;
+}
+
+export function imageShrinker(services: () => CliServices | null): RemoteFiles["shrink"] {
+  return async (bytes, mediaType, maxChars, maxEdge) => {
+    const shrunk = shrinkImage(bytes, maxChars, maxEdge);
+    if (shrunk) return shrunk;
+    const drawn = await services()
+      ?.ui("chat.fitImage", {
+        mediaType,
+        data: bytes.toString("base64"),
+        maxChars,
+        ...(maxEdge !== undefined ? { maxEdge } : {}),
+      })
+      .catch((error: Error) => {
+        log.warn(`a ${mediaType} preview was not drawn: ${error.message}`);
+        return null;
+      });
+    return drawn ? { mediaType: drawn.mediaType, data: drawn.data } : null;
+  };
 }
 
 export interface RemoteChannelOptions {

@@ -6,6 +6,7 @@ import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { locationLabel, type WorkspaceLocation } from "../../../shared/types/workspace";
 import type { CodexController } from "../../services/chat/codex/controller";
 import type { CodexModel } from "../../services/chat/codex/model";
+import { titledForkPoint } from "../../services/chat/codex/titled-fork";
 import { goalViewOf } from "../../services/chat/goal";
 import type { AssistantItem, UserItem } from "../../services/chat/model";
 import type { AgentRow } from "../../services/chat/panel";
@@ -246,11 +247,12 @@ export function CodexPlanModeButton({
 export function forkCodexFrom(
   controller: CodexController,
   workspaceId: string,
+  tabId: string,
   cwd: string,
   item: UserItem | AssistantItem,
 ): void {
   try {
-    const fork = controller.forkPoint(item);
+    const fork = titledForkPoint(controller, workspaceId, tabId, item);
     const tab = openCodexTab(workspaceId, {
       cwd,
       fork,

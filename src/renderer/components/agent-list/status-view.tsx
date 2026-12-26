@@ -57,6 +57,8 @@ interface StatusViewProps {
   query: string;
 }
 
+let lastRevealed: string | undefined;
+
 export function StatusView({
   family,
   changes,
@@ -180,9 +182,10 @@ const SessionRow = memo(function SessionRow({
   const duration = useDurationLabel(session.since);
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (selected && selectedAgentId === undefined)
-      rowRef.current?.scrollIntoView({ block: "nearest" });
-  }, [selected, selectedAgentId]);
+    if (!selected || selectedAgentId !== undefined || lastRevealed === session.key) return;
+    lastRevealed = session.key;
+    rowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selected, selectedAgentId, session.key]);
   const told = [
     session.title,
     duration,

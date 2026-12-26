@@ -1,4 +1,5 @@
 import { defaultProfileId, isDefaultProfileId } from "../../../../shared/agent-profiles/profiles";
+import { useCodexCommandsStore } from "../../../state/stores/codex-commands";
 import { forkTitle } from "../app-commands";
 import { forgetPlanWait, wantPlanUsage } from "../plan-usage";
 import { lastMessageId, sameProfile, withMove } from "../profile-moves";
@@ -9,6 +10,7 @@ import { picksOf } from "./controller-support";
 import { CodexControllerThreads } from "./controller-threads";
 import { readCodexThread } from "./history";
 import { type CodexModel, emptyCodexModel, nextThreadModel } from "./model";
+import { isTypedCommand, typedCommandsOf } from "./model-typed";
 
 export abstract class CodexControllerSessions extends CodexControllerThreads {
   protected async readThreadWhole(threadId: string): Promise<unknown> {
@@ -232,7 +234,14 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     this.refuseWhileChanging();
     if (!(await this.ensureRunning())) throw new Error("Codex is not running");
     this.refuseWhileChanging();
-    return this.request(method, params);
+    if (!isTypedCommand(method)) return this.request(method, params);
+    const shown = new Set(this.model.items.map((item) => item.key));
+    const result = await this.request(method, params);
+    this.flushNow();
+    useCodexCommandsStore
+      .getState()
+      .add(typedCommandsOf(this.model, (item) => !shown.has(item.key)));
+    return result;
   }
 
   async listMcpServers(): Promise<CodexMcpServer[]> {

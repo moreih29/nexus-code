@@ -6,7 +6,7 @@ import {
 } from "../../../shared/notes/transcript";
 import { newSpeakerKey, transcriptLinesForCli } from "../../../shared/notes/transcript-edits";
 import { voicePerson } from "../../../shared/notes/voices";
-import { moveLine, moveRecordingLines, useRecorderStore } from "../notes/recorder";
+import { moveLine, moveRecordingLines, recordsNote, useRecorderStore } from "../notes/recorder";
 import { regroupRecording } from "../notes/regroup";
 import { flushTranscript, loadTranscript, nameSpeaker } from "../notes/transcripts";
 import {
@@ -84,12 +84,7 @@ export const noteSpeakerHandlers: { [K in SpeakerOp]: CliUiHandler<K> } = {
         break;
       }
       case "regroup": {
-        const active = useRecorderStore.getState();
-        if (
-          active.workspaceId === workspaceId &&
-          active.noteId === noteId &&
-          active.phase !== "idle"
-        )
+        if (recordsNote(useRecorderStore.getState(), workspaceId, noteId))
           throw new UiRequestError("finish recording before regrouping speakers");
         await regroupRecording(workspaceId, noteId, recordingId, change.participants, true);
         return { recordingId };

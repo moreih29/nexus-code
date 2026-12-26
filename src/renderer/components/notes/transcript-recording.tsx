@@ -12,6 +12,7 @@ import {
 import { clockOf, speakerName } from "../../../shared/notes/transcript-edits";
 import type { VoiceNameSuggestion } from "../../../shared/notes/voice-names";
 import { formatBytes } from "../../../shared/util/format-bytes";
+import { useRecordingPaused } from "../../services/notes/recorder-state";
 import { regroupRecording } from "../../services/notes/regroup";
 import { removeRecording } from "../../services/notes/transcripts";
 import {
@@ -118,6 +119,19 @@ export const RecordingHeadingView = memo(function RecordingHeadingView({
   );
 });
 
+function LiveState() {
+  const { t } = useTranslation("notes");
+  const paused = useRecordingPaused();
+  return (
+    <span
+      className={cn("shrink-0 whitespace-nowrap", !paused && "text-[var(--state-error-fg)]")}
+      data-testid="transcript-live"
+    >
+      {t(paused ? "recorder.paused" : "transcript.live")}
+    </span>
+  );
+}
+
 export const RecordingHeading = memo(function RecordingHeading({
   workspaceId,
   noteId,
@@ -218,9 +232,7 @@ export const RecordingHeading = memo(function RecordingHeading({
     <div className={cn(!first && "pt-2.5")} data-testid="transcript-recording">
       <RecordingLine recording={recording}>
         {live ? (
-          <span className="shrink-0 whitespace-nowrap text-[var(--state-error-fg)]">
-            {t("transcript.live")}
-          </span>
+          <LiveState />
         ) : progress !== undefined ? (
           <span className="flex shrink-0 items-center gap-1 whitespace-nowrap" role="status">
             <Loader2 className="size-3 animate-spin" aria-hidden="true" />

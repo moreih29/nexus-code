@@ -218,8 +218,14 @@ export class VoiceTracker {
     return this.samples;
   }
 
-  settled(): Promise<void> {
-    return this.queue.then(() => {});
+  settled(withinMs: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, withinMs);
+      void this.queue.then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
   }
 
   pin(

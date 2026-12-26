@@ -16,19 +16,23 @@ import {
   toggleDictation,
   useDictationStore,
 } from "../../services/voice/dictation";
+import { APPEAR_MS, type LiveRange, SHARPEN_MS } from "../../services/voice/live-ink";
 import { type DictationPlace, dictatedText, placeOf } from "../../services/voice/text";
 import { cn } from "../../utils/cn";
 import { IconButton } from "../ui/icon-button";
 import { Keycap } from "../ui/keycap";
 import { tooltipProps } from "../ui/tooltip";
+import { VoiceInk } from "../voice/voice-ink";
 
 export const VOICE_LIMIT_WARNING_MS = 30_000;
+
+const DRY_MS = APPEAR_MS + SHARPEN_MS + 280;
 
 export interface ComposerDictation {
   owner: string;
   active: boolean;
   phase: DictationPhase;
-  partial: { start: number; end: number } | null;
+  heard: LiveRange | null;
   edited?(): void;
   toggle(): void;
   finish(then: (text: string) => void): void;
@@ -57,7 +61,8 @@ export function useComposerDictation({
   const latest = useRef({ text, setText });
   latest.current = { text, setText };
   const seen = useRef(0);
-  const [partial, setPartial] = useState<{ start: number; end: number } | null>(null);
+  const [range, setRange] = useState<LiveRange | null>(null);
+  const [drying, setDrying] = useState<string | null>(null);
   const active = phase !== "idle";
   const then = useRef<((text: string) => void) | null>(null);
 
@@ -127,12 +132,13 @@ export function useComposerDictation({
 
   useEffect(() => {
     if (!active || !place.current) {
-      setPartial(null);
+      setRange(null);
       return;
     }
     const next = dictatedText(place.current, finals, heard);
     if (next.text !== latest.current.text) latest.current.setText(next.text);
-    setPartial({ start: next.partialStart, end: next.partialEnd });
+    setDrying(null);
+    setRange({ from: next.heardStart, sharp: next.partialStart, to: next.partialEnd });
   }, [active, finals, heard]);
 
   useEffect(() => {
@@ -141,6 +147,8 @@ export function useComposerDictation({
     const done = dictatedText(place.current, ended.finals, ended.partial);
     place.current = null;
     latest.current.setText(done.text);
+    setRange({ from: done.heardStart, sharp: done.partialEnd, to: done.partialEnd });
+    setDrying(done.text);
     const area = areaRef.current;
     if (area) {
       requestAnimationFrame(() => {
@@ -153,11 +161,19 @@ export function useComposerDictation({
     if (ended.confirmed) after?.(done.text);
   }, [ended, areaRef]);
 
+  useEffect(() => {
+    if (drying === null) return;
+    const timer = setTimeout(() => setDrying(null), DRY_MS);
+    return () => clearTimeout(timer);
+  }, [drying]);
+
+  const settling = ended !== null && ended.seq !== seen.current && place.current !== null;
+
   return {
     owner,
     active,
     phase,
-    partial: active && phase !== "stopping" ? partial : null,
+    heard: active || settling || (drying !== null && drying === text) ? range : null,
     edited: () => {
       then.current = null;
       place.current = null;
@@ -171,12 +187,12 @@ export function useComposerDictation({
 
 export function DictationOverlay({
   text,
-  partial,
+  heard,
   areaRef,
   className,
 }: {
   text: string;
-  partial: { start: number; end: number };
+  heard: LiveRange;
   areaRef: RefObject<HTMLTextAreaElement | null>;
   className: string;
 }) {
@@ -214,9 +230,7 @@ export function DictationOverlay({
         className={cn("break-words whitespace-pre-wrap text-foreground", className)}
         style={{ transform: `translateY(${-scroll}px)` }}
       >
-        {text.slice(0, partial.start)}
-        <span className="text-muted-foreground">{text.slice(partial.start, partial.end)}</span>
-        {text.slice(partial.end)}
+        <VoiceInk text={text} range={heard} />
       </div>
     </div>
   );

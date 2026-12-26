@@ -21,7 +21,7 @@ import {
   createNoteDocumentInbox,
   type NoteDocumentEvent,
 } from "../../services/notes/document-inbox";
-import { dropRecording, useRecorderStore } from "../../services/notes/recorder";
+import { dropRecording, recordsNote, useRecorderStore } from "../../services/notes/recorder";
 import {
   dropTranscript,
   loadTranscript,
@@ -163,9 +163,7 @@ function LoadedNote({
   const recordings = useTranscriptsStore(
     (s) => s.byNote[transcriptKey(workspaceId, note.id)]?.recordings.length ?? 0,
   );
-  const recordingHere = useRecorderStore(
-    (s) => s.phase !== "idle" && s.workspaceId === workspaceId && s.noteId === note.id,
-  );
+  const recordingHere = useRecorderStore((s) => recordsNote(s, workspaceId, note.id));
   const [transcriptOpen, setTranscriptOpen] = useState<boolean | null>(null);
   useEffect(() => {
     void loadTranscript(workspaceId, note.id);

@@ -2,10 +2,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
+import { measureShown } from "@/utils/measure-shown";
 import { summaryOrigin } from "../../../shared/notes/summary";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { speakerName } from "../../../shared/notes/transcript-edits";
-import { useRecorderStore } from "../../services/notes/recorder";
+import { recordsNote, useRecorderStore } from "../../services/notes/recorder";
 import { resumeSecondPasses } from "../../services/notes/second-pass";
 import {
   loadTranscript,
@@ -30,6 +31,7 @@ import { summaryTaskRows } from "./summary-task-times";
 import { LineMoveMenu } from "./transcript-line";
 import {
   NO_RECORDINGS,
+  NO_SPOKEN,
   NO_SUGGESTIONS,
   NO_SUMMARIES,
   NO_TASK_TIMES,
@@ -41,6 +43,7 @@ import { TranscriptToolbar } from "./transcript-toolbar";
 
 export type { TranscriptReading } from "./transcript-panel-types";
 
+import { InkTrail } from "./transcript-ink";
 import { Row } from "./transcript-row";
 import {
   type Cast,
@@ -76,11 +79,9 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const file = useTranscriptsStore((s) =>
     readOnly ? reading : s.byNote[transcriptKey(workspaceId, noteId)],
   );
-  const recordingHere = useRecorderStore(
-    (s) => !readOnly && s.phase !== "idle" && s.workspaceId === workspaceId && s.noteId === noteId,
-  );
+  const recordingHere = useRecorderStore((s) => !readOnly && recordsNote(s, workspaceId, noteId));
   const liveId = useRecorderStore((s) => (recordingHere ? s.recordingId : null));
-  const partial = useRecorderStore((s) => (recordingHere ? s.partial : null));
+  const spoken = useRecorderStore((s) => (recordingHere ? s.spoken : NO_SPOKEN));
   const undecidedLines = useRecorderStore((s) => (recordingHere ? s.undecided : NO_UNDECIDED));
   const undecided = useMemo(() => new Set(undecidedLines), [undecidedLines]);
   const panel = useRef<HTMLElement>(null);
@@ -147,11 +148,16 @@ export const TranscriptPanel = memo(function TranscriptPanel({
       ),
     [suggestions],
   );
-  const partialSpeaker = partial?.speaker ?? null;
+  const speaking = spoken.map((part) => part.speaker).join("\n");
   const casts = useMemo(
     () =>
-      new Map(recordings.map((r) => [r.id, castOf(r, r.id === liveId ? partialSpeaker : null)])),
-    [recordings, liveId, partialSpeaker],
+      new Map(
+        recordings.map((r) => [
+          r.id,
+          castOf(r, r.id === liveId && speaking ? speaking.split("\n") : []),
+        ]),
+      ),
+    [recordings, liveId, speaking],
   );
   const names = useMemo(
     () =>
@@ -175,8 +181,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const view = useMemo(() => ({ speaker, query }), [speaker, query]);
   const narrowed = isNarrowed(view);
   const { rows, matches } = useMemo(
-    () => transcriptRows(read, view, { recordingId: liveId, partial }, bulkSuggestions),
-    [read, view, liveId, partial, bulkSuggestions],
+    () => transcriptRows(read, view, { recordingId: liveId, spoken }, bulkSuggestions),
+    [read, view, liveId, spoken, bulkSuggestions],
   );
 
   useEffect(() => {
@@ -216,6 +222,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     getScrollElement: () => scroller.current,
     estimateSize: (i) => (rows[i]?.kind === "recording" ? 64 : 46),
     getItemKey: (i) => rows[i]?.key ?? i,
+    measureElement: measureShown,
     overscan: 10,
     paddingStart: 8,
     paddingEnd: 8,
@@ -223,6 +230,11 @@ export const TranscriptPanel = memo(function TranscriptPanel({
 
   const viewKey = `${speaker?.recordingId ?? ""}\n${speaker?.person ?? ""}\n${query.trim()}`;
   const live = liveId !== null;
+  const [trail] = useState(() => new InkTrail());
+  const newestLine = useMemo(
+    () => rows.findLast((row) => row.kind === "line" && row.recording.id === liveId)?.key,
+    [rows, liveId],
+  );
 
   const { setReveal, lit, setLit, total, onScroll } = useTranscriptScroll({
     scroller,
@@ -414,6 +426,8 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                     suggestions={suggestions.get(row.recording.id) ?? NO_VOICE_SUGGESTIONS}
                     narrowed={narrowed}
                     lit={lit === row.key}
+                    trail={trail}
+                    newest={row.key === newestLine}
                     summaryTask={taskRows.has(row.key)}
                     summarizing={
                       summaries[row.recording.id]?.state === "running" ||

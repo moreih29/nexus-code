@@ -125,11 +125,11 @@ export function flushTranscript(
   const key = transcriptKey(workspaceId, noteId);
   clearTimeout(timers.get(key));
   timers.delete(key);
-  const file = useTranscriptsStore.getState().byNote[key];
   const before = writes.get(key) ?? Promise.resolve();
-  if (!file) return before;
+  if (!useTranscriptsStore.getState().byNote[key]) return before;
   const write = before.then(async () => {
-    if (!useTranscriptsStore.getState().byNote[key]) return;
+    const file = useTranscriptsStore.getState().byNote[key];
+    if (!file) return;
     let next = file;
     for (let conflicts = 0; ; conflicts++) {
       const saved = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
@@ -238,10 +238,22 @@ export async function removeRecording(
   text: boolean,
 ): Promise<void> {
   await flushTranscript(workspaceId, noteId, false, true);
-  const next = await notesApi.removeRecording(workspaceId, noteId, recordingId, text);
   const key = transcriptKey(workspaceId, noteId);
-  savedFiles.set(key, next);
-  useTranscriptsStore.setState((s) => ({ byNote: { ...s.byNote, [key]: next } }));
+  const removal = (writes.get(key) ?? Promise.resolve()).then(async () => {
+    const base = savedFiles.get(key) ?? EMPTY_TRANSCRIPT;
+    const stored = await notesApi.removeRecording(workspaceId, noteId, recordingId, text);
+    savedFiles.set(key, stored);
+    useTranscriptsStore.setState((s) => ({
+      byNote: { ...s.byNote, [key]: mergeTranscripts(base, s.byNote[key] ?? base, stored) },
+    }));
+  });
+  const settled = removal.catch(() => {});
+  writes.set(key, settled);
+  void settled.then(() => {
+    if (writes.get(key) === settled) writes.delete(key);
+  });
+  await removal;
+  await flushTranscript(workspaceId, noteId);
 }
 
 function withStored(file: TranscriptFile, stored: TranscriptRecording): TranscriptFile {

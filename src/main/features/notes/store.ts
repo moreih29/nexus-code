@@ -272,7 +272,17 @@ export class NotesStore extends NotesStoreCards {
     if (!(await exists(path.join(dir, "note.json"))))
       throw new NoteError("not-found", `no note ${id}`);
     await fs.mkdir(path.join(dir, NOTE_DIRS.recordings), { recursive: true });
-    await fs.appendFile(path.join(dir, file), audio);
+    const target = path.join(dir, file);
+    const size = await fs.stat(target).then(
+      (stat) => stat.size,
+      () => 0,
+    );
+    try {
+      await fs.appendFile(target, audio);
+    } catch (error) {
+      await fs.truncate(target, size).catch(() => {});
+      throw error;
+    }
   }
 
   async removeRecording(

@@ -3,9 +3,17 @@ import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { VOICE_NAME_LINE_MS } from "../../../shared/notes/voice-names";
 import { VOICE_CLOSE_SIGNED_OUT, type VoiceEvent } from "../../../shared/remote/voice";
 import { showToast } from "../../components/ui/toast";
-import { tellFailure } from "../voice/dictation";
+import {
+  everyPart,
+  type HeardPart,
+  hear,
+  NOTHING_HEARD,
+  settle,
+  WAITING_MS,
+  withoutStale,
+} from "./heard";
 import { finishTake, stopRecording } from "./recorder";
-import { releaseMicrophone } from "./recorder-media";
+import { releaseMicrophone, tellEnded } from "./recorder-media";
 import { dropped, handOver } from "./recorder-reconnect";
 import {
   type Active,
@@ -14,7 +22,7 @@ import {
   recordingOf,
   refreshLiveNames,
   regrouped,
-  set,
+  setHeard,
   setTake,
   update,
   useRecorderStore,
@@ -38,8 +46,6 @@ interface HeardText {
 
 function addLine(a: Active, heard: HeardText): void {
   const text = heard.text.trim();
-  a.unfinished = null;
-  set({ partial: null });
   if (!text) return;
   const offset = a.offsetMs - a.replayMs;
   const now = takePosition(a);
@@ -82,8 +88,26 @@ function addLine(a: Active, heard: HeardText): void {
   }
 }
 
+function dropStale(a: Active): void {
+  if (live.active !== a || a.ending) return;
+  const heard = withoutStale(a.heard, Date.now());
+  if (heard !== a.heard) setHeard(a, heard);
+}
+
 export function keepUnfinished(a: Active): void {
-  if (a.unfinished) addLine(a, a.unfinished);
+  const parts = everyPart(a.heard);
+  setHeard(a, NOTHING_HEARD);
+  const settledMs = (recordingOf(a)?.lines.at(-1)?.endMs ?? 0) - (a.offsetMs - a.replayMs);
+  const startOf = (part: HeardPart) => Math.max(part.startMs, settledMs);
+  for (const [i, part] of parts.entries()) {
+    const next = parts[i + 1];
+    addLine(a, {
+      text: part.text,
+      startMs: startOf(part),
+      endMs: next && startOf(next),
+      speaker: part.label,
+    });
+  }
 }
 
 export function onEvent({ id, event }: VoiceEvent): void {
@@ -97,33 +121,36 @@ export function onEvent({ id, event }: VoiceEvent): void {
     }
     return;
   }
+  if ((event.t === "partial" || event.t === "final") && event.text.trim()) a.heardAt = Date.now();
   switch (event.t) {
     case "partial": {
-      const text = event.text.trim();
-      a.unfinished = text
-        ? {
-            text,
-            startMs: a.unfinished?.startMs ?? Math.max(0, takePosition(a) - 2000),
-            ...(event.speaker === undefined ? {} : { speaker: event.speaker }),
-          }
-        : null;
-      set({ partial: text ? { speaker: voiceOfLabel(a, event.speaker ?? "1"), text } : null });
+      const before = a.heard.waiting.length;
+      const said = {
+        text: event.text.trim(),
+        label: event.speaker,
+        speaker: voiceOfLabel(a, event.speaker ?? "1"),
+        startMs: Math.max(0, takePosition(a) - 2000),
+      };
+      setHeard(a, hear(a.heard, said, Date.now()));
+      if (a.heard.waiting.length > before) setTimeout(() => dropStale(a), WAITING_MS);
       return;
     }
     case "final": {
+      setHeard(a, settle(a.heard, event.text));
       addLine(a, event);
       return;
     }
     case "limit":
-      if (event.reason === "quota") showToast({ kind: "info", message: t("limit.quota") });
+      if (event.reason === "quota") tellEnded("quota", "stop");
       if (event.reason === "session") handOver(a);
       else stopRecording();
       return;
     case "error":
-      if (event.code === "unauthorized") tellFailure("signed-out", "note");
-      else showToast({ kind: "error", message: t("failure.recognition") });
+      if (event.code !== "unauthorized")
+        showToast({ kind: "error", message: t("failure.recognition") });
       return;
     case "done":
+      setHeard(a, NOTHING_HEARD);
       setTake((tk) => ({
         ...tk,
         seconds: Math.max(tk.seconds, event.seconds - a.replayMs / 1000),
@@ -134,10 +161,10 @@ export function onEvent({ id, event }: VoiceEvent): void {
     case "closed": {
       const signedOut = event.code === VOICE_CLOSE_SIGNED_OUT;
       if (!signedOut && !a.ending) {
-        void dropped(a);
+        void dropped(a, event.lostMs);
         return;
       }
-      if (signedOut) tellFailure("signed-out", "note");
+      if (signedOut) tellEnded("signed-out", "stop");
       void finishTake(a, signedOut);
       return;
     }

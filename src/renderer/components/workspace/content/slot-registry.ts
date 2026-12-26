@@ -1,5 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { createListenerBus } from "../../../../shared/util/listener-bus";
+import { movePortalTargets } from "./move-portal-target";
+import { viewPark } from "./view-park";
 
 type WorkspaceId = string;
 type LeafId = string;
@@ -17,7 +19,10 @@ export const slotRegistry: {
   set(workspaceId, leafId, el) {
     const key = `${workspaceId}:${leafId}`;
     if (el === null) {
-      if (slots.has(key)) {
+      const leaving = slots.get(key);
+      if (leaving) {
+        const park = viewPark.get();
+        if (park) movePortalTargets(leaving, park);
         slots.delete(key);
         bus.notify();
       }

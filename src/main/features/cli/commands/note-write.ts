@@ -155,7 +155,7 @@ async function recorderText(ctx: CliContext, recorder: CliRecorder): Promise<str
         ? "Recording needs a NexusCode sign-in (Settings › Remote)."
         : recorder.voice === "unavailable"
           ? "The NexusCode server signed in to has no voice recognition."
-          : "A recording can start: nexus note record <note>. macOS asks for the microphone the first time.";
+          : `A recording can start: nexus note record <note>.${process.platform === "darwin" ? " macOS asks for the microphone the first time." : ""}`;
     return `Nothing records now. ${can}`;
   }
   const { workspaceId, noteId } = recorder;

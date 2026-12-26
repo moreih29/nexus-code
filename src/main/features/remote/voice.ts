@@ -32,9 +32,10 @@ import type { RemoteAccount } from "./account";
 import { OutdatedError, ServerError, SignedOutError, UnreachableError } from "./errors";
 import { retryAfterSeconds, SocketRetryAfter } from "./retry-after";
 import { askTicket } from "./ticket";
+import { VoiceHeartbeat } from "./voice-heartbeat";
 
 export const READY_TIMEOUT_MS = 10_000;
-export const END_TIMEOUT_MS = 8_000;
+export const END_TIMEOUT_MS: Record<VoicePurpose, number> = { dictation: 8_000, note: 11_000 };
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
 export interface VoiceSocket {
@@ -42,7 +43,8 @@ export interface VoiceSocket {
   send(data: string | Uint8Array): void;
   close(code?: number): void;
   terminate(): void;
-  on(event: "open", listener: () => void): this;
+  ping(): void;
+  on(event: "open" | "pong", listener: () => void): this;
   on(event: "message", listener: (data: WebSocket.RawData, binary: boolean) => void): this;
   on(event: "close", listener: (code: number) => void): this;
   on(event: "error", listener: (error: Error) => void): this;
@@ -73,6 +75,7 @@ export interface VoiceSessionsDeps {
 interface Open {
   id: string;
   socket: VoiceSocket;
+  heartbeat: VoiceHeartbeat;
   endTimer?: ReturnType<typeof setTimeout>;
 }
 
@@ -123,7 +126,7 @@ export class VoiceSessions {
     terms: readonly string[] = [],
     id: string = randomUUID(),
   ): Promise<VoiceStartResult> {
-    if (this.open || this.starting) return failed("in-use", "voice input is already on");
+    this.cancel();
     const pending = { id, controller: new AbortController() };
     this.starting = pending;
     try {
@@ -173,6 +176,7 @@ export class VoiceSessions {
       v: String(VOICE_VERSION),
       lang: language,
       review: "1",
+      can: "lines",
       ...(this.deps.purpose === "note" ? { purpose: "note" } : {}),
       ticket,
     }).toString();
@@ -202,7 +206,10 @@ export class VoiceSessions {
         if (!signal.aborted && result.status === "failed") {
           this.noteFailure(result.reason, recorded === "with-message" ? result.message : undefined);
         }
-        if (result.status === "ready") this.open = { id, socket };
+        if (result.status === "ready") {
+          const heartbeat = new VoiceHeartbeat(socket, () => socket.terminate());
+          this.open = { id, socket, heartbeat };
+        }
         resolve(result);
       };
 
@@ -284,12 +291,17 @@ export class VoiceSessions {
         settle(failed(signedOut ? "signed-out" : "network", `the voice socket closed (${code})`));
         const open = this.open;
         if (open?.id !== id) return;
+        open.heartbeat.stop();
+        const { lostMs } = open.heartbeat;
         if (!open.endTimer) {
           this.noteFailure("dropped", `the voice socket closed (${code})`);
         }
         clearTimeout(open.endTimer);
         this.open = null;
-        this.deps.emit({ id, event: { t: "closed", code } });
+        this.deps.emit({
+          id,
+          event: { t: "closed", code, ...(lostMs === undefined ? {} : { lostMs }) },
+        });
       });
     });
   }
@@ -313,7 +325,10 @@ export class VoiceSessions {
     if (open.socket.readyState === WebSocket.OPEN)
       open.socket.send(JSON.stringify({ t: "end", ...(send ? { send: true } : {}) }));
     if (open.endTimer) return;
-    open.endTimer = setTimeout(() => open.socket.close(1000), END_TIMEOUT_MS);
+    open.endTimer = setTimeout(
+      () => open.socket.close(1000),
+      END_TIMEOUT_MS[this.deps.purpose ?? "dictation"],
+    );
   }
 
   cancel(id?: string): void {
@@ -325,6 +340,7 @@ export class VoiceSessions {
     const open = this.open;
     if (!open || (id !== undefined && open.id !== id)) return;
     this.open = null;
+    open.heartbeat.stop();
     clearTimeout(open.endTimer);
     this.deps.emit({ id: open.id, event: { t: "closed", code: 1000 } });
     open.socket.close(1000);

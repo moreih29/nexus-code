@@ -1,5 +1,5 @@
 import { GitCompareArrows } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChatFiles, useFilePicture } from "../../services/chat/chat-files";
 import { imageSrc } from "../../services/chat/image-look";
@@ -17,7 +17,7 @@ import {
 } from "../../services/editor/preview/previewable";
 import { isSpreadsheetFile } from "../../services/editor/preview/spreadsheet";
 import { usePeerWorkspaceRevision } from "../../services/remote/peer-file-live";
-import { peerOf } from "../../services/remote/peer-workspace";
+import { PeerWatching, peerOf } from "../../services/remote/peer-workspace";
 import { usePreviewDefaultsStore } from "../../state/stores/preview-defaults";
 import { cn } from "../../utils/cn";
 import { fileErrorMessage } from "../../utils/file-error";
@@ -133,6 +133,7 @@ export function FileLookBody({
   const { t } = useTranslation();
   const peer = peerOf(workspaceId) !== null;
   const chatFiles = useChatFiles();
+  const watching = useContext(PeerWatching);
   const draft = usePreviewDraft();
   if (!draft && peer && !peerFile && chatFiles?.epoch === null) {
     return (
@@ -178,7 +179,7 @@ export function FileLookBody({
       at={at}
       peerImage={
         peer && chatFiles?.connection != null
-          ? { watch: true, connection: chatFiles.connection }
+          ? { watch: watching, connection: chatFiles.connection }
           : undefined
       }
     />

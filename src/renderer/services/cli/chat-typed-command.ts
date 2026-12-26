@@ -1,6 +1,7 @@
 import type { ChatCommand } from "../../../../packages/remote-protocol/src";
 import type { RelaySender } from "../../../shared/chat/relay";
 import { useAgentConversationsStore } from "../../state/stores/agent-conversations";
+import { useCodexCommandsStore } from "../../state/stores/codex-commands";
 import { useTabsStore } from "../../state/stores/tabs";
 import type { AgentTabController } from "../chat/agent-tab";
 import { commandNamed, typedCommandOf } from "../chat/app-commands";
@@ -95,6 +96,9 @@ export async function runCommandInTab(
     }
     for (const item of typedItemsOf(key)) {
       if (shown.has(item.key)) continue;
+      if (threadId && item.at !== undefined) {
+        useCodexCommandsStore.getState().setSender(threadId, item.at, from);
+      }
       useTabsStore
         .getState()
         .addChatRelayed(workspaceId, tabId, { id: item.key, from, at: item.at ?? 0 });

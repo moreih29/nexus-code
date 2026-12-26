@@ -5,6 +5,7 @@ import { createLogger } from "../../../../shared/log/renderer";
 import { withLineBreaks } from "../../../services/editor/preview/pptx-breaks";
 import { readWorkspaceBinary } from "../../../services/editor/preview/read-binary";
 import { cn } from "../../../utils/cn";
+import { keepScrollPlace, type PlaceKeeper } from "../../../utils/scroll-place";
 import { EmptyState } from "../../ui/empty-state";
 import { usePreviewDraft } from "./preview-draft";
 import { drawPresentation, SLIDE_STYLE } from "./slide-dom";
@@ -42,26 +43,29 @@ function PptxDocument({ workspaceId, relPath }: { workspaceId: string; relPath: 
   const slideWidth = useRef(0);
 
   const zoomRef = useRef(0);
+  const keeper = useRef<PlaceKeeper | null>(null);
   const fit = useCallback(() => {
     const host = hostRef.current;
     const container = scrollRef.current;
     if (!host || !container || slideWidth.current === 0 || container.clientWidth === 0) return;
     const room = container.clientWidth - 2 * DECK_GUTTER_PX;
     const zoom = Math.min(1, Math.max(MIN_ZOOM, room / slideWidth.current));
-    const before = zoomRef.current;
-    if (zoom === before) return;
+    if (zoom === zoomRef.current) return;
     zoomRef.current = zoom;
-    const top = container.scrollTop;
-    host.style.setProperty("--slide-zoom", String(zoom));
-    if (before > 0) container.scrollTop = top * (zoom / before);
+    keeper.current?.change(() => host.style.setProperty("--slide-zoom", String(zoom)));
   }, []);
 
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
+    const kept = keepScrollPlace(container);
+    keeper.current = kept;
     const observer = new ResizeObserver(fit);
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      kept.stop();
+    };
   }, [fit]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -121,7 +125,7 @@ function PptxDocument({ workspaceId, relPath }: { workspaceId: string; relPath: 
       <div
         ref={scrollRef}
         className={cn(
-          "app-scrollbar absolute inset-0 overflow-auto",
+          "app-scrollbar absolute inset-0 overflow-auto [overflow-anchor:none]",
           status.kind !== "ready" && "invisible",
         )}
       >

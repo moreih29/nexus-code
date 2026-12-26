@@ -14,6 +14,7 @@ import { startCliUiListener } from "./services/cli/ui-requests";
 import { initGitErrorToasts } from "./services/error-surface/git-error-toasts";
 import { keptWork } from "./services/kept-work";
 import { watchInterruptedRecording } from "./services/notes/recorder-interrupted";
+import { watchRecordingInterruptions } from "./services/notes/recorder-interruptions";
 import { summarizeOwed } from "./services/notes/summary-owed";
 import { startRecordingStoredListener } from "./services/notes/transcripts";
 import { initUpdatesSubscriptions } from "./services/updates/operations";
@@ -44,6 +45,7 @@ import { useBrowserPermissionsStore } from "./state/stores/browser-permissions";
 import { useBrowserProfilesStore } from "./state/stores/browser-profiles";
 import { useChatFontStore } from "./state/stores/chat-font";
 import { useClaudeStatusStore } from "./state/stores/claude-status";
+import { useCodexCommandsStore } from "./state/stores/codex-commands";
 import { useEditorFontStore } from "./state/stores/editor-font";
 import { useIconThemeStore } from "./state/stores/icon-theme";
 import { useInactivePanelDimStore } from "./state/stores/inactive-panel-dim";
@@ -94,6 +96,7 @@ async function bootstrapAppState(): Promise<void> {
   startTerminalExitListener();
 
   startNoteRemovalListener();
+  watchRecordingInterruptions();
   startRecordingStoredListener();
   watchInterruptedRecording();
 
@@ -213,6 +216,7 @@ async function bootstrapAppState(): Promise<void> {
   useAgentListViewStore.getState().hydrate(state);
   useMovedConversationsStore.getState().hydrate(state);
   useAgentConversationsStore.getState().hydrate(state);
+  useCodexCommandsStore.getState().hydrate(state);
   usePreviewDefaultsStore.getState().hydrate(state.previewViewDefaults);
 
   useBrowserPermissionsStore.getState().hydrate(state.browserPermissionGrants);

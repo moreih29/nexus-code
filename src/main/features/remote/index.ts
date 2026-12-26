@@ -37,10 +37,10 @@ import { PhonePush } from "./phone-push";
 import { RelayConnection } from "./relay-connection";
 import {
   askPeer,
+  imageShrinker,
   peerUpdates,
   type RemoteChannelOptions,
   roomDevices,
-  shrinkImage,
   signInOptions,
 } from "./remote-support";
 import { SocketRetryAfter } from "./retry-after";
@@ -302,7 +302,9 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
         sessions: sessionWatches,
         terminals: terminalWatches,
         ...(git ? { git } : {}),
-        ...(options.fs ? { files: { fs: options.fs, shrink: shrinkImage } } : {}),
+        ...(options.fs
+          ? { files: { fs: options.fs, shrink: imageShrinker(options.services) } }
+          : {}),
         ...(options.stats ? { stats: options.stats } : {}),
         ...(options.repository && options.fs
           ? {

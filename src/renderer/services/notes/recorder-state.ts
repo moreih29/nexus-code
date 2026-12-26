@@ -11,13 +11,14 @@ import type { VoiceSample } from "../../../shared/notes/voices";
 import type { VoiceFailure } from "../../../shared/remote/voice";
 import { ipcCallResult } from "../../ipc/client";
 import type { Capture, CaptureError } from "../voice/capture";
+import { type Heard, type HeardPart, partsOf, renameSpeakers } from "./heard";
 import { transcriptKey, updateRecording, useTranscriptsStore } from "./transcripts";
 import { clearVoiceSuggestions, type RecordingRef, refreshVoiceSuggestions } from "./voice-memory";
 import type { VoiceTracker } from "./voice-print";
 
 export const AUDIO_SLICE_MS = 3000;
 export const AUDIO_BITS_PER_SECOND = 32_000;
-export const TAKE_END_TIMEOUT_MS = 10_000;
+export const TAKE_END_TIMEOUT_MS = 13_000;
 export const RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10_000] as const;
 export const RECONNECT_TELL_MS = 30_000;
 export const DROPPED_TAKE_MAX_MS = 110_000;
@@ -37,7 +38,7 @@ export interface RecorderState {
   recordingId: string | null;
   baseMs: number;
   takeSince: number | null;
-  partial: { speaker: string; text: string } | null;
+  spoken: readonly HeardPart[];
   undecided: readonly number[];
   level: number;
   reconnecting: boolean;
@@ -53,7 +54,7 @@ export const IDLE: RecorderState = {
   recordingId: null,
   baseMs: 0,
   takeSince: null,
-  partial: null,
+  spoken: [],
   undecided: [],
   level: 0,
   reconnecting: false,
@@ -62,9 +63,23 @@ export const IDLE: RecorderState = {
 export const useRecorderStore = create<RecorderState>(() => IDLE);
 
 export function recordingInProgress(): "on" | "paused" | undefined {
-  const { phase } = useRecorderStore.getState();
-  if (phase === "idle" || phase === "starting") return undefined;
+  const { phase, baseMs } = useRecorderStore.getState();
+  if (phase === "idle") return undefined;
+  if (phase === "starting") return baseMs > 0 ? "paused" : undefined;
   return phase === "paused" ? "paused" : "on";
+}
+
+export function recordsNote(
+  s: Pick<RecorderState, "phase" | "workspaceId" | "noteId">,
+  workspaceId: string,
+  noteId: string,
+): boolean {
+  return (
+    s.phase !== "idle" &&
+    s.noteId === noteId &&
+    s.workspaceId !== null &&
+    transcriptKey(s.workspaceId, noteId) === transcriptKey(workspaceId, noteId)
+  );
 }
 
 export function recorderElapsedMs(s: RecorderState, now = Date.now()): number {
@@ -98,6 +113,11 @@ export interface Reconnect {
   splitTimer?: ReturnType<typeof setTimeout>;
 }
 
+export interface SentFrame {
+  at: number;
+  audio: Uint8Array;
+}
+
 export interface StartingVoice {
   startId: string;
   id: string | null;
@@ -115,10 +135,18 @@ export interface Active {
   summaryOnce?: boolean;
   take: number;
   stream: MediaStream | null;
+  microphoneLost?: boolean;
+  audioRestartedAt?: number;
+  frameAt?: number;
+  sent: SentFrame[];
+  heardAt: number;
+  lastFrames?: Uint8Array[];
+  sentLast?: boolean;
+  endWhenStarted?: Ending;
   capture: Capture | null;
   media: MediaRecorder | null;
   sessionId: string | null;
-  unfinished: { speaker?: string; text: string; startMs: number } | null;
+  heard: Heard;
   startingVoice: StartingVoice | null;
   offsetMs: number;
   replayMs: number;
@@ -147,6 +175,11 @@ export function newRecordingId(now = Date.now()): string {
 
 export function set(state: Partial<RecorderState>): void {
   useRecorderStore.setState(state);
+}
+
+export function setHeard(a: Active, heard: Heard): void {
+  a.heard = heard;
+  set({ spoken: partsOf(heard) });
 }
 
 export function update(change: (r: TranscriptRecording) => TranscriptRecording): void {
@@ -179,7 +212,7 @@ export function keysOf(a: Active): string[] {
 
 export function voiceOfLabel(a: Active, label: string, line?: { at: number; ms: number }): string {
   if (a.voices) return a.voices.provisional(label, keysOf(a), line);
-  const key = speakerKey(a.take, label);
+  const key = speakerKey(a.take, a.sentLast ? `${label}0` : label);
   return a.serverMerges.get(key) ?? key;
 }
 
@@ -270,8 +303,7 @@ export function moveRecordingLines(
   });
   if (changed) clearVoiceSuggestions(ref);
   if (!a || !moved.length) return;
-  const partial = useRecorderStore.getState().partial;
-  if (partial && merged.has(partial.speaker)) set({ partial: { ...partial, speaker: to } });
+  if (merged.size) setHeard(a, renameSpeakers(a.heard, merged, to));
   if (a.voices) {
     regrouped(a, a.voices.pin(moved, to, recordingOf(a)?.speakers ?? {}, merged));
     refreshLiveNames(a, a.lastVoiceNameScan, true);
@@ -301,3 +333,6 @@ useRecorderStore.subscribe((s) => {
       : null;
   void ipcCallResult("notes", "recording", { now });
 });
+
+export const useRecordingPaused = (): boolean =>
+  useRecorderStore((s) => s.phase === "paused" || s.phase === "pausing");
