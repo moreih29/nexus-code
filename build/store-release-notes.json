@@ -1,5 +1,5 @@
 {
-  "version": "0.59.0",
-  "ko-kr": "• 에이전트가 다른 세션에 일을 줄 때 /goal 같은 명령을 쓸 수 있습니다.\n• 내 메시지와 에이전트의 메시지가 대화를 다시 열었을 때 하나로 합쳐져 보이던 문제를 고쳤습니다.\n• 이전 대화 목록의 제목에 안내 줄이 나오던 문제를 고쳤습니다.",
-  "en-us": "• Agents can use commands such as /goal when they give work to another session.\n• Your messages and an agent's no longer show as one message when you reopen a chat.\n• Titles in the list of past chats no longer show who sent the first message."
+  "version": "0.59.1",
+  "ko-kr": "• 옆 패널을 나누거나 닫아도 대화와 문서에서 읽던 자리가 유지됩니다.\n• 녹음 중 마이크나 인터넷 연결이 끊겨도 녹음을 이어갑니다.\n• 녹취록에서 말이 빠지거나 두 번 적힐 수 있던 문제를 고쳤습니다.\n• Codex 대화를 다시 열어도 /goal 같은 명령이 남아 있습니다.",
+  "en-us": "• Chats and documents keep your place when you split or close a panel beside them.\n• Recording goes on when the microphone or the internet connection drops.\n• Transcripts no longer miss words or show them twice in some cases.\n• Commands such as /goal in a Codex chat are still there when you reopen it."
 }
