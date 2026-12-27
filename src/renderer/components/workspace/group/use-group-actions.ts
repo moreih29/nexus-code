@@ -12,6 +12,7 @@ interface UseGroupActionsOptions {
   leafId: string;
   getContextTabId: () => string;
   getTabIds: () => string[];
+  onSplit: () => void;
 }
 
 export function useGroupActions({
@@ -19,14 +20,20 @@ export function useGroupActions({
   leafId,
   getContextTabId,
   getTabIds,
+  onSplit,
 }: UseGroupActionsOptions) {
+  function split(orientation: "horizontal" | "vertical") {
+    onSplit();
+    splitTab(workspaceId, leafId, getContextTabId(), orientation);
+  }
+
   return {
     close: () => void closeTabWithConfirm(workspaceId, getContextTabId()),
     closeOthers: () => void closeOtherTabs(workspaceId, getTabIds(), getContextTabId()),
     closeAllToRight: () => void closeTabsToRight(workspaceId, getTabIds(), getContextTabId()),
     closeAll: () => void closeAllTabs(workspaceId, getTabIds()),
     closeSaved: () => closeSavedTabs(workspaceId, getTabIds()),
-    splitRight: () => splitTab(workspaceId, leafId, getContextTabId(), "horizontal"),
-    splitDown: () => splitTab(workspaceId, leafId, getContextTabId(), "vertical"),
+    splitRight: () => split("horizontal"),
+    splitDown: () => split("vertical"),
   };
 }
