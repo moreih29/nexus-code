@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -56,6 +56,7 @@ const DETAIL_FIELD_SEPARATOR = "\x00";
 const DETAIL_FORMAT = "%H%x00%P%x00%an%x00%ae%x00%cI%x00%s%x00%B%x00";
 const TEXT_CHUNK_MAX_BYTES = 1024 * 1024;
 const STUCK_GIT_MS = 20_000;
+const STREAM_PIECE_BYTES = 64 * 1024;
 
 const CONFLICT_TYPES: Record<string, GitConflictType> = {
   DD: "both-deleted",
@@ -214,79 +215,45 @@ type RunLocal = (
   options: Omit<RunGitOptions, "bin"> & { readonly bin?: string },
 ) => Promise<RunGitResult>;
 
-function runLocalGit(
+async function runLocalGit(
   options: Omit<RunGitOptions, "bin"> & { readonly bin?: string },
   defaultBin: string,
 ): Promise<RunGitResult> {
-  const bin = options.bin ?? defaultBin;
-  const stdoutCapBytes = options.stdoutCapBytes ?? 10 * 1024 * 1024;
-  throwIfAborted(options.signal);
-  if (!options.signal) return runLocalGitAtOnce(options, bin, stdoutCapBytes);
-
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, [...options.args], {
-      cwd: options.cwd,
-      env: localGitEnv(options.env, options.interactive ?? false),
-      stdio: ["ignore", "pipe", "pipe"],
+  const { stdout, stderr, status, signal } = runGitToItsEnd(options, defaultBin);
+  if (stdout.byteLength > (options.stdoutCapBytes ?? 10 * 1024 * 1024)) {
+    throw new GitError("output-too-large", "Git output exceeded test read limit", {
+      argv: options.args,
     });
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
-    let stdoutBytes = 0;
-    let pendingFailure: Error | null = null;
-
-    const cleanup = (): void => {
-      options.signal?.removeEventListener("abort", abort);
-    };
-    const abort = (): void => {
-      pendingFailure = createAbortError();
-      child.kill();
-    };
-    options.signal?.addEventListener("abort", abort, { once: true });
-    reportStuckGit(child, options.args, (error) => {
-      cleanup();
-      reject(error);
-    });
-
-    child.stdout.on("data", (chunk: Buffer) => {
-      stdoutBytes += chunk.byteLength;
-      if (stdoutBytes > stdoutCapBytes && !pendingFailure) {
-        pendingFailure = new GitError("output-too-large", "Git output exceeded test read limit", {
-          argv: options.args,
-        });
-        child.kill();
-        return;
-      }
-      stdoutChunks.push(chunk);
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderrChunks.push(chunk);
-    });
-    child.on("error", (error) => {
-      pendingFailure = error;
-    });
-    child.on("close", (code, signal) => {
-      cleanup();
-      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
-      const stderr = Buffer.concat(stderrChunks).toString("utf8");
-      if (pendingFailure) {
-        reject(pendingFailure);
-        return;
-      }
-      if (code === 0) {
-        resolve({ stdout, stderr, code });
-        return;
-      }
-      reject(localGitExitError(options.args, stdout, stderr, code, signal));
-    });
-  });
+  }
+  const text = stdout.toString("utf8");
+  if (status !== 0) throw localGitExitError(options.args, text, stderr, status, signal);
+  return { stdout: text, stderr, code: 0 };
 }
 
-async function runLocalGitAtOnce(
-  options: Omit<RunGitOptions, "bin">,
-  bin: string,
-  stdoutCapBytes: number,
-): Promise<RunGitResult> {
-  const result = spawnSync(bin, [...options.args], {
+async function* streamLocalGit(
+  options: Omit<GitProcessOptions, "bin"> & { readonly bin?: string },
+  defaultBin: string,
+): AsyncGenerator<Buffer, void, unknown> {
+  const { stdout, stderr, status, signal } = runGitToItsEnd(options, defaultBin);
+  for (let offset = 0; offset < stdout.byteLength; offset += STREAM_PIECE_BYTES) {
+    throwIfAborted(options.signal);
+    yield stdout.subarray(offset, offset + STREAM_PIECE_BYTES);
+  }
+  throwIfAborted(options.signal);
+  if (status !== 0) throw localGitExitError(options.args, "", stderr, status, signal);
+}
+
+function runGitToItsEnd(
+  options: Omit<GitProcessOptions, "bin"> & { readonly bin?: string },
+  defaultBin: string,
+): {
+  readonly stdout: Buffer;
+  readonly stderr: string;
+  readonly status: number | null;
+  readonly signal: NodeJS.Signals | null;
+} {
+  throwIfAborted(options.signal);
+  const result = spawnSync(options.bin ?? defaultBin, [...options.args], {
     cwd: options.cwd,
     env: localGitEnv(options.env, options.interactive ?? false),
     stdio: ["ignore", "pipe", "pipe"],
@@ -294,112 +261,12 @@ async function runLocalGitAtOnce(
     timeout: STUCK_GIT_MS,
   });
   if (result.error) throw result.error;
-  if (result.stdout.byteLength > stdoutCapBytes) {
-    throw new GitError("output-too-large", "Git output exceeded test read limit", {
-      argv: options.args,
-    });
-  }
-  const stdout = result.stdout.toString("utf8");
-  const stderr = result.stderr.toString("utf8");
-  if (result.status !== 0) {
-    throw localGitExitError(options.args, stdout, stderr, result.status, result.signal);
-  }
-  return { stdout, stderr, code: 0 };
-}
-
-async function* streamLocalGit(
-  options: Omit<GitProcessOptions, "bin"> & { readonly bin?: string },
-  defaultBin: string,
-): AsyncGenerator<Buffer, void, unknown> {
-  const bin = options.bin ?? defaultBin;
-  throwIfAborted(options.signal);
-
-  const child = spawn(bin, [...options.args], {
-    cwd: options.cwd,
-    env: localGitEnv(options.env, options.interactive ?? false),
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const stderrChunks: Buffer[] = [];
-  let pendingFailure: Error | null = null;
-
-  const cleanup = (): void => {
-    options.signal?.removeEventListener("abort", abort);
+  return {
+    stdout: result.stdout,
+    stderr: result.stderr.toString("utf8"),
+    status: result.status,
+    signal: result.signal,
   };
-  const abort = (): void => {
-    pendingFailure = createAbortError();
-    child.kill();
-  };
-  options.signal?.addEventListener("abort", abort, { once: true });
-  reportStuckGit(child, options.args, (error) => {
-    pendingFailure = error;
-    child.stdout.destroy(error);
-  });
-
-  child.stderr.on("data", (chunk: Buffer) => {
-    stderrChunks.push(chunk);
-  });
-  child.on("error", (error) => {
-    pendingFailure = error;
-  });
-  const closed = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-    child.on("close", (code, signal) => {
-      cleanup();
-      resolve({ code, signal });
-    });
-  });
-
-  try {
-    for await (const chunk of child.stdout) {
-      throwIfAborted(options.signal);
-      yield Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    }
-    const result = await closed;
-    if (pendingFailure) throw pendingFailure;
-    if (result.code !== 0) {
-      throw localGitExitError(
-        options.args,
-        "",
-        Buffer.concat(stderrChunks).toString("utf8"),
-        result.code,
-        result.signal,
-      );
-    }
-  } finally {
-    cleanup();
-    if (!child.killed) child.kill();
-  }
-}
-
-function reportStuckGit(
-  child: ChildProcess,
-  args: readonly string[],
-  onStuck: (error: Error) => void,
-): void {
-  const seen: string[] = [];
-  child.once("spawn", () => seen.push("spawn"));
-  child.once("exit", (code, signal) => seen.push(`exit ${code ?? signal}`));
-  child.stdout?.once("end", () => seen.push("stdout end"));
-  child.stderr?.once("end", () => seen.push("stderr end"));
-  const timer = setTimeout(() => {
-    const message = `git ${args.join(" ")} did not close in ${STUCK_GIT_MS} ms (pid ${child.pid}, ${
-      isRunning(child.pid) ? "running" : "gone"
-    }, seen: ${seen.join(", ") || "nothing"})`;
-    console.error(message);
-    child.kill("SIGKILL");
-    onStuck(new Error(message));
-  }, STUCK_GIT_MS);
-  child.once("close", () => clearTimeout(timer));
-  child.once("error", () => clearTimeout(timer));
-}
-
-function isRunning(pid: number | undefined): boolean {
-  if (pid === undefined) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function localGitEnv(env: NodeJS.ProcessEnv | undefined, interactive: boolean): NodeJS.ProcessEnv {
