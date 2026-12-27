@@ -32,6 +32,7 @@ export const AgentSidebar = memo(function AgentSidebar({ shown }: { shown: boole
 
   return (
     <aside
+      data-side-panel="sidebar"
       className="relative flex flex-col"
       style={{ width: sidebarWidth, minWidth: SIDEBAR_WIDTH_MIN }}
     >

@@ -143,6 +143,7 @@ export const Sidebar = memo(function Sidebar({
 
   return (
     <aside
+      data-side-panel="sidebar"
       className="relative flex flex-col"
       style={{ width: sidebarWidth, minWidth: SIDEBAR_WIDTH_MIN }}
     >
