@@ -317,7 +317,6 @@ export const remoteContracts = {
       voiceTranscription: call(z.object({ id: z.string().min(1) }), TranscriptionSchema),
       voiceTranscriptionDrop: call(z.object({ id: z.string().min(1) }), z.void()),
       voiceMicrophone: call(z.void(), z.enum(["granted", "denied"])),
-      openMicrophoneSettings: call(z.void(), z.void()),
     },
     listen: {
       accountChanged: listen(RemoteAccountStateSchema),

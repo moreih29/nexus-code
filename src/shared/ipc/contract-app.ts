@@ -26,6 +26,7 @@ import {
 } from "../git/types-operations";
 import { ReportedErrorSchema } from "../remote/bug-report";
 import { SearchCompleteSchema, SearchProgressSchema, TextSearchQuerySchema } from "../search/types";
+import { PrivacyKindSchema } from "../system/privacy";
 import { SystemStatsSchema } from "../system/stats";
 import {
   ConnectionProfileFavoriteArgsSchema,
@@ -167,6 +168,8 @@ export const appContracts = {
       revealInOS: call(SystemAbsPathArgsSchema, SystemPathResultSchema),
       logsPath: call(z.void(), z.object({ path: z.string() })),
       openLogsFolder: call(z.void(), SystemPathResultSchema),
+      openPrivacySettings: call(z.object({ kind: PrivacyKindSchema }), z.void()),
+      folderBlocked: call(SystemAbsPathArgsSchema, z.boolean()),
       openNewWindow: call(z.void(), z.object({ ok: z.literal(true) })),
       stats: call(z.object({ workspaceId: z.string().optional() }), SystemStatsSchema.nullable()),
       fontNames: call(z.void(), z.object({ groups: z.array(z.array(z.string())) })),

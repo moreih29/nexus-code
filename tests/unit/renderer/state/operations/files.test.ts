@@ -24,6 +24,8 @@ const { handleFsChanged, useFilesStore } = await import(
   "../../../../../src/renderer/state/stores/files"
 );
 
+import type { ToastInput } from "../../../../../src/renderer/components/ui/toast";
+import { watchToasts } from "../../../../../src/renderer/components/ui/toast";
 import type { DirEntry } from "../../../../../src/shared/fs/types";
 
 beforeEach(() => {
@@ -429,4 +431,21 @@ it.each(["/", "C:/"])("restores and watches a child at filesystem root %s", asyn
   handleFsChanged({ workspaceId: WS_ID, changes: [{ relPath: "lib/new.ts", kind: "added" }] });
   await flush();
   expect(tree()?.nodes.get(folder)?.children).toEqual([`${folder}/new.ts`]);
+});
+
+it("a folder that cannot be read when expanded says why", async () => {
+  setupReaddir({ "": [dirEntry("locked", "dir")] });
+  await ensureRoot(WS_ID, ROOT);
+  const original = mockIpcCallResult.getMockImplementation();
+  mockIpcCallResult.mockImplementation((channel, method, args) =>
+    method === "readdir"
+      ? Promise.resolve({ ok: false, kind: "failed", message: "PERMISSION_DENIED: locked" })
+      : original(channel, method, args),
+  );
+  const shown: ToastInput[] = [];
+  const stop = watchToasts((toast) => shown.push(toast));
+  await toggleExpand(WS_ID, `${ROOT}/locked`);
+  stop();
+  mockIpcCallResult.mockImplementation(original);
+  expect(shown.map((toast) => toast.kind)).toEqual(["error"]);
 });

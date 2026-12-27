@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { chromeSyncKey } from "../../../../shared/browser/chrome-sync";
 import type { BrowserPlaceCounts, ChromeProfile } from "../../../../shared/browser/places";
 import { ipcCallResult } from "../../../ipc/client";
+import { openPrivacySettings } from "../../../services/system/privacy";
 import { useBookmarkBarStore } from "../../../state/stores/browser-bookmark-bar";
 import { useChromeSyncStore } from "../../../state/stores/browser-chrome-sync";
 import { useBrowserProfilesStore } from "../../../state/stores/browser-profiles";
@@ -155,9 +156,7 @@ export function BrowserImportGroup() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  void ipcCallResult("browserPlaces", "openChromeAccessSettings", undefined)
-                }
+                onClick={() => openPrivacySettings("filesAndFolders")}
               >
                 {t("browserImport.openSettings")}
               </Button>

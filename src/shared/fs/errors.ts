@@ -25,6 +25,7 @@ export function fsCodeFromErrno(errno: string | undefined): FsErrorCode | null {
     case "ENOENT":
       return FS_ERROR.NOT_FOUND;
     case "EACCES":
+    case "EPERM":
       return FS_ERROR.PERMISSION_DENIED;
     case "EEXIST":
       return FS_ERROR.ALREADY_EXISTS;

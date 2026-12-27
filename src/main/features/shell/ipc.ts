@@ -11,6 +11,7 @@ import {
   openPathExternalHandler,
   revealInOSHandler,
 } from "./open-path";
+import { folderBlockedHandler, openPrivacySettings } from "./privacy";
 
 const STATE_CODES: ReadonlySet<string> = new Set(["page_held"]);
 
@@ -31,6 +32,8 @@ export function registerSystemChannel(options: RegisterSystemChannelOptions = {}
       revealInOS: revealInOSHandler(getElectronSystemShell(), options.localWorkspaceRoots),
       logsPath: logsPathHandler(),
       openLogsFolder: openLogsFolderHandler(),
+      openPrivacySettings,
+      folderBlocked: folderBlockedHandler,
       openNewWindow: openNewWindowHandler(options.openNewWindow ?? (() => {})),
       stats: options.stats ?? (async () => null),
       fontNames: async () => ({ groups: await fontNames() }),
