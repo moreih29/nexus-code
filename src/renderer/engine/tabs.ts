@@ -8,6 +8,18 @@ export function activateTab(leaf: SplitLeaf, tabId: string, tabIds = leaf.tabIds
   return { ...leaf, tabIds, activeTabId: tabId, previousTabIds };
 }
 
+export function keepTabs(
+  tabIds: readonly string[],
+  activeTabId: string | null,
+  kept: (tabId: string) => boolean,
+): Pick<SplitLeaf, "tabIds" | "activeTabId"> {
+  const left = tabIds.filter(kept);
+  if (activeTabId === null || left.includes(activeTabId)) return { tabIds: left, activeTabId };
+  const at = tabIds.indexOf(activeTabId);
+  const before = at < 0 ? undefined : tabIds.slice(0, at).findLast(kept);
+  return { tabIds: left, activeTabId: before ?? left[0] ?? null };
+}
+
 export function removeTab(leaf: SplitLeaf, tabId: string, fallback: "left" | "right"): SplitLeaf {
   const tabIds = leaf.tabIds.filter((id) => id !== tabId);
   const previousTabIds = leaf.previousTabIds?.filter((id) => id !== tabId) ?? [];

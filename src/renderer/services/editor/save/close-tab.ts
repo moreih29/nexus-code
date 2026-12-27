@@ -6,7 +6,7 @@ import { closeCodexTab } from "@/services/chat/codex/controller";
 import { closeTerminal, closeTerminalWithConfirm } from "@/services/terminal";
 import { runningProgram } from "@/services/terminal/close-confirm";
 import { closeGroup } from "@/state/operations/groups";
-import { closeTab } from "@/state/operations/tabs";
+import { closeTab, holdsUnsavedChanges } from "@/state/operations/tabs";
 import { flushStatePersistence } from "@/state/persistence";
 import { useLayoutStore } from "@/state/stores/layout";
 import { findLeaf } from "@/state/stores/layout/helpers";
@@ -110,6 +110,46 @@ export async function closeTabsWithConfirm(
     if (outcome !== "closed") return outcome;
   }
   return "closed";
+}
+
+function unpinned(workspaceId: string, tabIds: readonly string[]): string[] {
+  const tabs = useTabsStore.getState().byWorkspace[workspaceId];
+  return tabIds.filter((tabId) => !tabs?.[tabId]?.isPinned);
+}
+
+export function closeAllTabs(
+  workspaceId: string,
+  tabIds: readonly string[],
+): Promise<CloseTabOutcome> {
+  return closeTabsWithConfirm(workspaceId, unpinned(workspaceId, tabIds));
+}
+
+export function closeOtherTabs(
+  workspaceId: string,
+  tabIds: readonly string[],
+  keptTabId: string,
+): Promise<CloseTabOutcome> {
+  return closeAllTabs(
+    workspaceId,
+    tabIds.filter((tabId) => tabId !== keptTabId),
+  );
+}
+
+export function closeTabsToRight(
+  workspaceId: string,
+  tabIds: readonly string[],
+  fromTabId: string,
+): Promise<CloseTabOutcome> {
+  const at = tabIds.indexOf(fromTabId);
+  return closeAllTabs(workspaceId, at < 0 ? [] : tabIds.slice(at + 1));
+}
+
+export function closeSavedTabs(workspaceId: string, tabIds: readonly string[]): void {
+  const tabs = useTabsStore.getState().byWorkspace[workspaceId];
+  for (const tabId of unpinned(workspaceId, tabIds)) {
+    const tab = tabs?.[tabId];
+    if (tab?.type === "editor" && !holdsUnsavedChanges(tab)) closeTab(workspaceId, tabId);
+  }
 }
 
 export async function closeGroupWithConfirm(

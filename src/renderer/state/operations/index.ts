@@ -1,4 +1,4 @@
-export { type DropResult, moveTabToZone, openFileAtZone } from "./dnd";
+export { type DropResult, moveTabToZone, openFilesAtZone } from "./dnd";
 export {
   ensureRoot,
   loadChildren,

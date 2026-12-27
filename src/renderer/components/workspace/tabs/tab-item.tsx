@@ -297,6 +297,9 @@ const LocalTabItem = memo(function LocalTabItem({
         onClick={(e) => {
           if (e.detail <= 1 && !e.ctrlKey && !isEditing) requestTabFocus(tab.id);
         }}
+        onAuxClick={(e) => {
+          if (e.button === 1) onCloseTab(tab.id);
+        }}
         aria-label={
           terminalEnded
             ? `${displayTitle}${t("tabBar.terminal_ended_aria")}`
@@ -440,6 +443,7 @@ function TabCloseButton({
         event.stopPropagation();
         onClose();
       }}
+      onDoubleClick={(event) => event.stopPropagation()}
       aria-label={label}
       {...tooltipProps(label, shortcut)}
     >

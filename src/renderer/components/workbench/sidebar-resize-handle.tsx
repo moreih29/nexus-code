@@ -17,6 +17,7 @@ export function SidebarResizeHandle() {
       min={SIDEBAR_WIDTH_MIN}
       max={SIDEBAR_WIDTH_MAX}
       ariaLabel={t("resize.sidebar")}
+      fromShownWidth
       onResize={(width, persist) => useUIStore.getState().setSidebarWidth(width, persist)}
       onReset={() => useUIStore.getState().setSidebarWidth(SIDEBAR_WIDTH_DEFAULT, true)}
     />
