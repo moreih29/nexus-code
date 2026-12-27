@@ -444,6 +444,12 @@ function TabCloseButton({
         onClose();
       }}
       onDoubleClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1) onClose();
+      }}
       aria-label={label}
       {...tooltipProps(label, shortcut)}
     >
