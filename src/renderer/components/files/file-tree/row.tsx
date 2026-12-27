@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import type { TreeNode } from "../../../state/stores/files";
@@ -15,6 +15,7 @@ export interface FileTreeRowProps {
   isSelected: boolean;
   isFocused?: boolean;
   isLoading?: boolean;
+  unreadReason?: string;
   isDragging?: boolean;
   dragProps?: Pick<
     React.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -37,6 +38,7 @@ export function FileTreeRow({
   isSelected,
   isFocused = false,
   isLoading = false,
+  unreadReason,
   isDragging = false,
   dragProps,
   decoration,
@@ -106,6 +108,16 @@ export function FileTreeRow({
       >
         {node.name}
       </span>
+      {unreadReason && (
+        <span
+          role="img"
+          aria-label={unreadReason}
+          title={unreadReason}
+          className="ml-auto inline-flex shrink-0 pr-2 pl-1 text-(--state-warning-fg)"
+        >
+          <TriangleAlert aria-hidden className="size-3" />
+        </span>
+      )}
       {decoration !== undefined && <GitDecorationChip kind={decoration} />}
     </button>
   );
