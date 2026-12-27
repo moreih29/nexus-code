@@ -6,6 +6,7 @@ import {
   useUIStore,
 } from "../../state/stores/ui";
 import { ResizeHandle } from "../ui/resize-handle";
+import { settleSidePanels } from "./side-panel-widths";
 
 export function SidebarResizeHandle() {
   const { t } = useTranslation();
@@ -17,7 +18,7 @@ export function SidebarResizeHandle() {
       min={SIDEBAR_WIDTH_MIN}
       max={SIDEBAR_WIDTH_MAX}
       ariaLabel={t("resize.sidebar")}
-      fromShownWidth
+      settle={() => settleSidePanels("sidebar")}
       onResize={(width, persist) => useUIStore.getState().setSidebarWidth(width, persist)}
       onReset={() => useUIStore.getState().setSidebarWidth(SIDEBAR_WIDTH_DEFAULT, true)}
     />

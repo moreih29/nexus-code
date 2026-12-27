@@ -23,6 +23,7 @@ import { NotesPanel } from "../notes/notes-panel";
 import { EmptyState } from "../ui/empty-state";
 import { ErrorBoundary } from "../ui/error-boundary";
 import { ResizeHandle } from "../ui/resize-handle";
+import { settleSidePanels } from "../workbench/side-panel-widths";
 import { FileTree } from "./file-tree";
 import { GitPanel, type GitPanelOpenDiffInput } from "./git";
 import { FilesPanelModeBar } from "./mode-bar";
@@ -73,6 +74,7 @@ export const FilesPanel = memo(function FilesPanel({ peerPanel }: { peerPanel?: 
 
   return (
     <aside
+      data-side-panel="files"
       className="relative flex flex-col"
       style={{ width: filesPanelWidth, minWidth: FILES_PANEL_WIDTH_MIN }}
     >
@@ -159,7 +161,7 @@ export const FilesPanel = memo(function FilesPanel({ peerPanel }: { peerPanel?: 
         min={FILES_PANEL_WIDTH_MIN}
         max={FILES_PANEL_WIDTH_MAX}
         ariaLabel={t("panel.resize")}
-        fromShownWidth
+        settle={() => settleSidePanels("files")}
         onResize={(width, persist) => useUIStore.getState().setFilesPanelWidth(width, persist)}
         onReset={() => useUIStore.getState().setFilesPanelWidth(FILES_PANEL_WIDTH_DEFAULT, true)}
       />
