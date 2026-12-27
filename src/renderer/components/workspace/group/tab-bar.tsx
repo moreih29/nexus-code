@@ -67,7 +67,7 @@ export function GroupTabBar({
     ),
   );
 
-  const renameHandoffInFlight = useRef(false);
+  const focusMovesElsewhere = useRef(false);
 
   const contextTab = contextTabId
     ? useTabsStore.getState().byWorkspace[workspaceId]?.[contextTabId]
@@ -89,6 +89,9 @@ export function GroupTabBar({
     leafId,
     getContextTabId: () => contextTabId ?? "",
     getTabIds: () => tabIds,
+    onSplit: () => {
+      focusMovesElsewhere.current = true;
+    },
   });
 
   const pathActions = createPathActions({
@@ -105,7 +108,7 @@ export function GroupTabBar({
 
   function renameTab() {
     if (!contextTabId) return;
-    renameHandoffInFlight.current = true;
+    focusMovesElsewhere.current = true;
     useTabEditingStore.getState().startEditing(contextTabId);
   }
 
@@ -160,9 +163,9 @@ export function GroupTabBar({
 
       <ContextMenuContent
         onCloseAutoFocus={(e) => {
-          if (renameHandoffInFlight.current) {
+          if (focusMovesElsewhere.current) {
             e.preventDefault();
-            renameHandoffInFlight.current = false;
+            focusMovesElsewhere.current = false;
           }
         }}
       >

@@ -173,6 +173,8 @@ function ReadonlyTabItem({
   );
 }
 
+let firstClickedTabId: string | null = null;
+
 const LocalTabItem = memo(function LocalTabItem({
   workspaceId,
   leafId,
@@ -282,7 +284,11 @@ const LocalTabItem = memo(function LocalTabItem({
       draggable
       onDragStart={onDragStart}
       onContextMenu={(e) => onTabContextMenu?.(tab.id, e)}
+      onClickCapture={(e) => {
+        if (e.detail <= 1) firstClickedTabId = tab.id;
+      }}
       onDoubleClick={() => {
+        if (firstClickedTabId !== tab.id) return;
         if (tab.type === "terminal" || tab.type === "claude" || tab.type === "codex") {
           useTabEditingStore.getState().startEditing(tab.id);
           return;
