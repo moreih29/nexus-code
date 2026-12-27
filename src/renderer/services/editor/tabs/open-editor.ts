@@ -1,8 +1,8 @@
 import {
   findAnyPreviewTabInGroup,
   openEditorTab,
+  openInPreviewSlot,
   openTabInNewSplit,
-  reclaimPreviewSlot,
   revealTab,
 } from "@/state/operations/tabs";
 import { useLayoutStore } from "@/state/stores/layout";
@@ -62,14 +62,11 @@ export function openOrRevealEditor(
           revealTab(editorInput.workspaceId, slot.groupId, slot.tabId);
           return { groupId: slot.groupId, tabId: slot.tabId };
         }
-        const insertIndex = reclaimPreviewSlot(editorInput.workspaceId, slot);
-        const tab = openEditorTab(
-          editorInput.workspaceId,
-          editorInput,
-          { groupId: layout.activeGroupId, index: insertIndex },
-          true,
-        );
-        return { groupId: layout.activeGroupId, tabId: tab.id };
+        const tab = openInPreviewSlot(editorInput.workspaceId, slot, {
+          type: "editor",
+          props: editorInput,
+        });
+        return { groupId: slot.groupId, tabId: tab.id };
       }
     }
   }

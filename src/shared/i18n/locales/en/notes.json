@@ -438,7 +438,7 @@
     "delete": "Delete audio only",
     "deleteHint": "Deleting {{size}} of audio disables playback and speaker regrouping. Transcripts, notes, summaries and task links remain.",
     "options": "Recording options",
-    "mic": "Microphone",
+    "mic": "Input device",
     "language": "Recognition language",
     "default": "Default",
     "once": "Auto-summarize this meeting",

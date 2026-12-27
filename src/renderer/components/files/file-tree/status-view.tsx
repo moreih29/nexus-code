@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { openPrivacySettings, useFolderBlocked } from "@/services/system/privacy";
 import { refresh } from "@/state/operations/files";
 import { FS_ERROR, hasFsErrorCode } from "../../../../shared/fs/errors";
 
@@ -13,17 +14,30 @@ interface FileTreeStatusViewProps {
 
 export function FileTreeStatusView({
   workspaceId,
+  rootAbsPath,
   rootError,
   isLoading,
   showLoading,
   treeKnown,
 }: FileTreeStatusViewProps): React.JSX.Element | null {
-  const { t } = useTranslation("files");
+  const { t } = useTranslation(["files", "common"]);
+  const blocked = useFolderBlocked(workspaceId, rootAbsPath, rootError);
   if (rootError) {
     return (
       <div className="px-4 py-6 text-center text-app-ui-sm text-muted-foreground">
         {t("fileTree.status.cantRead")}
-        <div className="mt-1 text-app-micro text-stone-gray">{toUserMessage(rootError, t)}</div>
+        <div className="mt-1 text-app-micro text-stone-gray">
+          {blocked ? t("common:systemPrivacy.folder") : toUserMessage(rootError, t)}
+        </div>
+        {blocked && (
+          <button
+            type="button"
+            onClick={() => openPrivacySettings("filesAndFolders")}
+            className="mt-3 mr-3 underline text-foreground hover:text-foreground/80"
+          >
+            {t("common:systemPrivacy.openSettings")}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => refresh(workspaceId)}

@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/ui/empty-state";
+import { openPrivacySettings } from "@/services/system/privacy";
 import type { BrowserRuntimeState } from "@/state/stores/browser-runtime";
+import { hostPlatform } from "@/utils/platform";
+import { mayLackLocalNetworkAccess } from "../../../../shared/system/privacy";
 
 type LoadFailure = NonNullable<BrowserRuntimeState["loadFailure"]>;
 
@@ -9,6 +12,7 @@ const networkReasons: Readonly<Partial<Record<number, string>>> = {
   [-102]: "connection_refused",
   [-105]: "name_not_resolved",
   [-106]: "offline",
+  [-109]: "address_unreachable",
   [-118]: "timeout",
   [-137]: "name_not_resolved",
 };
@@ -48,6 +52,7 @@ export function BrowserLoadError({
   const { t } = useTranslation();
   const stopped = failure.description === "ERR_RENDER_PROCESS_GONE";
   const address = displayAddress(failure.url);
+  const localNetwork = mayLackLocalNetworkAccess(hostPlatform(), failure);
   const detail = stopped
     ? address
     : [address, t(`browser.load_error.${failureReason(failure)}`, { error: failure.description })]
@@ -66,6 +71,9 @@ export function BrowserLoadError({
         disabled={isLoading}
         tone="status"
         className="[overflow-wrap:anywhere]"
+        note={localNetwork ? t("systemPrivacy.localNetwork") : undefined}
+        secondaryLabel={localNetwork ? t("systemPrivacy.openSettings") : undefined}
+        onSecondary={() => openPrivacySettings("localNetwork")}
       />
     </div>
   );

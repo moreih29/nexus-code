@@ -1,4 +1,5 @@
 import { useBrowserSuspendStore } from "../../state/stores/browser-suspend";
+import { keepViewsClearOfToasts } from "./toast-clearance";
 
 const TOAST_VIEWPORT_ATTR = "data-toast-viewport";
 
@@ -43,6 +44,7 @@ function suspendsOnlyOverBrowser(el: Element): boolean {
 }
 
 const TOOLTIP_PLACEMENT_FRAMES = 10;
+const TOAST_RECHECK_MS = 250;
 
 let installed = false;
 
@@ -53,14 +55,20 @@ export function initBrowserOverlayAutoSuspend(): void {
   let release: (() => void) | null = null;
   let pending = false;
   let placementFramesLeft = TOOLTIP_PLACEMENT_FRAMES;
+  let toastRecheck: ReturnType<typeof setTimeout> | undefined;
 
   function check(): void {
     pending = false;
     let unplacedTooltip = false;
+    const slots = document.querySelectorAll(BROWSER_SLOT_SELECTOR);
+    const toasts = document.querySelector(`[${TOAST_VIEWPORT_ATTR}]`);
+    keepViewsClearOfToasts(slots, toasts);
+    clearTimeout(toastRecheck);
+    if (toasts !== null) toastRecheck = setTimeout(schedule, TOAST_RECHECK_MS);
     const hasOverlay = Array.from(document.querySelectorAll(OVERLAY_SELECTOR)).some((el) => {
       if (!isOccludingOverlay(el)) return false;
       if (!suspendsOnlyOverBrowser(el)) return true;
-      const overlap = overlapsBrowserView(el, document.querySelectorAll(BROWSER_SLOT_SELECTOR));
+      const overlap = overlapsBrowserView(el, slots);
       if (overlap === "unplaced") unplacedTooltip = true;
       return overlap === true;
     });

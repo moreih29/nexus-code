@@ -3,6 +3,7 @@ import { createLogger } from "../../../shared/log/renderer";
 import { createKeyedDebouncer } from "../../../shared/util/keyed-debouncer";
 import { FS_EXPANDED_SAVE_DEBOUNCE_MS } from "../../../shared/util/timing-constants";
 import { ipcCallResult, unwrapIpcResult } from "../../ipc/client";
+import { tellFolderUnread } from "../../services/system/privacy";
 import { relativeTo } from "../../utils/path";
 import { getAncestors, joinPath } from "../stores/files/helpers";
 import { useFilesStore } from "../stores/files/store";
@@ -259,6 +260,8 @@ export async function toggleExpand(workspaceId: string, absPath: string): Promis
     const currentNode = useFilesStore.getState().trees.get(workspaceId)?.nodes.get(absPath);
     if (currentNode && !currentNode.childrenLoaded) {
       await loadChildren(workspaceId, absPath);
+      const failure = useFilesStore.getState().trees.get(workspaceId)?.errors.get(absPath);
+      if (failure) await tellFolderUnread(workspaceId, absPath, failure);
     }
   }
 }

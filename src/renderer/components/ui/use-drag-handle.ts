@@ -72,6 +72,7 @@ export function useDragHandle({
   }, [isDragging, dragCursor, orientation]);
 
   function handleMouseDown(e: React.MouseEvent) {
+    if (e.button !== 0) return;
     e.preventDefault();
     startCoordRef.current = orientation === "horizontal" ? e.clientY : e.clientX;
     onDragStartRef.current();

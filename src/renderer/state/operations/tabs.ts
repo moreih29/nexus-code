@@ -45,14 +45,7 @@ function openTabRecord(
 
   layoutStore.ensureLayout(workspaceId);
 
-  const activeGroupId = useLayoutStore.getState().byWorkspace[workspaceId]?.activeGroupId;
-  let groupId: string;
-  if (!opts?.groupId || opts.groupId === "active") {
-    groupId = activeGroupId ?? "";
-  } else {
-    groupId = opts.groupId;
-  }
-
+  const groupId = resolveTargetGroupId(workspaceId, opts?.groupId);
   const tab = tabsStore.createTab(workspaceId, args, isPreview);
 
   layoutStore.attachTab(workspaceId, groupId, tab.id, opts?.index);
@@ -93,13 +86,17 @@ export function findAnyPreviewTabInGroup(
   return null;
 }
 
-export function reclaimPreviewSlot(workspaceId: string, slot: PreviewSlotInfo): number {
-  if (holdsUnsavedChanges(slot.tab)) {
-    useTabsStore.getState().promoteFromPreview(workspaceId, slot.tabId);
-    return slot.index + 1;
-  }
-  closeTab(workspaceId, slot.tabId);
-  return slot.index;
+export function openInPreviewSlot(
+  workspaceId: string,
+  slot: PreviewSlotInfo,
+  args: CreateTabArgs,
+): Tab {
+  const kept = holdsUnsavedChanges(slot.tab);
+  if (kept) useTabsStore.getState().promoteFromPreview(workspaceId, slot.tabId);
+  const index = slot.index + (kept ? 1 : 0);
+  const tab = openTabRecord(workspaceId, args, { groupId: slot.groupId, index }, true);
+  if (!kept) closeTab(workspaceId, slot.tabId);
+  return tab;
 }
 
 export function holdsUnsavedChanges(tab: Tab): boolean {
@@ -166,13 +163,7 @@ export function openDiffTab(
         const replaced = useTabsStore.getState().byWorkspace[workspaceId]?.[slot.tabId];
         if (replaced) return replaced;
       } else {
-        const insertIndex = reclaimPreviewSlot(workspaceId, slot);
-        return openTabRecord(
-          workspaceId,
-          { type: "editor.diff", props },
-          { groupId, index: insertIndex },
-          true,
-        );
+        return openInPreviewSlot(workspaceId, slot, { type: "editor.diff", props });
       }
     }
   }
@@ -268,13 +259,7 @@ export function openOrRevealCommitTab(
         revealTab(workspaceId, slot.groupId, slot.tabId);
         return { groupId: slot.groupId, tabId: slot.tabId };
       }
-      const insertIndex = reclaimPreviewSlot(workspaceId, slot);
-      const tab = openTabRecord(
-        workspaceId,
-        { type: "git.commit", props },
-        { groupId, index: insertIndex },
-        true,
-      );
+      const tab = openInPreviewSlot(workspaceId, slot, { type: "git.commit", props });
       return { groupId, tabId: tab.id };
     }
   }
@@ -344,20 +329,28 @@ export function closeTab(workspaceId: string, tabId: string): void {
   useTabsStore.getState().removeTab(workspaceId, tabId);
 }
 
-export function openUntitledTab(workspaceId: string, untitledIndex: number): Tab {
+export function openUntitledTab(
+  workspaceId: string,
+  untitledIndex: number,
+  opts?: { groupId?: string },
+): Tab {
   useUntitledCounterStore.getState().skipPast(workspaceId, untitledIndex);
-  return openTabRecord(workspaceId, { type: "untitled", props: { untitledIndex } });
+  return openTabRecord(workspaceId, { type: "untitled", props: { untitledIndex } }, opts);
 }
 
-export function openNewUntitledTab(workspaceId: string): Tab {
+export function openNewUntitledTab(workspaceId: string, opts?: { groupId?: string }): Tab {
   const index = useUntitledCounterStore.getState().claimNext(workspaceId);
-  const tab = openUntitledTab(workspaceId, index);
+  const tab = openUntitledTab(workspaceId, index, opts);
   requestTabFocus(tab.id);
   return tab;
 }
 
-export function openNewBrowserTab(workspaceId: string, partition?: string): Tab {
-  return openBrowserTabAt(workspaceId, "", undefined, partition);
+export function openNewBrowserTab(
+  workspaceId: string,
+  partition?: string,
+  opts?: { groupId?: string },
+): Tab {
+  return openBrowserTabAt(workspaceId, "", undefined, partition, opts);
 }
 
 export function headlessBrowserTab(id: string, url: string): CreateTabArgs {
@@ -378,16 +371,21 @@ export function openBrowserTabAt(
   url: string,
   id?: string,
   partition: string = BROWSER_PARTITION,
+  opts?: { groupId?: string },
 ): Tab {
-  return openTabRecord(workspaceId, {
-    type: "browser",
-    ...(id ? { id } : {}),
-    props: {
-      initialUrl: url,
-      lastUrl: url,
-      partition,
+  return openTabRecord(
+    workspaceId,
+    {
+      type: "browser",
+      ...(id ? { id } : {}),
+      props: {
+        initialUrl: url,
+        lastUrl: url,
+        partition,
+      },
     },
-  });
+    opts,
+  );
 }
 
 export function openClaudeTab(

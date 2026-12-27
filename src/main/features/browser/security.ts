@@ -37,6 +37,7 @@ export interface PermissionHandlerDeps {
     profile: string,
   ): "allow" | "block" | null;
   promptManager: BrowserPermissionPromptManager;
+  mediaAllowed?(mediaTypes: readonly string[]): void;
 }
 
 export function evaluatePermission(
@@ -132,7 +133,12 @@ export function installPermissionHandler(
     }
     promptManager.handlePermissionRequest(
       { workspaceId, origin, permission, webContentsId: webContents.id, decision, profile },
-      callback,
+      (allow) => {
+        callback(allow);
+        if (allow && permission === "media" && "mediaTypes" in details) {
+          deps.mediaAllowed?.(details.mediaTypes ?? []);
+        }
+      },
     );
   });
 }

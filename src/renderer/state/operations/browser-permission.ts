@@ -3,6 +3,7 @@ import {
   showPermissionPrompt,
 } from "../../components/ui/permission-prompt-dialog";
 import { ipcListen } from "../../ipc/client";
+import { tellMediaDenied } from "../../services/system/privacy";
 import { useBrowserPermissionsStore } from "../stores/browser-permissions";
 
 type Unsubscribe = () => void;
@@ -25,5 +26,6 @@ export function initBrowserPermissionSubscriptions(): void {
     ipcListen("browserPermission", "rememberedChanged", () => {
       useBrowserPermissionsStore.getState().rememberedChanged();
     }),
+    ipcListen("browserPermission", "systemDenied", ({ kind }) => tellMediaDenied(kind)),
   );
 }

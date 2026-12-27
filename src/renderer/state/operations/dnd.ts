@@ -1,6 +1,7 @@
 import { Grid } from "@/engine";
 import { findEditorTabInGroup } from "@/services/editor/tabs";
 import type { DropZone } from "@/types/workbench-dnd";
+import { useFilesStore } from "../stores/files";
 import { useLayoutStore } from "../stores/layout";
 import type { SplitOrientation } from "../stores/layout/types";
 import { type EditorTabProps, useTabsStore } from "../stores/tabs";
@@ -99,11 +100,33 @@ export function moveTabToZone(
   return { kind: "split", groupId: newLeafId, tabId };
 }
 
-export function openFileAtZone(
+type ZoneTarget = { groupId: string; zone: DropZone; index?: number };
+
+export function openFilesAtZone(
   workspaceId: string,
-  filePath: string,
-  target: { groupId: string; zone: DropZone; index?: number },
+  paths: readonly string[],
+  target: ZoneTarget,
 ): DropResult {
+  const nodes = useFilesStore.getState().trees.get(workspaceId)?.nodes;
+  let next = target;
+  let last: DropResult = null;
+  for (const path of paths) {
+    if (nodes?.get(path)?.type === "dir") continue;
+    const opened = openFileAtZone(workspaceId, path, next);
+    if (!opened) continue;
+    last = opened;
+    const layout = useLayoutStore.getState().byWorkspace[workspaceId];
+    const leaf = layout ? Grid.findLeaf(layout.root, opened.groupId) : null;
+    next = {
+      groupId: opened.groupId,
+      zone: "center",
+      ...(leaf ? { index: leaf.tabIds.indexOf(opened.tabId) + 1 } : {}),
+    };
+  }
+  return last;
+}
+
+function openFileAtZone(workspaceId: string, filePath: string, target: ZoneTarget): DropResult {
   const layout = useLayoutStore.getState().byWorkspace[workspaceId];
   if (!layout) return null;
 
@@ -116,6 +139,7 @@ export function openFileAtZone(
     const existing = findEditorTabInGroup(workspaceId, destLeaf.id, filePath);
     if (existing) {
       revealTab(workspaceId, existing.groupId, existing.tabId);
+      promoteTabIfPreview(workspaceId, existing.tabId);
       if (target.index !== undefined) {
         useLayoutStore.getState().attachTab(workspaceId, destLeaf.id, existing.tabId, target.index);
         normalizeGroupTabOrder(workspaceId, destLeaf.id);

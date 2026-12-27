@@ -173,6 +173,8 @@ function ReadonlyTabItem({
   );
 }
 
+let firstClickedTabId: string | null = null;
+
 const LocalTabItem = memo(function LocalTabItem({
   workspaceId,
   leafId,
@@ -282,7 +284,11 @@ const LocalTabItem = memo(function LocalTabItem({
       draggable
       onDragStart={onDragStart}
       onContextMenu={(e) => onTabContextMenu?.(tab.id, e)}
+      onClickCapture={(e) => {
+        if (e.detail <= 1) firstClickedTabId = tab.id;
+      }}
       onDoubleClick={() => {
+        if (firstClickedTabId !== tab.id) return;
         if (tab.type === "terminal" || tab.type === "claude" || tab.type === "codex") {
           useTabEditingStore.getState().startEditing(tab.id);
           return;
@@ -296,6 +302,9 @@ const LocalTabItem = memo(function LocalTabItem({
         value={tab.id}
         onClick={(e) => {
           if (e.detail <= 1 && !e.ctrlKey && !isEditing) requestTabFocus(tab.id);
+        }}
+        onAuxClick={(e) => {
+          if (e.button === 1) onCloseTab(tab.id);
         }}
         aria-label={
           terminalEnded
@@ -439,6 +448,13 @@ function TabCloseButton({
       onClick={(event) => {
         event.stopPropagation();
         onClose();
+      }}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1) onClose();
       }}
       aria-label={label}
       {...tooltipProps(label, shortcut)}

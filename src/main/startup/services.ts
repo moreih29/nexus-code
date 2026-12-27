@@ -54,6 +54,7 @@ import { PortForwards } from "../features/pty/forwards";
 import { PortWatcher } from "../features/pty/ports";
 import type { PtyHostHandle } from "../features/pty/types";
 import { SealedFile } from "../features/remote/sealed-file";
+import { deniedMedia } from "../features/shell/privacy";
 import { registerTaskChannel } from "../features/tasks/ipc";
 import { getActiveAppWindow } from "../features/window/app-windows";
 import { broadcast } from "../infra/ipc-router/index";
@@ -208,6 +209,11 @@ export function startBrowser(ctx: MainContext): void {
 
   initBrowserFeature({
     permissionDeps: {
+      mediaAllowed: (mediaTypes) => {
+        for (const kind of deniedMedia(mediaTypes)) {
+          broadcast("browserPermission", "systemDenied", { kind });
+        }
+      },
       getGlobalGrant: (permission) =>
         stateService.getState().browserPermissionGrants?.[permission] === true,
       getRemembered: (ws, origin, permission, profile) => {

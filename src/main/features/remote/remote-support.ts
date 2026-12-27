@@ -1,4 +1,4 @@
-import { app, nativeImage, systemPreferences } from "electron";
+import { nativeImage } from "electron";
 import type { RpcNotificationParams } from "../../../../packages/remote-protocol/src";
 import { RpcErrorCode } from "../../../../packages/remote-protocol/src";
 import type { GitStatus } from "../../../shared/git/types";
@@ -30,22 +30,6 @@ const log = createLogger("remote-files");
 export function signInOptions(): { loginHint?: string } {
   const loginHint = process.env.NEXUS_REMOTE_LOGIN_HINT?.trim();
   return loginHint ? { loginHint } : {};
-}
-
-export const MICROPHONE_SETTINGS: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
-  win32: "ms-settings:privacy-microphone",
-};
-
-export async function microphoneAccess(): Promise<"granted" | "denied"> {
-  if (process.platform !== "darwin") return "granted";
-  if (app.commandLine.hasSwitch("use-fake-device-for-media-stream")) return "granted";
-  const status = systemPreferences.getMediaAccessStatus("microphone");
-  if (status === "granted") return "granted";
-  if (status === "not-determined") {
-    return (await systemPreferences.askForMediaAccess("microphone")) ? "granted" : "denied";
-  }
-  return "denied";
 }
 
 export async function ask<T>(question: () => Promise<T>): Promise<IpcResult<T>> {

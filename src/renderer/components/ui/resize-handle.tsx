@@ -12,6 +12,7 @@ interface ResizeHandleProps {
   className?: string;
   placement?: "rightCentered" | "rightInside" | "leftCentered";
   orientation?: "vertical" | "horizontal";
+  settle?: () => { width: number; max: number };
 }
 
 const POSITION_CLASS = {
@@ -37,8 +38,9 @@ export function ResizeHandle({
   className,
   placement,
   orientation = "vertical",
+  settle,
 }: ResizeHandleProps) {
-  const startValueRef = useRef(0);
+  const startRef = useRef<{ width: number; max: number } | null>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
@@ -46,13 +48,22 @@ export function ResizeHandle({
   onResizeRef.current = onResize;
   const sign = orientation === "vertical" && placement === "leftCentered" ? -1 : 1;
 
+  const start = () => settle?.() ?? { width: valueRef.current, max: Number.POSITIVE_INFINITY };
+
+  function nudge(delta: number) {
+    const { width, max: limit } = start();
+    onResize(Math.min(width + delta, limit), true);
+  }
+
   const { isDragging, handleMouseDown } = useDragHandle({
     orientation,
     onDragStart: () => {
-      startValueRef.current = valueRef.current;
+      startRef.current = null;
     },
     onDragMove: (deltaPx) => {
-      onResizeRef.current(startValueRef.current + sign * deltaPx, false);
+      startRef.current ??= start();
+      const { width, max: limit } = startRef.current;
+      onResizeRef.current(Math.min(width + sign * deltaPx, limit), false);
     },
     onDragEnd: () => {
       onResizeRef.current(valueRef.current, true);
@@ -67,18 +78,18 @@ export function ResizeHandle({
     if (orientation === "horizontal") {
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        onResize(valueRef.current - KEYBOARD_NUDGE_PX, true);
+        nudge(-KEYBOARD_NUDGE_PX);
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        onResize(valueRef.current + KEYBOARD_NUDGE_PX, true);
+        nudge(KEYBOARD_NUDGE_PX);
       }
     } else {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
-        onResize(valueRef.current - sign * KEYBOARD_NUDGE_PX, true);
+        nudge(-sign * KEYBOARD_NUDGE_PX);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        onResize(valueRef.current + sign * KEYBOARD_NUDGE_PX, true);
+        nudge(sign * KEYBOARD_NUDGE_PX);
       }
     }
   }
