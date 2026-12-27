@@ -1,5 +1,5 @@
 {
-  "version": "0.59.1",
-  "ko-kr": "• 옆 패널을 나누거나 닫아도 대화와 문서에서 읽던 자리가 유지됩니다.\n• 녹음 중 마이크나 인터넷 연결이 끊겨도 녹음을 이어갑니다.\n• 녹취록에서 말이 빠지거나 두 번 적힐 수 있던 문제를 고쳤습니다.\n• Codex 대화를 다시 열어도 /goal 같은 명령이 남아 있습니다.",
-  "en-us": "• Chats and documents keep your place when you split or close a panel beside them.\n• Recording goes on when the microphone or the internet connection drops.\n• Transcripts no longer miss words or show them twice in some cases.\n• Commands such as /goal in a Codex chat are still there when you reopen it."
+  "version": "0.60.0",
+  "ko-kr": "• 설정에서 마이크, 카메라 같은 시스템 권한을 한곳에서 확인할 수 있습니다.\n• 권한이 막혀 있으면 이유와 설정을 여는 버튼을 보여 줍니다.\n• 파일을 열 때 나눈 화면이 사라질 수 있던 문제를 고쳤습니다.\n• 모든 탭을 나눌 수 있고, 여러 파일을 한 번에 끌어다 열 수 있습니다.",
+  "en-us": "• See system permissions such as microphone and camera in one place in Settings.\n• When a permission is blocked, the app says so and opens the right system settings.\n• Opening a file no longer makes a split disappear in some cases.\n• Split any kind of tab, and drop several files at once to open them all."
 }
