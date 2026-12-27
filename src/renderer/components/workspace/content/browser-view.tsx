@@ -304,16 +304,17 @@ export function BrowserTabView({
             className="absolute inset-0 pointer-events-none"
             aria-hidden="true"
             data-browser-placeholder={hasLoadFailure ? undefined : tabId}
-          />
-          {snapshot && !loadFailure && (
-            <img
-              src={snapshot}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="absolute inset-0 w-full h-full object-cover object-left-top pointer-events-none select-none"
-            />
-          )}
+          >
+            {snapshot && !loadFailure && (
+              <img
+                src={snapshot}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="absolute inset-0 w-full h-full object-cover object-left-top pointer-events-none select-none"
+              />
+            )}
+          </div>
         </div>
 
         {devtoolsOpen && (
