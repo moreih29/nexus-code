@@ -14,9 +14,8 @@ afterAll(() => {
   mock.module("electron", () => previous);
 });
 
-const { deniedMedia, isFolderBlocked, isGuardedFolder, privacySettingsUrl } = await import(
-  "../../../../../src/main/features/shell/privacy"
-);
+const { deniedMedia, privacyItems, isFolderBlocked, isGuardedFolder, privacySettingsUrl } =
+  await import("../../../../../src/main/features/shell/privacy");
 
 const failWith = (code: string) => async () => {
   throw Object.assign(new Error(code), { code });
@@ -28,6 +27,28 @@ describe("privacySettingsUrl", () => {
     expect(privacySettingsUrl("camera", "win32")).toBe("ms-settings:privacy-webcam");
     expect(privacySettingsUrl("localNetwork", "win32")).toBeUndefined();
     expect(privacySettingsUrl("camera", "linux")).toBeUndefined();
+  });
+});
+
+describe("privacyItems", () => {
+  test("lists what each system has, with a status where it tells one", () => {
+    Object.assign(statuses, {
+      microphone: "not-determined",
+      camera: "restricted",
+      screen: "granted",
+    });
+    const mac = new Map(privacyItems("darwin").map((item) => [item.kind, item.status]));
+    expect(mac.get("microphone")).toBe("not-asked");
+    expect(mac.get("camera")).toBe("denied");
+    expect(mac.get("screen")).toBe("granted");
+    expect(mac.get("localNetwork")).toBeNull();
+    expect(privacyItems("win32")).toEqual([
+      { kind: "microphone", status: null },
+      { kind: "camera", status: "denied" },
+      { kind: "location", status: null },
+      { kind: "notifications", status: null },
+    ]);
+    expect(privacyItems("linux")).toEqual([]);
   });
 });
 

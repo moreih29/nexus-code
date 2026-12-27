@@ -17,7 +17,8 @@
     "instructions": "Instructions",
     "remote": "Account & Devices",
     "crossWorkspace": "Permissions",
-    "voice": "Voice input"
+    "voice": "Voice input",
+    "systemPermissions": "System permissions"
   },
   "dialog": {
     "close": "Close settings",
@@ -1618,5 +1619,49 @@
     "empty": "No saved passwords",
     "noUsername": "No username",
     "remove": "Delete password"
+  },
+  "systemPermissions": {
+    "description": "What the operating system allows NexusCode · Also applies to programs run by terminals and agents · A change may need the app reopened",
+    "none": "No permissions to manage on this computer",
+    "request": "Ask for access",
+    "status": {
+      "granted": "Allowed",
+      "denied": "Not allowed",
+      "not-asked": "Not asked yet"
+    },
+    "kind": {
+      "microphone": {
+        "label": "Microphone",
+        "description": "Voice input, recordings and calls on web pages"
+      },
+      "camera": {
+        "label": "Camera",
+        "description": "Video calls on web pages"
+      },
+      "screen": {
+        "label": "Screen recording",
+        "description": "Screen sharing on web pages, screenshots by programs"
+      },
+      "location": {
+        "label": "Location",
+        "description": "Your current location on web pages"
+      },
+      "localNetwork": {
+        "label": "Local network",
+        "description": "Routers, storage and other devices on the same network"
+      },
+      "filesAndFolders": {
+        "label": "Files and folders",
+        "description": "Files in Desktop, Documents, Downloads and external disks"
+      },
+      "automation": {
+        "label": "Automation",
+        "description": "Programs controlling other apps"
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "Notices when an agent finishes or asks"
+      }
+    }
   }
 }

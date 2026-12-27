@@ -9,6 +9,7 @@ import { useLanguageStore } from "../../state/stores/language";
 import { useTerminalStore } from "../../state/stores/terminal";
 import { useThemeStore } from "../../state/stores/theme";
 import { useWindowOpacityStore } from "../../state/stores/window-opacity";
+import { isLinux } from "../../utils/platform";
 import { PROFILE_KEYWORDS, type SettingsNavItem } from "./types";
 
 export type DirtyPage = "appearance" | "editor" | "terminal";
@@ -205,6 +206,32 @@ export function settingsNav(
         "화면 공유",
       ],
     },
+    ...(isLinux()
+      ? []
+      : [
+          {
+            id: "system-permissions",
+            label: t("nav.systemPermissions"),
+            parent: "cross-workspace",
+            keywords: [
+              ...names("systemPermissions"),
+              "macos",
+              "windows",
+              "privacy",
+              "microphone",
+              "camera",
+              "local network",
+              "folder",
+              "automation",
+              "개인정보",
+              "마이크",
+              "카메라",
+              "로컬 네트워크",
+              "폴더",
+              "자동화",
+            ],
+          },
+        ]),
     {
       id: "keybindings",
       label: t("nav.keybindings"),

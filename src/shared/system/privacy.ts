@@ -3,13 +3,30 @@ import { z } from "zod";
 export const PrivacyKindSchema = z.enum([
   "microphone",
   "camera",
+  "screen",
+  "location",
   "localNetwork",
   "filesAndFolders",
+  "automation",
+  "notifications",
 ]);
 export type PrivacyKind = z.infer<typeof PrivacyKindSchema>;
 
 export const MediaPrivacyKindSchema = z.enum(["microphone", "camera"]);
 export type MediaPrivacyKind = z.infer<typeof MediaPrivacyKindSchema>;
+
+export function isMediaPrivacyKind(kind: PrivacyKind): kind is MediaPrivacyKind {
+  return kind === "microphone" || kind === "camera";
+}
+
+const PrivacyStatusSchema = z.enum(["granted", "denied", "not-asked"]);
+export type PrivacyStatus = z.infer<typeof PrivacyStatusSchema>;
+
+export const PrivacyItemSchema = z.object({
+  kind: PrivacyKindSchema,
+  status: PrivacyStatusSchema.nullable(),
+});
+export type PrivacyItem = z.infer<typeof PrivacyItemSchema>;
 
 export function isLocalNetworkHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
