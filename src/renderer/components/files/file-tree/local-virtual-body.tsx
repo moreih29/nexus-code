@@ -2,6 +2,7 @@ import type { Virtualizer } from "@tanstack/react-virtual";
 import { useMemo } from "react";
 import { isDrivePath } from "../../../../shared/fs/drive-path";
 import type { FlatItem, WorkspaceTree } from "../../../state/stores/files";
+import { fsErrorReason } from "../../../utils/file-error";
 import type { DisplayItem } from "./display";
 import { DraggableFileTreeRow } from "./draggable-row";
 import { FileTreeEditRow } from "./edit-row";
@@ -101,6 +102,7 @@ export function LocalFileTreeVirtualBody({
         const isExpanded = tree?.expanded.has(item.absPath) ?? false;
         const flatIdx = flatIndexByPath.get(item.absPath) ?? -1;
         const isDir = item.node.type === "dir";
+        const unread = isExpanded ? tree?.errors.get(item.absPath) : undefined;
         const decoration = decorationLookup.decoration(item.absPath, isDir);
         const isIgnored = decorationLookup.isIgnored(item.absPath, isDir);
         return (
@@ -117,6 +119,7 @@ export function LocalFileTreeVirtualBody({
               isCut={isPathCut(item.absPath)}
               isRoot={item.absPath === tree?.rootAbsPath}
               isLoading={tree?.loading.has(item.absPath) ?? false}
+              unreadReason={unread === undefined ? undefined : fsErrorReason(unread)}
               decoration={decoration}
               isIgnored={isIgnored}
               onClick={(e) => onRowClick(flatIdx, item, e)}
