@@ -293,3 +293,39 @@ describe("installPermissionHandler — one session shared by every workspace", (
     expect(asked).toEqual(["ws-allow", "ws-block"]);
   });
 });
+
+describe("installPermissionHandler — camera and microphone", () => {
+  function request(allow: boolean, permission: string): string[][] {
+    const told: string[][] = [];
+    const session = makeFakeSession();
+    installPermissionHandler(
+      session as unknown as import("electron").Session,
+      {
+        getGlobalGrant: () => allow,
+        getRemembered: () => (allow ? null : "block"),
+        promptManager: {
+          handlePermissionRequest: (_input: unknown, callback: (ok: boolean) => void) =>
+            callback(allow),
+        },
+        mediaAllowed: (types: readonly string[]) => told.push([...types]),
+      } as unknown as import("../../../../../src/main/features/browser/security").PermissionHandlerDeps,
+    );
+    const details = { requestingUrl: ATTRIBUTABLE_ORIGIN_URL, mediaTypes: ["video"] };
+    session._requestHandler?.(
+      makeFakeWebContents(ATTRIBUTABLE_ORIGIN_URL),
+      permission,
+      () => {},
+      details,
+    );
+    return told;
+  }
+
+  test("an allowed site has the system permission looked at", () => {
+    expect(request(true, "media")).toEqual([["video"]]);
+  });
+
+  test("a refused site or another permission does not", () => {
+    expect(request(false, "media")).toEqual([]);
+    expect(request(true, "geolocation")).toEqual([]);
+  });
+});

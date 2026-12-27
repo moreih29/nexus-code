@@ -4,7 +4,6 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { fontFamily, typeScale } from "../../../../shared/design-tokens";
-import { MAX_READABLE_FILE_SIZE } from "../../../../shared/fs/defaults";
 import { useBannerDismissal } from "../../../hooks/use-banner-dismissal";
 import { useMonacoThemeName } from "../../../hooks/use-monaco-theme-name";
 import { ipcCallResult } from "../../../ipc/client";
@@ -23,7 +22,6 @@ import { usePreviewDefaultsStore } from "../../../state/stores/preview-defaults"
 import { useTabsStore } from "../../../state/stores/tabs";
 import { useWorkspace, useWorkspacesStore } from "../../../state/stores/workspaces";
 import { cn } from "../../../utils/cn";
-import { fileErrorMessage } from "../../../utils/file-error";
 import { relativeTo } from "../../../utils/path";
 import { HtmlPreview } from "../../editor/preview/html-preview";
 import { ImagePreview } from "../../editor/preview/image-preview";
@@ -36,6 +34,7 @@ import { YamlTreePreview } from "../../editor/preview/yaml-tree-preview";
 import { EmptyState } from "../../ui/empty-state";
 import { ConflictResolvedBanner } from "./conflict-resolved-banner";
 import { EditorBreadcrumbs } from "./editor-breadcrumbs";
+import { FileLoadError } from "./file-load-error";
 import { EDITOR_HEADER_CLASS, HEADER_CHIP_CLASS, PreviewFrame } from "./preview-frame";
 import { ReadOnlyBanner } from "./read-only-banner";
 import { useEditorMount } from "./use-editor-mount";
@@ -282,10 +281,10 @@ export function EditorView({
 
   if (phase === "error") {
     return (
-      <EmptyState
-        title={fileErrorMessage(errorCode ?? "OTHER", MAX_READABLE_FILE_SIZE / (1024 * 1024))}
-        tone="status"
-        className="min-h-0"
+      <FileLoadError
+        workspaceId={workspaceId}
+        filePath={filePath}
+        errorCode={errorCode ?? "OTHER"}
       />
     );
   }

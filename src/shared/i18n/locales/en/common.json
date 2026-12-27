@@ -387,7 +387,8 @@
       "ssh_not_connected": "SSH disconnected",
       "port_forward_failed": "Port forwarding failed",
       "unknown": "Load error ({{error}})",
-      "view_creation_failed": "Browser tab setup failed"
+      "view_creation_failed": "Browser tab setup failed",
+      "address_unreachable": "Address unreachable"
     },
     "go_back": "Go back",
     "go_forward": "Go forward",
@@ -2110,10 +2111,8 @@
     "unavailable": "No voice input on this server",
     "signIn": "Sign in",
     "update": "Update",
-    "openSettings": "Open System Settings",
     "failure": {
       "signed-out": "Sign in to use voice input.",
-      "denied": "Allow NexusCode to use the microphone in your system settings.",
       "no-microphone": "No microphone found.",
       "unavailable": "No voice input on this server.",
       "quota": "This month's voice minutes are used up.",
@@ -2245,5 +2244,12 @@
         "body_after_prefix": "After carried prefix"
       }
     }
+  },
+  "systemPrivacy": {
+    "openSettings": "Open System Settings",
+    "microphone": "Allow NexusCode to use the microphone in your system settings.",
+    "camera": "Allow NexusCode to use the camera in System Settings.",
+    "localNetwork": "Check that System Settings lets NexusCode access the local network.",
+    "folder": "Allow NexusCode to access this folder in System Settings."
   }
 }

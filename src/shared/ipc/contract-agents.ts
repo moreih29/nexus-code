@@ -40,6 +40,7 @@ import { CliUiRequestSchema, CliUiRespondArgsSchema, HeadlessBrowserSchema } fro
 import { KeychainStatusSchema } from "../keychain";
 import { BrowserPermissionKindSchema } from "../security/browser-permissions";
 import { TabActivityEntrySchema, TerminalWaitSchema } from "../sessions/agent-state";
+import { MediaPrivacyKindSchema } from "../system/privacy";
 import { ReleaseNotesResultSchema } from "../updates/release-notes";
 import { UpdateProgressSchema, UpdateStatusSchema } from "../updates/status";
 import { UrlSchema } from "../validation/string";
@@ -178,6 +179,7 @@ export const agentContracts = {
       ),
       dismissed: listen(z.object({ promptId: z.string() })),
       rememberedChanged: listen(z.object({ workspaceId: z.string() })),
+      systemDenied: listen(z.object({ kind: MediaPrivacyKindSchema })),
     },
   },
 
@@ -204,7 +206,6 @@ export const agentContracts = {
       clear: call(z.object({ profile: BrowserProfileIdSchema.optional() }), z.void()),
       chromeProfiles: call(z.void(), z.array(ChromeProfileSchema)),
       chromeBlocked: call(z.void(), z.boolean()),
-      openChromeAccessSettings: call(z.void(), z.void()),
       importChrome: call(
         z.object({ profile: ChromeProfileIdSchema, into: BrowserProfileIdSchema.optional() }),
         BrowserPlaceCountsSchema,

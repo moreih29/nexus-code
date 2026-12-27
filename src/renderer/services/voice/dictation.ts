@@ -9,6 +9,7 @@ import {
 import { showToast } from "../../components/ui/toast";
 import { ipcCallResult, ipcListen } from "../../ipc/client";
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
+import { tellMediaDenied } from "../system/privacy";
 import { voiceAvailability, voiceAvailabilityNow } from "./availability";
 import { type Capture, CaptureError, openMicrophone, startCapture } from "./capture";
 import { FRAME_MS, MAX_BUFFERED_FRAMES } from "./pcm";
@@ -87,17 +88,7 @@ export function tellFailure(
       });
       return;
     case "denied":
-      showToast({
-        kind: "error",
-        message: i18next.t("common:voice.failure.denied"),
-        actions: [
-          {
-            label: i18next.t("common:voice.openSettings"),
-            dedupeKey: "microphone-settings",
-            onAction: () => void ipcCallResult("remote", "openMicrophoneSettings", undefined),
-          },
-        ],
-      });
+      tellMediaDenied("microphone");
       return;
     case "outdated":
       showToast({

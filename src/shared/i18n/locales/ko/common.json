@@ -387,7 +387,8 @@
       "ssh_not_connected": "SSH 연결 끊김",
       "port_forward_failed": "포트 전달 실패",
       "unknown": "불러오기 오류 ({{error}})",
-      "view_creation_failed": "브라우저 탭 준비 실패"
+      "view_creation_failed": "브라우저 탭 준비 실패",
+      "address_unreachable": "주소에 연결할 수 없음"
     },
     "go_back": "뒤로 이동",
     "go_forward": "앞으로 이동",
@@ -2110,10 +2111,8 @@
     "unavailable": "이 서버는 음성 입력을 지원하지 않습니다",
     "signIn": "로그인",
     "update": "업데이트",
-    "openSettings": "시스템 설정 열기",
     "failure": {
       "signed-out": "음성 입력을 사용하려면 로그인이 필요합니다.",
-      "denied": "시스템 설정에서 NexusCode의 마이크 사용을 허용하세요.",
       "no-microphone": "마이크를 찾지 못했습니다.",
       "unavailable": "이 서버는 음성 입력을 지원하지 않습니다.",
       "quota": "이번 달 음성 입력 시간을 다 썼습니다.",
@@ -2245,5 +2244,12 @@
         "body_after_prefix": "유지된 부분 이후"
       }
     }
+  },
+  "systemPrivacy": {
+    "openSettings": "시스템 설정 열기",
+    "microphone": "시스템 설정에서 NexusCode의 마이크 사용을 허용하세요.",
+    "camera": "시스템 설정에서 NexusCode의 카메라 사용을 허용하세요.",
+    "localNetwork": "시스템 설정에서 NexusCode의 로컬 네트워크 접근이 허용되어 있는지 확인하세요.",
+    "folder": "시스템 설정에서 NexusCode의 폴더 접근을 허용하세요."
   }
 }

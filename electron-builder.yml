@@ -69,19 +69,29 @@ mac:
   notarize: false
   # macOS shows these when the app or its terminal and agent programs request access.
   extendInfo:
-    NSMicrophoneUsageDescription: "NexusCode uses the microphone for voice input: what you say is turned into text in the chat box."
-    NSCameraUsageDescription: "A program started from the NexusCode terminal or by an agent wants to use your camera."
-    NSAppleEventsUsageDescription: "A program started from the NexusCode terminal or by an agent wants to control another app."
-    NSLocationUsageDescription: "A program started from the NexusCode terminal or by an agent wants to access your location."
-    NSContactsUsageDescription: "A program started from the NexusCode terminal or by an agent wants to access your contacts."
-    NSCalendarsUsageDescription: "A program started from the NexusCode terminal or by an agent wants to access your calendars."
-    # EventKit on macOS 14 and later has separate full-access and write-only prompts.
-    NSCalendarsFullAccessUsageDescription: "A program started from the NexusCode terminal or by an agent wants to read and update your calendars."
-    NSCalendarsWriteOnlyAccessUsageDescription: "A program started from the NexusCode terminal or by an agent wants to add events to your calendar."
-    NSPhotoLibraryUsageDescription: "A program started from the NexusCode terminal or by an agent wants to access your photo library."
+    NSMicrophoneUsageDescription: "NexusCode uses the microphone for voice input and recordings. A web page or a program run in NexusCode may also ask to use it."
+    NSCameraUsageDescription: "A web page or a program run in NexusCode wants to use the camera."
+    NSLocalNetworkUsageDescription: "NexusCode connects to devices on your network, such as routers, storage and development servers, for web pages you open and programs you run."
+    NSDesktopFolderUsageDescription: "NexusCode or a program run in it wants to access files in your Desktop folder."
+    NSDocumentsFolderUsageDescription: "NexusCode or a program run in it wants to access files in your Documents folder."
+    NSDownloadsFolderUsageDescription: "NexusCode or a program run in it wants to access files in your Downloads folder."
+    NSRemovableVolumesUsageDescription: "NexusCode or a program run in it wants to access files on an external disk."
+    NSNetworkVolumesUsageDescription: "NexusCode or a program run in it wants to access files on a network disk."
+    NSAppleEventsUsageDescription: "A program run in NexusCode wants to control another app."
+    NSLocationUsageDescription: "A web page or a program run in NexusCode wants to access your location."
+    NSBluetoothAlwaysUsageDescription: "A web page or a program run in NexusCode wants to use Bluetooth."
+    NSBluetoothPeripheralUsageDescription: "A web page or a program run in NexusCode wants to use Bluetooth."
+    NSAudioCaptureUsageDescription: "A web page or a program run in NexusCode wants to record this Mac's sound."
+    NSContactsUsageDescription: "A program run in NexusCode wants to access your contacts."
+    NSCalendarsUsageDescription: "A program run in NexusCode wants to access your calendars."
+    NSCalendarsFullAccessUsageDescription: "A program run in NexusCode wants to read and update your calendars."
+    NSCalendarsWriteOnlyAccessUsageDescription: "A program run in NexusCode wants to add events to your calendar."
+    NSPhotoLibraryUsageDescription: "A program run in NexusCode wants to access your photo library."
   # The voice print model quantized to 8 bits, which Apple silicon runs
   # fastest (src/main/features/voice-print).
   extraResources:
+    - from: build/mac/ko.lproj
+      to: ko.lproj
     - from: resources/voice-print
       to: voice-print
       filter:

@@ -1,10 +1,10 @@
-import { shell } from "electron";
 import { ipcContract } from "../../../shared/ipc/contract";
 import { ipcOk } from "../../../shared/ipc/result";
 import { createLogger } from "../../../shared/log/main";
 import type { RoomState } from "../../../shared/remote/room";
 import { validateArgs } from "../../infra/ipc-router/index";
 import type { Keychain } from "../keychain/gate";
+import { microphoneAccess } from "../shell/privacy";
 import type { RemoteAccount } from "./account";
 import type { AccountKeys } from "./account-keys";
 import type { BugReportDrafts } from "./bug-report-drafts";
@@ -12,13 +12,7 @@ import type { BugReports } from "./bug-reports";
 import type { Pairing } from "./pairing";
 import type { PeerFileReads } from "./peer-file-reads";
 import type { PhonePush } from "./phone-push";
-import {
-  ask,
-  keyFlow,
-  MICROPHONE_SETTINGS,
-  microphoneAccess,
-  type RemoteChannelOptions,
-} from "./remote-support";
+import { ask, keyFlow, type RemoteChannelOptions } from "./remote-support";
 import type { VoiceSessions } from "./voice";
 
 const log = createLogger("remote-index");
@@ -272,10 +266,5 @@ export function accountCalls({
       return ask(() => noteVoice.dropTranscription(id));
     },
     voiceMicrophone: async () => ipcOk(await microphoneAccess()),
-    openMicrophoneSettings: async () => {
-      const url = MICROPHONE_SETTINGS[process.platform];
-      if (url) await shell.openExternal(url);
-      return ipcOk(undefined);
-    },
   };
 }

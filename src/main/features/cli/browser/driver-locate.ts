@@ -1,4 +1,5 @@
 import type { WebContents } from "electron";
+import { mayLackLocalNetworkAccess } from "../../../../shared/system/privacy";
 import { type LeaveAsk, leaveAsk } from "../../browser/leave-guard";
 import { CliError } from "../context";
 import { type ConsoleEntry, failureText } from "./console-log";
@@ -35,6 +36,9 @@ import {
 } from "./driver-support";
 import { CdpDriverWatch } from "./driver-watch";
 import { buildSnapshot, roleAndName } from "./snapshot";
+
+const LOCAL_NETWORK_HINT =
+  "macOS may be blocking NexusCode: ask the user to check System Settings > Privacy & Security > Local Network";
 
 export abstract class CdpDriverLocate extends CdpDriverWatch {
   protected async locate(contents: WebContents, state: TabState, target: string): Promise<Located> {
@@ -322,7 +326,12 @@ export abstract class CdpDriverLocate extends CdpDriverWatch {
     if (failure?.description === "ERR_RENDER_PROCESS_GONE") {
       throw new CliError(`Page stopped at ${failure.url}. Reload the tab to try again.`);
     }
-    if (failure) throw new CliError(`Could not load ${failure.url}: ${failure.description}`);
+    if (failure) {
+      const hint = mayLackLocalNetworkAccess(process.platform, failure)
+        ? `. ${LOCAL_NETWORK_HINT}`
+        : "";
+      throw new CliError(`Could not load ${failure.url}: ${failure.description}${hint}`);
+    }
   }
 
   async settle(tabId: string): Promise<PageInfo | null> {
