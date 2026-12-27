@@ -1,13 +1,11 @@
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import { registerCommand } from "../../commands/registry";
 import { type Direction, Grid } from "../../engine";
-import { openOrRevealEditor } from "../../services/editor";
 import { closeGroupWithConfirm } from "../../services/editor/save/close-tab";
+import { splitTab } from "../../services/split-tab";
 import { requestTabFocus } from "../../services/tab-focus";
-import { openTerminal } from "../../services/terminal";
 import { useActiveStore } from "../../state/stores/active";
 import { useLayoutStore } from "../../state/stores/layout";
-import { useTabsStore } from "../../state/stores/tabs";
 
 function splitActiveGroup(orientation: "horizontal" | "vertical"): void {
   const wsId = useActiveStore.getState().activeWorkspaceId;
@@ -16,26 +14,7 @@ function splitActiveGroup(orientation: "horizontal" | "vertical"): void {
   if (!layout) return;
   const activeLeaf = Grid.findLeaf(layout.root, layout.activeGroupId);
   if (!activeLeaf?.activeTabId) return;
-  const tab = useTabsStore.getState().byWorkspace[wsId]?.[activeLeaf.activeTabId];
-  if (!tab) return;
-
-  if (tab.type === "editor") {
-    openOrRevealEditor(tab.props, {
-      newSplit: { orientation, side: "after" },
-    });
-    return;
-  }
-  if (tab.type === "terminal") {
-    openTerminal(
-      {
-        workspaceId: wsId,
-        cwd: tab.props.cwd,
-        shell: tab.props.shell,
-        ...(tab.props.profile !== undefined ? { profile: tab.props.profile } : {}),
-      },
-      { groupId: activeLeaf.id, newSplit: { orientation, side: "after" } },
-    );
-  }
+  splitTab(wsId, activeLeaf.id, activeLeaf.activeTabId, orientation);
 }
 
 function moveFocus(direction: Direction): void {

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { requestTabFocus } from "@/services/tab-focus";
-import { moveTabToZone, openFileAtZone } from "@/state/operations";
 import { MIME_FILE } from "../../../types/workbench-dnd";
 import { hasSupportedMime, parseDragPayload } from "../../../utils/workbench-dnd-payload";
+import { dropOnGroup, staysInside } from "./drop-on-group";
 import { DND_TAB_ITEM_SELECTOR } from "./markers";
 
 export interface InsertionState {
@@ -75,9 +74,7 @@ export function useTabBarDropTarget(opts: UseTabBarDropTargetOptions): UseTabBar
     function onLeave(e: DragEvent) {
       if (!e.dataTransfer || !hasSupportedMime(e.dataTransfer.types)) return;
       e.stopPropagation();
-      const related = e.relatedTarget as Node | null;
-      if (related && barEl.contains(related)) return;
-      setInsertion(null);
+      if (!staysInside(e, barEl)) setInsertion(null);
     }
 
     function onDrop(e: DragEvent) {
@@ -92,22 +89,7 @@ export function useTabBarDropTarget(opts: UseTabBarDropTargetOptions): UseTabBar
       const next = getInsertion(e.clientX);
 
       try {
-        if (parsed.kind === "tab") {
-          if (parsed.payload.workspaceId !== workspaceId) return;
-          const moved = moveTabToZone(workspaceId, parsed.payload.tabId, {
-            groupId: leafId,
-            zone: "center",
-            index: next.index,
-          });
-          if (moved) requestTabFocus(moved.tabId);
-        } else {
-          if (parsed.payload.workspaceId !== workspaceId) return;
-          openFileAtZone(workspaceId, parsed.payload.filePaths[0], {
-            groupId: leafId,
-            zone: "center",
-            index: next.index,
-          });
-        }
+        dropOnGroup(workspaceId, parsed, { groupId: leafId, zone: "center", index: next.index });
       } finally {
         setInsertion(null);
       }

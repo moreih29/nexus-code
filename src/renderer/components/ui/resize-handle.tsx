@@ -12,6 +12,7 @@ interface ResizeHandleProps {
   className?: string;
   placement?: "rightCentered" | "rightInside" | "leftCentered";
   orientation?: "vertical" | "horizontal";
+  fromShownWidth?: boolean;
 }
 
 const POSITION_CLASS = {
@@ -37,7 +38,9 @@ export function ResizeHandle({
   className,
   placement,
   orientation = "vertical",
+  fromShownWidth = false,
 }: ResizeHandleProps) {
+  const handleRef = useRef<HTMLDivElement>(null);
   const startValueRef = useRef(0);
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -49,7 +52,8 @@ export function ResizeHandle({
   const { isDragging, handleMouseDown } = useDragHandle({
     orientation,
     onDragStart: () => {
-      startValueRef.current = valueRef.current;
+      const shown = fromShownWidth ? handleRef.current?.parentElement?.offsetWidth : undefined;
+      startValueRef.current = shown ?? valueRef.current;
     },
     onDragMove: (deltaPx) => {
       onResizeRef.current(startValueRef.current + sign * deltaPx, false);
@@ -106,6 +110,7 @@ export function ResizeHandle({
   return (
     // biome-ignore lint/a11y/useSemanticElements: separator/handle is not a button
     <div
+      ref={handleRef}
       role="separator"
       aria-orientation={orientation}
       aria-label={ariaLabel}

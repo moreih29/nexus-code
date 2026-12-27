@@ -295,7 +295,7 @@ export function App() {
             />
           </KeptMounted>
           <div
-            className="relative grid grid-cols-1 grid-rows-1 flex-1 min-w-0 overflow-hidden"
+            className="relative grid grid-cols-1 grid-rows-1 flex-1 min-w-60 overflow-hidden"
             {...{ [LOOK_AREA_ATTR]: "" }}
           >
             {!restoringWorkbench && activeWorkspaceId === null && !activePeer && !agentView && (

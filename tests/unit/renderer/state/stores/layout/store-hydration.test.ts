@@ -240,4 +240,20 @@ describe("useLayoutStore — hydration of nested and dangling trees", () => {
     expect(root.activeTabId).toBeNull();
     expect(getLayout().activeGroupId).toBe(leaf.id);
   });
+
+  it("shows the tab left of the one that did not come back", () => {
+    const [first, left, gone, right] = ["t1", "t2", "t3", "t4"];
+    const root = {
+      kind: "leaf" as const,
+      id: "g",
+      tabIds: [first, left, gone, right],
+      activeTabId: gone,
+    };
+
+    useLayoutStore
+      .getState()
+      .hydrate(WS, { root, activeGroupId: "g" }, new Set([first, left, right]));
+
+    expect(getLayout().root).toMatchObject({ tabIds: [first, left, right], activeTabId: left });
+  });
 });

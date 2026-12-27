@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { requestTabFocus } from "@/services/tab-focus";
-import { moveTabToZone, openFileAtZone } from "@/state/operations";
 import { type DropZone, MIME_FILE, MIME_TAB } from "../../../types/workbench-dnd";
 import { hasSupportedMime, parseDragPayload } from "../../../utils/workbench-dnd-payload";
+import { dropOnGroup, staysInside } from "./drop-on-group";
 import { DND_FILE_SURFACE_SELECTOR, DND_TAB_BAR_SELECTOR } from "./markers";
 
 const EDGE_THRESHOLD = 1 / 3;
@@ -67,12 +66,7 @@ export function useDropTarget(opts: UseDropTargetOptions): UseDropTargetResult {
     zoneElRef.current = el;
   }, []);
 
-  const enterCountRef = useRef(0);
-
-  const reset = useCallback(() => {
-    enterCountRef.current = 0;
-    setDropZone(null);
-  }, []);
+  const reset = useCallback(() => setDropZone(null), []);
 
   useEffect(() => {
     if (!attachEl) return;
@@ -87,11 +81,7 @@ export function useDropTarget(opts: UseDropTargetOptions): UseDropTargetResult {
         return;
       }
       e.stopPropagation();
-      enterCountRef.current += 1;
-      if (enterCountRef.current === 1 && !isOnFileSurface(e)) {
-        const rect = getZoneRect();
-        setDropZone(zoneFromCoords(rect, e.clientX, e.clientY));
-      }
+      if (!isOnFileSurface(e)) setDropZone(zoneFromCoords(getZoneRect(), e.clientX, e.clientY));
     }
 
     function onOver(e: DragEvent) {
@@ -115,10 +105,7 @@ export function useDropTarget(opts: UseDropTargetOptions): UseDropTargetResult {
       if (!hasSupportedMime(e.dataTransfer.types)) return;
       if (isInTabBar(e.target)) return;
       e.stopPropagation();
-      enterCountRef.current = Math.max(0, enterCountRef.current - 1);
-      if (enterCountRef.current === 0) {
-        reset();
-      }
+      if (!staysInside(e, element)) reset();
     }
 
     function onDrop(e: DragEvent) {
@@ -138,16 +125,7 @@ export function useDropTarget(opts: UseDropTargetOptions): UseDropTargetResult {
       const zone = zoneFromCoords(rect, e.clientX, e.clientY);
 
       try {
-        if (parsed.kind === "tab") {
-          const { workspaceId: srcWs, tabId } = parsed.payload;
-          if (srcWs !== workspaceId) return;
-          const moved = moveTabToZone(workspaceId, tabId, { groupId, zone });
-          if (moved) requestTabFocus(moved.tabId);
-        } else {
-          const { workspaceId: srcWs, filePaths } = parsed.payload;
-          if (srcWs !== workspaceId) return;
-          openFileAtZone(workspaceId, filePaths[0], { groupId, zone });
-        }
+        dropOnGroup(workspaceId, parsed, { groupId, zone });
       } finally {
         reset();
       }

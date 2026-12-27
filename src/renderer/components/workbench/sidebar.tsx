@@ -6,7 +6,7 @@ import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { useIpcAction } from "../../hooks/use-ipc-action";
 import { ipcCallResult } from "../../ipc/client";
 import { surfaceError } from "../../services/error-surface/surface-error";
-import { useUIStore } from "../../state/stores/ui";
+import { SIDEBAR_WIDTH_MIN, useUIStore } from "../../state/stores/ui";
 import {
   rootWorkspaceId,
   useWorkspacesStore,
@@ -142,7 +142,10 @@ export const Sidebar = memo(function Sidebar({
   }
 
   return (
-    <aside className="relative shrink-0 flex flex-col" style={{ width: sidebarWidth }}>
+    <aside
+      className="relative flex flex-col"
+      style={{ width: sidebarWidth, minWidth: SIDEBAR_WIDTH_MIN }}
+    >
       <div className="relative flex flex-col flex-1 min-h-0 island-surface rounded-(--radius-island) overflow-hidden">
         {workspaces.length === 0 && !peerSection && (
           <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-app-ui-sm text-muted-foreground pointer-events-none">

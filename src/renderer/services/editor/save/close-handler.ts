@@ -45,7 +45,7 @@ export async function closeEditorWithConfirm(
 
   const filePath = tab.props.filePath;
   const cacheUri = cacheUriFor(workspaceId, filePath);
-  if (!isDirty(cacheUri)) {
+  if (!isDirty(cacheUri) || otherTabShowsFile(workspaceId, tabId, filePath)) {
     closeEditor(tabId);
     return "closed";
   }

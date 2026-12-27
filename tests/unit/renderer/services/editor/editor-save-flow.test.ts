@@ -53,8 +53,9 @@ mock.module("../../../../../src/renderer/services/editor/runtime/monaco-singleto
     editor: { getModel: () => null, createModel },
   }),
 }));
+const askToSave = mock(async () => "save");
 mock.module("../../../../../src/renderer/components/editor/save-confirm-dialog", () => ({
-  showSaveConfirm: async () => "save",
+  showSaveConfirm: askToSave,
 }));
 
 let conflictChoice: "reload" | "overwrite";
@@ -138,6 +139,7 @@ beforeEach(() => {
   });
   writeStarted.mockClear();
   confirmReplacement.mockClear();
+  askToSave.mockClear();
   write = async () => written;
   disk = "original";
   conflictChoice = "reload";
@@ -355,4 +357,19 @@ test.each([
   const root = useLayoutStore.getState().byWorkspace[workspaceId]!.root;
   expect(root.kind === "leaf" && root.tabIds.includes(tab.id)).toBe(lateEdit);
   releaseModel(input);
+});
+
+test("a file open in another split keeps its edits and is not asked about until its last tab closes", async () => {
+  const open = () =>
+    useTabsStore.getState().createTab(workspaceId, { type: "editor", props: input }).id;
+  const [first, second] = [open(), open()];
+  const model = await openModel();
+  model.setValue("edited");
+
+  expect(await closeEditorWithConfirm(workspaceId, first)).toBe("closed");
+  expect(askToSave).not.toHaveBeenCalled();
+  expect(isDirty(cacheUriFor(workspaceId, input.filePath))).toBe(true);
+
+  await closeEditorWithConfirm(workspaceId, second);
+  expect(askToSave).toHaveBeenCalledTimes(1);
 });

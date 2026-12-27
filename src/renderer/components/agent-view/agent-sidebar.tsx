@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSessionActivity } from "@/services/agent-sessions/use-family";
 import { useAgents } from "@/services/agent-view/use-agents";
 import { type AgentListGrouping, useAgentViewStore } from "@/state/stores/agent-view";
-import { useUIStore } from "@/state/stores/ui";
+import { SIDEBAR_WIDTH_MIN, useUIStore } from "@/state/stores/ui";
 import { cn } from "@/utils/cn";
 import { LocalSessionMenus } from "../agent-list/local-session-menu";
 import { SearchInput } from "../ui/search-input";
@@ -31,7 +31,10 @@ export const AgentSidebar = memo(function AgentSidebar({ shown }: { shown: boole
   const listRef = useRef<HTMLDivElement>(null);
 
   return (
-    <aside className="relative flex shrink-0 flex-col" style={{ width: sidebarWidth }}>
+    <aside
+      className="relative flex flex-col"
+      style={{ width: sidebarWidth, minWidth: SIDEBAR_WIDTH_MIN }}
+    >
       <div
         className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-(--radius-island) island-surface"
         data-testid="agent-sidebar"

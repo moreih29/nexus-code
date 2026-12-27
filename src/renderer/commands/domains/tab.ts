@@ -1,13 +1,9 @@
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import { registerCommand } from "../../commands/registry";
-import { cacheUriFor } from "../../services/editor/model/cache";
-import { isDirty } from "../../services/editor/model/dirty-tracker";
-import { closeTabsWithConfirm } from "../../services/editor/save/close-tab";
-import { closeEditor } from "../../services/editor/tabs";
+import { closeAllTabs, closeOtherTabs, closeSavedTabs } from "../../services/editor/save/close-tab";
 import { requestTabFocus } from "../../services/tab-focus";
 import { toggleTabPin } from "../../state/operations";
 import { useLayoutStore } from "../../state/stores/layout";
-import { useTabsStore } from "../../state/stores/tabs";
 import { closeTabById, getActiveTabContext } from "../context";
 import { runPeerTabCommand } from "./peer-workspace";
 
@@ -55,21 +51,13 @@ export function registerTabCommands(): Array<() => void> {
         runPeerTabCommand("closeOthers");
         return;
       }
-      const wsRecord = useTabsStore.getState().byWorkspace[ctx.wsId] ?? {};
-      const others = ctx.leaf.tabIds.filter((id) => id !== ctx.tabId && !wsRecord[id]?.isPinned);
-      await closeTabsWithConfirm(ctx.wsId, others);
+      await closeOtherTabs(ctx.wsId, ctx.leaf.tabIds, ctx.tabId);
     }),
 
     registerCommand(COMMANDS.tabCloseSaved, () => {
       const ctx = getActiveTabContext();
       if (!ctx) return;
-      const wsRecord = useTabsStore.getState().byWorkspace[ctx.wsId] ?? {};
-      for (const id of ctx.leaf.tabIds) {
-        const tab = wsRecord[id];
-        if (tab?.type !== "editor") continue;
-        if (isDirty(cacheUriFor(tab.props.workspaceId, tab.props.filePath))) continue;
-        closeEditor(id);
-      }
+      closeSavedTabs(ctx.wsId, ctx.leaf.tabIds);
     }),
 
     registerCommand(COMMANDS.tabCloseAll, async () => {
@@ -78,7 +66,7 @@ export function registerTabCommands(): Array<() => void> {
         runPeerTabCommand("closeAll");
         return;
       }
-      await closeTabsWithConfirm(ctx.wsId, [...ctx.leaf.tabIds]);
+      await closeAllTabs(ctx.wsId, ctx.leaf.tabIds);
     }),
 
     registerCommand(COMMANDS.tabPinToggle, () => {

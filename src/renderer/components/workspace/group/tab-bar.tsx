@@ -8,6 +8,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { createPathActions } from "@/services/fs-mutations";
+import { canSplitTab } from "@/services/split-tab";
 import { toggleTabPin } from "@/state/operations";
 import { showHeadlessBrowser } from "@/state/operations/tabs";
 import { headlessBrowsersOf, useHeadlessBrowsersStore } from "@/state/stores/headless-browsers";
@@ -16,6 +17,7 @@ import { type Tab, useTabsStore } from "@/state/stores/tabs";
 import { useWorkspace } from "@/state/stores/workspaces";
 import type { HeadlessBrowser } from "../../../../shared/cli/ui";
 import type { ShellChoice } from "../../../../shared/pty/shell";
+import { DND_TAB_ITEM_SELECTOR } from "../dnd/markers";
 import { TabBar } from "../tabs/tab-bar";
 import { buildGroupTabBarMenuItems, type TabContextInfo } from "./tab-bar-menu";
 import { useGroupActions } from "./use-group-actions";
@@ -37,7 +39,6 @@ interface GroupTabBarProps {
   onShowAgentList: () => void;
   onNewClaudeTab: (profileId?: string) => void;
   onNewCodexTab: (profileId?: string) => void;
-  onActivateGroup: (groupId: string) => void;
 }
 
 export function GroupTabBar({
@@ -55,7 +56,6 @@ export function GroupTabBar({
   onShowAgentList,
   onNewClaudeTab,
   onNewCodexTab,
-  onActivateGroup,
 }: GroupTabBarProps) {
   const [contextTabId, setContextTabId] = useState<string | null>(null);
   const handleTabContextMenu = useCallback((tabId: string) => setContextTabId(tabId), []);
@@ -80,16 +80,15 @@ export function GroupTabBar({
           contextTab.type === "terminal" ||
           contextTab.type === "claude" ||
           contextTab.type === "codex",
+        canSplit: canSplitTab(contextTab.type, tabIds.length),
       }
     : null;
 
   const actions = useGroupActions({
     workspaceId,
     leafId,
-    workspaceRootPath,
     getContextTabId: () => contextTabId ?? "",
     getTabIds: () => tabIds,
-    onActivateGroup,
   });
 
   const pathActions = createPathActions({
@@ -135,7 +134,12 @@ export function GroupTabBar({
   return (
     <ContextMenuRoot onOpenChange={(open) => !open && setContextTabId(null)}>
       <ContextMenuTrigger>
-        <div>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: only keeps the menu to the tabs */}
+        <div
+          onContextMenu={(e) => {
+            if (!(e.target as Element).closest(DND_TAB_ITEM_SELECTOR)) e.preventDefault();
+          }}
+        >
           <TabBar
             workspaceId={workspaceId}
             leafId={leafId}

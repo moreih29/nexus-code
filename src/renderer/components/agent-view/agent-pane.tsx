@@ -32,6 +32,7 @@ import type { DropZone } from "../../types/workbench-dnd";
 import { IconButton } from "../ui/icon-button";
 import { AGENT_VIEW_SLOTS, slotRegistry } from "../workspace/content/slot-registry";
 import { DropIndicator } from "../workspace/dnd/drop-indicator";
+import { staysInside } from "../workspace/dnd/drop-on-group";
 import { zoneFromCoords } from "../workspace/dnd/use-drop-target";
 import { OverflowTabsMenu } from "../workspace/tabs/overflow-tabs-menu";
 import { EmptyPane, goToTabLabel, OfflinePane } from "./agent-pane-parts";
@@ -109,9 +110,7 @@ export const AgentPane = memo(function AgentPane({
   const [insertion, setInsertion] = useState<TabInsertion | null>(null);
   useEffect(() => {
     if (!outerEl) return;
-    let depth = 0;
     const reset = () => {
-      depth = 0;
       setDropZone(null);
       setInsertion(null);
     };
@@ -129,9 +128,7 @@ export const AgentPane = memo(function AgentPane({
       return over ? tabInsertion(strip, e.clientX) : null;
     };
     const onEnter = (e: DragEvent) => {
-      if (!isAgentDrag(e.dataTransfer)) return;
-      depth++;
-      e.preventDefault();
+      if (isAgentDrag(e.dataTransfer)) e.preventDefault();
     };
     const onOver = (e: DragEvent) => {
       if (!isAgentDrag(e.dataTransfer)) return;
@@ -146,12 +143,7 @@ export const AgentPane = memo(function AgentPane({
       setDropZone((prev) => (prev === zone ? prev : zone));
     };
     const onLeave = (e: DragEvent) => {
-      if (!isAgentDrag(e.dataTransfer)) return;
-      depth = Math.max(0, depth - 1);
-      if (depth === 0) {
-        setDropZone(null);
-        setInsertion(null);
-      }
+      if (isAgentDrag(e.dataTransfer) && !staysInside(e, outerEl)) reset();
     };
     const onDrop = (e: DragEvent) => {
       if (!isAgentDrag(e.dataTransfer)) return;

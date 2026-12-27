@@ -10,6 +10,7 @@ export interface TabContextInfo {
   isPinned: boolean;
   isEditor: boolean;
   canRename: boolean;
+  canSplit: boolean;
 }
 
 interface BuildOptions {
@@ -89,12 +90,14 @@ export function buildGroupTabBarMenuItems({
     kind: "item",
     label: t("tabBar.split_right"),
     shortcut: SHORTCUTS.splitRight,
+    disabled: !context.canSplit,
     onSelect: actions.splitRight,
   });
   items.push({
     kind: "item",
     label: t("tabBar.split_down"),
     shortcut: SHORTCUTS.splitDown,
+    disabled: !context.canSplit,
     onSelect: actions.splitDown,
   });
 

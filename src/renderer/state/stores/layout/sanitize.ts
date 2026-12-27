@@ -1,5 +1,6 @@
 import type { SplitNode } from "@/engine";
 import { Grid } from "@/engine";
+import { keepTabs } from "@/engine/tabs";
 
 export function sanitize(root: SplitNode, knownTabIds: Set<string>): SplitNode {
   const stripped = stripDanglingTabs(root, knownTabIds);
@@ -8,12 +9,11 @@ export function sanitize(root: SplitNode, knownTabIds: Set<string>): SplitNode {
 
 export function stripDanglingTabs(tree: SplitNode, knownTabIds: Set<string>): SplitNode {
   if (tree.kind === "leaf") {
-    const tabIds = tree.tabIds.filter((t) => knownTabIds.has(t));
-    let activeTabId = tree.activeTabId;
-    if (activeTabId !== null && !tabIds.includes(activeTabId)) {
-      activeTabId = tabIds[0] ?? null;
-    }
-    return { kind: "leaf", id: tree.id, tabIds, activeTabId };
+    return {
+      kind: "leaf",
+      id: tree.id,
+      ...keepTabs(tree.tabIds, tree.activeTabId, (tabId) => knownTabIds.has(tabId)),
+    };
   }
   return {
     ...tree,

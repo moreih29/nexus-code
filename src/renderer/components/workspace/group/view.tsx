@@ -72,12 +72,12 @@ export function GroupView({
   }
 
   function handleNewUntitledTab() {
-    openNewUntitledTab(workspaceId);
+    openNewUntitledTab(workspaceId, { groupId: leaf.id });
     onActivateGroup(leaf.id);
   }
 
   function handleNewBrowserTab(partition?: string) {
-    openNewBrowserTab(workspaceId, partition);
+    openNewBrowserTab(workspaceId, partition, { groupId: leaf.id });
     onActivateGroup(leaf.id);
   }
 
@@ -172,7 +172,6 @@ export function GroupView({
         onShowAgentList={handleShowAgentList}
         onNewClaudeTab={handleNewClaudeTab}
         onNewCodexTab={handleNewCodexTab}
-        onActivateGroup={onActivateGroup}
       />
 
       <div ref={slotRef} data-group-slot={leaf.id} className="flex-1 min-h-0 min-w-0 relative">
