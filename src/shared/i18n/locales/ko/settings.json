@@ -17,7 +17,8 @@
     "instructions": "지시",
     "remote": "계정과 기기",
     "crossWorkspace": "권한",
-    "voice": "음성 입력"
+    "voice": "음성 입력",
+    "systemPermissions": "시스템 권한"
   },
   "dialog": {
     "close": "설정 닫기",
@@ -1618,5 +1619,49 @@
     "empty": "저장한 비밀번호 없음",
     "noUsername": "사용자 이름 없음",
     "remove": "비밀번호 삭제"
+  },
+  "systemPermissions": {
+    "description": "운영 체제가 NexusCode에 허용한 권한 · 터미널과 에이전트가 실행한 프로그램에도 적용 · 변경 후 앱을 다시 열어야 할 수 있음",
+    "none": "이 컴퓨터에서 관리할 권한 없음",
+    "request": "권한 요청",
+    "status": {
+      "granted": "허용됨",
+      "denied": "허용 안 됨",
+      "not-asked": "요청 전"
+    },
+    "kind": {
+      "microphone": {
+        "label": "마이크",
+        "description": "음성 입력, 녹음, 웹페이지의 통화"
+      },
+      "camera": {
+        "label": "카메라",
+        "description": "웹페이지의 화상 통화"
+      },
+      "screen": {
+        "label": "화면 녹화",
+        "description": "웹페이지의 화면 공유, 프로그램의 화면 캡처"
+      },
+      "location": {
+        "label": "위치",
+        "description": "웹페이지의 현재 위치 확인"
+      },
+      "localNetwork": {
+        "label": "로컬 네트워크",
+        "description": "공유기, 저장 장치 등 같은 네트워크의 기기 연결"
+      },
+      "filesAndFolders": {
+        "label": "파일 및 폴더",
+        "description": "데스크탑, 문서, 다운로드, 외장 디스크의 파일"
+      },
+      "automation": {
+        "label": "자동화",
+        "description": "프로그램의 다른 앱 제어"
+      },
+      "notifications": {
+        "label": "알림",
+        "description": "에이전트의 완료와 요청 알림"
+      }
+    }
   }
 }

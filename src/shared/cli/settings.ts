@@ -116,6 +116,7 @@ export const SETTINGS_PAGES = [
   "notes",
   "cross-workspace",
   "browser-permissions",
+  "system-permissions",
   "keybindings",
   "agent",
   "claude",

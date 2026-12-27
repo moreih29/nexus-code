@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { app, shell, systemPreferences } from "electron";
 import { ipcContract } from "../../../shared/ipc/contract";
-import type { MediaPrivacyKind, PrivacyKind } from "../../../shared/system/privacy";
+import {
+  isMediaPrivacyKind,
+  type MediaPrivacyKind,
+  type PrivacyItem,
+  type PrivacyKind,
+  type PrivacyStatus,
+} from "../../../shared/system/privacy";
 import { validateArgs } from "../../infra/ipc-router/index";
 
 const MAC_PRIVACY = "x-apple.systempreferences:com.apple.preference.security?Privacy_";
@@ -12,12 +18,18 @@ const PRIVACY_SETTINGS: Partial<Record<NodeJS.Platform, Partial<Record<PrivacyKi
   darwin: {
     microphone: `${MAC_PRIVACY}Microphone`,
     camera: `${MAC_PRIVACY}Camera`,
+    screen: `${MAC_PRIVACY}ScreenCapture`,
+    location: `${MAC_PRIVACY}LocationServices`,
     localNetwork: `${MAC_PRIVACY}LocalNetwork`,
     filesAndFolders: `${MAC_PRIVACY}FilesAndFolders`,
+    automation: `${MAC_PRIVACY}Automation`,
+    notifications: "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
   },
   win32: {
     microphone: "ms-settings:privacy-microphone",
     camera: "ms-settings:privacy-webcam",
+    location: "ms-settings:privacy-location",
+    notifications: "ms-settings:notifications",
   },
 };
 
@@ -40,6 +52,26 @@ export async function openPrivacySettings(args: unknown): Promise<void> {
   const { kind } = validateArgs(ipcContract.system.call.openPrivacySettings.args, args);
   const url = privacySettingsUrl(kind);
   if (url) await shell.openExternal(url);
+}
+
+function privacyStatus(kind: PrivacyKind, platform: NodeJS.Platform): PrivacyStatus | null {
+  if (!isMediaPrivacyKind(kind) && kind !== "screen") return null;
+  const status = systemPreferences.getMediaAccessStatus(kind);
+  if (status === "granted") return "granted";
+  if (status === "denied" || status === "restricted") return "denied";
+  return status === "not-determined" && platform === "darwin" && kind !== "screen"
+    ? "not-asked"
+    : null;
+}
+
+export function privacyItems(platform: NodeJS.Platform = process.platform): PrivacyItem[] {
+  const kinds = Object.keys(PRIVACY_SETTINGS[platform] ?? {}) as PrivacyKind[];
+  return kinds.map((kind) => ({ kind, status: privacyStatus(kind, platform) }));
+}
+
+export async function requestMediaAccess(args: unknown): Promise<void> {
+  const { kind } = validateArgs(ipcContract.system.call.requestMediaAccess.args, args);
+  if (process.platform === "darwin") await systemPreferences.askForMediaAccess(kind);
 }
 
 function usesFakeMedia(): boolean {

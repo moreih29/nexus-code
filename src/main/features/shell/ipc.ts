@@ -11,7 +11,12 @@ import {
   openPathExternalHandler,
   revealInOSHandler,
 } from "./open-path";
-import { folderBlockedHandler, openPrivacySettings } from "./privacy";
+import {
+  folderBlockedHandler,
+  openPrivacySettings,
+  privacyItems,
+  requestMediaAccess,
+} from "./privacy";
 
 const STATE_CODES: ReadonlySet<string> = new Set(["page_held"]);
 
@@ -33,6 +38,8 @@ export function registerSystemChannel(options: RegisterSystemChannelOptions = {}
       logsPath: logsPathHandler(),
       openLogsFolder: openLogsFolderHandler(),
       openPrivacySettings,
+      privacyItems: async () => privacyItems(),
+      requestMediaAccess,
       folderBlocked: folderBlockedHandler,
       openNewWindow: openNewWindowHandler(options.openNewWindow ?? (() => {})),
       stats: options.stats ?? (async () => null),
