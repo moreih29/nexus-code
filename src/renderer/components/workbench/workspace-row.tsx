@@ -1,39 +1,31 @@
-import { Folder, GitBranch, Server, SquareTerminal, X } from "lucide-react";
+import { Folder, Server, SquareTerminal, X } from "lucide-react";
 import type React from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import { cn } from "@/utils/cn";
-import type { ClaudeStatus, StatusEntry } from "../../../shared/claude/status";
+import type { StatusEntry } from "../../../shared/claude/status";
 import { appErrorFailed } from "../../../shared/error/app-error";
 import { locationLabel, type WorkspaceMeta } from "../../../shared/types/workspace";
-import { workspaceColorToken } from "../../../shared/types/workspace-color";
-import { cutText } from "../../../shared/util/cut-text";
 import { useIpcAction } from "../../hooks/use-ipc-action";
 import { ipcCallResult } from "../../ipc/client";
-import type { EstimatedGlyph } from "../../services/agent-sessions/model";
-import { plainPreview } from "../../services/agent-sessions/preview";
 import { useCodexWorkspaceStatus } from "../../services/agent-sessions/use-codex-status";
 import { useEstimatedWorkspaceGlyph } from "../../services/agent-sessions/use-estimated";
 import { surfaceError } from "../../services/error-surface/surface-error";
 import {
-  STATUS_PRIORITY,
   selectWorkspaceAggregateStatus,
   useClaudeStatusStore,
   WORKSPACE_VISIBLE_STATUSES,
 } from "../../state/stores/claude-status";
 import { useGitStore } from "../../state/stores/git/index";
 import type { WorkspaceConnectionStatus } from "../../state/stores/workspaces";
-import { WorkspaceStatusGlyph } from "../sidebar/workspace-status-glyph";
-import { ContextMenuRoot, ContextMenuTrigger } from "../ui/context-menu";
 import { IconButton } from "../ui/icon-button";
-import { useContextMenuHandoff } from "../ui/use-context-menu-handoff";
 import { formatSshTooltip } from "../workspace/add-workspace/ssh-helpers";
-import { PinToggle } from "./pin-toggle";
+import { cardGlyph, cardPreview } from "./card-preview";
+import { WorkspaceCard } from "./workspace-card";
 import { WorkspaceMenuContent } from "./workspace-menu";
-import { WorkspaceNameInput } from "./workspace-name-input";
 import { secondaryWorkspaceText } from "./workspace-path-text";
-import { useWorkspaceRename, useWorkspaceUpdate } from "./workspace-rename";
+import { useWorkspaceUpdate } from "./workspace-rename";
 
 interface WorkspaceRowProps {
   ws: WorkspaceMeta;
@@ -65,7 +57,6 @@ export function WorkspaceRow({
 
   const sshLocation = ws.location.kind === "ssh" ? ws.location : null;
   const wslDistro = ws.location.kind === "wsl" ? ws.location.distro : null;
-  const primaryText = ws.name;
   const secondaryTitle = sshLocation
     ? formatSshTooltip({
         user: sshLocation.user,
@@ -112,15 +103,6 @@ export function WorkspaceRow({
 
   const pathLine = useMemo(() => secondaryWorkspaceText(ws), [ws]);
 
-  const attentionBorderClass =
-    !isActive && glyphStatus === "permissionPending"
-      ? "border-l-[var(--state-warning-fg)]"
-      : !isActive && glyphStatus === "error"
-        ? "border-l-[var(--state-error-fg)]"
-        : null;
-
-  const nameEmphasis = glyphStatus === "needsInput";
-
   const { run: runResetStatus } = useIpcAction<void>({});
   function resetStatus() {
     const workspaceIds = [ws.id, ...taskIds];
@@ -143,177 +125,58 @@ export function WorkspaceRow({
   }
 
   const updateWorkspace = useWorkspaceUpdate(ws);
-  const handoff = useContextMenuHandoff();
-  const rename = useWorkspaceRename(ws, updateWorkspace);
-
-  const colorToken = workspaceColorToken(ws.color);
 
   const hasStatusToReset = glyphStatus !== null || previewMessage !== null;
 
   return (
-    <ContextMenuRoot key={ws.id}>
-      <ContextMenuTrigger>
-        <div
-          className={cn(
-            "relative group mx-2",
-            "cursor-grab",
-            isDragSource && "cursor-grabbing opacity-40",
-          )}
-          {...(rowDragProps as React.HTMLAttributes<HTMLDivElement>)}
-          {...(rename.renaming ? { draggable: false } : {})}
-        >
-          <button
-            type="button"
-            aria-current={isActive ? "page" : undefined}
-            onClick={() => onSelectWorkspace(ws.id)}
-            className={cn(
-              "block w-full px-3 py-2.5 rounded-(--radius-control) border-l-2 border-l-transparent",
-              "text-left cursor-pointer select-none font-sans transition-colors",
-              "text-foreground",
-              isActive
-                ? "bg-[var(--sidebar-item-selected-bg)] border-l-[var(--state-selected-indicator)]"
-                : cn("bg-transparent hover:bg-[var(--state-hover-bg)]", attentionBorderClass),
-            )}
-          >
-            <span className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2">
-              <span className="flex flex-col items-center gap-1 mt-0.5">
-                <Icon
-                  className="size-4 shrink-0 text-muted-foreground"
-                  style={colorToken ? { color: colorToken } : undefined}
-                  aria-hidden="true"
-                />
-                {(isSsh || isWsl) && <ConnectionStatusDot status={connectionStatus} />}
-              </span>
-
-              <span className="min-w-0">
-                <span
-                  className={cn(
-                    "block text-app-body-emphasis truncate min-w-0",
-                    ws.pinned && "pr-6",
-                    "group-hover:pr-10 group-has-[:focus-visible]:pr-10",
-                    isActive ? "text-foreground" : "text-muted-foreground",
-                    nameEmphasis && "font-semibold",
-                  )}
-                >
-                  {rename.renaming ? (
-                    <WorkspaceNameInput
-                      rename={rename}
-                      className="m-0 w-full border-0 bg-transparent p-0 text-foreground outline-none"
-                    />
-                  ) : (
-                    primaryText
-                  )}
-                </span>
-
-                {hostLine && (
-                  <span
-                    className={cn(
-                      "block text-app-micro mt-0.5 line-clamp-1 truncate",
-                      isActive ? "text-foreground/70" : "text-muted-foreground/70",
-                    )}
-                  >
-                    {hostLine}
-                  </span>
-                )}
-
-                <span
-                  className={cn(
-                    "block text-app-micro mt-0.5 line-clamp-1 truncate",
-                    isActive ? "text-foreground/70" : "text-muted-foreground/70",
-                  )}
-                  title={secondaryTitle}
-                >
-                  {pathLine}
-                </span>
-
-                {(branchName || taskIds.length > 0) && (
-                  <span
-                    className={cn(
-                      "flex items-center gap-1 mt-0.5 text-app-micro min-w-0",
-                      isActive ? "text-foreground/70" : "text-muted-foreground/70",
-                    )}
-                  >
-                    {branchName && (
-                      <>
-                        <GitBranch
-                          width={10}
-                          height={10}
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                          className="shrink-0"
-                        />
-                        <span className="truncate">{branchName}</span>
-                      </>
-                    )}
-                    {taskIds.length > 0 && (
-                      <span className="shrink-0 whitespace-nowrap">
-                        {branchName && "· "}
-                        {t("sidebar.task_count", { count: taskIds.length })}
-                      </span>
-                    )}
-                  </span>
-                )}
-
-                {(shownGlyph || previewMessage) && (
-                  <span
-                    className={cn(
-                      "flex items-center gap-1.5 mt-1 text-app-ui-sm min-w-0",
-                      isActive ? "text-foreground/70" : "text-muted-foreground",
-                    )}
-                  >
-                    {shownGlyph && (
-                      <WorkspaceStatusGlyph
-                        status={shownGlyph.status}
-                        estimated={shownGlyph.estimated}
-                        codex={shownGlyph.codex}
-                      />
-                    )}
-                    {previewMessage && <span className="truncate">{previewMessage}</span>}
-                  </span>
-                )}
-              </span>
-            </span>
-          </button>
-
-          <PinToggle
-            pinned={ws.pinned}
-            workspaceName={ws.name}
-            onToggle={() => onTogglePin(ws)}
-            draggable={false}
-            className={cn(
-              "absolute top-2.5",
-              ws.pinned
-                ? "right-2 group-hover:right-7 group-has-[:focus-visible]:right-7"
-                : "right-7",
-            )}
+    <WorkspaceCard
+      name={ws.name}
+      color={ws.color}
+      pinned={ws.pinned}
+      icon={Icon}
+      dot={(isSsh || isWsl) && <ConnectionStatusDot status={connectionStatus} />}
+      host={hostLine}
+      path={pathLine}
+      pathTitle={secondaryTitle}
+      branch={branchName}
+      tasks={taskIds.length}
+      attention={glyphStatus}
+      glyph={shownGlyph}
+      preview={previewMessage}
+      selected={isActive}
+      onSelect={() => onSelectWorkspace(ws.id)}
+      dragging={isDragSource}
+      dragProps={rowDragProps}
+      className="mx-2"
+      editing={{
+        update: updateWorkspace,
+        onTogglePin: () => onTogglePin(ws),
+        renderMenu: (edits) => (
+          <WorkspaceMenuContent
+            workspace={ws}
+            {...edits}
+            dismiss={{ disabled: !hasStatusToReset, onSelect: resetStatus }}
           />
-
-          <IconButton
-            label={t("sidebar.remove_workspace", { name: ws.name })}
-            size="xs"
-            draggable={false}
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemoveWorkspace(ws.id);
-            }}
-            className={cn(
-              "absolute top-2.5 right-2",
-              "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100",
-            )}
-          >
-            <X className="size-3" aria-hidden="true" />
-          </IconButton>
-        </div>
-      </ContextMenuTrigger>
-      <WorkspaceMenuContent
-        workspace={ws}
-        handoff={handoff}
-        onTogglePin={() => onTogglePin(ws)}
-        onRename={rename.start}
-        onColor={(color) => updateWorkspace({ color })}
-        dismiss={{ disabled: !hasStatusToReset, onSelect: resetStatus }}
-      />
-    </ContextMenuRoot>
+        ),
+      }}
+      removal={
+        <IconButton
+          label={t("sidebar.remove_workspace", { name: ws.name })}
+          size="xs"
+          draggable={false}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemoveWorkspace(ws.id);
+          }}
+          className={cn(
+            "absolute top-2.5 right-2",
+            "opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100",
+          )}
+        >
+          <X className="size-3" aria-hidden="true" />
+        </IconButton>
+      }
+    />
   );
 }
 
@@ -351,40 +214,6 @@ export function connectionStatusClassName(status: WorkspaceConnectionStatus): st
     case "unstable":
       return "bg-[var(--state-warning-fg)]";
   }
-}
-
-export function cardGlyph(
-  claude: ClaudeStatus | null,
-  estimated: EstimatedGlyph | null,
-  codex: ClaudeStatus | null = null,
-): { status: ClaudeStatus; estimated: boolean; codex?: true } | null {
-  const told =
-    codex !== null && (claude === null || STATUS_PRIORITY[codex] > STATUS_PRIORITY[claude])
-      ? { status: codex, estimated: false, codex: true as const }
-      : claude === null
-        ? null
-        : { status: claude, estimated: false };
-  if (
-    estimated === null ||
-    (told !== null && STATUS_PRIORITY[told.status] >= STATUS_PRIORITY[estimated])
-  ) {
-    return told;
-  }
-  return { status: estimated, estimated: true };
-}
-
-export function cardPreview(
-  entries: readonly Pick<StatusEntry, "status" | "message" | "since">[],
-  glyph: ReturnType<typeof cardGlyph>,
-): string | null {
-  if (glyph?.codex || glyph?.estimated) return null;
-  const told = glyph && glyph.status !== "running" ? glyph.status : undefined;
-  const [latest] = entries
-    .filter(({ status, message }) => message && (told === undefined || status === told))
-    .sort((a, b) => b.since - a.since);
-  if (!latest?.message) return null;
-  const line = plainPreview(latest.message);
-  return line.length > 50 ? `${cutText(line, 50)}…` : line;
 }
 
 function mergeStatusSlices(

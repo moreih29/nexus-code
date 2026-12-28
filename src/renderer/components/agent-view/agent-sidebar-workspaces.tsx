@@ -6,7 +6,6 @@ import { agentsOf, hasWorkingAgent } from "@/services/agent-sessions/agents";
 import type { AgentSession } from "@/services/agent-sessions/model";
 import { searchSessionTree, sessionTree } from "@/services/agent-sessions/session-tree";
 import { useGitFacts } from "@/services/agent-sessions/use-family";
-import { workspaceColor } from "@/services/agent-view/agents";
 import { parseSessionKey } from "@/services/agent-view/layout";
 import { orderSessions } from "@/services/agent-view/order";
 import { showInAgentView } from "@/services/agent-view/show";
@@ -20,16 +19,14 @@ import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { locationLabel, type WorkspaceMeta } from "../../../shared/types/workspace";
 import { NewChatMenuItems } from "../agent-profiles/new-chat-menu";
 import { NewTerminalMenuItems } from "../agent-profiles/new-terminal-menu";
-import { ContextMenuRoot, ContextMenuTrigger } from "../ui/context-menu";
 import { DropdownMenuContent, DropdownMenuRoot, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { IconButton } from "../ui/icon-button";
-import { useContextMenuHandoff } from "../ui/use-context-menu-handoff";
 import { WorkspaceMenuContent } from "../workbench/workspace-menu";
-import { WorkspaceNameInput } from "../workbench/workspace-name-input";
-import { useWorkspaceRename, useWorkspaceUpdate } from "../workbench/workspace-rename";
+import { useWorkspaceUpdate } from "../workbench/workspace-rename";
 import { connectionStatusClassName } from "../workbench/workspace-row";
 import { type GroupsProps, NoMatch } from "./agent-sidebar-empty";
 import { SessionBranch } from "./agent-sidebar-item";
+import { EditableWorkspaceHeading } from "./editable-workspace-heading";
 import type { SessionReorder } from "./session-drop";
 import {
   WorkspaceHeading,
@@ -157,36 +154,14 @@ function RootHeading({
   state: WorkspaceHeadingState;
   facts: WorkspaceHeadingFacts;
 }) {
-  const update = useWorkspaceUpdate(workspace);
-  const handoff = useContextMenuHandoff();
-  const rename = useWorkspaceRename(workspace, update);
   return (
-    <ContextMenuRoot>
-      <ContextMenuTrigger>
-        <div>
-          <WorkspaceHeading
-            {...state}
-            {...facts}
-            color={workspaceColor(workspace.id, workspace.color)}
-            nameInput={
-              rename.renaming && (
-                <WorkspaceNameInput
-                  rename={rename}
-                  className="m-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-app-ui-sm font-medium text-foreground outline-none"
-                />
-              )
-            }
-          />
-        </div>
-      </ContextMenuTrigger>
-      <WorkspaceMenuContent
-        workspace={workspace}
-        handoff={handoff}
-        onTogglePin={() => update({ pinned: !workspace.pinned })}
-        onRename={rename.start}
-        onColor={(color) => update({ color })}
-      />
-    </ContextMenuRoot>
+    <EditableWorkspaceHeading
+      workspace={workspace}
+      state={state}
+      facts={facts}
+      update={useWorkspaceUpdate(workspace)}
+      renderMenu={(actions) => <WorkspaceMenuContent workspace={workspace} {...actions} />}
+    />
   );
 }
 

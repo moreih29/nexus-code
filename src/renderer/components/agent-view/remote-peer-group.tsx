@@ -39,8 +39,8 @@ import {
   tabIdOf,
 } from "./remote-session-lists";
 import { OpenRemoteSessionRow } from "./remote-session-row";
+import { RemoteWorkspaceHeading } from "./remote-workspace-heading";
 import type { SessionReorder } from "./session-drop";
-import { WorkspaceHeading } from "./workspace-heading";
 import {
   useWorkspaceSections,
   type WorkspaceFoldKey,
@@ -276,13 +276,17 @@ export function PeerGroup({
                   renderHeading={(state) => {
                     const workspace = workspaces.get(state.workspaceId);
                     return (
-                      <WorkspaceHeading
-                        {...state}
-                        name={names.get(state.workspaceId) ?? state.workspaceId}
-                        git={workspace?.git}
-                        menu={
-                          opens && workspace && <RemoteNewMenu peer={peer} workspace={workspace} />
-                        }
+                      <RemoteWorkspaceHeading
+                        peer={peer}
+                        workspace={workspace}
+                        state={state}
+                        facts={{
+                          name: names.get(state.workspaceId) ?? state.workspaceId,
+                          git: workspace?.git,
+                          menu: opens && workspace && (
+                            <RemoteNewMenu peer={peer} workspace={workspace} />
+                          ),
+                        }}
                       />
                     );
                   }}

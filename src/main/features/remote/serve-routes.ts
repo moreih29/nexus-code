@@ -47,7 +47,15 @@ export async function route(route: Route) {
   const { method } = request;
   switch (request.method) {
     case "sessions.list":
-      return serveSessionsList(s, git, watches.notes, from, controls, request.id);
+      return serveSessionsList(
+        s,
+        git,
+        watches.notes,
+        from,
+        controls,
+        request.id,
+        watches.deviceSchema?.(from),
+      );
     case "sessions.reorder":
       checkCurrent();
       return reorderSessions(s, params as RpcParams<"sessions.reorder">);

@@ -309,6 +309,10 @@ export function peerCalls({
       const { deviceId, ...params } = validateArgs(c.peerWorkspaceCreate.args, args);
       return askPeer(() => inRoom().request(deviceId, "workspace.create", params));
     },
+    peerWorkspaceEdit: (args: unknown) => {
+      const { deviceId, ...params } = validateArgs(c.peerWorkspaceEdit.args, args);
+      return askPeer(() => inRoom().request(deviceId, "workspace.edit", params));
+    },
     peerChatConfig: (args: unknown) => {
       const { deviceId, ...params } = validateArgs(c.peerChatConfig.args, args);
       return askPeer(() => inRoom().request(deviceId, "chat.config", params));

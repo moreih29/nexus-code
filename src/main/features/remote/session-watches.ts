@@ -143,15 +143,14 @@ export class SessionWatches {
       const watches = [...this.watches];
       const snapshot = await this.deps.snapshot();
       const incomplete = snapshot.incompleteWorkspaces;
-      const currentRows = rowsByWorkspace(snapshot.list, incomplete);
       const lists = new Map<string, SessionsList>();
       for (const [watchId, watch] of watches) {
-        const rows = withPreviousRows(currentRows, incomplete, watch.rows);
         let list = lists.get(watch.from);
         if (!list) {
           list = await snapshot.forDevice(watch.from);
           lists.set(watch.from, list);
         }
+        const rows = withPreviousRows(rowsByWorkspace(list, incomplete), incomplete, watch.rows);
         if (this.watches.get(watchId) !== watch) continue;
         const update =
           incomplete.size === 0

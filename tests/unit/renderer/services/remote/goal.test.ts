@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { goalSeconds } from "../../../../../src/renderer/services/chat/goal";
-import { remoteGoalView } from "../../../../../src/renderer/services/remote/goal";
+import { goalSeconds, rowGoalOf } from "../../../../../src/renderer/services/chat/goal";
+import { remoteGoalView, sessionGoalView } from "../../../../../src/renderer/services/remote/goal";
 
 describe("another computer's chat's goal", () => {
   test("shows a Claude goal as the bar here does: since when, how many checks, ended once not active", () => {
@@ -87,5 +87,38 @@ describe("another computer's chat's goal", () => {
     expect(remoteGoalView({ condition: "x", status: "dreaming", checks: 0 }, "claude").status).toBe(
       "active",
     );
+  });
+});
+
+describe("the goal a chat's row carries to another computer", () => {
+  test("a Codex goal counts there as it does here, by its first line", () => {
+    const goal = rowGoalOf({
+      model: {
+        threadGoal: {
+          objective: "Ship it\nwith tests",
+          status: "active",
+          timeUsedSeconds: 60,
+          usedAt: 5_000,
+          tokensUsed: 1,
+          tokenBudget: null,
+        },
+        running: true,
+        turn: { startedAt: 10_000 },
+      },
+    });
+    if (!goal) throw new Error("no goal");
+    const view = sessionGoalView(goal, "codex");
+    expect(view).toMatchObject({ objective: "Ship it", status: "active", ended: false });
+    expect(goalSeconds(view, 25_000, goal)).toBe(75);
+  });
+
+  test("none without a goal, once it ended, or for a chat not open", () => {
+    expect(rowGoalOf(undefined)).toBeUndefined();
+    expect(rowGoalOf({ model: {} })).toBeUndefined();
+    expect(
+      rowGoalOf({
+        model: { goal: { condition: "x", status: "met", checks: [], endedLive: true } },
+      }),
+    ).toBeUndefined();
   });
 });

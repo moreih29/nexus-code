@@ -206,6 +206,16 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.53.0: a list that says and does as much as the host's own
+
+- A workspace carries `color`: `auto` or one of the app's color names. It is absent for a worktree, which takes its parent's, and from older hosts. With `auto`, an app picks a color of its own from the id.
+- `workspace.edit` (capability `workspace.edit`, served while `chat.control` is) renames a workspace, changes its color, or pins or unpins it: `{ workspaceId, name?, color?, pinned? }`. It answers `{ workspace }` as it is afterwards. A worktree, or a color the host does not know, is InvalidParams. Agents' requests are refused.
+- A chat's session can carry `goal`, the goal it works on: the first line of its `objective` (at most `MAX_SESSION_GOAL`), its `status`, and the times to count from. It is absent once the goal ends.
+- A chat's `waiting.requestId` is the request `chat.answer` answers. Before, only a terminal's `waiting` had one. A reader offers allow and deny for `waiting.kind` `permission` only; a question or a plan needs its own form.
+- `unstarted: true` marks a terminal whose shell has not started since the host's app did. `terminal.watch`, `terminal.read` or `terminal.input` starts it. A host lists these only while it serves `terminal.control`, and only to a device whose hello says 0.53.0 or later (`UNSTARTED_TERMINALS_SCHEMA`). A reader that wants a shorter list hides them.
+
+Older readers drop the new fields. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.52.0: the account's tier
 
 `GET /voice/usage` can carry `tier`, the account's tier (`free`, `plus` or `pro` today). It is a string and optional: an app shows a tier it does not know by its own name, and none for a server that sends none. `MAX_LISTED_NOTES` is 500, as hosts already answer.
@@ -530,6 +540,11 @@ refused. Served while chat.control is. Since 0.12.0.
 
 **`CAPABILITIES`**
 
+workspace.edit: renaming, recoloring and pinning a workspace. Only the
+user's. Served while chat.control is. Since 0.53.0.
+
+**`CAPABILITIES`**
+
 Takes agents' requests (`from`: nexus on another device) to act in its
 chats and terminals, as the user set it (Settings › Remote: ask or
 allow). A request with `from` needs it and the method's own capability
@@ -740,6 +755,10 @@ The agent manager's own workspace, where the session that directs the others run
 Pinned to the top of the sidebar. The list comes in the sidebar's
 order (pinned first, a task after its workspace). Since 0.11.0.
 
+**`RemoteWorkspaceSchema.color`**
+
+The color that marks it, `auto` or a name; none for a worktree. Since 0.53.0.
+
 **`RemoteWorkspaceSchema.git`**
 
 Its branch and how it stands against its upstream, with how many files
@@ -881,7 +900,8 @@ session stays: one that waits on the user is the last to hide.
 
 **`RemoteSessionSchema.waiting.requestId`**
 
-A terminal's Claude Code asking: the request terminal.answer answers.
+The request it waits on: terminal.answer answers a terminal's Claude Code,
+chat.answer a chat's (since 0.53.0; absent on chats before).
 
 **`RemoteSessionSchema.waiting.always`**
 
@@ -913,6 +933,17 @@ whole opener may be left out to fit a listing in one frame. Since 0.25.0.
 A chat the plan's usage limit stopped, which its app goes on in by
 itself at `at` (Unix milliseconds), once the limit resets. Since
 0.19.0; one this version cannot read is left out, not the session.
+
+**`RemoteSessionSchema.goal`**
+
+The goal a chat works on, a line with its status. Claude's counts from
+`setAt`; Codex's from `usedSeconds`, plus the time since the later of
+`usedAt` and `startedAt` while `running`. Since 0.53.0.
+
+**`RemoteSessionSchema.unstarted`**
+
+A terminal whose shell has not started yet; opening it starts it. Told
+only to devices at UNSTARTED_TERMINALS_SCHEMA or later. Since 0.53.0.
 
 **`ConsentAnswerSchema`**
 
@@ -1260,6 +1291,10 @@ An opaque files.read source generation, scoped to the workspace and path.
 
 The package version that brought file grants (0.40.0). Readers decide by
 the `files.grants` capability.
+
+**`UNSTARTED_TERMINALS_SCHEMA`**
+
+The version from which a reader is told of terminals not started (0.53.0).
 
 **`MAX_FILE_RESOLVE_LINKS`**
 
@@ -1668,6 +1703,11 @@ Adds one of the device's folders as a workspace, at the sidebar's end
 (not pinned), named `name` or as the folder is. A workspace of that
 folder already there is given back, `created` false. NotFound for a
 path that is no folder. Since 0.12.0.
+
+**`RPC_METHODS."workspace.edit"`**
+
+Renames, recolors, pins or unpins a workspace, as its menu on the device
+does. What is left out stays. Not for a worktree. Since 0.53.0.
 
 **`RPC_METHODS."history.list"`**
 

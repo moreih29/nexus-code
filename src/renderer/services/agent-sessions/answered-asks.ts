@@ -55,6 +55,10 @@ export function unansweredAsks(
   return asks.filter((ask) => !answered.has(keyOf(session, ask.id)));
 }
 
+export function useAnswered(session: SessionRef, askId: string | undefined): boolean {
+  return useAnsweredAsksStore((s) => askId !== undefined && s.keys.has(keyOf(session, askId)));
+}
+
 export function useUnansweredAsks(
   session: SessionRef,
   asks: readonly PermissionAsk[],

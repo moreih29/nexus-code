@@ -15,6 +15,7 @@ export const RemoteWorkspaceSchema = z.object({
   parentId: z.string().optional(),
   manager: z.boolean().optional(),
   pinned: z.boolean().optional(),
+  color: z.string().max(16).optional().catch(undefined),
   git: z
     .object({
       branch: z.string().nullable(),
@@ -98,6 +99,19 @@ export type RemoteSessionAgent = z.infer<typeof RemoteSessionAgentSchema>;
 
 export const MAX_SESSION_OPENER_NAME = 120;
 
+export const MAX_SESSION_GOAL = 200;
+
+export const RemoteSessionGoalSchema = z.object({
+  objective: z.string().max(MAX_SESSION_GOAL),
+  status: z.string().max(40),
+  running: z.boolean(),
+  setAt: NumberSchema.optional(),
+  usedSeconds: NonnegativeNumberSchema.optional(),
+  usedAt: NumberSchema.optional(),
+  startedAt: NumberSchema.optional(),
+});
+export type RemoteSessionGoal = z.infer<typeof RemoteSessionGoalSchema>;
+
 export const RemoteSessionSchema = z.object({
   workspaceId: z.string(),
   tabId: z.string(),
@@ -138,6 +152,8 @@ export const RemoteSessionSchema = z.object({
     .optional()
     .catch(undefined),
   limitWait: z.object({ at: NumberSchema }).optional().catch(undefined),
+  goal: RemoteSessionGoalSchema.optional().catch(undefined),
+  unstarted: z.literal(true).optional().catch(undefined),
 });
 export type RemoteSession = z.infer<typeof RemoteSessionSchema>;
 
@@ -324,6 +340,8 @@ export const RUN_ITEMS_SCHEMA = "0.30.0";
 export const NOTE_PAGES_SCHEMA = "0.31.0";
 
 export const FILE_GRANTS_SCHEMA = "0.40.0";
+
+export const UNSTARTED_TERMINALS_SCHEMA = "0.53.0";
 
 export const REQUEST_CANCEL = "request.cancel";
 export const RequestCancelSchema = z.object({ id: RpcIdSchema });

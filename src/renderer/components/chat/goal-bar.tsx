@@ -425,8 +425,12 @@ export function GoalTabBadge({ workspaceId, tabId }: { workspaceId: string; tabI
 
 export function GoalRowLine({ workspaceId, tabId }: { workspaceId: string; tabId: string }) {
   const tab = useTabGoal(workspaceId, tabId);
-  const now = useNow(tab !== null && ticks(tab), 1000);
-  if (!tab || tab.goal.ended) return null;
+  return tab && <GoalLine tab={tab} />;
+}
+
+export function GoalLine({ tab }: { tab: TabGoal }) {
+  const now = useNow(ticks(tab), 1000);
+  if (tab.goal.ended) return null;
   const seconds = goalSeconds(tab.goal, now, tab);
   const status = shownStatus(tab);
   return (

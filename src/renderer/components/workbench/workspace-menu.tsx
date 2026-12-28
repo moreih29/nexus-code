@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import type { WorkspaceColor } from "../../../shared/types/workspace-color";
@@ -12,21 +13,22 @@ import {
 import type { ContextMenuHandoff } from "../ui/use-context-menu-handoff";
 import { WorkspaceColorMenu } from "./workspace-color-menu";
 
-export function WorkspaceMenuContent({
-  workspace,
-  handoff,
-  onTogglePin,
-  onRename,
-  onColor,
-  dismiss,
-}: {
-  workspace: WorkspaceMeta;
+export interface WorkspaceEdits {
   handoff: ContextMenuHandoff;
   onTogglePin: () => void;
   onRename: () => void;
   onColor: (color: WorkspaceColor) => void;
-  dismiss?: { disabled: boolean; onSelect: () => void };
-}) {
+}
+
+export function WorkspaceEditMenu({
+  pinned,
+  color,
+  handoff,
+  onTogglePin,
+  onRename,
+  onColor,
+  children,
+}: WorkspaceEdits & { pinned: boolean; color: WorkspaceColor; children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <ContextMenuContent onCloseAutoFocus={handoff.onCloseAutoFocus}>
@@ -34,7 +36,7 @@ export function WorkspaceMenuContent({
         items={[
           {
             kind: "item",
-            label: workspace.pinned ? t("sidebar.unpin") : t("sidebar.pin_to_top"),
+            label: pinned ? t("sidebar.unpin") : t("sidebar.pin_to_top"),
             onSelect: onTogglePin,
           },
           {
@@ -44,7 +46,29 @@ export function WorkspaceMenuContent({
           },
         ]}
       />
-      <WorkspaceColorMenu color={workspace.color} onSelect={onColor} />
+      <WorkspaceColorMenu color={color} onSelect={onColor} />
+      {children}
+    </ContextMenuContent>
+  );
+}
+
+export function WorkspaceMenuContent({
+  workspace,
+  handoff,
+  dismiss,
+  ...edits
+}: WorkspaceEdits & {
+  workspace: WorkspaceMeta;
+  dismiss?: { disabled: boolean; onSelect: () => void };
+}) {
+  const { t } = useTranslation();
+  return (
+    <WorkspaceEditMenu
+      {...edits}
+      handoff={handoff}
+      pinned={workspace.pinned}
+      color={workspace.color}
+    >
       <WorkspaceProfileMenu workspace={workspace} />
       {!workspace.task && (
         <ContextMenuAction
@@ -74,6 +98,6 @@ export function WorkspaceMenuContent({
           />
         </>
       )}
-    </ContextMenuContent>
+    </WorkspaceEditMenu>
   );
 }
