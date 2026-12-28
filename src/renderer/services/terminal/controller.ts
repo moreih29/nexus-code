@@ -42,9 +42,9 @@ import { terminalKeyHandler } from "./key-handler";
 import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
 import { ReplayWriter } from "./replay-writer";
-import { restWhileHidden } from "./rest-while-hidden";
 import { createScreenReader, readTerminalScreen, type ScreenReader } from "./screen-reader";
 import { FOLLOWS_CURSOR, terminalLinkHandler, terminalOptions } from "./terminal-options";
+import { openTerminal } from "./terminal-place";
 import { TerminalSignals } from "./terminal-signals";
 import { installTitleSync } from "./title-sync";
 import type {
@@ -100,6 +100,7 @@ class XtermTerminalController implements TerminalController {
   });
   private readonly signals = new TerminalSignals();
   private focusOnOpen: (() => boolean) | null = null;
+  private place = () => {};
 
   constructor(
     private readonly options: TerminalControllerOptions,
@@ -116,16 +117,14 @@ class XtermTerminalController implements TerminalController {
   refresh(): void {
     const term = this.disposed ? null : this.term;
     if (!term) return;
-    const el = term.element;
-    if (el) {
-      term.open(el);
-    }
+    if (term.element) term.open(term.element);
     this.runFit();
     term.refresh(0, term.rows - 1);
   }
 
   focus(wanted: () => boolean = () => true): void {
     if (this.disposed) return;
+    this.place();
     if (this.term) this.term.focus();
     else this.focusOnOpen = wanted;
   }
@@ -296,7 +295,7 @@ class XtermTerminalController implements TerminalController {
     const fitAddon = this.deps.createFitAddon();
     this.fitAddon = fitAddon;
     term.loadAddon(fitAddon);
-    term.open(this.options.container);
+    this.place = openTerminal(term, this.options.container, () => this.cursorBlink?.syncColors());
     if (term.element && term.textarea) {
       this.cursorBlink = installCursorBlink(term.element, term.textarea);
     }
@@ -419,7 +418,7 @@ class XtermTerminalController implements TerminalController {
     }
 
     this.resizeObserver = this.deps.createResizeObserver(() => {
-      restWhileHidden(term.element, this.options.container);
+      this.place();
       this.pendingRaf ??= this.deps.requestAnimationFrame(() => {
         this.pendingRaf = null;
         this.runFit();
@@ -454,6 +453,7 @@ class XtermTerminalController implements TerminalController {
   }
 
   private fitToContainer(): TerminalDimensions | null {
+    this.place();
     const { clientWidth, clientHeight } = this.options.container;
     const dimensions = clientWidth && clientHeight ? this.fitAddon?.proposeDimensions() : undefined;
     if (!dimensions) return null;
