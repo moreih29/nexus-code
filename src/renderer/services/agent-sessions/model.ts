@@ -35,7 +35,12 @@ export interface AgentSession {
   readonly limitWait?: { readonly at: number };
 }
 
-export function sessionParentName(opener: TerminalOpener | undefined, title?: string) {
+export function sessionParentName(
+  opener:
+    | (Pick<TerminalOpener, "kind" | "agent" | "name" | "tabId"> & { device?: object })
+    | undefined,
+  title?: string,
+) {
   return (
     title ||
     (opener?.device ? remoteTitle(opener.name) : opener?.name) ||

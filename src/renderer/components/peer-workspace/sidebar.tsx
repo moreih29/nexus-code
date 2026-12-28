@@ -1,4 +1,3 @@
-import type { TFunction } from "i18next";
 import { ChevronDown, ChevronRight, Folder, Laptop, Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
@@ -10,6 +9,7 @@ import { remoteSessionMessage } from "../../services/remote/session-message";
 import { selectPeerWorkspace } from "../../state/operations/workspace-selection";
 import type { PeerWorkspaceTarget } from "../../state/stores/peer-workspace";
 import { editPeerWorkspace } from "../agent-view/remote-session-actions";
+import { branchLabel } from "../workbench/branch-label";
 import { WorkspaceCard } from "../workbench/workspace-card";
 import { WorkspaceEditMenu } from "../workbench/workspace-menu";
 import { peerTarget } from "./room";
@@ -184,7 +184,7 @@ function PeerWorkspaceRow({
       }
       path={path || workspace.path}
       pathTitle={workspace.path}
-      branch={peerBranchLabel(t, workspace.git)}
+      branch={branchLabel(t, workspace.git)}
       tasks={ids.size - 1}
       attention={status}
       glyph={status && { status, estimated: false }}
@@ -201,9 +201,4 @@ function PeerWorkspaceRow({
       }
     />
   );
-}
-
-export function peerBranchLabel(t: TFunction, git: RemoteWorkspace["git"]): string {
-  const changes = git?.uncommitted ? t("peerWorkspace.changes", { count: git.uncommitted }) : null;
-  return [git?.branch, changes].filter(Boolean).join(" · ");
 }

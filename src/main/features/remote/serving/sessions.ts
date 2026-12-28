@@ -223,7 +223,7 @@ export async function snapshotSessions(
 ) {
   const budget = new ReadBudget(services, method, from, RENDERER_READ_MAX_MS);
   const workspaces = ordered(services.listWorkspaces());
-  const listed = workspaces.map((w) => remoteWorkspace(w, w.task ? git?.(w) : undefined));
+  const listed = workspaces.map((w) => remoteWorkspace(w, git?.(w)));
   const now = Date.now();
   const read = await readRenderer(
     services,

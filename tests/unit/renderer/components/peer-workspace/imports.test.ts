@@ -35,7 +35,11 @@ const restricted = [agentView, remote];
 const allowedImports: readonly [file: string, module: string, ...names: string[]][] = [
   ["panel.tsx", `${agentView}/remote-new-menu`, "RemoteNewMenu"],
   ["panel.tsx", `${agentView}/remote-session-actions`, "PeerSessionRef", "renamePeerSession"],
-  ["panel.tsx", `${agentView}/remote-session-row`, "RemoteStateGlyph"],
+  ["panel.tsx", `${remote}/peer-git-paths`, "peerGitPaths"],
+  ["tab-face.tsx", `${agentView}/remote-session-row`, "RemoteStateGlyph"],
+  ["tab-face.tsx", `${agentView}/remote-profile-chip`, "peerProfileName"],
+  ["tab-face.tsx", `${remote}/display-name`, "remoteTitle"],
+  ["tab-face.tsx", `${remote}/goal`, "sessionGoalView"],
   ["session-tab.tsx", `${agentView}/remote-pane`, "RemoteSessionPane"],
   ["session-tab.tsx", `${agentView}/remote-session-host`, "RemoteSessionHost"],
   ["sessions-panel.tsx", `${agentView}/remote-new-menu`, "RemoteNewMenu"],

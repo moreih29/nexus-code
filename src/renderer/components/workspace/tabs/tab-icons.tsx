@@ -66,32 +66,37 @@ function BrowserFaviconIcon({
   );
 }
 
-function tabTypeIcon(tab: Tab): LucideIcon | null {
-  if (tab.type === "terminal") return SquareTerminal;
-  if (tab.type === "editor.diff") return FileDiff;
-  if (tab.type === "git.commit") return GitCommit;
-  if (tab.type === "untitled") return File;
-  if (tab.type === "claude") return ClaudeIcon;
-  if (tab.type === "codex") return CodexIcon;
-  if (tab.type === "note") return NotebookPen;
-  return null;
+const TYPE_ICONS = {
+  terminal: SquareTerminal,
+  "editor.diff": FileDiff,
+  "git.commit": GitCommit,
+  untitled: File,
+  claude: ClaudeIcon,
+  codex: CodexIcon,
+  note: NotebookPen,
+} satisfies Partial<Record<Tab["type"], LucideIcon>>;
+
+export function TabTypeIcon({ type }: { type: keyof typeof TYPE_ICONS }) {
+  const Icon = TYPE_ICONS[type];
+  return (
+    <span data-tab-icon className="inline-flex" aria-hidden>
+      <Icon width={12} height={12} strokeWidth={1.5} className="shrink-0 text-muted-foreground" />
+    </span>
+  );
+}
+
+export function TabFileIcon({ name }: { name: string }) {
+  return (
+    <span data-tab-icon className="inline-flex" aria-hidden>
+      <FileIcon kind="file" name={name} size="sm" tone="muted" className="shrink-0" />
+    </span>
+  );
 }
 
 function TerminalTabIcon({ tabId }: { tabId: string }) {
   const { t } = useTranslation();
   const progress = useTerminalProgress(tabId);
-  if (!progress) {
-    return (
-      <span data-tab-icon className="inline-flex" aria-hidden>
-        <SquareTerminal
-          width={12}
-          height={12}
-          strokeWidth={1.5}
-          className="shrink-0 text-muted-foreground"
-        />
-      </span>
-    );
-  }
+  if (!progress) return <TabTypeIcon type="terminal" />;
   return (
     <span data-tab-icon className="inline-flex">
       <ProgressRing progress={progress} label={progressLabel(t, progress)} />
@@ -114,32 +119,9 @@ export function TabIcon({ tab }: { tab: Tab }) {
       </span>
     );
   }
-  if (tab.type === "editor") {
-    return (
-      <span data-tab-icon className="inline-flex" aria-hidden>
-        <FileIcon
-          kind="file"
-          name={basename(tab.props.filePath)}
-          size="sm"
-          tone="muted"
-          className="shrink-0"
-        />
-      </span>
-    );
-  }
+  if (tab.type === "editor") return <TabFileIcon name={basename(tab.props.filePath)} />;
   if (tab.type === "terminal") return <TerminalTabIcon tabId={tab.id} />;
-  const TypeIcon = tabTypeIcon(tab);
-  if (!TypeIcon) return null;
-  return (
-    <span data-tab-icon className="inline-flex" aria-hidden>
-      <TypeIcon
-        width={12}
-        height={12}
-        strokeWidth={1.5}
-        className="shrink-0 text-muted-foreground"
-      />
-    </span>
-  );
+  return <TabTypeIcon type={tab.type} />;
 }
 
 export function PinIcon() {

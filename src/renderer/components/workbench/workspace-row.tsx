@@ -17,11 +17,11 @@ import {
   useClaudeStatusStore,
   WORKSPACE_VISIBLE_STATUSES,
 } from "../../state/stores/claude-status";
-import { useGitStore } from "../../state/stores/git/index";
 import type { WorkspaceConnectionStatus } from "../../state/stores/workspaces";
 import { IconButton } from "../ui/icon-button";
 import { formatSshTooltip } from "../workspace/add-workspace/ssh-helpers";
 import { cardGlyph, cardPreview } from "./card-preview";
+import { useWorkspaceBranch } from "./use-workspace-branch";
 import { WorkspaceCard } from "./workspace-card";
 import { WorkspaceMenuContent } from "./workspace-menu";
 import { secondaryWorkspaceText } from "./workspace-path-text";
@@ -96,10 +96,7 @@ export function WorkspaceRow({
     [wsTabs, shownGlyph],
   );
 
-  const branchName = useGitStore((s) => {
-    const session = s.sessions.get(ws.id);
-    return session?.branchInfo?.current ?? session?.status?.branch?.current ?? null;
-  });
+  const branch = useWorkspaceBranch(ws.id);
 
   const pathLine = useMemo(() => secondaryWorkspaceText(ws), [ws]);
 
@@ -138,7 +135,7 @@ export function WorkspaceRow({
       host={hostLine}
       path={pathLine}
       pathTitle={secondaryTitle}
-      branch={branchName}
+      branch={branch}
       tasks={taskIds.length}
       attention={glyphStatus}
       glyph={shownGlyph}

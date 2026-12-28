@@ -402,10 +402,14 @@ function shortTime(seconds: number, t: ReturnType<typeof useTranslation>["t"]): 
 }
 
 export function GoalTabBadge({ workspaceId, tabId }: { workspaceId: string; tabId: string }) {
-  const { t } = useTranslation();
   const tab = useTabGoal(workspaceId, tabId);
-  const now = useNow(tab !== null && ticks(tab), 10_000);
-  if (!tab || tab.goal.ended) return null;
+  return tab && <GoalBadge tab={tab} />;
+}
+
+export function GoalBadge({ tab }: { tab: TabGoal }) {
+  const { t } = useTranslation();
+  const now = useNow(ticks(tab), 10_000);
+  if (tab.goal.ended) return null;
   const seconds = goalSeconds(tab.goal, now, tab);
   const status = shownStatus(tab);
   const time = seconds !== null ? shortTime(seconds, t) : "";
