@@ -1,5 +1,4 @@
 import { useMonaco } from "@monaco-editor/react";
-import { ArrowRight } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,8 +9,8 @@ import {
   peerTabId,
 } from "../../state/stores/peer-workspace";
 import { cn } from "../../utils/cn";
+import { DiffFrame } from "../editor/diff-frame";
 import { ReadOnlyDiffEditor } from "../editor/read-only-diff-editor";
-import { Button } from "../ui/button";
 import { EmptyState } from "../ui/empty-state";
 import { loadPeerDiff, type PeerDiffView } from "./diff-model";
 import { peerGitDisplayPath } from "./git-path-label";
@@ -41,6 +40,7 @@ export function PeerDiffTabBody({
   const { t } = useTranslation();
   const monaco = useMonaco();
   const [view, setView] = useState<PeerDiffView | null>(null);
+  const [reading, setReading] = useState(false);
   const [revision, setRevision] = useState(0);
   const read = useEffectEvent((signal: AbortSignal) =>
     loadPeerDiff(target, latest ?? tab, tab.side, signal, topLevel),
@@ -52,14 +52,21 @@ export function PeerDiffTabBody({
     if (!show) return;
     const controller = new AbortController();
     const { signal } = controller;
+    setReading(true);
     void read(signal)
       .then((next) => {
         if (!signal.aborted) setView(next);
       })
       .catch(() => {
         if (!signal.aborted) setView({ kind: "error", error: "unavailable" });
+      })
+      .finally(() => {
+        if (!signal.aborted) setReading(false);
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      setReading(false);
+    };
   }, [show, root, topLevel, rejoin, revision, tab]);
 
   const stage = tab.side === "staged";
@@ -77,9 +84,7 @@ export function PeerDiffTabBody({
       ? `${file.path} · ${t("peerWorkspace.gitOutsideWorkspace")}`
       : file.path;
   };
-  const leftPath = t("peerWorkspace.gitDiffLeft", { path: display(describe(left)), ref: leftRef });
   const right = describe(tab.path);
-  const rightPath = t("peerWorkspace.gitDiffRight", { path: display(right), ref: rightRef });
   const error = updateNeeded
     ? t("peerWorkspace.updateNeeded")
     : view?.kind === "error"
@@ -95,54 +100,48 @@ export function PeerDiffTabBody({
       value={encodeURIComponent(peerTabId(tab))}
       className={cn("min-h-0 flex-1 flex-col", selected ? "flex" : "hidden")}
     >
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border/50 px-2 py-1">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-app-ui-sm text-muted-foreground">
-          <span className="min-w-0 truncate" title={leftPath}>
-            {leftPath}
-          </span>
-          <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate" title={rightPath}>
-            {rightPath}
-          </span>
-        </div>
-        <PeerReadOnlyBadge />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!show || (view?.kind === "error" && view.error === "unsupported")}
-          onClick={() => setRevision((before) => before + 1)}
-        >
-          {t("editor.reload")}
-        </Button>
-      </div>
-      {error ? (
-        <EmptyState title={error} tone="status" className="flex-1" />
-      ) : view?.kind === "patch" ? (
-        <PeerPatchView
-          hunks={view.patch.hunks}
-          binary={view.patch.binary}
-          permissionDenied={view.permissionDenied}
-          truncated={view.patch.truncated}
-        />
-      ) : view?.kind === "text" && monaco && selected ? (
-        <div className="min-h-0 flex-1">
-          <ReadOnlyDiffEditor
-            monaco={monaco}
-            path={right.path}
-            before={view.before}
-            now={view.after}
-            sideBySide
-            hideGutterActions
+      <DiffFrame
+        left={{ path: display(describe(left)), ref: leftRef }}
+        right={{ path: display(right), ref: rightRef }}
+        refreshing={reading && view !== null}
+        badge={<PeerReadOnlyBadge />}
+        canReload={show && !(view?.kind === "error" && view.error === "unsupported")}
+        onReload={() => setRevision((before) => before + 1)}
+      >
+        {error ? (
+          <EmptyState title={error} tone="status" className="flex-1" />
+        ) : view?.kind === "patch" ? (
+          <PeerPatchView
+            hunks={view.patch.hunks}
+            binary={view.patch.binary}
+            permissionDenied={view.permissionDenied}
+            truncated={view.patch.truncated}
           />
-        </div>
-      ) : (
-        <EmptyState
-          title={t(view || show ? "editor.loading_diff" : "peerWorkspace.connectionUnavailable")}
-          tone="status"
-          className="flex-1"
-        />
-      )}
+        ) : view?.kind === "text" && monaco && selected ? (
+          <div className="min-h-0 flex-1">
+            <ReadOnlyDiffEditor
+              monaco={monaco}
+              path={right.path}
+              before={view.before}
+              now={view.after}
+              sideBySide
+              hideGutterActions
+            />
+          </div>
+        ) : (
+          <EmptyState
+            title={t(
+              !view && !show
+                ? "peerWorkspace.connectionUnavailable"
+                : view?.kind === "text" && !monaco
+                  ? "editor.loading_monaco"
+                  : "editor.loading_diff",
+            )}
+            tone="status"
+            className="flex-1"
+          />
+        )}
+      </DiffFrame>
     </Tabs.Content>
   );
 }
