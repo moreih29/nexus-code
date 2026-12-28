@@ -1,4 +1,5 @@
 import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
+import type { BufferLike } from "./controller-types";
 
 const MAX_WRAPPED_ROWS = 60;
 
@@ -11,12 +12,50 @@ export interface WrappedLine extends RowsText {
   readonly first: number;
 }
 
+export function lineAt(buffer: AnsiBufferLike, row: number): AnsiLineLike | undefined {
+  return row >= 0 && row < (buffer.length ?? 0) ? buffer.getLine?.(row) : undefined;
+}
+
+export function cursorRow({ baseY = 0, cursorY = 0 }: BufferLike): number {
+  return baseY + cursorY;
+}
+
+export function continuesLine(buffer: AnsiBufferLike, row: number): boolean {
+  return row > 0 && lineAt(buffer, row)?.isWrapped === true;
+}
+
+export function firstRowOf(
+  buffer: AnsiBufferLike,
+  row: number,
+  within = Number.POSITIVE_INFINITY,
+): number {
+  let first = row;
+  while (row - first < within && continuesLine(buffer, first)) first--;
+  return first;
+}
+
+export function wrappedRowText(
+  line: AnsiLineLike,
+  next: AnsiLineLike | undefined,
+  cols = line.length ?? 0,
+): string {
+  const pushedWide =
+    line.getCell?.(cols - 1)?.getChars() === "" && next?.getCell?.(0)?.getWidth() === 2;
+  return line.translateToString(false, 0, pushedWide ? cols - 1 : cols);
+}
+
+export function lineTextAt(buffer: BufferLike, at: number, cols: number): string {
+  let text = "";
+  let row = firstRowOf(buffer, at);
+  do {
+    const line = lineAt(buffer, row);
+    if (line) text += wrappedRowText(line, lineAt(buffer, row + 1), cols);
+  } while (continuesLine(buffer, ++row));
+  return text;
+}
+
 function rowText(line: AnsiLineLike, next: AnsiLineLike | undefined): string {
-  if (!next?.isWrapped) return `${line.translateToString(true)}\n`;
-  const text = line.translateToString(false);
-  const last = line.getCell?.((line.length ?? 0) - 1);
-  const pushedWide = last?.getChars() === "" && last.getWidth() === 1;
-  return pushedWide && next.getCell?.(0)?.getWidth() === 2 ? text.slice(0, -1) : text;
+  return next?.isWrapped ? wrappedRowText(line, next) : `${line.translateToString(true)}\n`;
 }
 
 export function rowsText(buffer: AnsiBufferLike, from = 0, to = buffer.length ?? 0): RowsText {
@@ -37,11 +76,9 @@ export function rowsText(buffer: AnsiBufferLike, from = 0, to = buffer.length ??
 }
 
 export function wrappedLine(buffer: AnsiBufferLike, y: number): WrappedLine {
-  const wrapped = (row: number) => buffer.getLine?.(row)?.isWrapped === true;
-  let first = y;
-  while (first > 0 && y - first < MAX_WRAPPED_ROWS && wrapped(first)) first--;
+  const first = firstRowOf(buffer, y, MAX_WRAPPED_ROWS);
   let next = y + 1;
-  while (next - y < MAX_WRAPPED_ROWS && wrapped(next)) next++;
+  while (next - y < MAX_WRAPPED_ROWS && continuesLine(buffer, next)) next++;
   const { text, starts } = rowsText(buffer, first, next);
   return { first, text: text.trimEnd(), starts };
 }

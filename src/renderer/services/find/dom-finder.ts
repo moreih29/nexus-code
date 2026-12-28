@@ -150,6 +150,26 @@ export function createDomFinder(
     }
   }
 
+  function placeOf(before: Range): number {
+    let low = 0;
+    let high = ranges.length - 1;
+    try {
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        const range = ranges[mid] as Range;
+        if (range.compareBoundaryPoints(range.START_TO_START, before) < 0) low = mid + 1;
+        else high = mid;
+      }
+      return low;
+    } catch {
+      const { top } = before.getBoundingClientRect();
+      return Math.max(
+        0,
+        ranges.findIndex((range) => range.getBoundingClientRect().top >= top - 1),
+      );
+    }
+  }
+
   function run(fresh: boolean): void {
     const root = getRoot();
     const before = ranges[current];
@@ -188,13 +208,7 @@ export function createDomFinder(
         current = ranges.findIndex((range) => range.getBoundingClientRect().bottom > top);
         if (current === -1) current = 0;
       } else {
-        const at = before ? before.getBoundingClientRect() : null;
-        current = at
-          ? Math.max(
-              0,
-              ranges.findIndex((range) => range.getBoundingClientRect().top >= at.top - 1),
-            )
-          : 0;
+        current = before ? placeOf(before) : 0;
       }
     }
     paint();

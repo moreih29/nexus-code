@@ -1,3 +1,4 @@
+import { continuesLine, cursorRow, firstRowOf } from "./buffer-rows";
 import type { Disposable, TerminalLike } from "./controller-types";
 import { resizeKeepingCursor } from "./keep-cursor";
 
@@ -41,7 +42,7 @@ export class TopRowKeeper {
       resize();
       return;
     }
-    const start = known ? Math.max(0, known.line.line) : lineStart(term, viewportY);
+    const start = known ? Math.max(0, known.line.line) : firstRowOf(term.buffer.active, viewportY);
     const before = known ? known.before : charsBetween(term, start, viewportY);
     const linesAboveCursor = countLines(term, start);
     resize();
@@ -75,35 +76,22 @@ export class TopRowKeeper {
   }
 }
 
-function cursorRow(term: Resized): number {
-  const { baseY = 0, cursorY = 0 } = term.buffer.active;
-  return baseY + cursorY;
-}
-
-function startsLine(term: Resized, row: number): boolean {
-  return row <= 0 || !term.buffer.active.getLine?.(row)?.isWrapped;
-}
-
-function lineStart(term: Resized, row: number): number {
-  let start = row;
-  while (!startsLine(term, start)) start--;
-  return start;
-}
-
 function countLines(term: Resized, from: number): number {
   let lines = 0;
-  for (let row = cursorRow(term); row > from; row--) if (startsLine(term, row)) lines++;
+  for (let row = cursorRow(term.buffer.active); row > from; row--)
+    if (!continuesLine(term.buffer.active, row)) lines++;
   return lines;
 }
 
 function findLine(term: Resized, linesAboveCursor: number): number {
-  let row = lineStart(term, cursorRow(term));
-  for (let lines = linesAboveCursor; lines > 0 && row > 0; lines--) row = lineStart(term, row - 1);
+  let row = firstRowOf(term.buffer.active, cursorRow(term.buffer.active));
+  for (let lines = linesAboveCursor; lines > 0 && row > 0; lines--)
+    row = firstRowOf(term.buffer.active, row - 1);
   return row;
 }
 
 function markerAt(term: Resized, row: number): TopText["line"] {
-  return term.registerMarker(row - cursorRow(term));
+  return term.registerMarker(row - cursorRow(term.buffer.active));
 }
 
 function charsOf(term: Resized, row: number): number {
@@ -119,7 +107,7 @@ function charsBetween(term: Resized, from: number, to: number): number {
 function rowOf(term: Resized, top: TopText): number {
   let row = Math.max(0, top.line.line);
   let before = top.before;
-  while (before > 0 && term.buffer.active.getLine?.(row + 1)?.isWrapped) {
+  while (before > 0 && continuesLine(term.buffer.active, row + 1)) {
     before -= charsOf(term, row);
     if (before < 0) break;
     row++;

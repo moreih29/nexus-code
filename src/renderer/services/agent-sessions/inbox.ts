@@ -109,18 +109,14 @@ export function acknowledgedResults(inbox: Inbox, seen: RpcParams<"sessions.mark
   });
 }
 
-export function sameInbox(a: Inbox<LocalInboxItem>, b: Inbox<LocalInboxItem>): boolean {
-  return (
-    a.items.length === b.items.length &&
-    a.items.every((item, i) => {
-      const other = b.items[i];
-      return (
-        other !== undefined &&
-        item.workspace === other.workspace &&
-        sameFields(item.session, other.session)
-      );
-    })
-  );
+export function sameItems(a: readonly InboxItem[], b: readonly InboxItem[]): boolean {
+  return a.length === b.length && a.every((item, i) => sameItem(item, b[i] as InboxItem));
+}
+
+function sameItem(a: InboxItem, b: InboxItem): boolean {
+  if (!sameFields(a.session, b.session)) return false;
+  if (!isRemoteItem(a)) return !isRemoteItem(b) && a.workspace === b.workspace;
+  return isRemoteItem(b) && JSON.stringify(a.remote) === JSON.stringify(b.remote);
 }
 
 function sameFields<T extends object>(a: T, b: T): boolean {
