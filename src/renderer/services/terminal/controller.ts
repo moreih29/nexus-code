@@ -54,7 +54,7 @@ import type {
   TerminalDimensions,
   TerminalInputCheckpoint,
 } from "./types";
-import { installWebLinks } from "./web-links";
+import { installWebLinks, rowUrlsOf } from "./web-links";
 
 export { bufferText, type TerminalControllerDeps } from "./controller-support";
 export { escapeDroppedPath } from "./dom-hooks";
@@ -130,21 +130,20 @@ class XtermTerminalController implements TerminalController {
   }
 
   readText(lines: number, ansi = false): string {
-    const buffer = this.term?.buffer.active;
-    if (!buffer?.getLine || buffer.length === undefined) return "";
-    return ansi ? bufferAnsi(buffer, lines) : bufferText(buffer, lines);
+    const { term } = this;
+    const buffer = term?.buffer.active;
+    if (!term || !buffer?.getLine || buffer.length === undefined) return "";
+    return ansi ? bufferAnsi(buffer, lines, rowUrlsOf(term)) : bufferText(buffer, lines);
   }
 
   readScreen(lines: number): AnsiScreen {
-    const buffer = this.term?.buffer.active;
-    if (!buffer?.getLine || buffer.length === undefined) return { text: "" };
+    const { term } = this;
+    const buffer = term?.buffer.active;
+    if (!term || !buffer?.getLine || buffer.length === undefined) return { text: "" };
     const { cursorX, cursorY, baseY } = buffer;
     const shown = !this.cursorHidden && cursorX !== undefined && cursorY !== undefined;
-    return bufferScreen(
-      buffer,
-      lines,
-      shown ? { row: (baseY ?? 0) + cursorY, cell: cursorX } : null,
-    );
+    const cursor = shown ? { row: (baseY ?? 0) + cursorY, cell: cursorX } : null;
+    return bufferScreen(buffer, lines, cursor, rowUrlsOf(term));
   }
 
   nextOutput(timeoutMs: number): Promise<boolean> {

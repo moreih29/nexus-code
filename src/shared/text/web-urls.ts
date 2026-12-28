@@ -4,8 +4,8 @@ export interface WebUrl {
   readonly url: string;
 }
 
-const WRITTEN =
-  /\bhttps?:\/\/[^\s\p{Cc}<>"'`|\\^\u2018-\u201f\u2026\u2500-\u25ff\u3000-\u303f\uff01-\uff0f\uff1a-\uff20]+/giu;
+export const ADDRESS_CHAR = String.raw`[^\s\p{Cc}<>"'\x60|\\^\u2018-\u201f\u2026\u2500-\u25ff\u3000-\u303f\uff01-\uff0f\uff1a-\uff20]`;
+const WRITTEN = new RegExp(String.raw`\bhttps?:\/\/${ADDRESS_CHAR}+`, "giu");
 const CLOSES: Readonly<Record<string, string>> = { ")": "(", "]": "[", "}": "{" };
 const OPENS = new Set(Object.values(CLOSES));
 const TRAILING = /[.,;:!?*~([{]+$/;
