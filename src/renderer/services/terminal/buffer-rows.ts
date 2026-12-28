@@ -1,8 +1,14 @@
 import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
 
+const MAX_WRAPPED_ROWS = 60;
+
 export interface RowsText {
   readonly text: string;
   readonly starts: readonly number[];
+}
+
+export interface WrappedLine extends RowsText {
+  readonly first: number;
 }
 
 function rowText(line: AnsiLineLike, next: AnsiLineLike | undefined): string {
@@ -28,6 +34,16 @@ export function rowsText(buffer: AnsiBufferLike, from = 0, to = buffer.length ??
   }
   starts.push(at);
   return { text: parts.join(""), starts };
+}
+
+export function wrappedLine(buffer: AnsiBufferLike, y: number): WrappedLine {
+  const wrapped = (row: number) => buffer.getLine?.(row)?.isWrapped === true;
+  let first = y;
+  while (first > 0 && y - first < MAX_WRAPPED_ROWS && wrapped(first)) first--;
+  let next = y + 1;
+  while (next - y < MAX_WRAPPED_ROWS && wrapped(next)) next++;
+  const { text, starts } = rowsText(buffer, first, next);
+  return { first, text: text.trimEnd(), starts };
 }
 
 export function rowAt(starts: readonly number[], offset: number): number {

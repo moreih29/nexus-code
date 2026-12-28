@@ -16,7 +16,7 @@ async function shown(lines: string[], cols = 30): Promise<TerminalLike> {
 
 async function urlsOf(lines: string[], cols?: number): Promise<string[][]> {
   const term = await shown(lines, cols);
-  return lines.map((_, y) => webLinksOn(term.buffer.active, y).map((link) => link.text));
+  return lines.map((_, y) => webLinksOn(term, y).map((link) => link.text));
 }
 
 const HEAD = "https://example.com/reports/20";
@@ -30,13 +30,13 @@ test("an address a program cut at the edge is one link on each of its rows", asy
 
 test("indents and the sides of a box stay out of the link", async () => {
   const indented = await shown(["  see https://example.com/abc/", "  def/12 for more"]);
-  expect(webLinksOn(indented.buffer.active, 0)).toEqual([
+  expect(webLinksOn(indented, 0)).toEqual([
     {
       text: "https://example.com/abc/def/12",
       range: { start: { x: 7, y: 1 }, end: { x: 30, y: 1 } },
     },
   ]);
-  expect(webLinksOn(indented.buffer.active, 1)).toEqual([
+  expect(webLinksOn(indented, 1)).toEqual([
     {
       text: "https://example.com/abc/def/12",
       range: { start: { x: 3, y: 2 }, end: { x: 8, y: 2 } },
