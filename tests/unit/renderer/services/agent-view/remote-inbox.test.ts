@@ -4,6 +4,7 @@ import {
   type InboxItem,
   inboxOf,
   type LocalInboxItem,
+  sameItems,
 } from "../../../../../src/renderer/services/agent-sessions/inbox";
 import type { AgentSession } from "../../../../../src/renderer/services/agent-sessions/model";
 import { remoteInboxItems } from "../../../../../src/renderer/services/agent-view/remote-inbox";
@@ -82,4 +83,24 @@ test("both computers' requests are in one order, the longest waiting first", () 
     session({ tabId, state: "needs-you", since, waiting: { kind: "permission", text: "Bash ls" } });
   const items: InboxItem[] = [local, ...itemsOf([ask("late", 30), ask("early", 10)])];
   expect(inboxOf(items).items.map((item) => item.session.since)).toEqual([10, 20, 30]);
+});
+
+test("a list read again without a change is told from one that changed", () => {
+  const read = (tabId = "ask", waiting = "Bash ls") =>
+    itemsOf(
+      [
+        session({
+          tabId,
+          state: "needs-you",
+          since: 1,
+          waiting: { kind: "permission", text: waiting },
+        }),
+        session({ tabId: "done", state: "new-result" }),
+      ],
+      [consent],
+    );
+  expect(sameItems(read(), read())).toBe(true);
+  expect(sameItems(read(), read("other"))).toBe(false);
+  expect(sameItems(read(), read("ask", "Bash rm"))).toBe(false);
+  expect(sameItems(read(), read().slice(1))).toBe(false);
 });

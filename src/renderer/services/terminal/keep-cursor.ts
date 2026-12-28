@@ -1,4 +1,4 @@
-import type { AnsiLineLike } from "./buffer-ansi";
+import { continuesLine, cursorRow, firstRowOf, lineAt, wrappedRowText } from "./buffer-rows";
 import type { BufferLike, TerminalLike } from "./controller-types";
 
 type Resized = Pick<TerminalLike, "buffer" | "cols"> & {
@@ -17,14 +17,13 @@ export function resizeKeepingCursor(
   }
   const { cols } = term;
   let chars = textOf(active, cursorRow(active), active.cursorX ?? 0).length;
-  for (let row = cursorRow(active); continues(active, row); row--)
+  for (let row = cursorRow(active); continuesLine(active, row); row--)
     chars += rowText(active, row - 1, cols).length;
   resize();
   if (term.cols === cols) return;
 
-  let row = cursorRow(active);
-  while (continues(active, row)) row--;
-  for (; continues(active, row + 1); row++) {
+  let row = firstRowOf(active, cursorRow(active));
+  for (; continuesLine(active, row + 1); row++) {
     const { length } = rowText(active, row, term.cols);
     if (chars < length) break;
     chars -= length;
@@ -58,35 +57,11 @@ function widthAt(buffer: BufferLike, row: number, column: number): number | unde
   return lineAt(buffer, row)?.getCell?.(column)?.getWidth();
 }
 
-export function cursorRow({ baseY = 0, cursorY = 0 }: BufferLike): number {
-  return baseY + cursorY;
-}
-
-export function lineAt(buffer: BufferLike, row: number): AnsiLineLike | undefined {
-  return row < (buffer.length ?? 0) ? buffer.getLine?.(row) : undefined;
-}
-
-export function lineTextAt(buffer: BufferLike, at: number, cols: number): string {
-  let row = at;
-  while (continues(buffer, row)) row--;
-  let text = rowText(buffer, row, cols);
-  while (continues(buffer, row + 1)) text += rowText(buffer, ++row, cols);
-  return text;
-}
-
-function continues(buffer: BufferLike, row: number): boolean {
-  return row > 0 && lineAt(buffer, row)?.isWrapped === true;
-}
-
 function textOf(buffer: BufferLike, row: number, end: number): string {
   return lineAt(buffer, row)?.translateToString(false, 0, end) ?? "";
 }
 
 function rowText(buffer: BufferLike, row: number, cols: number): string {
-  const wideNext = widthAt(buffer, row + 1, 0) === 2;
-  const lastEmpty =
-    lineAt(buffer, row)
-      ?.getCell?.(cols - 1)
-      ?.getChars() === "";
-  return textOf(buffer, row, wideNext && lastEmpty ? cols - 1 : cols);
+  const line = lineAt(buffer, row);
+  return line ? wrappedRowText(line, lineAt(buffer, row + 1), cols) : "";
 }

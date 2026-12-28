@@ -5,9 +5,9 @@ import {
   type KeptRows,
   type Row,
 } from "./buffer-ansi";
+import { cursorRow } from "./buffer-rows";
 import type { MarkerLike, TerminalLike } from "./controller-types";
 import { MAX_CUT_ROWS } from "./cut-addresses";
-import { cursorRow } from "./keep-cursor";
 import { rowUrlsOf } from "./web-links";
 
 export interface ScreenReader {

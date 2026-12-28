@@ -1,3 +1,4 @@
+import { cursorRow, lineAt, lineTextAt } from "./buffer-rows";
 import {
   CURSOR_ANSWER_MS,
   CURSOR_QUERY,
@@ -5,7 +6,7 @@ import {
   noteCursorQuery,
 } from "./console-cursor";
 import type { TerminalLike } from "./controller-types";
-import { cursorRow, cursorTo, lineAt, lineTextAt } from "./keep-cursor";
+import { cursorTo } from "./keep-cursor";
 import { cursorIsBeingPlaced } from "./keep-top-row";
 
 type Target = Pick<TerminalLike, "buffer" | "cols" | "rows" | "resize" | "write"> & {

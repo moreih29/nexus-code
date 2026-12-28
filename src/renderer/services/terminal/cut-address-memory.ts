@@ -1,8 +1,7 @@
 import type { AnsiBufferLike } from "./buffer-ansi";
-import { type WrappedLine, wrappedLine } from "./buffer-rows";
+import { cursorRow, type WrappedLine, wrappedLine } from "./buffer-rows";
 import type { Disposable, MarkerLike, TerminalLike } from "./controller-types";
 import { cutAddressFrom, MAX_CUT_ROWS, type RowPart } from "./cut-addresses";
-import { cursorRow } from "./keep-cursor";
 
 interface Part {
   readonly line: string;

@@ -1,9 +1,8 @@
 import { FIND_COLORS, type Finder } from "../find/dom-finder";
 import { createFindHighlights, type FindHighlights } from "../find/find-highlights";
 import { findMatches } from "../find/find-matches";
-import { type RowsText, rowAt, rowsText } from "./buffer-rows";
+import { cursorRow, firstRowOf, type RowsText, rowAt, rowsText } from "./buffer-rows";
 import type { Disposable, MarkerLike, TerminalLike } from "./controller-types";
-import { cursorRow } from "./keep-cursor";
 
 const AGAIN_MS = 250;
 
@@ -110,8 +109,7 @@ export function createTerminalFinder(
     const start = found[current * 2];
     if (!term || start === undefined) return;
     const buffer = term.buffer.active;
-    let row = rowAt(rows.starts, start);
-    while (row > 0 && buffer.getLine?.(row + shift())?.isWrapped) row--;
+    const row = Math.max(0, firstRowOf(buffer, rowAt(rows.starts, start) + shift()) - shift());
     const marker = term.registerMarker(row + shift() - cursorRow(buffer));
     if (marker) place = { marker, row, offset: start - (rows.starts[row] as number) };
   }

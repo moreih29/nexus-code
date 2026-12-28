@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { sameItems } from "../../services/agent-sessions/inbox";
 import { remoteInboxItems } from "../../services/agent-view/remote-inbox";
 import { useRemoteResults } from "../../services/agent-view/remote-results";
 import { remoteAccountKey, useRemoteAccount } from "../../services/remote/account";
@@ -47,7 +48,12 @@ export function RemoteInboxSync() {
           ({ change, from }) =>
             consentHeadlineOf(t, change, t(consentTitleOf(change.kind, Boolean(from.device)))),
         );
-  useEffect(() => useRemoteInboxStore.setState({ items, results }));
+  useEffect(() =>
+    useRemoteInboxStore.setState((now) => ({
+      items: sameItems(now.items, items) ? now.items : items,
+      results,
+    })),
+  );
   useEffect(() => () => useRemoteInboxStore.setState({ items: [], results: null }), []);
   return null;
 }

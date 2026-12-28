@@ -15,7 +15,7 @@ import { type ChatTabState, useChatStore } from "../chat/store";
 import { requestTabFocus } from "../tab-focus";
 import { showTerminal } from "./actions";
 import { readTabActivity } from "./activity-poll";
-import { buildInbox, type Inbox, type InboxInput, type LocalInboxItem, sameInbox } from "./inbox";
+import { buildInbox, type Inbox, type InboxInput, type LocalInboxItem, sameItems } from "./inbox";
 import type { AgentSession } from "./model";
 import { viewingKey } from "./viewing";
 
@@ -94,7 +94,7 @@ function getInboxSnapshot(): Inbox<LocalInboxItem> {
 
 function updateInbox(): void {
   const next = inboxNow();
-  if (inboxSnapshot && sameInbox(inboxSnapshot, next)) return;
+  if (inboxSnapshot && sameItems(inboxSnapshot.items, next.items)) return;
   inboxSnapshot = next;
   for (const listener of inboxListeners) listener();
 }
