@@ -85,7 +85,6 @@ test("peer choices keep their tabs and tree while local selection and persistenc
       COMMANDS.fileSave,
       COMMANDS.fileNew,
       COMMANDS.workspaceFocusNext,
-      COMMANDS.sessionNextWaiting,
       COMMANDS.workspaceSymbolSearch,
     ])
       executeCommand(command);

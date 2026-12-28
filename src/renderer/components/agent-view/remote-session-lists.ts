@@ -10,13 +10,14 @@ import { hasWorkingAgent } from "../../services/agent-sessions/agents";
 import { compareStatusTime, ROW_GROUPS } from "../../services/agent-sessions/rows";
 import { leafNode, type SessionTreeNode } from "../../services/agent-sessions/session-tree";
 import { remoteSessionKey } from "../../services/agent-view/layout";
+import type { RemoteResults } from "../../services/agent-view/remote-results";
 import {
   remoteAgentSession,
   remoteSessionTree,
 } from "../../services/agent-view/remote-session-tree";
 import type { ListEntry } from "../../services/agent-view/workspace-sections";
 import { remoteTitle } from "../../services/remote/display-name";
-import type { SessionsList } from "../../services/remote/room";
+import { peerServes, peerSpeaks, type SessionsList } from "../../services/remote/room";
 import type { RemoteTreeNavigation } from "./remote-session-branch";
 
 export const tabIdOf = (session: RemoteSession) => session.tabId;
@@ -25,7 +26,22 @@ export function canReorderSession(session: RemoteSession): boolean {
   return session.state !== "ended" && (session.kind !== "terminal" || session.agent !== undefined);
 }
 
-export const FAILURE_SCHEMA = "0.22.0";
+const FAILURE_SCHEMA = "0.22.0";
+
+export function shownSessions(
+  results: Pick<RemoteResults, "session">,
+  peer: RoomPeer,
+  sessions: readonly RemoteSession[],
+): RemoteSession[] {
+  return sessions.map((session) =>
+    results.session(
+      peer.id,
+      session,
+      peerSpeaks(peer, FAILURE_SCHEMA),
+      peerServes(peer, "sessions.markSeen"),
+    ),
+  );
+}
 
 export function listedByDefault(session: RemoteSession): boolean {
   if (session.state === "ended") return false;

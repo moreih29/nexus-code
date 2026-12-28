@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight, Folder, Laptop, Server } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import { toSlashPath } from "../../../shared/fs/drive-path";
+import { platformName } from "../../../shared/remote/platform-name";
 import type { RoomPeer } from "../../../shared/remote/room";
 import { toWorkspaceColor } from "../../../shared/types/workspace-color";
 import { type PeerSessions, peerServes } from "../../services/remote/room";
@@ -9,22 +10,12 @@ import { remoteSessionMessage } from "../../services/remote/session-message";
 import { selectPeerWorkspace } from "../../state/operations/workspace-selection";
 import type { PeerWorkspaceTarget } from "../../state/stores/peer-workspace";
 import { editPeerWorkspace } from "../agent-view/remote-session-actions";
+import { DeviceIcon } from "../ui/device-icon";
 import { branchLabel } from "../workbench/branch-label";
 import { WorkspaceCard } from "../workbench/workspace-card";
 import { WorkspaceEditMenu } from "../workbench/workspace-menu";
 import { peerTarget } from "./room";
 import { peerWorkspacePreview, peerWorkspaceStatus } from "./workspace-status";
-
-const PLATFORM_NAMES: Readonly<Record<string, string>> = {
-  darwin: "macOS",
-  win32: "Windows",
-  linux: "Linux",
-};
-
-export function PeerDeviceIcon({ platform, className }: { platform: string; className: string }) {
-  const Icon = platform === "linux" ? Server : Laptop;
-  return <Icon aria-hidden="true" className={className} />;
-}
 
 interface PeerWorkspaceSectionProps {
   accountKey: string;
@@ -128,12 +119,12 @@ export function PeerWorkspaceSection({
 function PeerDeviceLabel({ peer }: { peer: RoomPeer }) {
   return (
     <>
-      <PeerDeviceIcon platform={peer.platform} className="size-4 shrink-0 text-muted-foreground" />
+      <DeviceIcon className="size-4 shrink-0 text-muted-foreground" />
       <span className="truncate" title={peer.name}>
         {peer.name}
       </span>
       <span className="shrink-0 text-app-micro text-muted-foreground">
-        {PLATFORM_NAMES[peer.platform] ?? peer.platform}
+        {platformName(peer.platform)}
       </span>
     </>
   );

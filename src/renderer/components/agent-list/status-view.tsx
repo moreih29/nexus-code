@@ -291,7 +291,7 @@ function ResultActions({
           variant="ghost"
           className="size-6"
           tooltip={t("agentList.list.mark_read")}
-          onClick={() => markRead([{ workspace, session }])}
+          onClick={() => markRead([{ session }])}
         >
           <Check aria-hidden className="size-3.5" />
         </Button>

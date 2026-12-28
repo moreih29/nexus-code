@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
-import type { InboxItem } from "@/services/agent-sessions/inbox";
+import type { LocalInboxItem } from "@/services/agent-sessions/inbox";
 import { compareStatusTime } from "@/services/agent-sessions/rows";
 import {
   type SessionTreeNode,
@@ -113,7 +113,7 @@ export function StatusGroups({
           onMarkRead:
             group === "done"
               ? () => {
-                  const local: InboxItem[] = [];
+                  const local: LocalInboxItem[] = [];
                   const remote: Parameters<RemoteResults["markSeen"]>[0][number][] = [];
                   for (const row of rows) {
                     if (row.kind === "remote") {

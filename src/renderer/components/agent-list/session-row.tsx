@@ -1,6 +1,7 @@
-import { Folder, GitBranch, Monitor } from "lucide-react";
+import { Folder, GitBranch } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { DeviceIcon } from "../ui/device-icon";
 import { tooltipProps } from "../ui/tooltip";
 
 export type RowPlace =
@@ -121,7 +122,7 @@ export function DeviceTag({ name, className }: { name: string; className?: strin
       {...tooltipProps(name)}
       data-testid="session-row-device"
     >
-      <Monitor aria-hidden className="size-3 shrink-0" />
+      <DeviceIcon className="size-3 shrink-0" />
       <span className="truncate">{name}</span>
     </span>
   );
