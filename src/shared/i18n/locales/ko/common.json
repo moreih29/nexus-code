@@ -308,6 +308,8 @@
     }
   },
   "sshPicker": {
+    "home": "홈 폴더",
+    "show_hidden": "숨김 폴더 표시",
     "go_to_parent": "상위 디렉토리로 이동",
     "remote_path": "원격 경로",
     "path_suggestions": "경로 제안",
@@ -2013,8 +2015,6 @@
       "computerActions": "컴퓨터 작업 · {{device}}",
       "workspaceAdd": {
         "choose": "이 폴더 선택",
-        "home": "홈 폴더",
-        "showHidden": "숨김 폴더 표시",
         "name": "워크스페이스 이름",
         "listFailed": "폴더를 열지 못했습니다.",
         "addRefused": "이 폴더는 다른 기기에서 추가할 수 없습니다.",
@@ -2158,8 +2158,6 @@
     "gitTruncated": "파일 목록 일부만",
     "gitNotRepository": "Git 저장소 아님",
     "gitChangeMissing": "사라진 변경 사항",
-    "gitDiffLeft": "좌측 {{path}} ({{ref}})",
-    "gitDiffRight": "우측 {{path}} ({{ref}})",
     "gitPatchOnly": "전체 비교 없음 · 바뀐 부분만",
     "gitPatchTruncated": "바뀐 부분 일부만",
     "gitOutsideWorkspace": "워크스페이스 밖",

@@ -55,18 +55,6 @@ export async function browseSshSession(
   return ipcOk({ entries: dirs, truncated: result.value.truncated });
 }
 
-export async function prefetchSshDirectory(
-  sessionId: string,
-  path: string,
-): Promise<BrowseSessionResult | null> {
-  try {
-    const result = await browseSshSession(sessionId, path);
-    return result.ok ? result.value : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function closeSshBrowseSession(sessionId: string): Promise<void> {
   await ipcCallResult("ssh", "closeBrowseSession", { sessionId }).catch(() => {});
 }

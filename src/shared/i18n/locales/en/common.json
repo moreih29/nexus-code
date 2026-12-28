@@ -308,6 +308,8 @@
     }
   },
   "sshPicker": {
+    "home": "Home folder",
+    "show_hidden": "Show hidden folders",
     "go_to_parent": "Go to parent directory",
     "remote_path": "Remote path",
     "path_suggestions": "Path suggestions",
@@ -2013,8 +2015,6 @@
       "computerActions": "Computer actions · {{device}}",
       "workspaceAdd": {
         "choose": "Choose this folder",
-        "home": "Home folder",
-        "showHidden": "Show hidden folders",
         "name": "Workspace name",
         "listFailed": "Could not open the folder.",
         "addRefused": "This folder cannot be added from another device.",
@@ -2158,8 +2158,6 @@
     "gitTruncated": "Partial file list",
     "gitNotRepository": "Not a Git repository",
     "gitChangeMissing": "Change no longer available",
-    "gitDiffLeft": "Left {{path}} ({{ref}})",
-    "gitDiffRight": "Right {{path}} ({{ref}})",
     "gitPatchOnly": "Full comparison unavailable · Changed sections only",
     "gitPatchTruncated": "Partial patch",
     "gitOutsideWorkspace": "Outside workspace",

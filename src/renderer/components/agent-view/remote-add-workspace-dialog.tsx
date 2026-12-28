@@ -1,5 +1,4 @@
-import { Eye, Folder, HardDrive, House } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RpcResult } from "../../../../packages/remote-protocol/src/rpc";
 import { slashWindowsPath } from "../../../shared/fs/relative-path";
@@ -13,21 +12,14 @@ import { peerTargetId, usePeerWorkspaceStore } from "../../state/stores/peer-wor
 import { openRemoteSession } from "../../state/stores/remote-view";
 import { useUIStore } from "../../state/stores/ui";
 import { basename } from "../../utils/path";
-import { joinPeerPath, peerPathKey } from "../../utils/peer-path";
 import { peerTarget } from "../peer-workspace/room";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { DialogHeader } from "../ui/dialog-header";
+import { FolderBrowserView, FolderError } from "../workspace/add-workspace/folder-browser-view";
+import { type BrowseFolder, FolderFailure } from "../workspace/add-workspace/folder-listing";
+import { useFolderBrowser } from "../workspace/add-workspace/use-folder-browser";
 import { RemoteNewMenu } from "./remote-new-menu";
-
-type Listing = RpcResult<"folders.list">;
-type FolderQuery = { path?: string; hidden: boolean };
-type FolderAnswer = {
-  query: FolderQuery;
-  rejoins: number;
-  listing?: Listing;
-  error?: string;
-};
 
 export function RemoteAddWorkspaceDialog({
   peer,
@@ -43,8 +35,6 @@ export function RemoteAddWorkspaceDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState<FolderQuery>({ hidden: false });
-  const [answer, setAnswer] = useState<FolderAnswer | null>(null);
   const [selected, setSelected] = useState<string>();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,43 +43,42 @@ export function RemoteAddWorkspaceDialog({
   const nameId = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   const { id: deviceId } = peer;
-  const rejoins = peerRejoins(peer);
-  const currentAnswer = answer?.query === query && answer.rejoins === rejoins ? answer : null;
-  const listing = currentAnswer?.listing;
-  const listError = currentAnswer?.error;
-  const { path: here, hidden } = query;
   const enabled = online && served;
-  const browsing = selected === undefined && added === null;
-
-  useEffect(() => {
-    if (!enabled || !browsing) return;
-    const controller = new AbortController();
-    void ipcCallResult(
-      "remote",
-      "peerFoldersList",
-      { deviceId, ...query },
-      { signal: controller.signal },
-    ).then(
-      (result) => {
-        if (controller.signal.aborted) return;
-        setAnswer({
-          query,
-          rejoins,
-          ...(result.ok ? { listing: result.value } : { error: result.message }),
-        });
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setAnswer({ query, rejoins, error: String(error) });
-      },
-    );
-    return () => controller.abort();
-  }, [enabled, browsing, deviceId, query, rejoins]);
+  const browse = useCallback<BrowseFolder>(
+    async (query) => {
+      const listFailed = t("agentView.remote.workspaceAdd.listFailed");
+      const reply = await ipcCallResult("remote", "peerFoldersList", { deviceId, ...query }).catch(
+        (error: unknown) => {
+          throw new FolderFailure("failed", listFailed, String(error));
+        },
+      );
+      if (reply.ok) return reply.value;
+      throw new FolderFailure(
+        reply.kind === "not-found" ? "missing" : "failed",
+        listFailed,
+        reply.message,
+      );
+    },
+    [deviceId, t],
+  );
+  const browser = useFolderBrowser({
+    browse,
+    connection: enabled ? String(peerRejoins(peer)) : null,
+  });
 
   useEffect(() => {
     if (selected !== undefined) nameInput.current?.focus();
   }, [selected]);
 
-  const browse = (path: string | undefined) => setQuery({ path, hidden });
+  const choose = async () => {
+    const folder = await browser.settle();
+    if (!folder) return;
+    setName(
+      cutText(basename(slashWindowsPath(folder.path).replace(/\/+$/, "")) || folder.path, 200),
+    );
+    setSelected(folder.path);
+    setAddError(null);
+  };
 
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -124,9 +113,6 @@ export function RemoteAddWorkspaceDialog({
     : !served
       ? t("agentView.remote.workspaceAdd.disabled")
       : null;
-  const home = listing?.home;
-  const path = listing?.path ?? here;
-  const drives = listing && listing.parent === undefined ? (listing.roots ?? []) : [];
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
@@ -196,8 +182,11 @@ export function RemoteAddWorkspaceDialog({
             />
             {addError && (
               <FolderError
-                message={t(`agentView.remote.workspaceAdd.${addError.key}`)}
-                detail={addError.detail}
+                error={{
+                  message: t(`agentView.remote.workspaceAdd.${addError.key}`),
+                  detail: addError.detail,
+                }}
+                className="px-2 py-2"
               />
             )}
             <div className="flex justify-end gap-2">
@@ -206,10 +195,7 @@ export function RemoteAddWorkspaceDialog({
                 size="sm"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => {
-                  setSelected(undefined);
-                  browse(here);
-                }}
+                onClick={() => setSelected(undefined)}
               >
                 {t("action.back")}
               </Button>
@@ -225,116 +211,13 @@ export function RemoteAddWorkspaceDialog({
           </form>
         ) : (
           <>
-            {path && <FolderPath path={path} />}
-            <div className="flex flex-wrap gap-1">
-              {listing?.parent && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={!enabled}
-                  onClick={() => browse(listing.parent)}
-                >
-                  {t("sshPicker.go_to_parent")}
-                </Button>
-              )}
-              {(home ? path !== home : here !== undefined) && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={!enabled}
-                  onClick={() => browse(undefined)}
-                >
-                  <House aria-hidden />
-                  {t("agentView.remote.workspaceAdd.home")}
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant={hidden ? "secondary" : "ghost"}
-                aria-pressed={hidden}
-                disabled={!enabled}
-                onClick={() => setQuery({ path: here, hidden: !hidden })}
-              >
-                <Eye aria-hidden />
-                {t("agentView.remote.workspaceAdd.showHidden")}
-              </Button>
-            </div>
-            <div className="max-h-[40vh] overflow-y-auto rounded-(--radius-control) border border-border p-1">
-              {listError && (
-                <div className="space-y-2 p-2">
-                  <FolderError
-                    message={t("agentView.remote.workspaceAdd.listFailed")}
-                    detail={listError}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={!enabled}
-                    onClick={() => browse(here)}
-                  >
-                    {t("action.retry")}
-                  </Button>
-                </div>
-              )}
-              {!listing && !listError && enabled && (
-                <p role="status" className="p-2 text-muted-foreground">
-                  {t("agentView.remote.loading")}
-                </p>
-              )}
-              {listing && (
-                <>
-                  {drives
-                    .filter((root) => peerPathKey(root) !== peerPathKey(listing.path))
-                    .map((root) => (
-                      <FolderRow
-                        key={root}
-                        label={root}
-                        drive
-                        disabled={!enabled}
-                        onOpen={() => browse(root)}
-                      />
-                    ))}
-                  {listing.entries.map(({ name }) => (
-                    <FolderRow
-                      key={name}
-                      label={name}
-                      disabled={!enabled}
-                      onOpen={() => browse(joinPeerPath(listing.path, name))}
-                    />
-                  ))}
-                  {listing.entries.length === 0 && (
-                    <p role="status" className="p-2 text-muted-foreground">
-                      {t("sshPicker.this_folder_empty")}
-                    </p>
-                  )}
-                  {listing.truncated && (
-                    <p role="status" className="p-2 text-muted-foreground">
-                      {t("sshPicker.truncated")}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
+            <FolderBrowserView browser={browser} disabled={!enabled} listClassName="h-[40vh]" />
             <div className="flex justify-end">
               <Button
                 type="button"
                 size="sm"
-                disabled={!listing || !enabled}
-                onClick={() => {
-                  if (!listing) return;
-                  setName(
-                    cutText(
-                      basename(slashWindowsPath(listing.path).replace(/\/+$/, "")) || listing.path,
-                      200,
-                    ),
-                  );
-                  setSelected(listing.path);
-                  setAddError(null);
-                }}
+                disabled={!enabled || browser.listing === null}
+                onClick={() => void choose()}
               >
                 {t("agentView.remote.workspaceAdd.choose")}
               </Button>
@@ -346,48 +229,6 @@ export function RemoteAddWorkspaceDialog({
   );
 }
 
-function FolderRow({
-  label,
-  drive,
-  disabled,
-  onOpen,
-}: {
-  label: string;
-  drive?: boolean;
-  disabled: boolean;
-  onOpen: () => void;
-}) {
-  const Icon = drive ? HardDrive : Folder;
-  return (
-    <button
-      type="button"
-      className="flex w-full items-center gap-2 rounded-(--radius-control) px-2 py-1 text-left hover:bg-[var(--state-hover-bg)] disabled:opacity-60"
-      disabled={disabled}
-      onClick={onOpen}
-    >
-      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 truncate" title={label}>
-        {label}
-      </span>
-    </button>
-  );
-}
-
 function FolderPath({ path }: { path: string }) {
   return <p className="break-all font-mono text-app-micro text-muted-foreground">{path}</p>;
-}
-
-function FolderError({ message, detail }: { message: string; detail: string }) {
-  const { t } = useTranslation();
-  return (
-    <div role="alert">
-      <p className="text-(--state-error-fg)">{message}</p>
-      {detail && (
-        <details className="text-app-micro text-muted-foreground">
-          <summary className="cursor-pointer">{t("action.show_details")}</summary>
-          <p className="break-all">{detail}</p>
-        </details>
-      )}
-    </div>
-  );
 }
