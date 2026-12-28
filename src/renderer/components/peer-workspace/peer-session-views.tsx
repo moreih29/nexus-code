@@ -1,14 +1,5 @@
-import {
-  ChevronDown,
-  Ellipsis,
-  FileDiff,
-  MessageSquarePlus,
-  Plus,
-  SquareTerminal,
-} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { copyTextViaIpc } from "@/utils/clipboard";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import { peerWorkspaceId } from "../../../shared/fs/peer-url";
 import type { RoomPeer } from "../../../shared/remote/room";
@@ -23,8 +14,10 @@ import { useAgentViewStore } from "../../state/stores/agent-view";
 import type { RemoteTarget } from "../../state/stores/remote-view";
 import { useTerminalStore } from "../../state/stores/terminal";
 import { useUIStore } from "../../state/stores/ui";
+import { NewChatButton } from "../agent-list/new-chat-button";
 import { ListNote, StatusSections } from "../agent-list/status-view";
-import { TaskHeaderAction, TaskHeaderLine } from "../agent-list/task-row-line";
+import { TaskHeaderActions } from "../agent-list/task-header-actions";
+import { TaskHeaderLine } from "../agent-list/task-row-line";
 import { TaskSections, worktreeName } from "../agent-list/task-view";
 import { RemoteNewMenu } from "../agent-view/remote-new-menu";
 import {
@@ -34,14 +27,6 @@ import {
 } from "../agent-view/remote-session-actions";
 import { RemoteSessionBranch } from "../agent-view/remote-session-branch";
 import { listedByDefault, statusGroups } from "../agent-view/remote-session-lists";
-import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
-import { Button } from "../ui/button";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
 import { PeerTaskInfo } from "./task-info";
 
 export type RenderSession = (
@@ -231,7 +216,6 @@ export function PeerTaskHeading({
   onOpenSession: (opened: RemoteTarget) => void;
   onShowChanges: () => void;
 }) {
-  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const branch = workspace.git?.branch;
   const where: PeerWorkspaceRef | undefined = peer && {
@@ -252,44 +236,21 @@ export function PeerTaskHeading({
       menuOpen={menuOpen}
       testId="peer-agent-list-task-header"
       actions={
-        <>
-          <TaskHeaderAction label={t("agentList.detail.show_changes")} onClick={onShowChanges}>
-            <FileDiff aria-hidden className="size-3.5" />
-          </TaskHeaderAction>
-          {where && peerServes(peer, "terminal.control") && (
-            <TaskHeaderAction
-              label={t("agentList.task.open_terminal")}
-              onClick={() => void newPeerTerminal(where, undefined, onOpenSession)}
-            >
-              <SquareTerminal aria-hidden className="size-3.5" />
-            </TaskHeaderAction>
-          )}
-          {where && peerServes(peer, "chat.control") && (
-            <TaskHeaderAction
-              label={t("agentList.list.new_claude")}
-              onClick={() => void newPeerChat(where, "claude", undefined, onOpenSession)}
-            >
-              <MessageSquarePlus aria-hidden className="size-3.5" />
-            </TaskHeaderAction>
-          )}
-          <DropdownMenuRoot onOpenChange={setMenuOpen}>
-            <DropdownMenuTrigger>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                className="size-6"
-                tooltip={t("agentList.task.more")}
-              >
-                <Ellipsis aria-hidden className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void copyTextViaIpc(workspace.path)}>
-                {t("agentList.task.copy_path")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuRoot>
-        </>
+        <TaskHeaderActions
+          path={workspace.path}
+          onShowChanges={onShowChanges}
+          onOpenTerminal={
+            where && peerServes(peer, "terminal.control")
+              ? () => void newPeerTerminal(where, undefined, onOpenSession)
+              : undefined
+          }
+          onOpenChat={
+            where && peerServes(peer, "chat.control")
+              ? () => void newPeerChat(where, "claude", undefined, onOpenSession)
+              : undefined
+          }
+          onMenuOpenChange={setMenuOpen}
+        />
       }
     />
   );
@@ -304,7 +265,6 @@ export function PeerNewChat({
   workspace: RemoteWorkspace;
   onOpenSession: (opened: RemoteTarget) => void;
 }) {
-  const { t } = useTranslation();
   const agent = chatAgentOf(useTerminalStore((s) => s.taskAgent ?? DEFAULT_TASK_AGENT));
   if (!peerServes(peer, "chat.control")) return null;
   const where: PeerWorkspaceRef = {
@@ -314,36 +274,20 @@ export function PeerNewChat({
     workspaceName: workspace.name,
     path: workspace.path,
   };
-  const Icon = agent === "claude" ? ClaudeIcon : CodexIcon;
-  const label = t(agent === "claude" ? "tabBar.new_claude" : "tabBar.new_codex");
   return (
-    <div className="ml-auto flex">
-      <Button
-        size="icon-sm"
-        className="w-auto gap-1 rounded-r-none px-2 @max-[200px]/agents:px-1.5"
-        tooltip={label}
-        onClick={() => void newPeerChat(where, agent, undefined, onOpenSession)}
-        data-testid="peer-agent-list-new-chat"
-        data-agent={agent}
-      >
-        <Plus aria-hidden className="size-3.5" />
-        <Icon aria-hidden className="size-3.5 @max-[200px]/agents:hidden" />
-      </Button>
-      <RemoteNewMenu
-        peer={peer}
-        workspace={workspace}
-        onOpenSession={onOpenSession}
-        chatsOnly
-        trigger={
-          <Button
-            size="icon-sm"
-            className="w-6 rounded-l-none border-l border-primary-foreground/25"
-            tooltip={t("agentList.list.new_chat")}
-          >
-            <ChevronDown aria-hidden className="size-3.5" />
-          </Button>
-        }
-      />
-    </div>
+    <NewChatButton
+      agent={agent}
+      onOpen={() => void newPeerChat(where, agent, undefined, onOpenSession)}
+      testId="peer-agent-list-new-chat"
+      renderMenu={(trigger) => (
+        <RemoteNewMenu
+          peer={peer}
+          workspace={workspace}
+          onOpenSession={onOpenSession}
+          chatsOnly
+          trigger={trigger}
+        />
+      )}
+    />
   );
 }

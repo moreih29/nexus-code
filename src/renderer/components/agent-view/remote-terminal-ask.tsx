@@ -1,12 +1,9 @@
-import { CircleAlert } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RpcParams } from "../../../../packages/remote-protocol/src/rpc";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { ipcSettled } from "../../ipc/client";
 import type { TerminalAsk } from "../../state/stores/remote-view";
-import { cn } from "../../utils/cn";
-import { Button } from "../ui/button";
+import { PermissionCard } from "../agent-list/permission-card";
 
 export type TerminalDecision = RpcParams<"terminal.answer">["decision"];
 
@@ -27,91 +24,36 @@ export function RemoteTerminalAsk({
   onAnswered: () => void;
 }) {
   const { t } = useTranslation();
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   const { tool, target } = askParts(ask.text);
 
   const answer = async (decision: TerminalDecision) => {
-    setSending(true);
-    setFailure(null);
     const result = await ipcSettled(onAnswer(decision));
-    setSending(false);
     if (result.ok) {
       onAnswered();
-      return;
+      return null;
     }
-    setFailure(
-      result.kind === "not-found"
-        ? t("agentList.permission.failed")
-        : t("agentView.remote.failed", { message: result.message }),
-    );
+    return result.kind === "not-found"
+      ? t("agentList.permission.failed")
+      : t("agentView.remote.failed", { message: result.message });
   };
 
   return (
     <div className="shrink-0 border-border border-t px-3 py-2">
-      <section
-        aria-label={t("agentList.permission.title")}
-        className="mx-auto flex max-w-[860px] flex-col gap-2 rounded-(--radius-raised) border border-(--state-warning-fg)/40 bg-(--state-warning-fg)/5 p-3"
-        data-testid="remote-terminal-ask"
-      >
-        <span className="flex min-w-0 items-center gap-2 text-app-ui-sm text-(--state-warning-fg)">
-          <CircleAlert aria-hidden className="size-3 shrink-0" />
-          <span className="truncate">{t("agentList.permission.title")}</span>
-        </span>
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="shrink-0 text-app-body-emphasis text-foreground">{tool}</span>
-          {target && (
-            <span
-              className="min-w-0 break-all font-mono text-app-ui-sm text-foreground"
-              title={target}
-            >
-              {target}
-            </span>
-          )}
-        </span>
-        <span className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={sending} onClick={() => void answer("allow")}>
-            {t("agentList.permission.allow")}
-          </Button>
-          {ask.always !== false && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={sending}
-              onClick={() => void answer("allowAlways")}
-            >
-              {t("agentList.permission.allow_always")}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={sending}
-            onClick={() => void answer("deny")}
-          >
-            {t("agentList.permission.deny_send")}
-          </Button>
-          {ask.subagent !== true && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={sending}
-              onClick={() => void answer("denyStop")}
-            >
-              {t("agentList.permission.deny_stop")}
-            </Button>
-          )}
-        </span>
-        <span
-          className={cn(
-            "text-app-micro",
-            failure ? "text-(--state-error-fg)" : "text-muted-foreground",
-          )}
-          {...(failure ? { role: "alert" } : {})}
-        >
-          {failure ?? t("agentList.permission.terminal_too")}
-        </span>
-      </section>
+      <PermissionCard
+        title={
+          ask.subagent
+            ? t("agentList.permission.from_agent", { name: t("agentList.agents.label_fallback") })
+            : t("agentList.permission.title")
+        }
+        tool={tool}
+        target={target}
+        canAllowAlways={ask.always !== false}
+        canStop={ask.subagent !== true}
+        takesReason={false}
+        onAnswer={answer}
+        className="mx-auto max-w-[860px]"
+        testId="remote-terminal-ask"
+      />
     </div>
   );
 }

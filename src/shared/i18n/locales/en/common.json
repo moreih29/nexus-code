@@ -2168,7 +2168,6 @@
     "gitPatchOnly": "Full comparison unavailable · Changed sections only",
     "gitPatchTruncated": "Partial patch",
     "gitOutsideWorkspace": "Outside workspace",
-    "gitCommitMissing": "Commit unavailable",
     "sessionGone": "Gone"
   },
   "agentConfig": {

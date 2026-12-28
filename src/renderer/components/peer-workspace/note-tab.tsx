@@ -1,4 +1,3 @@
-import { ScrollText } from "lucide-react";
 import { Tabs } from "radix-ui";
 import {
   Children,
@@ -19,6 +18,7 @@ import {
   peerTabId,
 } from "../../state/stores/peer-workspace";
 import { cn } from "../../utils/cn";
+import { NoteHeaderFrame } from "../notes/note-frame";
 import { TranscriptPanel } from "../notes/transcript-panel";
 import { EmptyState } from "../ui/empty-state";
 import { MarkdownBody } from "../ui/markdown-body";
@@ -136,8 +136,8 @@ export function PeerNoteView({
       className="@container/note flex h-full min-h-0 flex-col bg-[var(--surface-island-bg,transparent)]"
       data-testid="peer-note-view"
     >
-      <div className="flex shrink-0 flex-wrap items-start gap-2 border-b border-border px-6 pt-3 pb-2.5">
-        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+      <NoteHeaderFrame
+        title={
           <h2
             className={cn(
               "truncate text-[17px] font-semibold",
@@ -147,25 +147,18 @@ export function PeerNoteView({
           >
             {title}
           </h2>
-          <span className="truncate text-app-micro text-muted-foreground">
+        }
+        caption={
+          <span className="truncate">
             {workspaceName} · {noteTime(note.updatedAt)}
           </span>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {!showTranscript && recordings > 0 && (
-            <button
-              type="button"
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-(--radius-control) border border-border px-2.5 text-app-ui-sm text-foreground hover:bg-[var(--state-hover-bg)]"
-              onClick={() => setTranscriptOpen(true)}
-              data-testid="note-show-transcript"
-            >
-              <ScrollText className="size-3.5" aria-hidden="true" />
-              {t("transcript.show")}
-            </button>
-          )}
-          <PeerReadOnlyBadge />
-        </div>
-      </div>
+        }
+        onShowTranscript={
+          !showTranscript && recordings > 0 ? () => setTranscriptOpen(true) : undefined
+        }
+      >
+        <PeerReadOnlyBadge />
+      </NoteHeaderFrame>
       <div className="flex min-h-0 flex-1 flex-col @min-[720px]/note:flex-row">
         <div className="note-doc relative min-h-0 min-w-0 flex-1 overflow-y-auto px-7 pt-4">
           <PeerNoteMarkdown source={note.title ? withoutHeading(note.markdown) : note.markdown} />

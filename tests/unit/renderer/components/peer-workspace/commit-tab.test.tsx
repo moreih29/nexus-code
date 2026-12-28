@@ -1,14 +1,12 @@
 import { expect, spyOn, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { CommitDetails } from "../../../../../src/renderer/components/editor/commit-view";
 import {
   type PeerCommit,
   readPeerCommit,
   readPeerCommitPatch,
 } from "../../../../../src/renderer/components/peer-workspace/commit-model";
-import {
-  PeerCommitDetails,
-  PeerCommitFilePatch,
-} from "../../../../../src/renderer/components/peer-workspace/commit-tab";
+import { PeerCommitFilePatch } from "../../../../../src/renderer/components/peer-workspace/commit-tab";
 import * as ipc from "../../../../../src/renderer/ipc/client";
 import { ipcErr, ipcOk } from "../../../../../src/shared/ipc/result";
 
@@ -37,7 +35,7 @@ test("the commit message and truncated file list render independently of file pa
       { signal },
     );
     const markup = renderToStaticMarkup(
-      <PeerCommitDetails detail={detail} target={peer} canRead={false} rejoin={0} />,
+      <CommitDetails detail={detail} renderFile={(file) => file.path} />,
     );
     expect(markup).toContain("Commit description");
     expect(markup).toContain("Ada");

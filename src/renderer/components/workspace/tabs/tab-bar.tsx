@@ -1,8 +1,7 @@
-import { Bot, EyeOff, FilePlus, Globe, Plus } from "lucide-react";
+import { Bot, EyeOff, FilePlus, Globe } from "lucide-react";
 import { Tabs as RadixTabs } from "radix-ui";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -11,8 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DND_TAB_BAR_ATTR } from "@/components/workspace/dnd/markers";
-import { fadeMask, useStripOverflow } from "@/hooks/use-strip-overflow";
-import { useTabInSight } from "@/hooks/use-tab-in-sight";
 import { shortcutFor } from "@/keybindings/shortcut-labels";
 import { requestTabFocus } from "@/services/tab-focus";
 import { basename } from "@/utils/path";
@@ -26,9 +23,9 @@ import { NewChatMenuItems } from "../../agent-profiles/new-chat-menu";
 import { NewTerminalMenuItems } from "../../agent-profiles/new-terminal-menu";
 import { formatDiffRefPair } from "../../editor/format-diff-refs";
 import { useTabBarDropTarget } from "../dnd/use-tab-bar-drop-target";
-import { OverflowTabsMenu } from "./overflow-tabs-menu";
 import { TabIcon } from "./tab-icons";
 import { TabItem } from "./tab-item";
+import { NewTabButton, TAB_STRIP_CLASS, TabStrip } from "./tab-strip";
 
 interface TabBarProps {
   workspaceId: string;
@@ -64,10 +61,6 @@ export function TabBar({
   const { t } = useTranslation();
   const browserProfiles = useBrowserProfilesStore((state) => state.profiles);
   const { barRef, tabsListRef, insertion } = useTabBarDropTarget({ workspaceId, leafId });
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  useTabInSight(stripRef, activeTabId, (strip) =>
-    strip.querySelector('[role="tab"][data-state="active"]'),
-  );
 
   const sortedTabs = useMemo(() => {
     const pinned = tabs.filter((t) => t.isPinned);
@@ -75,9 +68,6 @@ export function TabBar({
     return [...pinned, ...unpinned];
   }, [tabs]);
   const sortedIds = useMemo(() => sortedTabs.map((tab) => tab.id), [sortedTabs]);
-  const overflow = useStripOverflow(stripRef, sortedIds, (strip, id) =>
-    strip.querySelector(`[data-tab-id="${CSS.escape(id)}"]`),
-  );
 
   const externalTabParentDir = useMemo(() => {
     const suffixMap = new Map<string, string | undefined>();
@@ -116,49 +106,18 @@ export function TabBar({
       role="status"
       aria-live="polite"
       {...{ [DND_TAB_BAR_ATTR]: "" }}
-      className="flex items-center h-9 shrink-0 px-1.5"
+      className={TAB_STRIP_CLASS}
     >
       <RadixTabs.Root
         value={activeTabId ?? ""}
         onValueChange={onSelectTab}
         className="flex items-center h-full w-full min-w-0"
       >
-        <div
-          ref={stripRef}
-          className="h-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ maskImage: fadeMask(overflow) }}
-        >
-          <RadixTabs.List
-            ref={tabsListRef}
-            className="relative flex items-center h-full w-max"
-            aria-label={t("tabBar.open_tabs")}
-          >
-            {sortedTabs.map((tab) => (
-              <TabItem
-                key={tab.id}
-                workspaceId={workspaceId}
-                leafId={leafId}
-                tab={tab}
-                displayTitle={tab.title}
-                parentDirSuffix={diffTabRefSuffix.get(tab.id) ?? externalTabParentDir.get(tab.id)}
-                onCloseTab={onCloseTab}
-                onTabContextMenu={onTabContextMenu}
-              />
-            ))}
-
-            {insertion && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-primary"
-                style={{ left: insertion.x, transform: "translateX(-1px)" }}
-              />
-            )}
-          </RadixTabs.List>
-        </div>
-
-        <OverflowTabsMenu
-          hidden={overflow.hidden}
-          renderTab={(id) => {
+        <TabStrip
+          ids={sortedIds}
+          activeId={activeTabId}
+          listRef={tabsListRef}
+          renderHidden={(id) => {
             const tab = tabs.find((candidate) => candidate.id === id);
             if (!tab) return null;
             const suffix = diffTabRefSuffix.get(id) ?? externalTabParentDir.get(id);
@@ -169,66 +128,85 @@ export function TabBar({
               </>
             );
           }}
-          onSelect={(id) => {
+          onSelectHidden={(id) => {
             onSelectTab(id);
             requestTabFocus(id);
           }}
-        />
-
-        <DropdownMenuRoot>
-          <DropdownMenuTrigger>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0 text-muted-foreground hover:text-foreground ml-0"
-              aria-label={t("tabBar.new_tab")}
-            >
-              <Plus aria-hidden width={16} height={16} strokeWidth={1.5} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            side="bottom"
-            sideOffset={4}
-            onCloseAutoFocus={(e) => e.preventDefault()}
-          >
-            <DropdownMenuItem onSelect={() => onNewUntitledTab()}>
-              <FilePlus aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-              <span className="flex-1">{t("tabBar.new_file")}</span>
-              <DropdownMenuShortcut>{shortcutFor(COMMANDS.fileNew)}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <NewTerminalMenuItems
-              workspaceId={workspaceId}
-              shortcut={shortcutFor(COMMANDS.terminalNew)}
-              onOpen={onNewTerminalTab}
-            />
-            <DropdownMenuItem onSelect={() => onNewBrowserTab()}>
-              <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-              <span className="flex-1">{t("tabBar.new_browser")}</span>
-            </DropdownMenuItem>
-            {browserProfiles.map((profile) => (
-              <DropdownMenuItem
-                key={profile.id}
-                onSelect={() => onNewBrowserTab(profilePartition(profile.id))}
+          newTab={
+            <DropdownMenuRoot>
+              <DropdownMenuTrigger>
+                <NewTabButton />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                side="bottom"
+                sideOffset={4}
+                onCloseAutoFocus={(e) => e.preventDefault()}
               >
-                <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-                <span className="flex-1">
-                  {t("tabBar.new_browser_profile", { name: profile.name })}
-                </span>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem onSelect={() => onNewBrowserTab(PRIVATE_BROWSER_PARTITION)}>
-              <EyeOff aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-              <span className="flex-1">{t("tabBar.new_private_browser")}</span>
-            </DropdownMenuItem>
-            <NewChatMenuItems workspaceId={workspaceId} agent="claude" onOpen={onNewClaudeTab} />
-            <NewChatMenuItems workspaceId={workspaceId} agent="codex" onOpen={onNewCodexTab} />
-            <DropdownMenuItem onSelect={() => onShowAgentList()}>
-              <Bot aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-              <span className="flex-1">{t("tabBar.agent_list")}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenuRoot>
+                <DropdownMenuItem onSelect={() => onNewUntitledTab()}>
+                  <FilePlus aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+                  <span className="flex-1">{t("tabBar.new_file")}</span>
+                  <DropdownMenuShortcut>{shortcutFor(COMMANDS.fileNew)}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+                <NewTerminalMenuItems
+                  workspaceId={workspaceId}
+                  shortcut={shortcutFor(COMMANDS.terminalNew)}
+                  onOpen={onNewTerminalTab}
+                />
+                <DropdownMenuItem onSelect={() => onNewBrowserTab()}>
+                  <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+                  <span className="flex-1">{t("tabBar.new_browser")}</span>
+                </DropdownMenuItem>
+                {browserProfiles.map((profile) => (
+                  <DropdownMenuItem
+                    key={profile.id}
+                    onSelect={() => onNewBrowserTab(profilePartition(profile.id))}
+                  >
+                    <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+                    <span className="flex-1">
+                      {t("tabBar.new_browser_profile", { name: profile.name })}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem onSelect={() => onNewBrowserTab(PRIVATE_BROWSER_PARTITION)}>
+                  <EyeOff aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+                  <span className="flex-1">{t("tabBar.new_private_browser")}</span>
+                </DropdownMenuItem>
+                <NewChatMenuItems
+                  workspaceId={workspaceId}
+                  agent="claude"
+                  onOpen={onNewClaudeTab}
+                />
+                <NewChatMenuItems workspaceId={workspaceId} agent="codex" onOpen={onNewCodexTab} />
+                <DropdownMenuItem onSelect={() => onShowAgentList()}>
+                  <Bot aria-hidden className="size-3.5 mr-1.5 shrink-0" />
+                  <span className="flex-1">{t("tabBar.agent_list")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuRoot>
+          }
+        >
+          {sortedTabs.map((tab) => (
+            <TabItem
+              key={tab.id}
+              workspaceId={workspaceId}
+              leafId={leafId}
+              tab={tab}
+              displayTitle={tab.title}
+              parentDirSuffix={diffTabRefSuffix.get(tab.id) ?? externalTabParentDir.get(tab.id)}
+              onCloseTab={onCloseTab}
+              onTabContextMenu={onTabContextMenu}
+            />
+          ))}
+
+          {insertion && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-primary"
+              style={{ left: insertion.x, transform: "translateX(-1px)" }}
+            />
+          )}
+        </TabStrip>
       </RadixTabs.Root>
     </div>
   );
