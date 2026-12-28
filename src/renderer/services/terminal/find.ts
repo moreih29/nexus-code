@@ -1,8 +1,8 @@
-import { type DomFinder, FIND_COLORS } from "../editor/preview/find/dom-finder";
-import { createFindHighlights, type FindHighlights } from "../editor/preview/find/find-highlights";
-import { findMatches } from "../editor/preview/find/find-matches";
+import { FIND_COLORS, type Finder } from "../find/dom-finder";
+import { createFindHighlights, type FindHighlights } from "../find/find-highlights";
+import { findMatches } from "../find/find-matches";
 import { type RowsText, rowAt, rowsText } from "./buffer-rows";
-import type { Disposable, TerminalLike } from "./controller-types";
+import type { Disposable, MarkerLike, TerminalLike } from "./controller-types";
 import { cursorRow } from "./keep-cursor";
 
 const AGAIN_MS = 250;
@@ -43,7 +43,7 @@ let finders = 0;
 export function createTerminalFinder(
   terminal: () => TerminalLike | null,
   report: (total: number, current: number) => void,
-): DomFinder {
+): Finder {
   const name = `nexus-terminal-find-${++finders}`;
   let highlights: FindHighlights | null = null;
   let query = "";
@@ -51,9 +51,9 @@ export function createTerminalFinder(
   let rows: RowsText = { text: "", starts: [0] };
   let found: number[] = [];
   let current = -1;
-  let mark: { marker: ReturnType<TerminalLike["registerMarker"]>; line: number } | null = null;
+  let mark: { marker: MarkerLike; line: number } | null = null;
   let place: {
-    marker: ReturnType<TerminalLike["registerMarker"]>;
+    marker: MarkerLike;
     row: number;
     offset: number;
   } | null = null;

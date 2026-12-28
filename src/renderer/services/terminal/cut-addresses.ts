@@ -13,7 +13,7 @@ interface Body extends RowPart {
   readonly gap: number;
 }
 
-const MAX_ROWS = 60;
+export const MAX_CUT_ROWS = 60;
 const MAX_GAP = 2;
 const BOXED = /^(\s*[│┃║|]\s*)(.*?)\s*[│┃║|]\s*$/u;
 const OPEN_ADDRESS = new RegExp(`\\bhttps?:\\/\\/${ADDRESS_CHAR}+$`, "iu");
@@ -55,10 +55,11 @@ function goesOn(body: Body, next: Body): boolean {
 }
 
 export function cutAddressFrom(buffer: AnsiBufferLike, y: number): RowPart[] | null {
+  if (!buffer.getLine?.(y)?.translateToString(true).includes("://")) return null;
   let last = bodyAt(buffer, y);
   if (!last || !OPEN_ADDRESS.test(last.text)) return null;
   const rows = [last];
-  while (rows.length < MAX_ROWS) {
+  while (rows.length < MAX_CUT_ROWS) {
     const next = bodyAt(buffer, last.y + 1);
     if (!next || !goesOn(last, next)) break;
     rows.push(next);
@@ -69,7 +70,7 @@ export function cutAddressFrom(buffer: AnsiBufferLike, y: number): RowPart[] | n
 }
 
 export function cutAddressAt(buffer: AnsiBufferLike, y: number): RowPart[] | null {
-  for (let first = y; first >= 0 && y - first < MAX_ROWS; first--) {
+  for (let first = y; first >= 0 && y - first < MAX_CUT_ROWS; first--) {
     const rows = cutAddressFrom(buffer, first);
     if (rows?.some((row) => row.y === y)) return rows;
     const body = bodyAt(buffer, first);

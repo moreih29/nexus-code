@@ -101,8 +101,8 @@ export function startTerminalWatch(
   { ansi = false, scrolls = false }: { ansi?: boolean; scrolls?: boolean } = {},
 ): Screen {
   stopTerminalWatch(watchId);
-  const read = () =>
-    fitScreen(ansi ? controller.readScreen(lines) : { text: controller.readText(lines) });
+  const reader = ansi ? controller.screenReader() : null;
+  const read = () => fitScreen(reader?.read(lines) ?? { text: controller.readText(lines) });
   let sent = read();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = 0;
@@ -120,6 +120,7 @@ export function startTerminalWatch(
   const stop = () => {
     ended = true;
     off?.();
+    reader?.dispose();
     if (timer) clearTimeout(timer);
     if (watches.get(watchId)?.stop === stop) watches.delete(watchId);
   };

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createDomFinder } from "../../../../../../src/renderer/services/editor/preview/find/dom-finder";
-import { createFindHighlights } from "../../../../../../src/renderer/services/editor/preview/find/find-highlights";
-import { findMatches } from "../../../../../../src/renderer/services/editor/preview/find/find-matches";
+import { createDomFinder } from "../../../../../src/renderer/services/find/dom-finder";
+import { createFindHighlights } from "../../../../../src/renderer/services/find/find-highlights";
+import { findMatches } from "../../../../../src/renderer/services/find/find-matches";
 
 describe("findMatches", () => {
   test("the query is text, not a pattern", () => {

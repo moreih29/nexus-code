@@ -26,11 +26,11 @@ import { relativeTo } from "../../../utils/path";
 import { HtmlPreview } from "../../editor/preview/html-preview";
 import { ImagePreview } from "../../editor/preview/image-preview";
 import { JsonTreePreview } from "../../editor/preview/json-tree-preview";
-import { PreviewFindScope } from "../../editor/preview/preview-find";
 import { SvgPreview } from "../../editor/preview/svg-preview";
 import { TablePreview } from "../../editor/preview/table-preview";
 import { ViewModeToggle } from "../../editor/preview/view-mode-toggle";
 import { YamlTreePreview } from "../../editor/preview/yaml-tree-preview";
+import { FindScope } from "../../find/find-scope";
 import { EmptyState } from "../../ui/empty-state";
 import { ConflictResolvedBanner } from "./conflict-resolved-banner";
 import { EditorBreadcrumbs } from "./editor-breadcrumbs";
@@ -348,7 +348,7 @@ export function EditorView({
       </div>
 
       {showPreview && (
-        <PreviewFindScope className="flex-1 min-h-0">
+        <FindScope className="flex-1 min-h-0">
           <PreviewPane
             filePath={filePath}
             workspaceId={workspaceId}
@@ -356,7 +356,7 @@ export function EditorView({
             source={previewSource}
             onToggleTask={readOnly ? undefined : onToggleTask}
           />
-        </PreviewFindScope>
+        </FindScope>
       )}
     </div>
   );

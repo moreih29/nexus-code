@@ -150,18 +150,31 @@ export interface AnsiScreen {
   caret?: TerminalCaret;
 }
 
-interface Row {
+export interface Row {
   start: number;
   end: number;
   text: string;
+  ansi?: string;
 }
 
-export function lastRows(buffer: AnsiBufferLike, lines: number): Row[] {
+export interface KeptRows {
+  endingAt(y: number): Row | undefined;
+  keep(rows: readonly Row[]): void;
+}
+
+export function lastRows(buffer: AnsiBufferLike, lines: number, kept?: KeptRows): Row[] {
   const rows: Row[] = [];
   let shown = 0;
   let end = -1;
   let text = "";
   for (let y = (buffer.length ?? 0) - 1; y >= 0 && shown < lines; y--) {
+    const known = end < 0 ? kept?.endingAt(y) : undefined;
+    if (known) {
+      rows.push(known);
+      if (shown > 0 || known.text.trim() !== "") shown++;
+      y = known.start;
+      continue;
+    }
     const line = buffer.getLine?.(y);
     if (!line) continue;
     if (end < 0) end = y;
@@ -207,20 +220,23 @@ export function bufferScreen(
   lines: number,
   cursor?: CursorAt | null,
   urls?: RowUrls,
+  kept?: KeptRows,
 ): AnsiScreen {
-  const rows = lastRows(buffer, lines);
+  const rows = lastRows(buffer, lines, kept);
   const last = countToLastText(rows);
   const cell = buffer.getNullCell?.();
+  for (const row of rows.slice(0, last)) {
+    if (row.ansi !== undefined) continue;
+    row.ansi = "";
+    for (let y = row.start; y <= row.end; y++) {
+      const line = buffer.getLine?.(y);
+      if (line) row.ansi += rowAnsi(line, cell, y === row.end, urls?.(y));
+    }
+  }
+  kept?.keep(rows);
   const text = rows
     .slice(0, last)
-    .map(({ start, end }) => {
-      let out = "";
-      for (let y = start; y <= end; y++) {
-        const line = buffer.getLine?.(y);
-        if (line) out += rowAnsi(line, cell, y === end, urls?.(y));
-      }
-      return out;
-    })
+    .map((row) => row.ansi)
     .join("\n");
   if (!cursor) return { text };
   const at = rows.findIndex((row) => row.start <= cursor.row && cursor.row <= row.end);

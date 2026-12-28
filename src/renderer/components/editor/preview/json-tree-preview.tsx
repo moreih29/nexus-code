@@ -10,8 +10,6 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_FIND_MATCHES } from "@/services/editor/preview/find/dom-finder";
-import { findMatches } from "@/services/editor/preview/find/find-matches";
 import {
   ancestorPaths,
   countValues,
@@ -26,9 +24,11 @@ import {
   valueText,
   visibleRows,
 } from "@/services/editor/preview/json-tree";
+import { MAX_FIND_MATCHES } from "@/services/find/dom-finder";
+import { findMatches } from "@/services/find/find-matches";
 import { cn } from "../../../utils/cn";
+import { type FindMark, type FindResult, MarkedLine, useFinder } from "../../find/find-scope";
 import { IconButton } from "../../ui/icon-button";
-import { type FindMark, type FindResult, MarkedLine, usePreviewFinder } from "./preview-find";
 
 const ROW_PX = 22;
 const INDENT_PX = 16;
@@ -166,7 +166,7 @@ function JsonTree({ root, count, format }: { root: JsonValue; count: number; for
   const freshRef = useRef(false);
   const revealRef = useRef(false);
 
-  usePreviewFinder(
+  useFinder(
     useCallback((report: (result: FindResult) => void) => {
       reportRef.current = report;
       return {
