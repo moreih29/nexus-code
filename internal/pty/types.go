@@ -16,6 +16,7 @@ const (
 	RingCapBytes = 1 * 1024 * 1024
 
 	terminalReset = "\x1bc"
+	cursorQuery   = "\x1b[6n"
 )
 
 type EventSink func(event string, payload any) error
@@ -32,8 +33,9 @@ type SpawnParams struct {
 }
 
 type SpawnResult struct {
-	PID      int  `json:"pid"`
-	Attached bool `json:"attached,omitempty"`
+	PID           int  `json:"pid"`
+	Attached      bool `json:"attached,omitempty"`
+	FollowsCursor bool `json:"followsCursor,omitempty"`
 }
 
 type WriteParams struct {

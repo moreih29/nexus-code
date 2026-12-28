@@ -60,6 +60,30 @@ export function oscCursorStyle(data: string): string {
   return OSC_CURSOR_KEYWORDS.has(keyword) ? keyword : "";
 }
 
+const CURSOR_POSITION_QUERY = 6;
+const CURSOR_ANSWER_MS = 1000;
+
+function ignoreCursorMovesFromBeforeAResize(term: TerminalLike): Disposable[] {
+  let answered: { row: number; column: number; cols: number; rows: number; at: number } | null =
+    null;
+  return [
+    term.parser.registerCsiHandler({ final: "n" }, (params) => {
+      if (params[0] !== CURSOR_POSITION_QUERY) return false;
+      const { cursorX = 0, cursorY = 0 } = term.buffer.active;
+      const { cols, rows } = term;
+      answered = { row: cursorY + 1, column: cursorX + 1, cols, rows, at: performance.now() };
+      return false;
+    }),
+    term.parser.registerCsiHandler({ final: "H" }, (params) => {
+      const last = answered;
+      answered = null;
+      if (!last || performance.now() - last.at > CURSOR_ANSWER_MS) return false;
+      const resized = last.cols !== term.cols || last.rows !== term.rows;
+      return resized && (params[0] || 1) === last.row && (params[1] || 1) === last.column;
+    }),
+  ];
+}
+
 export function installCursorTracking(
   term: TerminalLike,
   setHidden: (hidden: boolean) => void,
@@ -74,6 +98,7 @@ export function installCursorTracking(
     return false;
   };
   return [
+    ...ignoreCursorMovesFromBeforeAResize(term),
     term.parser.registerCsiHandler({ prefix: "?", final: "h" }, cursorShown(true)),
     term.parser.registerCsiHandler({ prefix: "?", final: "l" }, cursorShown(false)),
     term.parser.registerCsiHandler({ intermediates: "!", final: "p" }, reset),

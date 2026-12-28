@@ -43,6 +43,7 @@ export interface SpawnedSession {
   pid: number;
   shellPath?: string;
   missingShell?: string;
+  followsCursor?: boolean;
 }
 
 export interface PtyClient {

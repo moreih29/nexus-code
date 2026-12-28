@@ -79,11 +79,12 @@ afterAll(() => {
 let mockForegroundProcessName = "lazygit";
 const foregroundByTab = new Map<string, string>();
 
+let spawnReply: { pid: number; followsCursor?: boolean } = { pid: 1234 };
 mock.module("../../../../../src/renderer/ipc/client", () => ({
   ipcCallResult: mock((channel: string, method: string, args: unknown) => {
     ipcCalls.push({ channel, method, args });
     if (channel === "pty" && method === "spawn")
-      return Promise.resolve({ ok: true as const, value: { pid: 1234 } });
+      return Promise.resolve({ ok: true as const, value: spawnReply });
     if (channel === "pty" && method === "foregroundProcess") {
       const tabId = (args as { tabId: string }).tabId;
       const name = foregroundByTab.get(tabId) ?? mockForegroundProcessName;
@@ -173,9 +174,13 @@ const {
   oscCursorStyle,
   escapeDroppedPath,
 } = await import("../../../../../src/renderer/services/terminal/controller");
-const { createPtyClient, STARTUP_INPUT_QUIET_MS } = await import(
-  "../../../../../src/renderer/services/terminal/pty-client"
-);
+const {
+  createPtyClient,
+  forgetSession,
+  sessionFollowsCursor,
+  spawnSession,
+  STARTUP_INPUT_QUIET_MS,
+} = await import("../../../../../src/renderer/services/terminal/pty-client");
 const { subscribeTerminalReopenRequest } = await import(
   "../../../../../src/renderer/services/terminal/reopen-requests"
 );
@@ -967,6 +972,59 @@ describe("services/terminal open and close", () => {
     ]);
     conpty.dispose();
     plain.dispose();
+  });
+});
+
+describe("services/terminal ConPTY that asks for the cursor", () => {
+  const openConpty = async (tabId: string, followsCursor: boolean) => {
+    const harness = makeTerminalControllerDeps(() =>
+      Promise.resolve({ pid: 1, ...(followsCursor ? { followsCursor } : {}) }),
+    );
+    const windowsPty = { backend: "conpty", buildNumber: 26100 } as const;
+    const options: Record<string, unknown> = { windowsPty };
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId,
+        cwd: "/workspace",
+        container: { clientWidth: 800, clientHeight: 480 } as HTMLElement,
+        windowsPty,
+      },
+      {
+        ...harness.deps,
+        createTerminal: (given) => {
+          const term = harness.deps.createTerminal(given);
+          Object.assign(term.options, options);
+          options.live = term.options;
+          return term;
+        },
+      },
+    );
+    await flushTerminalInit();
+    controller.dispose();
+    return (options.live as { windowsPty?: unknown }).windowsPty;
+  };
+
+  it("lets xterm bring lines back from scrollback", async () => {
+    expect(await openConpty("follows", true)).toEqual({});
+  });
+
+  it("keeps blank rows for one that does not ask", async () => {
+    expect(await openConpty("stale", false)).toEqual({ backend: "conpty", buildNumber: 26100 });
+  });
+
+  it("remembers it for a view opened again on the running terminal", async () => {
+    resetIpc();
+    const size = { cols: 80, rows: 24 };
+    spawnReply = { pid: 7, followsCursor: true };
+    await spawnSession(WS, "tab-follows", "/workspace", size);
+    spawnReply = { pid: 1234 };
+    await spawnSession(WS, "tab-stale", "/workspace", size);
+
+    expect(sessionFollowsCursor(WS, "tab-follows")).toBe(true);
+    expect(sessionFollowsCursor(WS, "tab-stale")).toBe(false);
+    forgetSession(WS, "tab-follows");
+    expect(sessionFollowsCursor(WS, "tab-follows")).toBe(false);
   });
 });
 

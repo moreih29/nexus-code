@@ -5,6 +5,7 @@ import type { WorkspacePorts } from "../../../shared/pty/ports";
 import type { CustomShell, ShellChoice } from "../../../shared/pty/shell";
 import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
 import { getActiveAppWindow, getFocusedAppWindow } from "../window/app-windows";
+import type { AgentSpawnResult } from "./agent-host-support";
 import { ForwardError, type PortForwards } from "./forwards";
 import { injectHarnessTerminalEnv } from "./harness-env";
 import type { WorkspaceNameLookup } from "./osc-notification";
@@ -211,17 +212,23 @@ export function registerPtyChannel(options: PtyChannelOptions): void {
       env: enrichedEnv,
       ...(shell !== undefined ? { shell: shell.path } : {}),
       ...(shimmedArgs !== undefined && shimmedArgs.length > 0 ? { args: shimmedArgs } : {}),
-    })) as { pid: number; attached?: boolean };
+    })) as AgentSpawnResult;
+    const followsCursor = result.followsCursor ? { followsCursor: true } : {};
     const key = sessionKey(workspaceId, tabId);
     if (result.attached) {
       const running = sessionShellPaths.get(key);
-      return { pid: result.pid, ...(running !== undefined ? { shellPath: running } : {}) };
+      return {
+        pid: result.pid,
+        ...(running !== undefined ? { shellPath: running } : {}),
+        ...followsCursor,
+      };
     }
     if (shellPath !== undefined) sessionShellPaths.set(key, shellPath);
     return {
       pid: result.pid,
       ...(shellPath !== undefined ? { shellPath } : {}),
       ...(missingShell !== undefined ? { missingShell } : {}),
+      ...followsCursor,
     };
   };
 

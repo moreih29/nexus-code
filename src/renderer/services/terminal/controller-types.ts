@@ -1,5 +1,5 @@
 import type { FitAddon } from "@xterm/addon-fit";
-import type { ITheme } from "@xterm/xterm";
+import type { ITheme, IWindowsPty } from "@xterm/xterm";
 import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
 
 export type Disposable = { dispose: () => void };
@@ -42,6 +42,7 @@ export interface TerminalLike {
     fontSize: number;
     cursorStyle: string;
     fontFamily: string;
+    windowsPty?: IWindowsPty;
   };
   dispose: () => void;
   loadAddon: (addon: Disposable) => void;

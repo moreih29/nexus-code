@@ -34,6 +34,10 @@ func main() {
 		os.Exit(code)
 	}
 
+	if code, ok := cursorSyncExitFromArgv(os.Args); ok {
+		os.Exit(code)
+	}
+
 	if len(os.Args) >= 2 && os.Args[1] == "hook" {
 		os.Exit(hookclient.Run(os.Args[2:]))
 	}
