@@ -19,12 +19,12 @@ import { useGitStore } from "../../state/stores/git";
 import { profileName } from "../agent-profiles/profile-badge";
 import { ProfileUsageChip } from "../agent-profiles/tab-profile";
 import { useTabProfile } from "../agent-profiles/use-tab-profile";
-import { CodexPanelMcp } from "../agent-view/remote-side-panel";
 import { showToast } from "../ui/toast";
 import { draftAgain } from "./chat-tab-actions";
 import { ConversationChildren } from "./conversation-tree";
 import type { MessageActions } from "./message-list";
 import { usePanelAsk } from "./panel-ask";
+import { CodexMcpSection } from "./panel-mcp";
 import { SessionSidePanel } from "./session-side-panel";
 import type { TypedCommand } from "./tab-commands";
 import { CodexUsageLine } from "./usage-line";
@@ -190,7 +190,7 @@ export function CodexTabPanel({
       }
       onRefreshAccount={ready ? () => controller.refreshAccount() : undefined}
       mcp={
-        <CodexPanelMcp
+        <CodexMcpSection
           key={threadId}
           servers={panelData?.mcp}
           onRefresh={ready ? refreshMcp : undefined}
