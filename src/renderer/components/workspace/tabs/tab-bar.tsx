@@ -1,4 +1,4 @@
-import { Bot, EyeOff, FilePlus, Globe, Plus, SquareTerminal } from "lucide-react";
+import { Bot, EyeOff, FilePlus, Globe, Plus } from "lucide-react";
 import { Tabs as RadixTabs } from "radix-ui";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,9 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuRoot,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DND_TAB_BAR_ATTR } from "@/components/workspace/dnd/markers";
@@ -22,13 +19,11 @@ import { basename } from "@/utils/path";
 import { PRIVATE_BROWSER_PARTITION } from "../../../../shared/browser/partition";
 import { profilePartition } from "../../../../shared/browser/profiles";
 import { COMMANDS } from "../../../../shared/keybindings/commands";
-import { type ShellChoice, sameShellChoice } from "../../../../shared/pty/shell";
-import { shellEntries, useInstalledShells } from "../../../services/terminal/installed-shells";
+import type { ShellChoice } from "../../../../shared/pty/shell";
 import { useBrowserProfilesStore } from "../../../state/stores/browser-profiles";
 import type { EditorTab, Tab } from "../../../state/stores/tabs";
-import { useTerminalStore } from "../../../state/stores/terminal";
-import { useWorkspace } from "../../../state/stores/workspaces";
 import { NewChatMenuItems } from "../../agent-profiles/new-chat-menu";
+import { NewTerminalMenuItems } from "../../agent-profiles/new-terminal-menu";
 import { formatDiffRefPair } from "../../editor/format-diff-refs";
 import { useTabBarDropTarget } from "../dnd/use-tab-bar-drop-target";
 import { OverflowTabsMenu } from "./overflow-tabs-menu";
@@ -73,15 +68,6 @@ export function TabBar({
   useTabInSight(stripRef, activeTabId, (strip) =>
     strip.querySelector('[role="tab"][data-state="active"]'),
   );
-
-  const isLocal = useWorkspace(workspaceId, (w) => w?.location.kind === "local");
-  const installed = useInstalledShells();
-  const customShells = useTerminalStore((s) => s.customShells);
-  const chosenShell = useTerminalStore((s) => s.shell);
-  const entries = isLocal ? shellEntries(t, installed, customShells) : [];
-  const menuShells = entries.length > 1 ? entries : [];
-  const defaultShell: ShellChoice | undefined =
-    chosenShell ?? (installed ? { kind: "detected", id: installed.systemDefault.id } : undefined);
 
   const sortedTabs = useMemo(() => {
     const pinned = tabs.filter((t) => t.isPinned);
@@ -211,34 +197,11 @@ export function TabBar({
               <span className="flex-1">{t("tabBar.new_file")}</span>
               <DropdownMenuShortcut>{shortcutFor(COMMANDS.fileNew)}</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onNewTerminalTab()}>
-              <SquareTerminal aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-              <span className="flex-1">{t("tabBar.new_terminal")}</span>
-              <DropdownMenuShortcut>{shortcutFor(COMMANDS.terminalNew)}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            {menuShells.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <SquareTerminal aria-hidden className="size-3.5 mr-1.5 shrink-0" />
-                  <span className="flex-1">{t("tabBar.new_terminal_with")}</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {menuShells.map((shell) => (
-                    <DropdownMenuItem
-                      key={`${shell.choice.kind}:${shell.choice.id}`}
-                      onSelect={() => onNewTerminalTab(shell.choice)}
-                    >
-                      <span className="flex-1">{shell.name}</span>
-                      {sameShellChoice(shell.choice, defaultShell) && (
-                        <span className="ml-4 text-muted-foreground">
-                          {t("tabBar.default_shell")}
-                        </span>
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
+            <NewTerminalMenuItems
+              workspaceId={workspaceId}
+              shortcut={shortcutFor(COMMANDS.terminalNew)}
+              onOpen={onNewTerminalTab}
+            />
             <DropdownMenuItem onSelect={() => onNewBrowserTab()}>
               <Globe aria-hidden className="size-3.5 mr-1.5 shrink-0" />
               <span className="flex-1">{t("tabBar.new_browser")}</span>

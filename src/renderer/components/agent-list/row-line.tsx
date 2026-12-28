@@ -9,7 +9,13 @@ import { resumeTimeText } from "../../services/chat/limit-resume";
 import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { stateLabel } from "./session-status";
 
-export function AgentMark({ session, className }: { session: AgentSession; className?: string }) {
+export function AgentMark({
+  session,
+  className,
+}: {
+  session: Pick<AgentSession, "kind"> & Partial<Pick<AgentSession, "agent">>;
+  className?: string;
+}) {
   const cls = cn("size-3.5 shrink-0", className);
   if (session.kind === "codex" || session.agent === "codex") {
     return <CodexIcon aria-hidden className={cls} />;

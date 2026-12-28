@@ -52,17 +52,23 @@ test("links by tab ID across workspaces and counts relocated descendants under t
     {
       root: home,
       worktrees: [
-        { workspace: home, isRoot: true, branch: undefined, sessions: [root] },
-        { workspace: task, isRoot: false, branch: "test/branch", sessions: [child, grandchild] },
+        { workspace: home, isRoot: true, branch: undefined, sessions: [root], shells: [] },
+        {
+          workspace: task,
+          isRoot: false,
+          branch: "test/branch",
+          sessions: [child, grandchild],
+          shells: [],
+        },
       ],
     },
   ];
-  const groups = workspaceTrees(families, [family!], {}, false);
+  const groups = workspaceTrees(families, [family!], {}, (worktree) => worktree.isRoot);
   const [inHome, ...others] = groups[0]?.worktrees ?? [];
   expect([...treeSessions(inHome?.roots ?? [])]).toEqual([root, child, grandchild]);
   expect(inHome?.hosted).toBe(0);
   expect(others).toEqual([]);
-  const [, inTask] = workspaceTrees(families, [family!], {}, false, () => true)[0]?.worktrees ?? [];
+  const [, inTask] = workspaceTrees(families, [family!], {}, () => true)[0]?.worktrees ?? [];
   expect(inTask?.roots).toEqual([]);
   expect(inTask?.hosted).toBe(2);
 });

@@ -1,4 +1,4 @@
-import { Monitor, SquareTerminal } from "lucide-react";
+import { Monitor } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
@@ -17,11 +17,11 @@ import {
   type RemoteTarget,
 } from "../../state/stores/remote-view";
 import { cn } from "../../utils/cn";
+import { AgentMark } from "../agent-list/row-line";
 import { PlaceTag, type RowPlace, rowShellClass, SessionRowLines } from "../agent-list/session-row";
 import { FailureLabel, LookGlyph, useDurationLabel, WaitSign } from "../agent-list/session-status";
 import { GROUP_TINT, remoteStateLook } from "../agent-list/state-look";
 import { TaskRowLine } from "../agent-list/task-row-line";
-import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { PANEL_SHOWN_BG, PanelMark, type PanelPlace, panelPlaceOf } from "./panel-mark";
 import type { RemoteRowTree } from "./remote-session-branch";
 import {
@@ -96,10 +96,6 @@ export function remotePlace(workspace: RemoteWorkspace): RowPlace {
     : { kind: "workspace", name: remoteDisplayName(workspace.name) };
 }
 
-const MARK_TINT: Partial<Record<RemoteSession["kind"], string>> = {
-  terminal: "text-muted-foreground",
-};
-
 export function RemoteSessionRow({
   session,
   where = null,
@@ -129,8 +125,6 @@ export function RemoteSessionRow({
   const group = remoteGroupOf(session);
   const duration = useDurationLabel(session.since);
   const title = remoteTitle(session.title);
-  const Icon =
-    session.kind === "claude" ? ClaudeIcon : session.kind === "codex" ? CodexIcon : SquareTerminal;
   const selected = where === "shown" || rest["aria-current"] === true;
   const state = t(remoteStateLook(session.state).labelKey);
   const message =
@@ -160,7 +154,7 @@ export function RemoteSessionRow({
     return (
       <TaskRowLine
         {...rest}
-        mark={<Icon aria-hidden className={cn("size-3.5 shrink-0", MARK_TINT[session.kind])} />}
+        mark={<AgentMark session={session} />}
         title={title}
         tooltip={session.last ? `${title}\n${session.last}` : title}
         emphasized={lively}
@@ -215,7 +209,7 @@ export function RemoteSessionRow({
         data-testid="remote-session-row"
       />
       <SessionRowLines
-        icon={<Icon aria-hidden className="size-3.5 shrink-0" />}
+        icon={<AgentMark session={session} />}
         title={title}
         sign={sign}
         time={duration}
@@ -265,12 +259,10 @@ export function RemoteTabLabel({
   target: RemoteTarget;
   showDevice?: boolean;
 }) {
-  const Icon =
-    target.kind === "claude" ? ClaudeIcon : target.kind === "codex" ? CodexIcon : SquareTerminal;
   return (
     <>
       {showDevice && <DeviceChip name={target.deviceName} />}
-      <Icon aria-hidden className="size-3 shrink-0" />
+      <AgentMark session={target} className="size-3" />
       <span className="min-w-0 truncate">{remoteTitle(target.title)}</span>
       <RemoteStateGlyph target={target} />
     </>

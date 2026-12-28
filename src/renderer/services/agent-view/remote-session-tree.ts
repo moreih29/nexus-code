@@ -22,6 +22,30 @@ export function remoteGroupOf(session: RemoteSession): RowGroup {
   return session.failed && session.state !== "ended" ? "attention" : GROUP_OF[session.state];
 }
 
+export function remoteAgentSession(
+  deviceId: string,
+  session: RemoteSession,
+  parent?: TerminalOpener,
+): AgentSession {
+  const key = remoteSessionKey({ deviceId, ...session });
+  return {
+    key,
+    workspaceId: session.workspaceId,
+    tabId: key,
+    title: remoteTitle(session.title),
+    parent,
+    kind: session.kind,
+    agent: session.kind === "terminal" ? session.agent : session.kind,
+    state: session.state === "ended" ? "exited" : session.state,
+    phase: remoteGroupOf(session),
+    estimated: false,
+    since: session.since,
+    message: session.last,
+    prompt: undefined,
+    ...(session.limitWait ? { limitWait: session.limitWait } : {}),
+  };
+}
+
 export function remoteSessionTree(
   deviceId: string,
   sessions: readonly RemoteSession[],
@@ -48,21 +72,9 @@ export function remoteSessionTree(
     return { kind, agent, name, tabId };
   }
 
-  const rows: AgentSession[] = Array.from(byKey, ([key, session]) => ({
-    key,
-    workspaceId: session.workspaceId,
-    tabId: key,
-    title: remoteTitle(session.title),
-    parent: openerOf(session.openedBy),
-    kind: session.kind,
-    agent: session.kind === "terminal" ? session.agent : session.kind,
-    state: session.state === "ended" ? "exited" : session.state,
-    phase: remoteGroupOf(session),
-    estimated: false,
-    since: session.since,
-    message: session.last,
-    prompt: undefined,
-  }));
+  const rows = Array.from(byKey.values(), (session) =>
+    remoteAgentSession(deviceId, session, openerOf(session.openedBy)),
+  );
   const roots = sessionTree(rows).map((node): SessionTreeNode => {
     const opener = byKey.get(node.session.key)?.openedBy;
     if (!opener || opener.device || node.session.parent?.tabId) return node;
