@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, jest, test } from "bun:test";
+import { sameActivity } from "../../../../../src/renderer/services/agent-sessions/model";
 import { ipcErr } from "../../../../../src/shared/ipc/result";
 
 const told: number[] = [];
@@ -25,8 +26,9 @@ afterAll(() => {
   globals.window = originalWindow;
 });
 
-const { readSessionsRevision, sameActivity, sessionsRevision, startSessionsRevision } =
-  await import("../../../../../src/renderer/services/cli/sessions-revision");
+const { readSessionsRevision, sessionsRevision, startSessionsRevision } = await import(
+  "../../../../../src/renderer/services/cli/sessions-revision"
+);
 const { useTabsStore } = await import("../../../../../src/renderer/state/stores/tabs");
 const { publishTabActivity, useTabActivityStore } = await import(
   "../../../../../src/renderer/state/stores/tab-activity"

@@ -7,9 +7,9 @@ import { readCodexThread } from "./codex/history";
 import { codexThreadModel, idKey } from "./codex/model";
 import { CodexReplyTooLongError } from "./codex/turn-pages";
 import type { ChatLine, ChatModel } from "./model";
-import { rec, str } from "./model-draft";
 import { chatKey } from "./store";
 import { addLineReceiver } from "./transport/receivers";
+import { rec, str } from "./values";
 
 export const RUN_READ_INTERVAL_MS = 3_000;
 export const RUN_READER_ATTEMPTS = 3;

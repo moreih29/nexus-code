@@ -1,14 +1,5 @@
+import { filled, rec } from "../values";
 import { defaultEffortOf } from "./config";
-
-function rec(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
 
 export function claudeModelLabel(id: string): string {
   const match = /^claude-(opus|sonnet|haiku)-(\d+)-(\d+)(?:-\d{8})?(?:\[1m\])?$/.exec(id);
@@ -19,22 +10,22 @@ export function claudeModelLabel(id: string): string {
 
 export function settingsModel(answer: unknown): string | undefined {
   const effective = rec(rec(answer)?.effective);
-  if (!str(effective?.model)) return undefined;
-  return str(rec(rec(answer)?.applied)?.model) ?? str(effective?.model);
+  if (!filled(effective?.model)) return undefined;
+  return filled(rec(rec(answer)?.applied)?.model) ?? filled(effective?.model);
 }
 
 export function settingsChoice(answer: unknown): string | undefined {
-  return str(rec(rec(answer)?.effective)?.model);
+  return filled(rec(rec(answer)?.effective)?.model);
 }
 
 export function appliedEffort(answer: unknown): string | undefined {
-  return str(rec(rec(answer)?.applied)?.effort);
+  return filled(rec(rec(answer)?.applied)?.effort);
 }
 
 export function effortToApply(answer: unknown): string | undefined {
   const effective = rec(rec(answer)?.effective);
   const wanted = effective
-    ? defaultEffortOf(effective, str(rec(rec(answer)?.applied)?.model))
+    ? defaultEffortOf(effective, filled(rec(rec(answer)?.applied)?.model))
     : undefined;
   return wanted !== undefined && wanted !== appliedEffort(answer) ? wanted : undefined;
 }

@@ -1,5 +1,6 @@
 import type { ChatConfig, RpcParams } from "../../../../../packages/remote-protocol/src";
 import type { ModelInfo } from "../model";
+import { filled, rec } from "../values";
 import { compareVersions } from "../versions";
 
 export const CODEX_CONFIG_PROFILE_KEY = "_codex_profile_id";
@@ -81,16 +82,6 @@ const remoteBlocked: Readonly<Record<string, string>> = {
   sandbox_mode: "danger-full-access",
 };
 
-function record(value: unknown): RecordValue | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as RecordValue)
-    : undefined;
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === "string" && value ? value : undefined;
-}
-
 function tierName(tier: string | undefined): string | undefined {
   return tier === "fast" ? "priority" : tier;
 }
@@ -103,22 +94,21 @@ export function codexConfigSnapshot(
   running?: string,
   versionNumber?: string | null,
 ) {
-  const config = record(result.config);
+  const config = rec(result.config);
   if (!config) throw new Error("Codex did not return its config");
-  const requirements = record(requirementResponse?.requirements);
-  const requirementsKnown =
-    requirementResponse?.requirements === null || requirements !== undefined;
-  const origins = record(result.origins);
-  const enabledLayers = (Array.isArray(result.layers) ? result.layers.map(record) : []).filter(
+  const requirements = rec(requirementResponse?.requirements);
+  const requirementsKnown = requirementResponse?.requirements === null || requirements !== null;
+  const origins = rec(result.origins);
+  const enabledLayers = (Array.isArray(result.layers) ? result.layers.map(rec) : []).filter(
     (layer): layer is RecordValue => !!layer && !layer.disabledReason,
   );
-  const userLayer = enabledLayers.find((layer) => record(layer.name)?.type === "user");
-  const userConfig = record(userLayer?.config);
-  const activeProfile = text(record(userLayer?.name)?.profile);
-  const filePath = text(record(userLayer?.name)?.file);
-  const version = text(userLayer?.version);
+  const userLayer = enabledLayers.find((layer) => rec(layer.name)?.type === "user");
+  const userConfig = rec(userLayer?.config);
+  const activeProfile = filled(rec(userLayer?.name)?.profile);
+  const filePath = filled(rec(userLayer?.name)?.file);
+  const version = filled(userLayer?.version);
 
-  const model = text(config.model) ?? catalog.find((m) => m.isDefault)?.value;
+  const model = filled(config.model) ?? catalog.find((m) => m.isDefault)?.value;
   const modelChoices = catalog.slice(0, 100);
   const models = modelChoices.map(({ value, displayName, supportedEffortLevels }) => ({
     value,
@@ -129,9 +119,9 @@ export function codexConfigSnapshot(
   const isOverridden = (key: string) =>
     Object.entries(origins ?? {}).some(([path, metadata]) => {
       if (path !== key && !path.startsWith(`${key}.`)) return false;
-      const layer = record(record(metadata)?.name);
+      const layer = rec(rec(metadata)?.name);
       return (
-        layer !== undefined &&
+        layer !== null &&
         (layer.type === "user"
           ? !!layer.profile && layer.profile !== activeProfile
           : layer.type !== "system" && layer.type !== "packagedDefaults")
@@ -151,8 +141,8 @@ export function codexConfigSnapshot(
     ...(value ? { value: value.slice(0, 1000) } : {}),
   });
 
-  const features = record(config.features);
-  const requiredFeatures = record(requirements?.featureRequirements);
+  const features = rec(config.features);
+  const requiredFeatures = rec(requirements?.featureRequirements);
   const fastAllowed = (tier: string) => {
     const key =
       tier === "priority" || requirementResponse?.supportsIndependentSpeedModes !== true
@@ -165,14 +155,14 @@ export function codexConfigSnapshot(
     const tiers = (entry?.serviceTiers ?? [])
       .map((id) => tierName(id) ?? id)
       .filter((tier) => !["priority", "ultrafast"].includes(tier) || fastAllowed(tier));
-    return tiers.length || text(config.service_tier) ? [...new Set(["default", ...tiers])] : [];
+    return tiers.length || filled(config.service_tier) ? [...new Set(["default", ...tiers])] : [];
   };
 
-  const workspaceWrite = record(config.sandbox_workspace_write);
+  const workspaceWrite = rec(config.sandbox_workspace_write);
   const profileWorkspaceWrite = enabledLayers.flatMap<RecordValue>((layer) => {
-    const type = record(layer.name)?.type;
+    const type = rec(layer.name)?.type;
     if (type === "project" || type === "sessionFlags") return [];
-    return record(record(layer.config)?.sandbox_workspace_write) ?? [];
+    return rec(rec(layer.config)?.sandbox_workspace_write) ?? [];
   });
   const profileNetwork = profileWorkspaceWrite.find((value) =>
     Object.hasOwn(value, "network_access"),
@@ -216,12 +206,12 @@ export function codexConfigSnapshot(
       key === "sandbox_mode" &&
       (config.default_permissions != null || requirements?.defaultPermissions != null);
     const value =
-      text(config[key]) ??
-      (key === "approval_policy" && record(config[key])?.granular ? "granular" : undefined);
+      filled(config[key]) ??
+      (key === "approval_policy" && rec(config[key])?.granular ? "granular" : undefined);
     keys.push(keyOf(key, "work", value, requirementsKnown && !namedPermissions ? options : []));
   }
   if (Object.hasOwn(config, "service_tier")) {
-    const value = tierName(text(config.service_tier));
+    const value = tierName(filled(config.service_tier));
     const tiers = tiersFor(model);
     if (value || tiers.length)
       keys.push(keyOf("service_tier", "conversation", value, requirementsKnown ? tiers : []));
@@ -244,14 +234,14 @@ export function codexConfigSnapshot(
     models.find((entry) => entry.value === selected)?.supportedEffortLevels ?? [];
   for (const [key, values] of Object.entries(resettableChoices)) {
     if (!Object.hasOwn(config, key)) continue;
-    const value = text(config[key]);
+    const value = filled(config[key]);
     const options = key === "plan_mode_reasoning_effort" ? planEffortsFor(model) : values;
     if (value || options.length) {
       keys.push(keyOf(key, "conversation", value, ["default", ...options]));
     }
   }
 
-  const effort = text(config.model_reasoning_effort);
+  const effort = filled(config.model_reasoning_effort);
   const shown: ChatConfig = {
     keys,
     ...(running ? { model: running } : {}),

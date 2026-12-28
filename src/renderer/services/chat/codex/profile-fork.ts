@@ -1,4 +1,5 @@
 import type { ModelInfo } from "../model";
+import { rec } from "../values";
 
 export interface ContinuedCodexChoices {
   model?: string;
@@ -12,12 +13,6 @@ const LEGACY_SANDBOXES: Readonly<Record<string, string>> = {
   dangerFullAccess: "danger-full-access",
 };
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 export function profileForkSettings(
   defaults: Record<string, unknown>,
   chosen: ContinuedCodexChoices,
@@ -25,12 +20,12 @@ export function profileForkSettings(
 ) {
   const { approvalPolicy, approvalsReviewer, activePermissionProfile, runtimeWorkspaceRoots } =
     defaults;
-  const policyId = record(activePermissionProfile)?.id;
-  const sandbox = record(defaults.sandbox);
+  const policyId = rec(activePermissionProfile)?.id;
+  const sandbox = rec(defaults.sandbox);
   const sandboxType = typeof sandbox?.type === "string" ? sandbox.type : "";
   const legacyMode = LEGACY_SANDBOXES[sandboxType];
   if (
-    (typeof approvalPolicy !== "string" && !record(approvalPolicy)) ||
+    (typeof approvalPolicy !== "string" && !rec(approvalPolicy)) ||
     (typeof policyId !== "string" && !legacyMode)
   ) {
     throw new Error("Codex did not resolve the destination profile's permissions");
@@ -78,8 +73,8 @@ export function profileForkSettings(
 
 function sameApprovalPolicy(actual: unknown, expected: unknown): boolean {
   if (actual === expected) return true;
-  const left = record(record(actual)?.granular);
-  const right = record(record(expected)?.granular);
+  const left = rec(rec(actual)?.granular);
+  const right = rec(rec(expected)?.granular);
   return (
     !!left &&
     !!right &&
@@ -100,11 +95,11 @@ export function matchesProfileForkSettings(
   )
     return false;
   if (typeof request.permissions === "string")
-    return record(response.activePermissionProfile)?.id === request.permissions;
-  const sandbox = record(response.sandbox);
+    return rec(response.activePermissionProfile)?.id === request.permissions;
+  const sandbox = rec(response.sandbox);
   const type = sandbox?.type;
   if (typeof type !== "string" || LEGACY_SANDBOXES[type] !== request.sandbox) return false;
   if (type === "readOnly") return sandbox?.networkAccess !== true;
-  const workspace = record(record(request.config)?.sandbox_workspace_write);
+  const workspace = rec(rec(request.config)?.sandbox_workspace_write);
   return !workspace || workspace.network_access === true || sandbox?.networkAccess !== true;
 }

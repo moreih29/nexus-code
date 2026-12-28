@@ -1,4 +1,5 @@
-import { Draft, str } from "../model-draft";
+import { Draft } from "../model-draft";
+import { str } from "../values";
 import { type CodexDraft, type CodexModel, emptyCodexModel, type Rec } from "./model";
 import { placeGoal } from "./model-goal";
 import { applyNativeAgent } from "./model-responses";

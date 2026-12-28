@@ -1,3 +1,4 @@
+import { drivePathKey } from "../../../shared/fs/drive-path";
 import { imageFileOf, type ShownImage } from "./image-look";
 import { fileKind, resolveFilePath } from "./links";
 import {
@@ -14,12 +15,11 @@ import {
   firstOfEachTarget,
   linkTarget,
   looksLikePath,
-  pathKey,
   sentFilesOf,
   touchedFiles,
   writtenImagesIn,
 } from "./panel-result-entries";
-import { rec, str } from "./panel-values";
+import { rec, str } from "./values";
 
 const MAX_AGENT_DEPTH = 4;
 
@@ -117,7 +117,7 @@ function filesNamedIn(text: string, cwd: string, touched: ReadonlySet<string>): 
   }
   for (const match of text.matchAll(CODE_RE)) {
     const path = looksLikePath(match[1]) ? resolveFilePath(match[1], cwd) : null;
-    if (path && touched.has(pathKey(path))) named.push({ at: match.index, path: match[1] });
+    if (path && touched.has(drivePathKey(path))) named.push({ at: match.index, path: match[1] });
   }
   return named.sort((a, b) => a.at - b.at).map(({ path }) => path);
 }

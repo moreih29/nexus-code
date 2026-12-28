@@ -1,3 +1,4 @@
+import { shallow } from "zustand/shallow";
 import type {
   RemoteSession,
   RemoteWorkspace,
@@ -114,14 +115,9 @@ export function sameItems(a: readonly InboxItem[], b: readonly InboxItem[]): boo
 }
 
 function sameItem(a: InboxItem, b: InboxItem): boolean {
-  if (!sameFields(a.session, b.session)) return false;
+  if (!shallow(a.session, b.session)) return false;
   if (!isRemoteItem(a)) return !isRemoteItem(b) && a.workspace === b.workspace;
   return isRemoteItem(b) && JSON.stringify(a.remote) === JSON.stringify(b.remote);
-}
-
-function sameFields<T extends object>(a: T, b: T): boolean {
-  const keys = Object.keys(a) as (keyof T)[];
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 }
 
 function longestWaitingFirst(a: InboxItem, b: InboxItem): number {

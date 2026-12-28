@@ -37,6 +37,7 @@ function sameChatSession(a: ChatTabState | undefined, b: ChatTabState): boolean 
   if (
     !a ||
     a.phase !== b.phase ||
+    a.history !== b.history ||
     a.model.running !== b.model.running ||
     a.model.turn?.startedAt !== b.model.turn?.startedAt ||
     a.model.items !== b.model.items ||

@@ -1,7 +1,8 @@
 import { retryReasonOf } from "../api-errors";
 import type { TaskInfo, ToolCall } from "../model";
-import { type Draft, num, type Rec, rec, str } from "../model-draft";
+import type { Draft } from "../model-draft";
 import { pushNotice } from "../notices";
+import { num, type Rec, rec, str } from "../values";
 
 import { takeContextTokens } from "./stream-assistant";
 import { applyTaskEnd } from "./stream-user";

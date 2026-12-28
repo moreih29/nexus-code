@@ -1,7 +1,8 @@
 import { withoutRelayHeader } from "../../../../shared/chat/relay";
 import type { AssistantBlock, ChatModel } from "../model";
-import { type Draft, num, type Rec, rec, str } from "../model-draft";
+import type { Draft } from "../model-draft";
 import { pushNotice } from "../notices";
+import { num, type Rec, rec, str } from "../values";
 import { userContent } from "./stream-control";
 import { time } from "./stream-model";
 import { applyGoalCommand, isApiErrorMessage, takeLimitParams } from "./stream-user";

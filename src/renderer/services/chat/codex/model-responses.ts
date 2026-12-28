@@ -1,6 +1,7 @@
 import { noteTurnActivity, type TaskInfo } from "../model";
-import { clearInterrupt, num, rec, str } from "../model-draft";
+import { clearInterrupt } from "../model-draft";
 import { pushNotice } from "../notices";
+import { num, rec, str } from "../values";
 import { collaborationPresetsOf } from "./collaboration";
 import {
   appendCodexForkPage,

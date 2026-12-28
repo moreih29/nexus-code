@@ -2,6 +2,7 @@ import { createLogger } from "../../../shared/log/renderer";
 import { ipcCallResult } from "../../ipc/client";
 import { publishTabActivity, useTabActivityStore } from "../../state/stores/tab-activity";
 import { activityByKey, sameActivity } from "./model";
+import { startPolling } from "./polling";
 
 const log = createLogger("tab-activity");
 
@@ -21,19 +22,5 @@ export async function readTabActivity(): Promise<void> {
 }
 
 export function startTabActivityPolling(everyMs = ACTIVITY_POLL_MS): () => void {
-  let reading = false;
-  const poll = async (): Promise<void> => {
-    if (reading) return;
-    reading = true;
-    try {
-      await readTabActivity();
-    } catch (failure) {
-      log.warn(`activity read failed: ${(failure as Error).message}`);
-    } finally {
-      reading = false;
-    }
-  };
-  void poll();
-  const timer = setInterval(() => void poll(), everyMs);
-  return () => clearInterval(timer);
+  return startPolling(readTabActivity, everyMs);
 }

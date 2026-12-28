@@ -1,6 +1,7 @@
 import type { AssistantBlock, AssistantItem, ImageBlock, ToolCall, UserItem } from "../model";
-import { clearInterrupt, num, rec, str } from "../model-draft";
+import { clearInterrupt } from "../model-draft";
 import { pushNotice } from "../notices";
+import { num, rec, str } from "../values";
 import type { CodexDraft, CodexModel, Rec } from "./model";
 import { hunksOf, shellName, shownCommand, userInputOf, withoutMoveTail } from "./model-requests";
 import { applyNativeAgent } from "./model-responses";
