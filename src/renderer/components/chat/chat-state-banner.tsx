@@ -27,6 +27,15 @@ export function phaseStatusOf(
   return { agent, process: model.process, phase, error, version, exit: model.exit, phaseRevision };
 }
 
+export function failureDetails(
+  { error, agent }: Pick<ChatNoticeStatus, "error" | "agent">,
+  headline: string,
+): string | undefined {
+  if (!error) return undefined;
+  const shown = shownFailure(error, agent);
+  return shown === headline ? error : shown;
+}
+
 export function ChatPhaseBanner({
   scope,
   status,
@@ -101,7 +110,7 @@ export function ChatPhaseBanner({
           variant="error"
           message={words("not_found")}
           dismiss={dismiss}
-          details={status.error && shownFailure(status.error, status.agent)}
+          details={failureDetails(status, words("not_found"))}
           {...(retry ? { actions: retry } : {})}
         />,
       );
@@ -119,9 +128,7 @@ export function ChatPhaseBanner({
           }
           dismiss={dismiss}
           details={
-            status.error === "old-version"
-              ? undefined
-              : status.error && shownFailure(status.error, status.agent)
+            status.error === "old-version" ? undefined : failureDetails(status, words("failed"))
           }
           {...(retry ? { actions: retry } : {})}
         />,

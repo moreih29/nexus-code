@@ -25,3 +25,13 @@ test("without a status, or while Claude works, the latest reply is shown", () =>
     "All tests pass.",
   );
 });
+
+test("a known failure is told in the app's words, an answer as it came", () => {
+  const message = "No conversation found with session ID: 810b3629";
+  const failed = cardPreview([{ status: "error", message, since: 1 }], {
+    status: "error",
+    estimated: false,
+  });
+  expect(failed).toStartWith("The record of this conversation was not found");
+  expect(cardPreview([{ status: "completed", message, since: 1 }], null)).toBe(message);
+});

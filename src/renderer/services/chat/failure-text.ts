@@ -1,6 +1,8 @@
 import i18next from "i18next";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 
+import { conversationGone } from "./conversation-gone";
+
 export const PROGRAM_EXITED = "the program exited";
 export const TURN_FAILED = "the turn failed";
 
@@ -8,6 +10,7 @@ export function notFoundText(agent: ChatAgent): string {
   return `${agent} was not found where the workspace runs`;
 }
 
+const START_FAILED = "chat.start: ";
 const EXITED = new RegExp(`^${PROGRAM_EXITED}(?: \\((?:code|signal) \\S+\\))?$`);
 
 export const FAILURE = {
@@ -40,16 +43,21 @@ const FAILURE_KEYS: ReadonlyMap<string, string> = new Map(
   Object.entries(FAILURE).map(([name, text]) => [text, `chat.problem.${name}`]),
 );
 
+function commonKey(text: string): string | undefined {
+  return conversationGone({ error: text }) ? "chat.phase.gone" : FAILURE_KEYS.get(text);
+}
+
 export function failureKey(agent: ChatAgent, text: string): string | undefined {
   const codex = agent === "codex";
   if (EXITED.test(text)) return codex ? "chat.notice.exited_codex" : "chat.notice.exited";
   if (text === notFoundText(agent)) return codex ? "chat.codex.not_found" : "chat.phase.not_found";
+  if (text.startsWith(START_FAILED)) return codex ? "chat.codex.failed" : "chat.phase.failed";
   if (text === TURN_FAILED) return "chat.notice.error";
-  return FAILURE_KEYS.get(text);
+  return commonKey(text);
 }
 
 export function shownFailure(text: string, agent?: ChatAgent): string {
   const known = agent === undefined && EXITED.test(text) ? FAILURE.programGone : text;
-  const key = agent ? failureKey(agent, text) : FAILURE_KEYS.get(known);
+  const key = agent ? failureKey(agent, text) : commonKey(known);
   return key ? i18next.t(`common:${key}`) : text;
 }
