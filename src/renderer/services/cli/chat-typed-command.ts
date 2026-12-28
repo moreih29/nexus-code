@@ -6,6 +6,7 @@ import { useTabsStore } from "../../state/stores/tabs";
 import type { AgentTabController } from "../chat/agent-tab";
 import { commandNamed, typedCommandOf } from "../chat/app-commands";
 import { goalCommandOf } from "../chat/codex/commands";
+import { FAILURE } from "../chat/failure-text";
 import { opensTurn, TYPED_COMMAND_KEY, type UserItem } from "../chat/model";
 import { chatKey, useChatStore } from "../chat/store";
 import { chatCommandsOf, runRemoteCommand } from "../remote/chat-commands";
@@ -41,7 +42,7 @@ export async function commandsOfTab(
     await whenReady(workspaceId, tabId, target.agent).catch(() => {});
   }
   const chat = useChatStore.getState().tabs[key];
-  if (!chat) throw new UiRequestError("that tab is gone");
+  if (!chat) throw new UiRequestError(FAILURE.tabGone);
   const collaboration =
     target.agent === "codex" && (await target.controller.availableCollaborationModes());
   return chatCommandsOf(target.agent, chat.model, collaboration);

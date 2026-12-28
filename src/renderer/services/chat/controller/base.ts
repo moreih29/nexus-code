@@ -4,6 +4,7 @@ import type { Logger } from "../../../../shared/log/types";
 import type { ChatAgent } from "../../../../shared/sessions/task-agent";
 import type { ChatChosen } from "../../../../shared/types/layout";
 import { ipcCallResult } from "../../../ipc/client";
+import { FAILURE, PROGRAM_EXITED } from "../failure-text";
 import type { ChatLine, ChatModel, PermissionRequest } from "../model";
 import { planUsageKeyFor, registerPlanSource } from "../plan-usage";
 import {
@@ -212,7 +213,7 @@ export abstract class AgentControllerBase<
     if (this.queueMayMove(before, model)) this.sendNextQueued();
     if (model.process === "exited" && before.process !== "exited") {
       this.programLost();
-      this.rejectPending("the program exited");
+      this.rejectPending(PROGRAM_EXITED);
     }
   }
 
@@ -260,7 +261,7 @@ export abstract class AgentControllerBase<
 
   dispose(): void {
     if (this.disposed) return;
-    this.rejectPending("the tab closed");
+    this.rejectPending(FAILURE.tabClosed);
     if (this.flushTimer !== null) clearTimeout(this.flushTimer);
     this.disposed = true;
     this.stopParts();

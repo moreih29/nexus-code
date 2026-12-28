@@ -3,6 +3,7 @@ import type { CodexFork } from "../../../../shared/types/layout";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { AgentController } from "../controller/agent-controller";
 import { nextId, type PermissionAnswer } from "../controller/support";
+import { FAILURE } from "../failure-text";
 import type { PermissionRequest } from "../model";
 import type { QueuedMessage } from "../transport/queue";
 import { addLineReceiver } from "../transport/receivers";
@@ -197,7 +198,7 @@ export abstract class CodexControllerBase extends AgentController<
   }
 
   protected async write(message: Record<string, unknown>): Promise<void> {
-    if (this.disposed) throw new Error("the tab closed");
+    if (this.disposed) throw new Error(FAILURE.tabClosed);
     const { workspaceId, tabId } = this.target;
     const turn = message.method === "turn/start";
     unwrapIpcResult(

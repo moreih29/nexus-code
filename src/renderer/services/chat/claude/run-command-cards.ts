@@ -5,6 +5,7 @@ import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { openTerminal } from "../../terminal/open-terminal";
 import { queueStartupInput } from "../../terminal/pty-client";
 import { agentCommandLine } from "../../workspace/tasks";
+import { shownFailure } from "../failure-text";
 import type { CardSection } from "../store";
 import {
   backgroundSessionsOf,
@@ -26,7 +27,7 @@ export async function showTasks(
   const { controller } = ctx;
   const id = cardId ?? controller.showCard({ title, loading: true });
   const again = () => void showTasks(ctx, title, workflows, id);
-  const failed = (err: Error) => showToast({ kind: "error", message: err.message });
+  const failed = (err: Error) => showToast({ kind: "error", message: shownFailure(err.message) });
   const status = (word: string) => t(`chat.commands.status.${word}`, { defaultValue: word });
 
   const tasks = Object.values(controller.state.model.tasks).filter((task) =>
@@ -149,7 +150,7 @@ export async function runPlan(ctx: AppCommandContext, args: string): Promise<voi
 }
 
 export function failed(err: Error): void {
-  showToast({ kind: "error", message: err.message });
+  showToast({ kind: "error", message: shownFailure(err.message) });
 }
 
 export function runInTerminal(ctx: AppCommandContext, command: string, argument: string): void {
@@ -281,7 +282,7 @@ export async function changePlugin(
       }),
     );
     const result = pluginResultOf(run);
-    showToast({ kind: result.ok ? "info" : "error", message: result.message });
+    showToast({ kind: result.ok ? "info" : "error", message: shownFailure(result.message) });
     if (result.ok) await ctx.controller.reloadPlugins();
   } catch (err) {
     failed(err as Error);

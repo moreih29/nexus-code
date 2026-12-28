@@ -3,6 +3,7 @@ import type { ChatChosen } from "../../../../shared/types/layout";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { AgentController } from "../controller/agent-controller";
 import { choiceOf, nextId, type PermissionAnswer } from "../controller/support";
+import { FAILURE } from "../failure-text";
 import type { ChatModel, PermissionRequest } from "../model";
 import { emptyModel } from "../model";
 import { addLineReceiver } from "../transport/receivers";
@@ -188,7 +189,7 @@ export abstract class ChatControllerBase extends AgentController<
   }
 
   protected async write(message: Record<string, unknown>): Promise<void> {
-    if (this.disposed) throw new Error("the tab closed");
+    if (this.disposed) throw new Error(FAILURE.tabClosed);
     const { workspaceId, tabId } = this.target;
     const instructions =
       message.type === "user" ? this.hooks.instructions?.(this.sessionId) : undefined;

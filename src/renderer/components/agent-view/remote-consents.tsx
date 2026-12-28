@@ -24,6 +24,7 @@ import { createListenerBus } from "../../../shared/util/listener-bus";
 import { shortId } from "../../../shared/util/short-id";
 import { visibleFormatChars } from "../../../shared/util/visible-format-chars";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
+import { shownFailure } from "../../services/chat/failure-text";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { cn } from "../../utils/cn";
 import { DeviceTag } from "../agent-list/session-row";
@@ -323,7 +324,7 @@ export function RemoteConsentCard({
       setTimeout(onSettled, GONE_SHOWN_MS);
       return;
     }
-    setFailure(tc("agentView.remote.failed", { message: result.message }));
+    setFailure(tc("agentView.remote.failed", { message: shownFailure(result.message) }));
   };
   const answerOnce = (event: MouseEvent, choice: ConsentAnswer) => {
     if (event.detail > 1) return;

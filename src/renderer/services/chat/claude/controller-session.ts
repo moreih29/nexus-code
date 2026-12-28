@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { isDefaultProfileId } from "../../../../shared/agent-profiles/profiles";
+import { FAILURE, shownFailure } from "../failure-text";
 import { type ChatModel, emptyModel, type UserItem } from "../model";
 import { lastMessageId, sameProfile, withMove } from "../profile-moves";
 import { ChatControllerProgram } from "./controller-program";
@@ -13,7 +14,7 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
     { files, draft = true }: { files: boolean; draft?: boolean },
   ): Promise<void> {
     const uuid = item.uuid;
-    if (!uuid) throw new Error("the message has no uuid yet");
+    if (!uuid) throw new Error(FAILURE.noMessageId);
     const all = this.rewindHistory(uuid);
     const source = this.sessionId ?? this.target.fork?.sessionId;
     const clears = this.state.model.clears;
@@ -28,7 +29,7 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
     checkTarget();
     const fork = this.forkPoint(uuid, { before: true }) ?? undefined;
     const incomplete = this.earlierHistoryUnknown;
-    if (files && !(await this.ensureRunning())) throw new Error("the program is not running");
+    if (files && !(await this.ensureRunning())) throw new Error(FAILURE.notRunning);
 
     let restoredFiles = false;
     try {
@@ -46,7 +47,7 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
             await this.loadTranscript(fork.sessionId, forkCut(fork), this.forkProfile());
           await this.startChangedSession(this.startArgs());
           await this.rebuild();
-          if (this.disposed) throw new Error("the tab closed");
+          if (this.disposed) throw new Error(FAILURE.tabClosed);
         },
         checkTarget,
         files
@@ -62,7 +63,9 @@ export abstract class ChatControllerSession extends ChatControllerProgram {
     } catch (error) {
       if (restoredFiles) {
         throw new Error(
-          i18next.t("chat.rewind.files_restored_only", { error: (error as Error).message }),
+          i18next.t("chat.rewind.files_restored_only", {
+            error: shownFailure((error as Error).message),
+          }),
           {
             cause: error,
           },

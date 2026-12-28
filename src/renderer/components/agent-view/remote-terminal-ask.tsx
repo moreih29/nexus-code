@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { RpcParams } from "../../../../packages/remote-protocol/src/rpc";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { ipcSettled } from "../../ipc/client";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { TerminalAsk } from "../../state/stores/remote-view";
 import { PermissionCard } from "../agent-list/permission-card";
 
@@ -34,7 +35,7 @@ export function RemoteTerminalAsk({
     }
     return result.kind === "not-found"
       ? t("agentList.permission.failed")
-      : t("agentView.remote.failed", { message: result.message });
+      : t("agentView.remote.failed", { message: shownFailure(result.message) });
   };
 
   return (

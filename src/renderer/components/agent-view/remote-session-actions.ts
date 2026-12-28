@@ -5,6 +5,7 @@ import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { markAnswered } from "../../services/agent-sessions/answered-asks";
 import { remoteSessionKey, removeKey } from "../../services/agent-view/layout";
 import { forgetRemoteResult } from "../../services/agent-view/remote-results";
+import { shownFailure } from "../../services/chat/failure-text";
 import { askOnce } from "../../services/remote/ask-once";
 import { forgetPeerSubmissions } from "../../services/remote/peer-submissions";
 import { refreshPeerSessions } from "../../services/remote/room";
@@ -32,7 +33,10 @@ export type PeerSessionRef = Pick<
 >;
 
 function failed(message: string): void {
-  showToast({ kind: "error", message: i18next.t("agentView.remote.failed", { message }) });
+  showToast({
+    kind: "error",
+    message: i18next.t("agentView.remote.failed", { message: shownFailure(message) }),
+  });
 }
 
 export async function reorderPeerSessions(
@@ -95,7 +99,7 @@ export async function answerPeerSession(
     throw new Error(
       result.kind === "not-found"
         ? i18next.t("agentList.permission.failed")
-        : i18next.t("agentView.remote.failed", { message: result.message }),
+        : i18next.t("agentView.remote.failed", { message: shownFailure(result.message) }),
     );
   }
   markAnswered({ workspaceId, tabId }, requestId);

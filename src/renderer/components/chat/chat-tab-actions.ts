@@ -1,5 +1,6 @@
 import { createElement, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { AssistantItem, UserItem } from "../../services/chat/model";
 import { type ComposerDraft, chatKey, useChatStore } from "../../services/chat/store";
 import { showToast } from "../ui/toast";
@@ -16,14 +17,14 @@ export function useProfileActions(controller: ProfileMoves, reset: () => void) {
     reset();
     void controller
       .switchProfile(profileId)
-      .catch((err: Error) => showToast({ kind: "error", message: err.message }));
+      .catch((err: Error) => showToast({ kind: "error", message: shownFailure(err.message) }));
   };
   const continueInProfile = (profileId: string) => {
     reset();
     return controller.continueInProfile(profileId).then(
       () => true,
       (err: Error) => {
-        showToast({ kind: "error", message: err.message });
+        showToast({ kind: "error", message: shownFailure(err.message) });
         return false;
       },
     );

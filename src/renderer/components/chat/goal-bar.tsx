@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import { useNow } from "../../hooks/use-now";
 import type { CodexModel } from "../../services/chat/codex/model";
+import { shownFailure } from "../../services/chat/failure-text";
 import {
   clockLabel,
   firstLineOf,
@@ -134,7 +135,7 @@ export function GoalBar({ tab, onClear, onStatus, onClose }: GoalBarProps) {
       .catch((err: Error) =>
         showToast({
           kind: "error",
-          message: t("chat.goal.failed_action", { message: err.message }),
+          message: t("chat.goal.failed_action", { message: shownFailure(err.message) }),
         }),
       )
       .finally(() => setBusy(false));

@@ -850,6 +850,27 @@ test("important times are relative to the recording and meeting preferences are 
   }
 });
 
+function holdTimers(heldMs: number) {
+  const original = globalThis.setTimeout;
+  const held: (() => void)[] = [];
+  const spy = spyOn(globalThis, "setTimeout").mockImplementation(((
+    run: () => void,
+    ms?: number,
+  ) => {
+    if (ms !== heldMs) return original(run, ms);
+    held.push(run);
+    return 0;
+  }) as typeof setTimeout);
+  return {
+    held,
+    async release() {
+      spy.mockRestore();
+      for (const run of held) run();
+      await new Promise((resolve) => original(resolve, 0));
+    },
+  };
+}
+
 test.each([
   "recording",
   "paused",
@@ -857,6 +878,7 @@ test.each([
 ] as const)("closing ends a recording that is %s and saves it", async (phase) => {
   const hardware = mockHardware();
   const restoreMedia = withMediaRecorder();
+  const closed = holdTimers(10_000);
   const saved: unknown[] = [];
   notesApi.saveTranscript = async (_workspace, _note, edits) => {
     saved.push(...edits);
@@ -884,7 +906,9 @@ test.each([
     await summarizeOwed();
     expect(summarize).toHaveBeenCalledTimes(1);
     summarize.mockRestore();
+    expect(closed.held).toHaveLength(2);
   } finally {
+    await closed.release();
     restoreMedia();
     hardware.restore();
   }

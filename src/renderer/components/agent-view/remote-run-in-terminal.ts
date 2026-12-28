@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { isUnder } from "../../../shared/fs/relative-path";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
+import { shownFailure } from "../../services/chat/failure-text";
 import { chatProfileIdThere } from "../../services/remote/room";
 import {
   type OpenRemoteSession,
@@ -31,7 +32,10 @@ export function runInPeerTerminal(
       ? target.cwd
       : undefined;
   const failed = (message: string) =>
-    showToast({ kind: "error", message: i18next.t("agentView.remote.failed", { message }) });
+    showToast({
+      kind: "error",
+      message: i18next.t("agentView.remote.failed", { message: shownFailure(message) }),
+    });
   void peerProfileIdOf(target).then(
     (profile) => openPeerTerminal(target, command, profile, folder, failed, open),
     (error: Error) => failed(error.message),

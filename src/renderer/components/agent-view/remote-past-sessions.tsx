@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { type AgentProfile, defaultProfileId } from "../../../shared/agent-profiles/profiles";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ListedSession } from "../../services/chat/sessions";
 import { openRemoteSession, type RemoteTarget } from "../../state/stores/remote-view";
 import { SessionPicker } from "../chat/session-list";
@@ -104,7 +105,7 @@ export function useResumePast(
         else {
           showToast({
             kind: "error",
-            message: t("chat.sessions.resume_failed", { message: result.message }),
+            message: t("chat.sessions.resume_failed", { message: shownFailure(result.message) }),
           });
         }
         return;

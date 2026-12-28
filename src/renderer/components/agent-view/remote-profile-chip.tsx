@@ -3,6 +3,7 @@ import { useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { remoteSessionKey } from "../../services/agent-view/layout";
+import { shownFailure } from "../../services/chat/failure-text";
 import { remoteDisplayName } from "../../services/remote/display-name";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { type RemoteTarget, useRemoteViewStore } from "../../state/stores/remote-view";
@@ -80,7 +81,7 @@ export function RemoteProfileChip({
       }),
     ).then((result) => {
       if (!result.ok) {
-        showToast({ kind: "error", message: result.message });
+        showToast({ kind: "error", message: shownFailure(result.message) });
         return;
       }
       if (host) refreshPeerSessions(target.deviceId);

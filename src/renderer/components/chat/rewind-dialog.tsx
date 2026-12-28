@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatController } from "../../services/chat/claude/controller";
 import type { RewindPreview } from "../../services/chat/controller/support";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { UserItem } from "../../services/chat/model";
 import { shownPath } from "../../utils/path";
 import { Button } from "../ui/button";
@@ -48,7 +49,10 @@ export function RewindDialog({
     setBusy(true);
     controller.rewind(item, { files }).then(onClose, (err: Error) => {
       setBusy(false);
-      showToast({ kind: "error", message: t("chat.rewind.failed", { error: err.message }) });
+      showToast({
+        kind: "error",
+        message: t("chat.rewind.failed", { error: shownFailure(err.message) }),
+      });
     });
   };
 
@@ -72,7 +76,7 @@ export function RewindDialog({
           </span>
         ) : conversationOnly ? null : !preview.canRewind ? (
           <span className="text-muted-foreground">
-            {t("chat.rewind.files_unavailable", { error: preview.error ?? "" })}
+            {t("chat.rewind.files_unavailable", { error: shownFailure(preview.error ?? "") })}
           </span>
         ) : changes ? (
           <div className="flex flex-col gap-1">

@@ -1,4 +1,5 @@
 import { revealOf } from "../../services/chat/app-commands";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ToolCall } from "../../services/chat/model";
 import { relayedOf, withRelayed } from "../../services/chat/relayed";
 import { revealPart } from "../../services/chat/store";
@@ -55,7 +56,9 @@ export function composerCommand(
       else tab.setResumeQuery(command.args);
       return true;
     }
-    run(command).catch((err: Error) => showToast({ kind: "error", message: err.message }));
+    run(command).catch((err: Error) =>
+      showToast({ kind: "error", message: shownFailure(err.message) }),
+    );
     return true;
   };
 }

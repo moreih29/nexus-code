@@ -1,5 +1,6 @@
 import type { ChatChosen } from "../../../../shared/types/layout";
 import { choiceOf } from "../controller/support";
+import { FAILURE } from "../failure-text";
 import type { QueuedMessage } from "../transport/queue";
 import {
   CODEX_CONFIG_PROFILE_KEY,
@@ -67,7 +68,7 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
     }
     const { turnId, running } = this.model;
     if (!threadId || threadId !== this.model.threadId || !turnId || !running) {
-      throw new Error("Codex has no running turn to interrupt");
+      throw new Error(FAILURE.noTurn);
     }
     this.stoppingTurn = turnId;
     const { reply, key } = this.requestWithWrite("turn/interrupt", { threadId, turnId });
@@ -119,7 +120,7 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
   }
 
   protected async configSnapshot(remote: boolean) {
-    if (!(await this.ensureRunning())) throw new Error("Codex is not running");
+    if (!(await this.ensureRunning())) throw new Error(FAILURE.codexNotRunning);
     this.flushNow();
     const models = this.model.init?.models;
     const [result, requirements, catalog] = await Promise.all([
@@ -209,7 +210,7 @@ export abstract class CodexControllerSettings extends CodexControllerTurn {
           "Codex saved the defaults, but another config layer overrides a saved value",
         );
       }
-      if (result.status !== "ok") throw new Error("Codex did not confirm the config write");
+      if (result.status !== "ok") throw new Error(FAILURE.configUnconfirmed);
       version = typeof result.version === "string" ? result.version : undefined;
     }
     if (profileId !== this.profileId) return;
