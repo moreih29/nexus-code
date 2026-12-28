@@ -201,7 +201,7 @@ export function RemoteControls({
     paneCommands,
     onOpened: (opened, draft) => {
       if (draft) putPeerDraft({ deviceId, workspaceId, tabId: opened }, draft);
-      open({ ...target, tabId: opened, state: "idle" });
+      open({ ...target, tabId: opened, state: "idle", status: "idle" });
     },
   });
   const control = async (sent: Promise<IpcResult<unknown>>) => {

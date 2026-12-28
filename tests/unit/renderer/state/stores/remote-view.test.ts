@@ -61,6 +61,20 @@ describe("remote sessions as tabs", () => {
     expect(useRemoteViewStore.getState().targets.get(KEY)?.agent).toBeUndefined();
   });
 
+  it("keeps what a session waits for, and drops it once answered", () => {
+    const listed = (waiting?: { kind: "permission"; text: string }) => ({
+      workspaces: [{ id: "w1", name: "api", path: "/src/api" }],
+      sessions: [
+        { ...target, state: waiting ? ("needs-you" as const) : ("running" as const), waiting },
+      ],
+    });
+    useRemoteViewStore.getState().open(target);
+    useRemoteViewStore.getState().refresh("d2", listed({ kind: "permission", text: "Bash ls" }));
+    expect(useRemoteViewStore.getState().targets.get(KEY)?.status).toBe("permissionPending");
+    useRemoteViewStore.getState().refresh("d2", listed());
+    expect(useRemoteViewStore.getState().targets.get(KEY)?.status).toBe("running");
+  });
+
   it("opened again, comes to the front of its panel once", () => {
     const other = { ...target, tabId: "t2", title: "Other" };
     useRemoteViewStore.getState().open(target);
@@ -72,7 +86,7 @@ describe("remote sessions as tabs", () => {
   });
 
   it("takes up its computer's new title and state, and nothing from another", () => {
-    useRemoteViewStore.getState().open(target);
+    useRemoteViewStore.getState().open({ ...target, status: "idle" });
     const before = useRemoteViewStore.getState().targets;
     const listed = {
       workspaces: [{ id: "w1", name: "api", path: "/src/api" }],

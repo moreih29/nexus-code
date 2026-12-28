@@ -39,6 +39,7 @@ const allowedImports: readonly [file: string, module: string, ...names: string[]
   ["tab-face.tsx", `${agentView}/remote-session-row`, "RemoteStateGlyph"],
   ["tab-face.tsx", `${agentView}/remote-profile-chip`, "PeerProfileMark"],
   ["tab-face.tsx", `${remote}/display-name`, "remoteTitle"],
+  ["workspace-status.ts", `${remote}/session-status`, "peerSessionStatus"],
   ["tab-face.tsx", `${remote}/goal`, "sessionGoalView"],
   ["session-tab.tsx", `${agentView}/remote-pane`, "RemoteSessionPane"],
   ["session-tab.tsx", `${agentView}/remote-session-host`, "RemoteSessionHost"],

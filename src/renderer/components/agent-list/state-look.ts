@@ -10,7 +10,6 @@ import {
   MessageCircleQuestion,
   TriangleAlert,
 } from "lucide-react";
-import type { SessionState } from "../../../../packages/remote-protocol/src/rpc";
 import type { AgentRunState } from "../../../shared/claude/activity";
 import type { ClaudeStatus } from "../../../shared/claude/status";
 import type { RowGroup } from "../../services/agent-sessions/rows";
@@ -77,20 +76,6 @@ export const GROUP_TINT: Readonly<Record<RowGroup, string>> = {
   done: stateLook(GROUP_STATE.done).colorClass,
   idle: stateLook(GROUP_STATE.idle).colorClass,
 };
-
-export const REMOTE_STATE: Readonly<Record<SessionState, string>> = {
-  "needs-you": "needsInput",
-  running: "running",
-  "new-result": "completed",
-  idle: "idle",
-  ended: "exited",
-};
-
-export function remoteStateLook(state: SessionState): StateLook {
-  const look = stateLook(REMOTE_STATE[state] ?? "idle");
-  if (state !== "needs-you") return look;
-  return { ...stateLook(GROUP_STATE.attention), labelKey: look.labelKey };
-}
 
 export function stateText(state: string): string {
   return i18next.t(stateKey(state), { defaultValue: state });

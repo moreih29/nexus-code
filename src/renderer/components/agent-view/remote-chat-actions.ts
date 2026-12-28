@@ -77,7 +77,7 @@ export async function forkPeerChat(
     if (text || images.length > 0) {
       putPeerDraft({ ...ref, tabId: forked.tabId }, text ?? "", images);
     }
-    open({ ...target, tabId: forked.tabId, state: "idle" });
+    open({ ...target, tabId: forked.tabId, state: "idle", status: "idle" });
   } catch (error) {
     showToast({
       kind: "error",

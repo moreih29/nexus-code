@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { SessionState } from "../../../../packages/remote-protocol/src/rpc";
 import { openKey, remoteSessionKey } from "../../services/agent-view/layout";
 import { remoteDisplayName } from "../../services/remote/display-name";
+import { peerSessionState } from "../../services/remote/session-status";
 import { requestTabFocus } from "../../services/tab-focus";
 import { useAgentViewStore } from "./agent-view";
 
@@ -18,6 +19,7 @@ export interface RemoteTarget {
   agent?: string;
   title: string;
   state?: SessionState;
+  status?: ReturnType<typeof peerSessionState>;
   profile?: string;
   cwd?: string;
   ask?: TerminalAsk;
@@ -30,7 +32,13 @@ export interface TerminalAsk {
   subagent?: boolean;
 }
 
-type ListedWaiting = { text: string; requestId?: string; always?: boolean; subagent?: boolean };
+type ListedWaiting = {
+  kind?: string;
+  text: string;
+  requestId?: string;
+  always?: boolean;
+  subagent?: boolean;
+};
 
 export function askOf(session: {
   kind: RemoteTarget["kind"];
@@ -55,6 +63,7 @@ export interface ListedSessions {
     agent?: string;
     title: string;
     state: SessionState;
+    failed?: true;
     profile?: string;
     cwd?: string;
     waiting?: ListedWaiting;
@@ -78,6 +87,7 @@ export function refreshRemoteTarget(
     title: remoteDisplayName(session?.title ?? target.title),
     kind: session?.kind ?? target.kind,
     state: session?.state ?? target.state,
+    status: session ? peerSessionState(session) : target.status,
     ...((session?.profile ?? target.profile)
       ? { profile: session?.profile ?? target.profile }
       : {}),
@@ -89,6 +99,7 @@ export function refreshRemoteTarget(
     updated.kind === target.kind &&
     updated.agent === target.agent &&
     updated.state === target.state &&
+    updated.status === target.status &&
     updated.profile === target.profile &&
     updated.cwd === target.cwd &&
     updated.ask?.requestId === target.ask?.requestId &&

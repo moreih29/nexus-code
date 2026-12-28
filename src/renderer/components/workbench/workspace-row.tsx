@@ -10,6 +10,7 @@ import type { GitFacts } from "../../../shared/git/facts";
 import { locationLabel, type WorkspaceMeta } from "../../../shared/types/workspace";
 import { useIpcAction } from "../../hooks/use-ipc-action";
 import { ipcCallResult } from "../../ipc/client";
+import { useCardEntries } from "../../services/agent-sessions/use-card-entries";
 import { useCodexWorkspaceStatus } from "../../services/agent-sessions/use-codex-status";
 import { useEstimatedWorkspaceGlyph } from "../../services/agent-sessions/use-estimated";
 import { surfaceError } from "../../services/error-surface/surface-error";
@@ -94,10 +95,12 @@ export function WorkspaceRow({
     [glyphStatus, estimatedStatus, codexStatus],
   );
 
-  const previewMessage = useMemo(
-    () => cardPreview(Object.values(wsTabs ?? {}), shownGlyph),
-    [wsTabs, shownGlyph],
+  const entries = useCardEntries(
+    [ws.id, ...taskIds],
+    useMemo(() => Object.values(wsTabs ?? {}), [wsTabs]),
+    glyphStatus,
   );
+  const previewMessage = useMemo(() => cardPreview(entries, shownGlyph), [entries, shownGlyph]);
 
   const branch = useWorkspaceBranch(ws.id, git);
 

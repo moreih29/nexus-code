@@ -34,7 +34,7 @@ export function cardPreview(
   entries: readonly Pick<StatusEntry, "status" | "message" | "since">[],
   glyph: CardGlyph | null,
 ): string | null {
-  if (glyph?.codex || glyph?.estimated) return null;
+  if (glyph?.estimated) return null;
   const told = glyph && glyph.status !== "running" ? glyph.status : undefined;
   const [latest] = entries
     .filter(({ status, message }) => message && (told === undefined || status === told))

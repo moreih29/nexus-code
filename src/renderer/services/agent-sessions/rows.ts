@@ -1,4 +1,4 @@
-import type { SessionActivity } from "../../../shared/claude/activity";
+import type { PermissionAsk, SessionActivity } from "../../../shared/claude/activity";
 import type { TerminalWait } from "../../../shared/sessions/agent-state";
 import type { ChatModel, ToolCall } from "../chat/model";
 import { agentsOf as chatAgentsOf, contextOf, todosOf } from "../chat/panel";
@@ -182,9 +182,12 @@ export function contextPercent(model: ChatModel): number | undefined {
     : undefined;
 }
 
-export function hookRowFacts(activity: SessionActivity | undefined): RowFacts {
+export function hookRowFacts(
+  activity: SessionActivity | undefined,
+  asks: readonly PermissionAsk[] | undefined = activity?.asks,
+): RowFacts {
   if (!activity) return NO_FACTS;
-  const ask = activity.asks?.find((each) => each.agentId === undefined) ?? activity.asks?.[0];
+  const ask = asks?.[0];
   const running = currentTool(activity.tools);
   const todos = activity.todos;
   return {
