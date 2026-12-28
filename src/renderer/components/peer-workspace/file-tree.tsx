@@ -18,6 +18,7 @@ import { peerPathKey, peerRelativePath } from "../../utils/peer-path";
 import { indentPaddingLeft, ROW_HEIGHT_PX } from "../files/file-tree/metrics";
 import { WorkspaceRootHeader } from "../files/file-tree/root-header";
 import { FileTreeRow } from "../files/file-tree/row";
+import { openRowMenuByKey, treeStep } from "../files/file-tree/tree-step";
 import { FileTreeVirtualBody } from "../files/file-tree/virtual-body";
 import type { MenuItemSpec } from "../ui/context-menu";
 import {
@@ -236,67 +237,24 @@ export function PeerFileTree({
     if (row.node.type === "file") openFile(row.path);
   }
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey || activeRow?.kind !== "entry") return;
-    let next = activeIndex;
-    switch (event.key) {
-      case "Enter":
-      case " ":
-        activate(activeRow);
-        break;
-      case "ArrowDown":
-      case "ArrowUp": {
-        const delta = event.key === "ArrowDown" ? 1 : -1;
-        for (let index = activeIndex + delta; index >= 0 && index < rows.length; index += delta) {
-          if (rows[index].kind === "entry") {
-            next = index;
-            break;
-          }
-        }
-        break;
-      }
-      case "ArrowRight": {
-        const child = rows[activeIndex + 1];
-        if (activeRow.node.type === "dir") {
-          if (!isExpanded(activeRow)) toggle(activeRow);
-          else if (child?.kind === "entry" && child.parent === activeRow.key) next++;
-        }
-        break;
-      }
-      case "ArrowLeft":
-        if (activeRow.node.type === "dir" && isExpanded(activeRow)) toggle(activeRow);
-        else if (activeRow.parent !== null)
-          next = rows.findIndex((row) => row.key === activeRow.parent);
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = rows.findLastIndex((row) => row.kind === "entry");
-        break;
-      case "ContextMenu":
-      case "F10": {
-        if (event.key === "F10" && !event.shiftKey) return;
-        const row = document.getElementById(rowId(activeRow.key));
-        const rect = row?.getBoundingClientRect();
-        row?.dispatchEvent(
-          new MouseEvent("contextmenu", {
-            bubbles: true,
-            cancelable: true,
-            button: 2,
-            clientX: rect?.left,
-            clientY: rect?.bottom,
-          }),
-        );
-        break;
-      }
-      default:
-        return;
-    }
+    if (activeRow?.kind !== "entry") return;
+    if (openRowMenuByKey(event, rowId(activeRow.key))) return;
+    const step = treeStep(event, activeIndex, rows.length, (index) => {
+      const row = rows[index];
+      if (row?.kind !== "entry") return null;
+      return {
+        isDir: row.node.type === "dir",
+        isExpanded: isExpanded(row),
+        parent: row.parent === null ? -1 : rows.findIndex((each) => each.key === row.parent),
+      };
+    });
+    if (!step) return;
     event.preventDefault();
-    if (next !== activeIndex && rows[next]) {
-      setFocused(rows[next].key);
-      virtualizer.scrollToIndex(next);
-    }
+    if (step.kind === "move") {
+      setFocused(rows[step.to].key);
+      virtualizer.scrollToIndex(step.to);
+    } else if (step.kind === "toggle") toggle(activeRow);
+    else if (step.kind === "activate") activate(activeRow);
   }
 
   const rootPath = view.folders[rootKey]?.path ?? root;

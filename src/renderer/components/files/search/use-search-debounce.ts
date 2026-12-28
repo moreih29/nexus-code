@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { type SearchOptions, useSearchStore } from "../../../state/stores/search";
+import { type SearchOptions, type SearchRun, useSearchStore } from "../../../state/stores/search";
 
 const DEBOUNCE_MS = 300;
 
@@ -9,7 +9,7 @@ export interface UseSearchDebounceResult {
   cancel: () => void;
 }
 
-export function useSearchDebounce(workspaceId: string): UseSearchDebounceResult {
+export function useSearchDebounce(workspaceId: string, run?: SearchRun): UseSearchDebounceResult {
   const startSearch = useSearchStore((s) => s.startSearch);
   const clearSearch = useSearchStore((s) => s.clearSearch);
 
@@ -32,18 +32,18 @@ export function useSearchDebounce(workspaceId: string): UseSearchDebounceResult 
       }
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
-        startSearch(workspaceId, value, opts);
+        startSearch(workspaceId, value, opts, run);
       }, DEBOUNCE_MS);
     },
-    [workspaceId, startSearch, clearSearch, cancel],
+    [workspaceId, run, startSearch, clearSearch, cancel],
   );
 
   const flush = useCallback(
     (value: string, opts: SearchOptions) => {
       cancel();
-      if (value) startSearch(workspaceId, value, opts);
+      if (value) startSearch(workspaceId, value, opts, run);
     },
-    [workspaceId, startSearch, cancel],
+    [workspaceId, run, startSearch, cancel],
   );
 
   return { trigger, flush, cancel };

@@ -5,6 +5,7 @@ import { openOrRevealEditor as defaultOpenOrRevealEditor } from "@/services/edit
 import { toggleExpand as defaultToggleExpand } from "@/state/operations/files";
 import type { FlatItem, WorkspaceTree } from "@/state/stores/files";
 import { parentOf, useFilesStore } from "@/state/stores/files";
+import { openRowMenuByKey, treeStep } from "./file-tree/tree-step";
 
 export function computeParentJumpIndex(
   flat: FlatItem[],
@@ -30,6 +31,7 @@ export interface FileTreeKeydownDeps {
   openOrRevealEditor?: (input: { workspaceId: string; filePath: string }) => void;
   toggleExpand?: (workspaceId: string, absPath: string) => void;
   startRename?: (absPath: string) => void;
+  rowId?: (absPath: string) => string;
 }
 
 export function createFileTreeKeydownHandler(
@@ -51,6 +53,7 @@ export function createFileTreeKeydownHandler(
       openOrRevealEditor = defaultOpenOrRevealEditor,
       toggleExpand = defaultToggleExpand,
       startRename,
+      rowId,
     } = deps;
     const item = flat[activeIndex];
     if (!item) return;
@@ -80,37 +83,25 @@ export function createFileTreeKeydownHandler(
       return;
     }
 
-    if (e.key === "ArrowDown") {
+    if (rowId && openRowMenuByKey(ke, rowId(item.absPath))) return;
+
+    const step = treeStep(e, activeIndex, flat.length, (index) => {
+      const row = flat[index];
+      if (!row) return null;
+      return {
+        isDir: row.node.type === "dir",
+        isExpanded: tree?.expanded.has(row.absPath) ?? false,
+        parent: computeParentJumpIndex(flat, row, rootAbsPath) ?? -1,
+      };
+    });
+    if (step) {
       e.preventDefault();
-      const next = Math.min(flat.length - 1, activeIndex + 1);
-      setActiveIndex(next);
-      scrollToIndex(next);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      const next = Math.max(0, activeIndex - 1);
-      setActiveIndex(next);
-      scrollToIndex(next);
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      if (isDir && !tree?.expanded.has(item.absPath)) {
+      if (step.kind === "move") {
+        setActiveIndex(step.to);
+        scrollToIndex(step.to);
+      } else if (step.kind === "toggle" || (step.kind === "activate" && isDir)) {
         toggleExpand(workspaceId, item.absPath);
-      }
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      if (isDir && tree?.expanded.has(item.absPath)) {
-        toggleExpand(workspaceId, item.absPath);
-      } else {
-        const parentIdx = computeParentJumpIndex(flat, item, rootAbsPath);
-        if (parentIdx !== null) {
-          setActiveIndex(parentIdx);
-          scrollToIndex(parentIdx);
-        }
-      }
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      if (isDir) {
-        toggleExpand(workspaceId, item.absPath);
-      } else {
+      } else if (step.kind === "activate") {
         openOrRevealEditor({ workspaceId, filePath: item.absPath });
       }
     } else if (e.key === "F2") {

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { peerOf } from "../../../shared/fs/peer-url";
 import type {
   FileMatch,
   SearchComplete,
@@ -26,6 +27,28 @@ export const EMPTY_SEARCH_OPTIONS: SearchOptions = {
   excludes: [],
 };
 
+export type SearchRun = (
+  query: TextSearchQuery,
+  context: { signal: AbortSignal; onProgress: (batch: FileMatch[]) => void },
+) => Promise<SearchComplete>;
+
+export class SearchFailure extends Error {
+  constructor(
+    readonly kind: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function runLocalSearch(workspaceId: string): SearchRun {
+  return (query, { signal, onProgress }) => {
+    const stream = ipcStream("fs", "searchText", { workspaceId, query }, { signal });
+    stream.onProgress(onProgress);
+    return stream.promise;
+  };
+}
+
 export interface SearchSession {
   query: string;
   options: SearchOptions;
@@ -36,16 +59,23 @@ export interface SearchSession {
   matchesFound: number;
   elapsedMs: number;
   errorMessage?: string;
+  errorKind?: string;
 }
 
 interface SearchState {
   sessions: Map<string, SearchSession>;
   expandedDirsByWorkspace: Map<string, Set<string>>;
-  startSearch: (workspaceId: string, query: string, options: SearchOptions) => void;
+  startSearch: (
+    workspaceId: string,
+    query: string,
+    options: SearchOptions,
+    run?: SearchRun,
+  ) => void;
   cancelSearch: (workspaceId: string) => void;
   clearSearch: (workspaceId: string) => void;
   toggleGroup: (workspaceId: string, relPath: string) => void;
   closeAllForWorkspace: (workspaceId: string) => void;
+  closeAllForPeers: () => void;
   toggleExpandedDir: (workspaceId: string, relPath: string) => void;
 }
 
@@ -124,7 +154,12 @@ export const useSearchStore = create<SearchState>((set, get) => {
     });
   }
 
-  function failSearch(wsId: string, ctrl: AbortController, message: string): void {
+  function failSearch(
+    wsId: string,
+    ctrl: AbortController,
+    message: string,
+    kind: string | undefined,
+  ): void {
     if (controllers.get(wsId) !== ctrl) return;
 
     controllers.delete(wsId);
@@ -133,7 +168,7 @@ export const useSearchStore = create<SearchState>((set, get) => {
       const cur = state.sessions.get(wsId);
       if (!cur) return state;
       const next = new Map(state.sessions);
-      next.set(wsId, { ...cur, status: "error", errorMessage: message });
+      next.set(wsId, { ...cur, status: "error", errorMessage: message, errorKind: kind });
       return { sessions: next };
     });
   }
@@ -157,7 +192,7 @@ export const useSearchStore = create<SearchState>((set, get) => {
       });
     },
 
-    startSearch(wsId, query, options) {
+    startSearch(wsId, query, options, run = runLocalSearch(wsId)) {
       const prior = controllers.get(wsId);
       if (prior) {
         prior.abort();
@@ -184,21 +219,12 @@ export const useSearchStore = create<SearchState>((set, get) => {
       });
 
       const tsq = { pattern: query, ...options } as TextSearchQuery;
-      const stream = ipcStream(
-        "fs",
-        "searchText",
-        { workspaceId: wsId, query: tsq },
-        {
-          signal: ctrl.signal,
+      run(tsq, {
+        signal: ctrl.signal,
+        onProgress: (batch) => {
+          if (controllers.get(wsId) === ctrl) appendBatch(wsId, batch);
         },
-      );
-
-      stream.onProgress((batch) => {
-        if (controllers.get(wsId) !== ctrl) return;
-        appendBatch(wsId, batch);
-      });
-
-      stream.promise
+      })
         .then((complete) => {
           finishSearch(wsId, ctrl, complete);
         })
@@ -208,7 +234,12 @@ export const useSearchStore = create<SearchState>((set, get) => {
             idleSearch(wsId, ctrl);
             return;
           }
-          failSearch(wsId, ctrl, errObj?.message ?? String(err));
+          failSearch(
+            wsId,
+            ctrl,
+            errObj?.message ?? String(err),
+            err instanceof SearchFailure ? err.kind : undefined,
+          );
         });
     },
 
@@ -254,6 +285,13 @@ export const useSearchStore = create<SearchState>((set, get) => {
         });
         return { sessions: next };
       });
+    },
+
+    closeAllForPeers() {
+      const { sessions, expandedDirsByWorkspace } = get();
+      for (const id of new Set([...sessions.keys(), ...expandedDirsByWorkspace.keys()])) {
+        if (peerOf(id)) get().closeAllForWorkspace(id);
+      }
     },
 
     closeAllForWorkspace(wsId) {

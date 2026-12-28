@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import i18next from "i18next";
+import { parseSearchFilters } from "../../../../../src/renderer/components/files/search/filters";
 import {
   openPeerResult,
-  parsePeerSearchFilters,
   peerSearchErrorKey,
   peerSearchResults,
 } from "../../../../../src/renderer/components/peer-workspace/search-model";
@@ -89,13 +89,13 @@ test("UNC peer roots reject Windows traversal and keep native paths and case-ins
 });
 
 test("search filters go to the host as bounded names or extensions, with folders for excludes", () => {
-  expect(parsePeerSearchFilters("*.ts, README.md, *.ts", false)).toEqual(["*.ts", "README.md"]);
-  expect(parsePeerSearchFilters("fixtures/, *.map", true)).toEqual(["fixtures/", "*.map"]);
-  expect(parsePeerSearchFilters("fixtures/", false)).toBeNull();
-  expect(parsePeerSearchFilters("src/**/*.ts", true)).toBeNull();
-  expect(parsePeerSearchFilters("x".repeat(257), true)).toBeNull();
+  expect(parseSearchFilters("*.ts, README.md, *.ts", false)).toEqual(["*.ts", "README.md"]);
+  expect(parseSearchFilters("fixtures/, *.map", true)).toEqual(["fixtures/", "*.map"]);
+  expect(parseSearchFilters("fixtures/", false)).toBeNull();
+  expect(parseSearchFilters("src/**/*.ts", true)).toBeNull();
+  expect(parseSearchFilters("x".repeat(257), true)).toBeNull();
   expect(
-    parsePeerSearchFilters(Array.from({ length: 33 }, (_, i) => `x${i}`).join(","), true),
+    parseSearchFilters(Array.from({ length: 33 }, (_, i) => `x${i}`).join(","), true),
   ).toBeNull();
 });
 
