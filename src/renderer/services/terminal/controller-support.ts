@@ -4,6 +4,7 @@ import i18next from "i18next";
 import { DEFAULT_THEME, THEMES } from "../../../shared/design-tokens";
 import type { ThemeId } from "../../../shared/design-tokens/themes";
 import { createLogger } from "../../../shared/log/renderer";
+import { countToLastText, lastRows } from "./buffer-ansi";
 import type {
   BufferLike,
   CreateLigaturesAddon,
@@ -15,6 +16,9 @@ import { createPtyClient } from "./pty-client";
 import type { PtyClient, PtyClientOptions } from "./types";
 
 const log = createLogger("terminal");
+
+export const LEAVE_PROGRAM_MODES = "\x1b[!p\x1b[?1003l\x1b[?1006l\x1b[?2026l\x1b]22;\x07";
+export const LEAVE_FULL_SCREEN = "\x1b[?1049l";
 
 const reportedMissingShells = new Set<string>();
 
@@ -95,15 +99,9 @@ export function errorReason(error: unknown): string {
 }
 
 export function bufferText(buffer: BufferLike, lines: number): string {
-  const out: string[] = [];
-  const length = buffer.length ?? 0;
-  for (let y = 0; y < length; y++) {
-    const line = buffer.getLine?.(y);
-    if (!line) continue;
-    const text = line.translateToString(true);
-    if (line.isWrapped && out.length > 0) out[out.length - 1] += text;
-    else out.push(text);
-  }
-  while (out.length > 0 && out[out.length - 1]?.trim() === "") out.pop();
-  return out.slice(-lines).join("\n");
+  const rows = lastRows(buffer, lines);
+  return rows
+    .slice(0, countToLastText(rows))
+    .map((row) => row.text)
+    .join("\n");
 }

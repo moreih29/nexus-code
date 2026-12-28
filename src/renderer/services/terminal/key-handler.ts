@@ -1,6 +1,6 @@
 import { useTabsStore } from "../../state/stores/tabs";
 import { copyTextViaIpc } from "../../utils/clipboard";
-import { isWindows } from "../../utils/platform";
+import { isMac, isWindows } from "../../utils/platform";
 import type { TerminalLike } from "./controller-types";
 import { requestTerminalReopen } from "./reopen-requests";
 
@@ -20,6 +20,16 @@ function plain(event: KeyboardEvent): boolean {
 
 function onlyMeta(event: KeyboardEvent): boolean {
   return event.metaKey && !event.shiftKey && !event.ctrlKey && !event.altKey;
+}
+
+const LINE_START_END = ["\x01", "\x05"] as const;
+
+function fullScreen(term: TerminalLike): boolean {
+  return term.buffer.active.type === "alternate";
+}
+
+function homeEndKeys(term: TerminalLike): readonly [string, string] {
+  return term.modes.applicationCursorKeysMode ? ["\x1bOH", "\x1bOF"] : ["\x1b[H", "\x1b[F"];
 }
 
 function stop(event: KeyboardEvent): false {
@@ -47,7 +57,8 @@ export function terminalKeyHandler(host: KeyHost): (event: KeyboardEvent) => boo
       }
     }
 
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c") {
+    const copies = isMac() ? event.metaKey && !event.ctrlKey : event.metaKey || event.ctrlKey;
+    if (copies && !event.altKey && event.key.toLowerCase() === "c") {
       const selection = term.getSelection();
       if (selection) {
         copyTextViaIpc(selection);
@@ -79,8 +90,8 @@ export function terminalKeyHandler(host: KeyHost): (event: KeyboardEvent) => boo
     const isEnd =
       (event.key === "End" && plain(event)) || (event.key === "ArrowRight" && onlyMeta(event));
     if (isHome || isEnd) {
-      const byte = isHome ? "\x01" : "\x05";
-      setTimeout(() => host.write(byte), 0);
+      const keys = fullScreen(term) ? homeEndKeys(term) : LINE_START_END;
+      setTimeout(() => host.write(isHome ? keys[0] : keys[1]), 0);
       return stop(event);
     }
     return true;

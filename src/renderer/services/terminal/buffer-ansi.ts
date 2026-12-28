@@ -133,22 +133,29 @@ interface Row {
   text: string;
 }
 
-function rowsOf(buffer: AnsiBufferLike): Row[] {
-  const length = buffer.length ?? 0;
+export function lastRows(buffer: AnsiBufferLike, lines: number): Row[] {
   const rows: Row[] = [];
-  for (let y = 0; y < length; y++) {
+  let shown = 0;
+  let end = -1;
+  let text = "";
+  for (let y = (buffer.length ?? 0) - 1; y >= 0 && shown < lines; y--) {
     const line = buffer.getLine?.(y);
     if (!line) continue;
-    const text = line.translateToString(true);
-    const last = rows[rows.length - 1];
-    if (line.isWrapped && last) {
-      last.end = y;
-      last.text += text;
-    } else {
-      rows.push({ start: y, end: y, text });
-    }
+    if (end < 0) end = y;
+    text = line.translateToString(true) + text;
+    if (line.isWrapped && y > 0) continue;
+    rows.push({ start: y, end, text });
+    if (shown > 0 || text.trim() !== "") shown++;
+    end = -1;
+    text = "";
   }
-  return rows;
+  return rows.reverse();
+}
+
+export function countToLastText(rows: readonly Row[]): number {
+  let count = rows.length;
+  while (count > 0 && rows[count - 1]?.text.trim() === "") count--;
+  return count;
 }
 
 function caretColumn(
@@ -177,13 +184,11 @@ export function bufferScreen(
   lines: number,
   cursor?: CursorAt | null,
 ): AnsiScreen {
-  const rows = rowsOf(buffer);
-  let last = rows.length;
-  while (last > 0 && rows[last - 1]?.text.trim() === "") last--;
-  const first = Math.max(0, last - lines);
+  const rows = lastRows(buffer, lines);
+  const last = countToLastText(rows);
   const cell = buffer.getNullCell?.();
   const text = rows
-    .slice(first, last)
+    .slice(0, last)
     .map(({ start, end }) => {
       let out = "";
       for (let y = start; y <= end; y++) {
@@ -196,9 +201,9 @@ export function bufferScreen(
   if (!cursor) return { text };
   const at = rows.findIndex((row) => row.start <= cursor.row && cursor.row <= row.end);
   const row = rows[at];
-  if (!row || at < first) return { text };
+  if (!row) return { text };
   const column = caretColumn(buffer, row, cursor, cell);
-  return column === undefined ? { text } : { text, caret: { line: at - first, column } };
+  return column === undefined ? { text } : { text, caret: { line: at, column } };
 }
 
 export function bufferAnsi(buffer: AnsiBufferLike, lines: number): string {

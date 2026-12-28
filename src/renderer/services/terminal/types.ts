@@ -62,6 +62,7 @@ export interface TerminalControllerOptions {
   container: HTMLElement;
   autoSpawn?: boolean;
   windowsPty?: IWindowsPty;
+  openLink?: (url: string) => void;
   onExit?: (args: { code: number | null }) => void;
 }
 

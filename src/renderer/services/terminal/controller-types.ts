@@ -36,7 +36,11 @@ export interface TerminalLike {
   readonly cols: number;
   readonly parser: ParserLike;
   readonly buffer: { active: BufferLike };
-  readonly modes: { readonly bracketedPasteMode: boolean; readonly sendFocusMode: boolean };
+  readonly modes: {
+    readonly applicationCursorKeysMode: boolean;
+    readonly bracketedPasteMode: boolean;
+    readonly sendFocusMode: boolean;
+  };
   options: {
     theme: ITheme | undefined;
     fontSize: number;

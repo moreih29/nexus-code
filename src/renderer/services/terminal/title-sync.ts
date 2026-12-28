@@ -62,6 +62,7 @@ export function installTitleSync(host: TitleHost): Disposable[] {
     const count = ++changes;
     const action = classifyOscTitle(title, term.buffer.active.type);
     if (action === "ignore") return;
+    if (title.trim() === "") return setTitle(null);
     if (action === "clear") return setTitle(null);
     if (action === "apply") return setTitle(title);
     void (async () => {
