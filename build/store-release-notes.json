@@ -1,5 +1,5 @@
 {
-  "version": "0.60.0",
-  "ko-kr": "• 설정에서 마이크, 카메라 같은 시스템 권한을 한곳에서 확인할 수 있습니다.\n• 권한이 막혀 있으면 이유와 설정을 여는 버튼을 보여 줍니다.\n• 파일을 열 때 나눈 화면이 사라질 수 있던 문제를 고쳤습니다.\n• 모든 탭을 나눌 수 있고, 여러 파일을 한 번에 끌어다 열 수 있습니다.",
-  "en-us": "• See system permissions such as microphone and camera in one place in Settings.\n• When a permission is blocked, the app says so and opens the right system settings.\n• Opening a file no longer makes a split disappear in some cases.\n• Split any kind of tab, and drop several files at once to open them all."
+  "version": "0.60.1",
+  "ko-kr": "• 터미널에서 텍스트를 찾고, 웹 주소를 클릭해 열 수 있습니다.\n• 터미널이 지난 출력을 10,000줄까지 보관합니다.\n• 받은함에 다른 컴퓨터의 대화도 나옵니다.\n• 터미널이 아주 많은 워크스페이스를 열 때 창이 오래 멈추던 문제를 고쳤습니다.\n• 창 크기를 바꿀 때 터미널 출력과 프롬프트가 깨지던 문제를 고쳤습니다.",
+  "en-us": "• Find text in terminals, and click web addresses to open them.\n• Terminals keep up to 10,000 lines of output.\n• The inbox also shows conversations on your other computers.\n• Opening a workspace with very many terminals no longer freezes the window.\n• Resizing the window no longer garbles terminal output or the prompt."
 }
