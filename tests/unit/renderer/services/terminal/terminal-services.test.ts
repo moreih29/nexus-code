@@ -1007,15 +1007,19 @@ describe("services/terminal ConPTY that asks for the cursor", () => {
     );
     await flushTerminalInit();
     controller.dispose();
-    return (options.live as { windowsPty?: unknown }).windowsPty;
+    const { windowsPty: pty, reflowCursorLine } = options.live as Record<string, unknown>;
+    return { pty, reflowCursorLine };
   };
 
   it("lets xterm bring lines back from scrollback", async () => {
-    expect(await openConpty("follows", true)).toEqual({});
+    expect(await openConpty("follows", true)).toEqual({ pty: {}, reflowCursorLine: true });
   });
 
   it("keeps blank rows for one that does not ask", async () => {
-    expect(await openConpty("stale", false)).toEqual({ backend: "conpty", buildNumber: 26100 });
+    expect(await openConpty("stale", false)).toEqual({
+      pty: { backend: "conpty", buildNumber: 26100 },
+      reflowCursorLine: undefined,
+    });
   });
 
   it("remembers it for a view opened again on the running terminal", async () => {
@@ -1030,6 +1034,60 @@ describe("services/terminal ConPTY that asks for the cursor", () => {
     expect(sessionFollowsCursor(WS, "tab-stale")).toBe(false);
     forgetSession(WS, "tab-follows");
     expect(sessionFollowsCursor(WS, "tab-follows")).toBe(false);
+  });
+});
+
+describe("services/terminal attached to a running terminal", () => {
+  const attach = async (container: { clientWidth: number; clientHeight: number }) => {
+    const harness = makeTerminalControllerDeps();
+    const controller = createTerminalController(
+      { workspaceId: WS, tabId: "attach", cwd: "/", container: container as HTMLElement },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    harness.termResizes.length = 0;
+    const options = harness.getPtyOptions();
+    if (!options) throw new Error("no pty client");
+    return { harness, controller, container, options };
+  };
+  const recorded = { cols: 90, rows: 14 };
+
+  it("replays at the recorded size and keeps it while hidden", async () => {
+    const hidden = { clientWidth: 0, clientHeight: 0 };
+    const { harness, controller, options } = await attach(hidden);
+    options.onData("old", { size: recorded, end: true });
+    expect(harness.termResizes).toEqual([recorded]);
+    harness.parseWrites();
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([]);
+
+    Object.assign(hidden, { clientWidth: 800, clientHeight: 480 });
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([{ cols: 100, rows: 40 }]);
+    controller.dispose();
+  });
+
+  it("fits the window only after the whole replay is written", async () => {
+    const { harness, controller, options } = await attach({ clientWidth: 800, clientHeight: 480 });
+    options.onData("first", { size: recorded, end: false });
+    harness.parseWrites();
+    harness.resize();
+    options.onData("last", { size: recorded, end: true });
+    options.onData("live", null);
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([]);
+
+    harness.parseWrites();
+    expect(harness.ptyResizes).toEqual([{ cols: 100, rows: 40 }]);
+    controller.dispose();
+  });
+
+  it("fits the window when live output follows a replay that broke off", async () => {
+    const { harness, controller, options } = await attach({ clientWidth: 800, clientHeight: 480 });
+    options.onData("first", { size: recorded, end: false });
+    options.onData("\x1bc", null);
+    expect(harness.ptyResizes).toEqual([{ cols: 100, rows: 40 }]);
+    controller.dispose();
   });
 });
 
@@ -1062,7 +1120,7 @@ describe("services/terminal pty-client flow control", () => {
   });
 
   it("tells the terminal which output is replayed", () => {
-    const received: Array<[string, boolean]> = [];
+    const received: unknown[] = [];
     const client = createPtyClient({
       workspaceId: WS,
       tabId: "tab-replay-flag",
@@ -1071,12 +1129,22 @@ describe("services/terminal pty-client flow control", () => {
       onExit: () => {},
     });
 
-    emit("pty", "data", { workspaceId: WS, tabId: "tab-replay-flag", chunk: "old", replay: true });
-    emit("pty", "data", { workspaceId: WS, tabId: "tab-replay-flag", chunk: "new" });
+    const tab = { workspaceId: WS, tabId: "tab-replay-flag" };
+    const size = { cols: 90, rows: 14 };
+    emit("pty", "data", { ...tab, chunk: "older", replay: true });
+    emit("pty", "data", { ...tab, chunk: "old", replay: true, replaySize: size, replayEnd: true });
+    emit("pty", "data", { ...tab, chunk: "new" });
 
     expect(received).toEqual([
-      ["old", true],
-      ["new", false],
+      ["older", { size: undefined, end: false }],
+      ["old", { size, end: true }],
+      ["new", null],
+    ]);
+
+    ipcCalls.length = 0;
+    emit("pty", "restored", { ...tab, withReplay: true });
+    expect(ipcCalls.filter((call) => call.method === "resize").map((call) => call.args)).toEqual([
+      { ...tab, ...size },
     ]);
     client.dispose();
   });
@@ -1613,7 +1681,7 @@ describe("services/terminal controller ready for input", () => {
     jest.advanceTimersByTime(20);
     await Promise.resolve();
     expect(ready).toBeUndefined();
-    harness.getPtyOptions()?.onData("PS C:\\> ", false);
+    harness.getPtyOptions()?.onData("PS C:\\> ", null);
     jest.advanceTimersByTime(STARTUP_INPUT_QUIET_MS - 1);
     await Promise.resolve();
     expect(ready).toBeUndefined();
@@ -1626,7 +1694,7 @@ describe("services/terminal controller ready for input", () => {
     const { harness, controller, loaded } = terminal("tab-ready-replayed", { pid: 8 });
     loaded();
     await flushTerminalInit();
-    harness.getPtyOptions()?.onData("PS C:\\> ", true);
+    harness.getPtyOptions()?.onData("PS C:\\> ", { end: true });
     expect(await controller.whenReady(1000)).toBe(true);
     controller.dispose();
   });
@@ -1661,8 +1729,8 @@ describe("services/terminal controller input tracking", () => {
     const unsubscribe = controller.onInput(listener);
 
     try {
-      harness.getPtyOptions()?.onData("shell prompt", false);
-      harness.getPtyOptions()?.onData("\x1b[6n", false);
+      harness.getPtyOptions()?.onData("shell prompt", null);
+      harness.getPtyOptions()?.onData("\x1b[6n", null);
       harness.termData("\x1b[3;1R");
       expect(controller.getInputCheckpoint()).toBe(initial);
       expect(listener).not.toHaveBeenCalled();
@@ -1745,12 +1813,12 @@ describe("services/terminal controller replay", () => {
     const options = harness.getPtyOptions();
     if (!options) throw new Error("pty client not created");
 
-    options.onData("\x1b[6n", true);
+    options.onData("\x1b[6n", { end: true });
     harness.termData("\x1b[12;1R");
     expect(harness.ptyWrites).toEqual([]);
 
     harness.parseWrites();
-    options.onData("\x1b[6n", false);
+    options.onData("\x1b[6n", null);
     harness.termData("\x1b[3;1R");
     expect(harness.ptyWrites).toEqual(["\x1b[3;1R"]);
     expect(harness.writes).toEqual(["\x1b[6n", "\x1b[6n"]);

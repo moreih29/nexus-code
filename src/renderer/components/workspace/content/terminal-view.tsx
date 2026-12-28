@@ -211,7 +211,7 @@ export function TerminalView({
       .getState()
       .workspaces.find((w) => w.id === workspaceId)?.location;
     const windowsPty = sessionFollowsCursor(workspaceId, tabId)
-      ? undefined
+      ? {}
       : windowsPtyFor(window.host, location);
     const controller = createTerminalController({
       workspaceId,

@@ -214,6 +214,24 @@ describe("registerPtyChannel attach to a running session", () => {
     expect(agentChannel.calls.some((call) => call.method === "pty.replay")).toBe(false);
   });
 
+  test("tells the window the size replayed output was written for", async () => {
+    const { handler, agentChannel } = makeFixture();
+    await handler({}, "pty", "spawn", spawnArgs(SSH_WORKSPACE_ID));
+    mockSend.mockClear();
+    const tab = { workspaceId: SSH_WORKSPACE_ID, tabId: TAB_ID };
+    const part = { ...tab, replay: true, cols: 90, rows: 14 };
+    const cut = Buffer.from("가", "utf8").subarray(0, 2);
+
+    agentChannel.emit("pty.data", { ...part, chunk: Buffer.from("a").toString("base64") });
+    agentChannel.emit("pty.data", { ...part, chunk: cut.toString("base64"), replayEnd: true });
+
+    const replay = { ...tab, replay: true, replaySize: { cols: 90, rows: 14 } };
+    expect(mockSend.mock.calls.map((call) => call[3])).toEqual([
+      { ...replay, chunk: "a" },
+      { ...replay, chunk: "", replayEnd: true },
+    ]);
+  });
+
   test("relays replayed output marked as replay without raising its notifications", async () => {
     const { handler, agentChannel } = makeFixture();
     await handler({}, "pty", "spawn", spawnArgs(SSH_WORKSPACE_ID));

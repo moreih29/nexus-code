@@ -274,8 +274,8 @@ func TestRacingSpawnsOfATabForkOnlyOnce(t *testing.T) {
 	session.sizeMu.Lock()
 	cols, rows := session.lastCols, session.lastRows
 	session.sizeMu.Unlock()
-	if cols != params.Cols || rows != params.Rows {
-		t.Fatalf("joined terminal is %dx%d, want %dx%d", cols, rows, params.Cols, params.Rows)
+	if cols != 80 || rows != 24 {
+		t.Fatalf("joined terminal is %dx%d, want the 80x24 it started with", cols, rows)
 	}
 }
 

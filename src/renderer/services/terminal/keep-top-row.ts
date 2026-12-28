@@ -1,8 +1,9 @@
 import type { Disposable, TerminalLike } from "./controller-types";
+import { resizeKeepingCursor } from "./keep-cursor";
 
 type Resized = Pick<
   TerminalLike,
-  "buffer" | "cols" | "scrollLines" | "registerMarker" | "onRender"
+  "buffer" | "cols" | "options" | "scrollLines" | "registerMarker" | "onRender" | "write"
 >;
 
 interface TopText {
@@ -15,8 +16,17 @@ const SCROLL_TRIES = 3;
 export class TopRowKeeper {
   private top: TopText | null = null;
   private awaitingRender: Disposable | null = null;
+  private placingCursor = false;
+  private nextFit: (() => void) | null = null;
 
-  resize(term: Resized, resize: () => void): void {
+  constructor(private readonly mayResize: () => boolean = () => true) {}
+
+  resize(term: Resized, fit: () => void): void {
+    if (this.placingCursor) {
+      this.nextFit = fit;
+      return;
+    }
+    const resize = () => resizeKeepingCursor(term, fit, (cursor) => this.placeCursor(term, cursor));
     const unsettled = this.awaitingRender !== null;
     this.stopAwaiting();
     const { viewportY = 0, baseY = 0 } = term.buffer.active;
@@ -36,6 +46,16 @@ export class TopRowKeeper {
     this.awaitingRender = term.onRender(() => {
       this.stopAwaiting();
       queueMicrotask(() => this.top === top && scrollToText(term, top));
+    });
+  }
+
+  private placeCursor(term: Resized, cursor: string): void {
+    this.placingCursor = true;
+    term.write(cursor, () => {
+      this.placingCursor = false;
+      const fit = this.nextFit;
+      this.nextFit = null;
+      if (fit && this.mayResize()) this.resize(term, fit);
     });
   }
 

@@ -70,9 +70,28 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-export function parseAgentDataPayload(
-  payload: unknown,
-): { workspaceId: string; tabId: string; chunk: string; replay: boolean } | null {
+export interface ReplayPart {
+  replay: true;
+  replaySize?: { cols: number; rows: number };
+  replayEnd?: true;
+}
+
+export interface AgentDataPayload {
+  workspaceId: string;
+  tabId: string;
+  chunk: string;
+  replay?: ReplayPart;
+}
+
+function replayPartOf({ cols, rows, replayEnd }: Record<string, unknown>): ReplayPart {
+  return {
+    replay: true,
+    ...(typeof cols === "number" && typeof rows === "number" ? { replaySize: { cols, rows } } : {}),
+    ...(replayEnd === true ? { replayEnd } : {}),
+  };
+}
+
+export function parseAgentDataPayload(payload: unknown): AgentDataPayload | null {
   const record = asRecord(payload);
   if (
     typeof record?.workspaceId !== "string" ||
@@ -85,7 +104,7 @@ export function parseAgentDataPayload(
     workspaceId: record.workspaceId,
     tabId: record.tabId,
     chunk: record.chunk,
-    replay: record.replay === true,
+    ...(record.replay === true ? { replay: replayPartOf(record) } : {}),
   };
 }
 

@@ -16,7 +16,6 @@ const (
 	RingCapBytes = 1 * 1024 * 1024
 
 	terminalReset = "\x1bc"
-	cursorQuery   = "\x1b[6n"
 )
 
 type EventSink func(event string, payload any) error
@@ -93,6 +92,9 @@ type DataPayload struct {
 	TabID       string `json:"tabId"`
 	Chunk       string `json:"chunk"`
 	Replay      bool   `json:"replay,omitempty"`
+	Cols        int    `json:"cols,omitempty"`
+	Rows        int    `json:"rows,omitempty"`
+	ReplayEnd   bool   `json:"replayEnd,omitempty"`
 }
 
 type ExitPayload struct {

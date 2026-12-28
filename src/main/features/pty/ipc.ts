@@ -5,7 +5,7 @@ import type { WorkspacePorts } from "../../../shared/pty/ports";
 import type { CustomShell, ShellChoice } from "../../../shared/pty/shell";
 import { broadcast, register, validateArgs } from "../../infra/ipc-router/index";
 import { getActiveAppWindow, getFocusedAppWindow } from "../window/app-windows";
-import type { AgentSpawnResult } from "./agent-host-support";
+import type { AgentSpawnResult, ReplayPart } from "./agent-host-support";
 import { ForwardError, type PortForwards } from "./forwards";
 import { injectHarnessTerminalEnv } from "./harness-env";
 import type { WorkspaceNameLookup } from "./osc-notification";
@@ -71,18 +71,13 @@ export function registerPtyChannel(options: PtyChannelOptions): void {
   });
 
   agentHost.on("data", (args) => {
-    const { workspaceId, tabId, chunk, replay } = args as {
+    const data = args as {
       workspaceId: string;
       tabId: string;
       chunk: string;
-      replay?: boolean;
-    };
-    if (!replay) dispatcher.handleChunk(workspaceId, tabId, chunk);
-    broadcast(
-      "pty",
-      "data",
-      replay ? { workspaceId, tabId, chunk, replay } : { workspaceId, tabId, chunk },
-    );
+    } & Partial<ReplayPart>;
+    if (!data.replay) dispatcher.handleChunk(data.workspaceId, data.tabId, data.chunk);
+    broadcast("pty", "data", data);
   });
 
   agentHost.on("exit", (args) => {

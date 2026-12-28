@@ -150,9 +150,7 @@ func environmentBlock(env []string) (*uint16, error) {
 }
 
 func (t *terminal) Read(p []byte) (int, error) {
-	n, err := t.out.Read(p)
-	t.cursor.noteOutput(p[:n])
-	return n, err
+	return t.out.Read(p)
 }
 
 func (t *terminal) Write(p []byte) (int, error) {
@@ -165,7 +163,6 @@ func (t *terminal) setSize(cols, rows int) error {
 	if t.closed {
 		return os.ErrClosed
 	}
-	t.cursor.asked.Store(false)
 	if err := t.conpty.resize(t.hpc, windows.Coord{X: int16(cols), Y: int16(rows)}); err != nil {
 		return err
 	}

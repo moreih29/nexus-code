@@ -29,13 +29,18 @@ export interface TerminalDimensions {
   rows: number;
 }
 
+export interface ReplayPart {
+  size?: TerminalDimensions;
+  end: boolean;
+}
+
 export interface PtyClientOptions {
   workspaceId: string;
   tabId: string;
   cwd: string;
   shell?: ShellChoice;
   profile?: string;
-  onData: (chunk: string, replay: boolean) => void;
+  onData: (chunk: string, replay: ReplayPart | null) => void;
   onExit: (args: { code: number | null }) => void;
 }
 

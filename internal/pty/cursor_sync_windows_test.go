@@ -5,6 +5,7 @@ package pty
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,7 +28,8 @@ func (r *consoleRecorder) length() int {
 	return r.output.Len()
 }
 
-func TestBundledConptyTakesTheCursorAfterAResize(t *testing.T) {
+func useBundledConpty(t *testing.T) {
+	t.Helper()
 	dir, err := filepath.Abs(filepath.Join("..", "..", "dist", "agent", "conpty-windows-"+runtime.GOARCH))
 	if err != nil {
 		t.Fatal(err)
@@ -36,6 +38,10 @@ func TestBundledConptyTakesTheCursorAfterAResize(t *testing.T) {
 		t.Skipf("no bundled ConPTY in %s: run scripts/conpty.ts", dir)
 	}
 	useConptyDir(t, dir)
+}
+
+func TestBundledConptyTakesTheCursorAfterAResize(t *testing.T) {
+	useBundledConpty(t)
 	svc, rec := newConsoleService(t)
 	spawnConsole(t, svc, "cursor", "/d", "/k", "prompt ready$G")
 	write := func(data string) {
@@ -74,6 +80,44 @@ func TestBundledConptyTakesTheCursorAfterAResize(t *testing.T) {
 	rec.waitFor(t, "exit", func(_ string, exit *ExitPayload) bool { return exit != nil })
 }
 
+func TestGitBashKeepsTheFirstKeyAfterAResize(t *testing.T) {
+	bash := filepath.Join(os.Getenv("ProgramFiles"), "Git", "bin", "bash.exe")
+	if _, err := os.Stat(bash); err != nil {
+		t.Skip("no Git Bash")
+	}
+	useBundledConpty(t)
+	svc, rec := newConsoleService(t)
+	spawnProgram(t, svc, "bash", bash, t.TempDir(), "--noprofile", "--norc", "-i")
+	call := func(run func(context.Context, json.RawMessage) (any, error), params any) {
+		raw, _ := json.Marshal(params)
+		if _, err := run(context.Background(), raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(data string) { call(svc.Write, WriteParams{WorkspaceID: "ws", TabID: "bash", Data: data}) }
+	rec.waitFor(t, "the prompt", func(output string, _ *ExitPayload) bool { return strings.Contains(output, "$ ") })
+	time.Sleep(300 * time.Millisecond)
+
+	for round := range 6 {
+		before := rec.length()
+		call(svc.Resize, ResizeParams{WorkspaceID: "ws", TabID: "bash", Cols: 80, Rows: 30 - 10*(round%2)})
+		rec.waitFor(t, "the cursor query", func(output string, _ *ExitPayload) bool {
+			return strings.Contains(output[before:], "\x1b[6n")
+		})
+		write("\x1b[1;11R")
+		time.Sleep(600 * time.Millisecond)
+		for _, key := range fmt.Sprintf("echo a$((%d+100))b\r", round) {
+			write(string(key))
+			time.Sleep(5 * time.Millisecond)
+		}
+		rec.waitFor(t, "the typed command", func(output string, _ *ExitPayload) bool {
+			return strings.Contains(output[before:], fmt.Sprintf("a%db", round+100))
+		})
+	}
+	write("exit\r")
+	rec.waitFor(t, "exit", func(_ string, exit *ExitPayload) bool { return exit != nil })
+}
+
 func TestOnlyBundledConptyFollowsTheCursor(t *testing.T) {
 	bundled := &pseudoConsole{name: "bundled"}
 	for _, c := range []struct {
@@ -105,13 +149,6 @@ func TestCursorSyncWaitsForTheResizesToStop(t *testing.T) {
 	if got := runs.Load(); got != 1 {
 		t.Errorf("ran %d times, want 1", got)
 	}
-}
-
-func TestCursorSyncLeavesAConsoleThatAskedAlone(t *testing.T) {
-	var sync cursorSync
-	sync.noteOutput([]byte("a\x1b[6nb"))
-	sync.request(func() { t.Error("synced a console that already asked") })
-	waitIdle(t, &sync)
 }
 
 func waitIdle(t *testing.T, sync *cursorSync) {

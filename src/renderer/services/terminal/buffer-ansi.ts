@@ -25,7 +25,7 @@ export interface CellLike {
 export interface AnsiLineLike {
   readonly isWrapped: boolean;
   readonly length?: number;
-  translateToString(trimRight?: boolean): string;
+  translateToString(trimRight?: boolean, startColumn?: number, endColumn?: number): string;
   getCell?(x: number, cell?: CellLike): CellLike | undefined;
 }
 

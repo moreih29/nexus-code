@@ -202,7 +202,12 @@ export const workspaceContracts = {
       ports: listen(WorkspacePortsSchema),
       forwards: listen(WorkspaceForwardsSchema),
       data: listen(
-        PtyWorkspaceTabSchema.extend({ chunk: z.string(), replay: z.boolean().optional() }),
+        PtyWorkspaceTabSchema.extend({
+          chunk: z.string(),
+          replay: z.boolean().optional(),
+          replaySize: z.object({ cols: IntegerSchema, rows: IntegerSchema }).optional(),
+          replayEnd: z.boolean().optional(),
+        }),
       ),
       exit: listen(PtyWorkspaceTabSchema.extend({ code: IntegerSchema.nullable() })),
       notificationClick: listen(z.object({ workspaceId: z.string(), tabId: z.string() })),

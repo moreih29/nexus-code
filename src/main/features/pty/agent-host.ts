@@ -11,9 +11,12 @@ import {
   workspaceTabFromArgs,
 } from "./agent-host-support";
 import { claudeSettingsEnv } from "./claude-settings-env";
+import { RequestGate } from "./request-gate";
 import type { PtyHostHandle } from "./types";
 
 class AgentPtyHostHandle extends AgentPtyHostEvents implements PtyHostHandle {
+  private readonly gate = new RequestGate();
+
   async call(method: string, args: unknown): Promise<unknown> {
     if (this.disposed) {
       if (method === "spawn") {
@@ -36,13 +39,13 @@ class AgentPtyHostHandle extends AgentPtyHostEvents implements PtyHostHandle {
 
     switch (method) {
       case "write":
-        return channel.call("pty.write", args);
+        return this.gate.run(workspaceId, () => channel.call("pty.write", args));
       case "resize":
-        return channel.call("pty.resize", args);
+        return this.gate.run(workspaceId, () => channel.call("pty.resize", args));
       case "ack":
         return channel.call("pty.ack", ackParamsFromArgs(args, workspaceId, tabId));
       case "foregroundProcess":
-        return channel.call("pty.foregroundProcess", args);
+        return this.gate.run(workspaceId, () => channel.call("pty.foregroundProcess", args));
       default:
         throw new Error(`agentPtyHost.call: unknown method: ${method}`);
     }
@@ -111,20 +114,22 @@ class AgentPtyHostHandle extends AgentPtyHostEvents implements PtyHostHandle {
       let result: AgentSpawnResult;
       try {
         sent = true;
-        result = await channel.call<AgentSpawnResult>(
-          "pty.spawn",
-          hooks
-            ? {
-                ...spawn,
-                env: {
-                  ...settled,
-                  NEXUS_AGENT_SOCKET: hooks.socketPath,
-                  NEXUS_HOOK_TOKEN: tabHookToken(hooks, workspaceId, tabId),
-                },
-              }
-            : settled === env
-              ? args
-              : { ...spawn, env: settled },
+        result = await this.gate.run(workspaceId, () =>
+          channel.call<AgentSpawnResult>(
+            "pty.spawn",
+            hooks
+              ? {
+                  ...spawn,
+                  env: {
+                    ...settled,
+                    NEXUS_AGENT_SOCKET: hooks.socketPath,
+                    NEXUS_HOOK_TOKEN: tabHookToken(hooks, workspaceId, tabId),
+                  },
+                }
+              : settled === env
+                ? args
+                : { ...spawn, env: settled },
+          ),
         );
       } catch (error) {
         this.deleteSession(workspaceId, tabId);
