@@ -144,3 +144,23 @@ test("a scrollbar that learns the new length as it draws still ends on the text"
   expect(topText(term)).toBe(text);
   expect(drawn.size).toBe(0);
 });
+
+test("a place inside a long line of wide characters is found at any width", async () => {
+  const wide = (from: number) =>
+    Array.from({ length: 700 }, (_, i) => String.fromCharCode(0xac00 + from + i)).join("");
+  for (const [from, to] of [
+    [81, 33],
+    [91, 60],
+    [81, 101],
+  ] as const) {
+    for (const row of [30, 47, 64]) {
+      const term = new Terminal({ cols: from, rows: 20, scrollback: 5000, allowProposedApi: true });
+      const lines = Array.from({ length: 10 }, (_, i) => wide(i * 700));
+      await new Promise<void>((done) => term.write(lines.join("\r\n"), done));
+      term.scrollToLine(row);
+      const first = topText(term).slice(0, 1);
+      new TopRowKeeper().resize(term, () => term.resize(to, 20));
+      expect(topText(term)).toContain(first);
+    }
+  }
+});

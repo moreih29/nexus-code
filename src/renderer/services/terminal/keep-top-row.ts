@@ -7,7 +7,7 @@ type Resized = Pick<
 
 interface TopText {
   readonly line: ReturnType<TerminalLike["registerMarker"]>;
-  readonly column: number;
+  readonly before: number;
 }
 
 const SCROLL_TRIES = 3;
@@ -20,18 +20,17 @@ export class TopRowKeeper {
     const unsettled = this.awaitingRender !== null;
     this.stopAwaiting();
     const { viewportY = 0, baseY = 0 } = term.buffer.active;
-    const known =
-      this.top && (unsettled || rowOf(this.top, term.cols) === viewportY) ? this.top : null;
+    const known = this.top && (unsettled || rowOf(term, this.top) === viewportY) ? this.top : null;
     if (!known && viewportY >= baseY) {
       this.keep(null);
       resize();
       return;
     }
     const start = known ? Math.max(0, known.line.line) : lineStart(term, viewportY);
-    const column = known ? known.column : (viewportY - start) * term.cols;
+    const before = known ? known.before : charsBetween(term, start, viewportY);
     const linesAboveCursor = countLines(term, start);
     resize();
-    const top = { line: markerAt(term, findLine(term, linesAboveCursor)), column };
+    const top = { line: markerAt(term, findLine(term, linesAboveCursor)), before };
     this.keep(top);
     if (scrollToText(term, top)) return;
     this.awaitingRender = term.onRender(() => {
@@ -82,12 +81,29 @@ function markerAt(term: Resized, row: number): TopText["line"] {
   return term.registerMarker(row - cursorRow(term));
 }
 
-function rowOf(top: TopText, cols: number): number {
-  return Math.max(0, top.line.line) + Math.floor(top.column / cols);
+function charsOf(term: Resized, row: number): number {
+  return term.buffer.active.getLine?.(row)?.translateToString(true).length ?? 0;
+}
+
+function charsBetween(term: Resized, from: number, to: number): number {
+  let chars = 0;
+  for (let row = from; row < to; row++) chars += charsOf(term, row);
+  return chars;
+}
+
+function rowOf(term: Resized, top: TopText): number {
+  let row = Math.max(0, top.line.line);
+  let before = top.before;
+  while (before > 0 && term.buffer.active.getLine?.(row + 1)?.isWrapped) {
+    before -= charsOf(term, row);
+    if (before < 0) break;
+    row++;
+  }
+  return row;
 }
 
 function scrollToText(term: Resized, top: TopText): boolean {
-  const row = Math.min(rowOf(top, term.cols), term.buffer.active.baseY ?? 0);
+  const row = Math.min(rowOf(term, top), term.buffer.active.baseY ?? 0);
   for (let tries = 0; tries < SCROLL_TRIES; tries++) {
     const moved = row - (term.buffer.active.viewportY ?? row);
     if (moved === 0) return true;

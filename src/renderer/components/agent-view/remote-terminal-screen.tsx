@@ -22,6 +22,7 @@ import {
   sixteenOf,
   withCaret,
 } from "../../services/terminal/ansi-runs";
+import { linesCutFromHead } from "../../services/terminal/line-numbers";
 import {
   resolvedTerminalFontFamily,
   resolvedTerminalFontLigatures,
@@ -166,6 +167,13 @@ export function RemoteTerminalScreen({
     while (caretLine !== undefined && shown.length <= caretLine) shown.push("");
     return shown;
   }, [text, caretLine]);
+  const shownBefore = useRef<{ lines: readonly string[]; first: number }>({ lines, first: 0 });
+  const first = useMemo(() => {
+    const before = shownBefore.current;
+    const number = before.first + linesCutFromHead(before.lines, lines);
+    shownBefore.current = { lines, first: number };
+    return number;
+  }, [lines]);
   const ref = useRef<HTMLPreElement>(null);
   const sample = useRef<HTMLSpanElement>(null);
   const sized = useRef(onSize);
@@ -188,6 +196,7 @@ export function RemoteTerminalScreen({
   const input = useRef<HTMLTextAreaElement>(null);
   const [typingHere, setTypingHere] = useState(false);
   const stuck = useRef(true);
+  const size = useRef({ width: 0, height: 0 });
   const [away, setAway] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new text keeps the end in sight
   useLayoutEffect(() => {
@@ -199,6 +208,16 @@ export function RemoteTerminalScreen({
       setAway(false);
     }
   }, [lines]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      size.current = { width: el.clientWidth, height: el.clientHeight };
+      if (stuck.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const toEnd = (smooth: boolean) => {
     const el = ref.current;
     stuck.current = true;
@@ -221,6 +240,8 @@ export function RemoteTerminalScreen({
         ref={ref}
         onScroll={(e) => {
           const el = e.currentTarget;
+          const { width, height } = size.current;
+          if (el.clientWidth !== width || el.clientHeight !== height) return;
           const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END_PX;
           stuck.current = atEnd;
           setAway(!atEnd);
@@ -259,8 +280,8 @@ export function RemoteTerminalScreen({
         )}
         {lines.map((line, i) => (
           <Line
-            // biome-ignore lint/suspicious/noArrayIndexKey: a terminal's lines are their rows
-            key={i}
+            // biome-ignore lint/suspicious/noArrayIndexKey: a line's number stays its own as lines before it go
+            key={first + i}
             text={line}
             colors={colors}
             end={i === lines.length - 1}
