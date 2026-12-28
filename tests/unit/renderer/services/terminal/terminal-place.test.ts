@@ -4,6 +4,7 @@ import { openTerminal } from "../../../../../src/renderer/services/terminal/term
 class FakeElement {
   style = { contentVisibility: "" };
   parentElement: FakeElement | null = null;
+  rows = { style: { letterSpacing: "" } };
   constructor(
     public clientWidth = 0,
     public clientHeight = 0,
@@ -11,11 +12,16 @@ class FakeElement {
   append(child: FakeElement) {
     child.parentElement = this;
   }
+  querySelector() {
+    return this.rows;
+  }
   querySelectorAll() {
     return [];
   }
 }
 
+const HIDDEN = { clientWidth: 0, clientHeight: 0 };
+const SHOWN = { clientWidth: 800, clientHeight: 600 };
 const realDocument = globalThis.document;
 
 beforeEach(() => {
@@ -26,44 +32,80 @@ afterEach(() => {
   globalThis.document = realDocument;
 });
 
-function opened(width: number, height: number) {
-  const container = new FakeElement(width, height);
+function opened(size: typeof SHOWN) {
+  const container = new FakeElement(size.clientWidth, size.clientHeight);
   const element = new FakeElement();
-  const attached: (FakeElement | null)[] = [];
+  const measured: string[] = [];
+  const measure = () => {
+    const hidden =
+      element.parentElement !== container ||
+      container.clientWidth === 0 ||
+      element.style.contentVisibility === "hidden";
+    element.rows.style.letterSpacing = hidden ? "9.6px" : "0.006px";
+    measured.push(element.rows.style.letterSpacing);
+  };
+  let linkHandler = { activate: () => {} };
   const term = {
     element: element as unknown as HTMLElement,
-    open: (parent: HTMLElement) => (parent as unknown as FakeElement).append(element),
+    open: (parent: HTMLElement) => {
+      (parent as unknown as FakeElement).append(element);
+      measure();
+    },
+    options: {
+      get linkHandler() {
+        return linkHandler;
+      },
+      set linkHandler(next) {
+        if (next === linkHandler) return;
+        linkHandler = next;
+        measure();
+      },
+    },
   };
-  const place = openTerminal(term, container as unknown as HTMLElement, () =>
-    attached.push(element.parentElement),
+  const place = openTerminal(
+    term as unknown as Parameters<typeof openTerminal>[0],
+    container as unknown as HTMLElement,
   );
-  return { container, element, attached, place };
+  const resize = (next: typeof SHOWN) => {
+    Object.assign(container, next);
+    place();
+    place();
+  };
+  return { container, element, measured, measure, resize };
 }
 
 test("a hidden terminal stays out of the document until its container has a size", () => {
-  const { container, element, attached, place } = opened(0, 0);
-  place();
+  const { container, element, resize } = opened(HIDDEN);
+  resize(HIDDEN);
   expect(element.parentElement).not.toBe(container);
-  expect(attached).toEqual([]);
-
-  Object.assign(container, { clientWidth: 800, clientHeight: 600 });
-  place();
-  place();
+  resize(SHOWN);
   expect(element.parentElement).toBe(container);
-  expect(attached).toEqual([container]);
+});
+
+test("a terminal that opened hidden measures its letters once, when first shown", () => {
+  const { measured, resize } = opened(HIDDEN);
+  resize(SHOWN);
+  resize(HIDDEN);
+  resize(SHOWN);
+  expect(measured).toEqual(["9.6px", "0.006px"]);
+});
+
+test("a terminal whose letters were measured while it was hidden measures them again", () => {
+  const { measured, measure, resize } = opened(SHOWN);
+  resize(HIDDEN);
+  measure();
+  resize(SHOWN);
+  resize(HIDDEN);
+  resize(SHOWN);
+  expect(measured).toEqual(["0.006px", "9.6px", "0.006px"]);
 });
 
 test("a shown terminal opens in its container and rests there once hidden", () => {
-  const { container, element, attached, place } = opened(800, 600);
-  expect(element.parentElement).toBe(container);
-
-  Object.assign(container, { clientWidth: 0, clientHeight: 0 });
-  place();
+  const { container, element, measured, resize } = opened(SHOWN);
+  resize(HIDDEN);
   expect(element.parentElement).toBe(container);
   expect(element.style.contentVisibility).toBe("hidden");
-
-  Object.assign(container, { clientWidth: 800, clientHeight: 600 });
-  place();
+  resize(SHOWN);
   expect(element.style.contentVisibility).toBe("");
-  expect(attached).toEqual([]);
+  expect(measured).toEqual(["0.006px"]);
 });

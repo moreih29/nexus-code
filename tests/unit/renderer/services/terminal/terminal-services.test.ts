@@ -1418,7 +1418,11 @@ describe("services/terminal controller focus", () => {
         ...harness.deps,
         createTerminal: (options) => ({
           ...harness.deps.createTerminal(options),
-          element: { style: { contentVisibility: "" }, parentElement: null } as HTMLElement,
+          element: {
+            style: { contentVisibility: "" },
+            parentElement: null,
+            querySelector: () => null,
+          } as unknown as HTMLElement,
           textarea: undefined,
           open: (parent) => steps.push(parent === (container as unknown) ? "in pane" : "detached"),
           focus: () => steps.push("focused"),

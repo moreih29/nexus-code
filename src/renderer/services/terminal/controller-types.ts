@@ -1,5 +1,5 @@
 import type { FitAddon } from "@xterm/addon-fit";
-import type { ILinkProvider, ITheme, IWindowsPty } from "@xterm/xterm";
+import type { ILinkHandler, ILinkProvider, ITheme, IWindowsPty } from "@xterm/xterm";
 import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
 
 export type Disposable = { dispose: () => void };
@@ -55,6 +55,7 @@ export interface TerminalLike {
     fontSize: number;
     cursorStyle: string;
     fontFamily: string;
+    linkHandler?: ILinkHandler | null;
     windowsPty?: IWindowsPty;
     reflowCursorLine?: boolean;
   };

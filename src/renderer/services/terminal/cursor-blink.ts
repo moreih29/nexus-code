@@ -11,7 +11,7 @@ function stopBlinking(): void {
   blinking = null;
 }
 
-function observeBlockCursorColors(element: HTMLElement) {
+function observeBlockCursorColors(element: HTMLElement): MutationObserver | undefined {
   const themeStyle = [...element.querySelectorAll<HTMLStyleElement>(".xterm-screen > style")].find(
     (style) => style.textContent?.includes(".xterm-cursor-block:not(.xterm-cursor-blink)"),
   );
@@ -32,7 +32,7 @@ function observeBlockCursorColors(element: HTMLElement) {
   syncColors();
   const observer = new MutationObserver(syncColors);
   observer.observe(themeStyle, { childList: true });
-  return { syncColors, disconnect: () => observer.disconnect() };
+  return observer;
 }
 
 export function installCursorBlink(element: HTMLElement, textarea: HTMLTextAreaElement) {
@@ -77,7 +77,6 @@ export function installCursorBlink(element: HTMLElement, textarea: HTMLTextAreaE
   if (doc.activeElement === textarea) onFocus();
   return {
     reset,
-    syncColors: () => colorObserver?.syncColors(),
     dispose: () => {
       colorObserver?.disconnect();
       onBlur();

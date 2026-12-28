@@ -295,7 +295,7 @@ class XtermTerminalController implements TerminalController {
     const fitAddon = this.deps.createFitAddon();
     this.fitAddon = fitAddon;
     term.loadAddon(fitAddon);
-    this.place = openTerminal(term, this.options.container, () => this.cursorBlink?.syncColors());
+    this.place = openTerminal(term, this.options.container);
     if (term.element && term.textarea) {
       this.cursorBlink = installCursorBlink(term.element, term.textarea);
     }
