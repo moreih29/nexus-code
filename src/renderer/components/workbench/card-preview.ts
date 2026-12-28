@@ -2,6 +2,7 @@ import type { ClaudeStatus, StatusEntry } from "../../../shared/claude/status";
 import { cutText } from "../../../shared/util/cut-text";
 import type { EstimatedGlyph } from "../../services/agent-sessions/model";
 import { plainPreview } from "../../services/agent-sessions/preview";
+import { shownFailure } from "../../services/chat/failure-text";
 import { STATUS_PRIORITY } from "../../state/stores/claude-status";
 
 export interface CardGlyph {
@@ -40,6 +41,8 @@ export function cardPreview(
     .filter(({ status, message }) => message && (told === undefined || status === told))
     .sort((a, b) => b.since - a.since);
   if (!latest?.message) return null;
-  const line = plainPreview(latest.message);
+  const line = plainPreview(
+    latest.status === "error" ? shownFailure(latest.message) : latest.message,
+  );
   return line.length > 50 ? `${cutText(line, 50)}…` : line;
 }

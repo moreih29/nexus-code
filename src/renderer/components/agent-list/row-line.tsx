@@ -6,6 +6,7 @@ import type { AgentSession } from "../../services/agent-sessions/model";
 import { plainPreview } from "../../services/agent-sessions/preview";
 import type { RowFacts } from "../../services/agent-sessions/rows";
 import { COMMAND_TOOLS, EDIT_TOOLS, SEARCH_TOOLS } from "../../services/agent-sessions/tool-kinds";
+import { shownFailure } from "../../services/chat/failure-text";
 import { resumeTimeText } from "../../services/chat/limit-resume";
 import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { stateLabel } from "./session-status";
@@ -96,7 +97,11 @@ export function useRowLine(session: AgentSession, facts: RowFacts): ReactNode {
   if (session.state === "error") {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-(--state-error-fg)">
-        <span className="min-w-0 truncate">{session.message || stateLabel(session)}</span>
+        <span className="min-w-0 truncate">
+          {session.message
+            ? shownFailure(session.message, session.agent === "codex" ? "codex" : "claude")
+            : stateLabel(session)}
+        </span>
       </span>
     );
   }
