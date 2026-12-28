@@ -206,6 +206,10 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
+### Schema 0.54.0: whose settings /config changes
+
+`chat.config` can carry `config.shared` for a Claude chat: `true` when the chat's profile uses the same `settings.json` as that computer's default `claude`, `false` when it has its own. It is absent for a Codex chat and from older hosts; a reader then says neither. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
+
 ### Schema 0.53.0: a list that says and does as much as the host's own
 
 - A workspace carries `color`: `auto` or one of the app's color names. It is absent for a worktree, which takes its parent's, and from older hosts. With `auto`, an app picks a color of its own from the id.
@@ -1219,7 +1223,8 @@ shows them: each key in the dialog's order, its group, what it takes and
 what it is now (none when no setting says); the models the model takes
 and the output styles; the model the session runs; and the default
 effort the settings give each model (`efforts`, by its id; `level` the
-one for any), none when that program cannot save one. A Codex chat's
+one for any), none when that program cannot save one; and `shared`, whether
+its settings.json is also the default `claude`'s there (since 0.54.0). A Codex chat's
 defaults (its /config): `model`, `efforts.level`, and settings supported by
 the host. Numeric settings use text with decimal string values. Empty
 `options` means read-only. With no `value`, an override can still exist

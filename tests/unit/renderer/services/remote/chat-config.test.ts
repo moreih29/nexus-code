@@ -34,7 +34,7 @@ const models = [
   { value: "opus", resolvedModel: "claude-opus-5-5", supportedEffortLevels: ["low", "xhigh"] },
 ];
 
-function told(effort = true) {
+function told(effort = true, shared?: boolean) {
   return chatConfigOf({
     effective: {
       model: "opus",
@@ -49,6 +49,7 @@ function told(effort = true) {
     models,
     outputStyles: ["default", "Mine"],
     effort,
+    shared,
   });
 }
 
@@ -78,6 +79,15 @@ describe("a chat's settings told to another device", () => {
   test("no default effort where its program cannot save one", () => {
     expect(told(false).efforts).toBeUndefined();
     expect(configShownOf(told(false)).effort).toBe(false);
+  });
+
+  test("whether its settings file is also the default claude's", () => {
+    for (const shared of [true, false]) {
+      const wire = RPC_METHODS["chat.config"].result.parse({ config: told(true, shared) });
+      expect(configShownOf(wire.config as ReturnType<typeof told>).shared).toBe(shared);
+    }
+    expect(told()).not.toHaveProperty("shared");
+    expect(configShownOf(told())).not.toHaveProperty("shared");
   });
 
   test("shown there as the dialog here shows its own", () => {

@@ -47,13 +47,14 @@ func (s *Service) ClaudeConfig(_ context.Context, raw json.RawMessage) (any, err
 		_ = json.Unmarshal(raw, &p)
 	}
 	values := map[string]json.RawMessage{}
+	shared := sharesDefaultSettings(p.ConfigDir)
 	path := claudeConfigPath(p.ConfigDir)
 	if path == "" {
-		return ClaudeConfigResult{Found: false, Values: values}, nil
+		return ClaudeConfigResult{Found: false, Values: values, Shared: shared}, nil
 	}
 	file, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return ClaudeConfigResult{Found: false, Values: values}, nil
+		return ClaudeConfigResult{Found: false, Values: values, Shared: shared}, nil
 	}
 	if err != nil {
 		return nil, proto.RequestFailed("chat.claudeConfig: %s", proto.Reason(err))
@@ -64,18 +65,34 @@ func (s *Service) ClaudeConfig(_ context.Context, raw json.RawMessage) (any, err
 		return nil, proto.RequestFailed("chat.claudeConfig: %s", proto.Reason(err))
 	}
 	if len(data) > claudeConfigCapBytes {
-		return ClaudeConfigResult{Found: false, Values: values}, nil
+		return ClaudeConfigResult{Found: false, Values: values, Shared: shared}, nil
 	}
 	var all map[string]json.RawMessage
 	if json.Unmarshal(data, &all) != nil {
-		return ClaudeConfigResult{Found: false, Values: values}, nil
+		return ClaudeConfigResult{Found: false, Values: values, Shared: shared}, nil
 	}
 	for key, value := range all {
 		if claudeConfigKeys[key] && isScalar(value) {
 			values[key] = value
 		}
 	}
-	return ClaudeConfigResult{Found: true, Values: values}, nil
+	return ClaudeConfigResult{Found: true, Values: values, Shared: shared}, nil
+}
+
+func sharesDefaultSettings(given string) bool {
+	home, _ := os.UserHomeDir()
+	own, theirs := configDir(given), defaultProfileDir("claude", home)
+	return sameDir(own, theirs) || sameFile(own, theirs) ||
+		sameFile(filepath.Join(own, "settings.json"), filepath.Join(theirs, "settings.json"))
+}
+
+func sameFile(a, b string) bool {
+	one, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	other, err := os.Stat(b)
+	return err == nil && os.SameFile(one, other)
 }
 
 func claudeConfigPath(given string) string {

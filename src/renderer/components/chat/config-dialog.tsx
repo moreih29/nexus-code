@@ -8,6 +8,7 @@ import {
   type ConfigValue,
   changesOf,
   choicesOf,
+  configDescriptionKey,
   configKeysOf,
   configPlanOf,
   configValues,
@@ -46,7 +47,7 @@ export function controllerConfigSource(controller: ChatController): ConfigSource
       let read: Awaited<ReturnType<ChatController["readConfig"]>> | null = null;
       const shown = () => {
         if (!live || !read) return;
-        const { effective, global, model } = read;
+        const { effective, global, model, shared } = read;
         const keys = configKeysOf(listed, controller.cliVersion());
         show({
           keys,
@@ -56,6 +57,7 @@ export function controllerConfigSource(controller: ChatController): ConfigSource
           effort: controller.supports("update_settings"),
           models: controller.state.model.init?.models ?? [],
           outputStyles: controller.state.model.init?.outputStyles,
+          shared,
         });
       };
       controller.readConfig().then(
@@ -205,7 +207,7 @@ export function ConfigDialogView({
     >
       <DialogHeader
         title={t("chat.config.title")}
-        description={t("chat.config.description")}
+        description={t(configDescriptionKey(ready?.shared))}
         close
       />
       <div

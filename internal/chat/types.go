@@ -202,6 +202,7 @@ type ClaudeConfigParams struct {
 type ClaudeConfigResult struct {
 	Found  bool                       `json:"found"`
 	Values map[string]json.RawMessage `json:"values"`
+	Shared bool                       `json:"shared"`
 }
 
 type ClaudeSettingsResult struct {

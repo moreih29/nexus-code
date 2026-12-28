@@ -242,17 +242,18 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     effective: Record<string, unknown>;
     global: Record<string, unknown>;
     model?: string;
+    shared?: boolean;
   }> {
-    const [settings, global] = await Promise.all([
+    const [settings, { values: global, shared }] = await Promise.all([
       this.ask("get_settings"),
       ipcCallResult("chat", "claudeConfig", {
         workspaceId: this.target.workspaceId,
         ...profileArg(this.target.profileId),
       })
-        .then((result) => unwrapIpcResult(result).values)
+        .then(unwrapIpcResult)
         .catch((err: Error) => {
           log.warn(`Claude Code's global config not read: ${err.message}`);
-          return {};
+          return { values: {}, shared: undefined };
         }),
     ]);
     const effective = settings.effective;
@@ -264,6 +265,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
           : {},
       global,
       model: typeof applied?.model === "string" ? applied.model : undefined,
+      shared,
     };
   }
 

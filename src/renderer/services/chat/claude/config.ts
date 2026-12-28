@@ -33,6 +33,12 @@ export interface ConfigShown {
   effort: boolean;
   models: readonly ModelInfo[];
   outputStyles?: readonly string[];
+  shared?: boolean;
+}
+
+export function configDescriptionKey(shared: boolean | undefined) {
+  if (shared === undefined) return "chat.config.description.plain";
+  return shared ? "chat.config.description.shared" : "chat.config.description.own";
 }
 
 export const BUILT_IN_OUTPUT_STYLES = [
