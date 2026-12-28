@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@xterm/xterm/css/xterm.css";
 import { ipcListen } from "@/ipc/client";
+import { openUrlBeside } from "@/services/chat/open-beside";
 import { registerTabFocusTarget, requestTabFocus } from "@/services/tab-focus";
 import { createTerminalController } from "@/services/terminal/controller";
 import type { TerminalProgress } from "@/services/terminal/osc-progress";
@@ -222,6 +223,7 @@ export function TerminalView({
         : {}),
       container,
       autoSpawn: shouldAutoSpawn,
+      openLink: (url) => openUrlBeside(workspaceId, tabId, url, { split: false }),
       ...(windowsPty ? { windowsPty } : {}),
       onExit: () => {
         setHeldAt(null);

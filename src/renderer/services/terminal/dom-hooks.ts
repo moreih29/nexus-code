@@ -2,6 +2,18 @@ import { ipcCallResult } from "../../ipc/client";
 import { copyTextViaIpc } from "../../utils/clipboard";
 import type { Disposable, TerminalLike } from "./controller-types";
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: a file name can hold them
+const CONTROL_CHARS = /[\x00-\x08\x0a-\x1f\x7f]/g;
+
+function quotedPath(path: string, shell: string): string {
+  const text = path.replace(CONTROL_CHARS, "");
+  if (/^[\w./:@%+-]+$/.test(text)) return text;
+  if (shell.startsWith("elvish")) return `'${text.replaceAll("'", "''")}'`;
+  if (!text.includes("'") && !(shell.startsWith("xonsh") && text.includes("\\")))
+    return `'${text}'`;
+  return `"${text.replace(/["\\]/g, "\\$&")}"`;
+}
+
 export function escapeDroppedPath(path: string, shellPath?: string): string {
   const shell = shellPath?.split(/[\\/]/).pop()?.toLowerCase() ?? "";
   if (shell === "powershell.exe" || shell === "pwsh.exe" || shell === "pwsh") {
@@ -12,7 +24,8 @@ export function escapeDroppedPath(path: string, shellPath?: string): string {
   if (shell === "cmd.exe") {
     return /[\s&()[\]{}^=;!'+,`~]/.test(path) ? `"${path}"` : path;
   }
-  return path.replace(/[\s'"\\$`(){}[\]<>|&;*?!#~]/g, "\\$&");
+  if (/^(nu|xonsh|elvish)(\.exe)?$/.test(shell)) return quotedPath(path, shell);
+  return path.replace(CONTROL_CHARS, "").replace(/[\s'"\\$`(){}[\]<>|&;*?!#~^=]/g, "\\$&");
 }
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Alt", "AltGraph", "Control", "Meta", "Shift"]);

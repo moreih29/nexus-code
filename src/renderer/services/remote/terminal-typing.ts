@@ -1,4 +1,5 @@
 import type { TerminalKey } from "../../../../packages/remote-protocol/src/rpc";
+import { isMac, isWindows } from "../../utils/platform";
 
 export interface TypedInput {
   text?: string;
@@ -39,6 +40,22 @@ const NAMED: Record<string, TerminalKey> = {
   PageDown: "pagedown",
 };
 
+function isClipboardKey(letter: string, shift: boolean): boolean {
+  if (shift) return !isMac() && (letter === "c" || letter === "v");
+  return isWindows() && letter === "v";
+}
+
+function requestSizedTexts(text: string): string[] {
+  const parts: string[] = [];
+  for (let start = 0; start < text.length; ) {
+    let end = Math.min(text.length, start + MAX_TEXT);
+    if (end < text.length && /[\r\ud800-\udbff]/.test(text[end - 1])) end--;
+    parts.push(text.slice(start, end));
+    start = end;
+  }
+  return parts;
+}
+
 export function terminalKeyOf(event: {
   key: string;
   ctrlKey: boolean;
@@ -49,6 +66,7 @@ export function terminalKeyOf(event: {
   if (event.metaKey || event.altKey) return null;
   if (event.ctrlKey) {
     const letter = event.key.length === 1 ? event.key.toLowerCase() : "";
+    if (isClipboardKey(letter, event.shiftKey)) return null;
     return /^[a-z]$/.test(letter) ? (`ctrl-${letter}` as TerminalKey) : null;
   }
   if (event.key === "Tab") return event.shiftKey ? "shift-tab" : "tab";
@@ -97,8 +115,15 @@ export class TerminalTyping {
       this.failed(new TerminalInputQueueFullError());
       return;
     }
-    if (text.length > MAX_TEXT || (input.keys?.length ?? 0) > MAX_KEYS) {
+    if ((input.keys?.length ?? 0) > MAX_KEYS) {
       this.failed(new Error("Remote terminal input exceeds one request"));
+      return;
+    }
+    if (text.length > MAX_TEXT) {
+      const parts = requestSizedTexts(text);
+      const typed = input.typed ? { typed: true } : {};
+      for (const part of parts.slice(0, -1)) this.type({ text: part, ...typed });
+      this.type({ ...input, text: parts.at(-1) });
       return;
     }
     const last = this.waiting.at(-1);

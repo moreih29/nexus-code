@@ -16,6 +16,8 @@ import {
   currentThemeId,
   defaultTerminalControllerDeps,
   errorReason,
+  LEAVE_FULL_SCREEN,
+  LEAVE_PROGRAM_MODES,
   loadLigatures,
   reportMissingShell,
   spawnFailedLine,
@@ -39,6 +41,7 @@ import { TopRowKeeper } from "./keep-top-row";
 import { terminalKeyHandler } from "./key-handler";
 import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
+import { terminalLinkHandler, terminalOptions } from "./terminal-options";
 import { TerminalSignals } from "./terminal-signals";
 import { installTitleSync } from "./title-sync";
 import type {
@@ -219,6 +222,7 @@ class XtermTerminalController implements TerminalController {
     if (result === null) return;
     this.noteInput();
     this.noteSpawned(result);
+    if (term.buffer.active.type === "alternate") term.write(LEAVE_FULL_SCREEN);
     term.write(`\r\n${TERMINAL_REOPENED_SEPARATOR}\r\n`);
   }
 
@@ -266,18 +270,13 @@ class XtermTerminalController implements TerminalController {
     }
     if (this.disposed) return;
 
-    const initialThemeId = currentThemeId();
-
-    const term = this.deps.createTerminal({
-      cursorBlink: true,
-      allowTransparency: true,
-      allowProposedApi: true,
-      fontFamily: resolvedTerminalFontFamily(),
-      fontSize: resolvedTerminalFontSize(),
-      cursorStyle: resolvedTerminalCursorStyle(),
-      theme: TERMINAL_PALETTES[initialThemeId],
-      ...(this.options.windowsPty ? { windowsPty: this.options.windowsPty } : {}),
-    });
+    const links = terminalLinkHandler(
+      () => this.term,
+      (url) => this.options.openLink?.(url),
+    );
+    const term = this.deps.createTerminal(
+      terminalOptions(currentThemeId(), links, this.options.windowsPty),
+    );
     this.term = term;
 
     const onTheme = (e: Event) => {
@@ -329,6 +328,7 @@ class XtermTerminalController implements TerminalController {
       },
       onExit: (args) => {
         this.setProgress(null);
+        term.write(LEAVE_PROGRAM_MODES);
         this.options.onExit?.(args);
       },
     });

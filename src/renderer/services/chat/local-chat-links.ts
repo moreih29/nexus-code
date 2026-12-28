@@ -1,19 +1,17 @@
 import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 import { isAbsoluteOutsidePath } from "../../../shared/fs/outside-url";
 import { isUnder } from "../../../shared/fs/relative-path";
-import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import type { LocalChatLinks } from "../../components/chat/chat-links";
 import type { QuickLookList } from "../../components/chat/quick-look";
-import { localUrlFor } from "../../state/operations/ports";
 import { grantOutside } from "../../state/stores/outside-grants";
 import { showHeldLocalFile } from "../agent-view/file-tabs";
 import { attachedOpens } from "./attach-folders";
 import { filesThere, useGoneFiles } from "./file-presence";
 import { imageLook, latestReadFile, lookAtImage, type ShownImage } from "./image-look";
 import { linkPlaceIndex } from "./link-places";
-import { type FileLink, fileKind, isLocalAddress, type LineAt } from "./links";
+import { type FileLink, fileKind, type LineAt } from "./links";
 import type { ChatItem, ToolCall } from "./model";
-import { followFileLink, openBrowserBeside, openFileBeside } from "./open-beside";
+import { followFileLink, openFileBeside, openUrlBeside } from "./open-beside";
 import {
   attachedFilesIn,
   imagesOf,
@@ -141,16 +139,7 @@ export function localChatLinks(env: LocalLinksEnv): LocalChatLinks {
     },
     openFileTab,
     openUrl(url, other = false) {
-      const local = isLocalAddress(url);
-      if (local !== other) {
-        openBrowserBeside(workspaceId, tabId, url, { split: env.now().split });
-      } else if (local) {
-        void localUrlFor(workspaceId, url).then((here) => {
-          if (here) window.open(here, "_blank", "noopener,noreferrer");
-        });
-      } else if (isExternalSchemeAllowed(url)) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
+      openUrlBeside(workspaceId, tabId, url, { split: env.now().split, other });
     },
   };
 }

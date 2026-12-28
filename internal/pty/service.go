@@ -87,11 +87,12 @@ type session struct {
 	stopOnce        sync.Once
 	exitOnce        sync.Once
 
-	ringMu      sync.Mutex
-	ring        []byte
-	ringHead    int
-	ringSize    int
-	ringDropped bool
+	ringMu       sync.Mutex
+	ring         []byte
+	ringHead     int
+	ringSize     int
+	ringDropped  bool
+	droppedModes modeTracker
 
 	outputMu sync.Mutex
 
@@ -743,19 +744,27 @@ func (s *session) ringAppend(data []byte) {
 	}
 	cap := len(s.ring)
 	if len(data) > cap {
-		data = data[len(data)-cap:]
+		s.dropOldestLocked(s.ringSize)
+		s.droppedModes.feed(data[:len(data)-cap])
 		s.ringDropped = true
+		data = data[len(data)-cap:]
 	}
+	s.dropOldestLocked(s.ringSize + len(data) - cap)
 	for len(data) > 0 {
-		tail := (s.ringHead + s.ringSize) % cap
-		n := copy(s.ring[tail:], data)
+		n := copy(s.ring[(s.ringHead+s.ringSize)%cap:], data)
 		data = data[n:]
 		s.ringSize += n
-		if s.ringSize > cap {
-			s.ringHead = (s.ringHead + s.ringSize - cap) % cap
-			s.ringSize = cap
-			s.ringDropped = true
-		}
+	}
+}
+
+func (s *session) dropOldestLocked(count int) {
+	for count > 0 && s.ringSize > 0 {
+		n := min(count, s.ringSize, len(s.ring)-s.ringHead)
+		s.droppedModes.feed(s.ring[s.ringHead : s.ringHead+n])
+		s.ringHead = (s.ringHead + n) % len(s.ring)
+		s.ringSize -= n
+		count -= n
+		s.ringDropped = true
 	}
 }
 
@@ -768,9 +777,12 @@ func (s *session) ringContentsLocked() []byte {
 	n := copy(out, s.ring[s.ringHead:min(s.ringHead+s.ringSize, cap)])
 	copy(out[n:], s.ring)
 	if s.ringDropped {
+		modes := s.droppedModes.clone()
 		if i := bytes.IndexByte(out, '\n'); i >= 0 {
+			modes.feed(out[:i+1])
 			out = out[i+1:]
 		}
+		out = append(modes.sequences(), out...)
 	}
 	return out
 }

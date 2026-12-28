@@ -259,7 +259,11 @@ function makeTerminalControllerDeps(
   };
   let capturedSoftReset: (() => boolean) | null = null;
   let capturedReset: (() => boolean) | null = null;
-  const modes = { bracketedPasteMode: false, sendFocusMode: false };
+  const modes = {
+    applicationCursorKeysMode: false,
+    bracketedPasteMode: false,
+    sendFocusMode: false,
+  };
   let selection = "";
   let capturedKeyHandler: ((event: KeyboardEvent) => boolean) | null = null;
   let capturedTitleHandler: ((title: string) => void) | null = null;
@@ -403,6 +407,7 @@ function makeTerminalControllerDeps(
       oscHandlers.get(id)?.(data);
     },
     textarea,
+    modes,
     getTitleHandler: () => capturedTitleHandler,
     getAltExitHandler: () => capturedAltExitHandler,
     getAltEnterHandler: () => capturedAltEnterHandler,
@@ -1827,6 +1832,7 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
 
   async function setupHandler(tabId = "tab-keymap") {
     const harness = makeTerminalControllerDeps();
+    harness.setBufferType("normal");
     const controller = createTerminalController(
       {
         workspaceId: WS,
@@ -2059,6 +2065,23 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
     controller.dispose();
   });
 
+  it("gives a full-screen program the Home and End keys themselves", async () => {
+    const { harness, controller, handler } = await setupHandler();
+    harness.setBufferType("alternate");
+    const press = async (key: string, metaKey = false) => {
+      harness.ptyWrites.length = 0;
+      expect(handler(fakeKeyEvent({ key, metaKey }) as unknown as KeyboardEvent)).toBe(false);
+      await new Promise((r) => setTimeout(r, 0));
+      return harness.ptyWrites.join();
+    };
+    expect(await press("Home")).toBe("\x1b[H");
+    expect(await press("ArrowRight", true)).toBe("\x1b[F");
+    harness.modes.applicationCursorKeysMode = true;
+    expect(await press("ArrowLeft", true)).toBe("\x1bOH");
+    expect(await press("End")).toBe("\x1bOF");
+    controller.dispose();
+  });
+
   it("leaves Home and End to PowerShell and cmd", async () => {
     for (const shellPath of [
       "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
@@ -2168,7 +2191,22 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
         .filter((c) => c.channel === "clipboard" && c.method === "writeText")
         .map((c) => c.args);
 
-    it("Ctrl+C copies, then drops the selection so the next Ctrl+C goes to the app", async () => {
+    afterEach(() => {
+      terminalWindow.host = undefined;
+    });
+
+    it("Ctrl+C interrupts on macOS, selection or not", async () => {
+      const { harness, controller, handler } = await setupHandler();
+      harness.setSelection("hello");
+      const press = fakeKeyEvent({ key: "c", ctrlKey: true, keyCode: 67 });
+      expect(handler(press as unknown as KeyboardEvent)).toBe(true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(copied()).toEqual([]);
+      controller.dispose();
+    });
+
+    it("Ctrl+C elsewhere copies, then drops the selection so the next one goes to the app", async () => {
+      terminalWindow.host = { platform: "win32" };
       const { harness, controller, handler } = await setupHandler();
       harness.setSelection("hello");
 
@@ -2360,6 +2398,18 @@ describe("escapeDroppedPath", () => {
     );
     expect(escapeDroppedPath("C:\\x\\it's $5.txt", "powershell.exe")).toBe("'C:\\x\\it''s $5.txt'");
     expect(escapeDroppedPath("C:\\x\\plain.txt", pwsh)).toBe("C:\\x\\plain.txt");
+  });
+
+  it("quotes for Nushell, xonsh and elvish, which take no backslash there", () => {
+    expect(escapeDroppedPath("/tmp/a b.txt", "/opt/homebrew/bin/nu")).toBe("'/tmp/a b.txt'");
+    expect(escapeDroppedPath("/tmp/it's.txt", "/usr/bin/nu")).toBe('"/tmp/it\'s.txt"');
+    expect(escapeDroppedPath("/tmp/it's.txt", "/usr/bin/elvish")).toBe("'/tmp/it''s.txt'");
+    expect(escapeDroppedPath("/tmp/plain.txt", "/usr/bin/xonsh")).toBe("/tmp/plain.txt");
+  });
+
+  it("never lets a line break in a file name run what is before it", () => {
+    expect(escapeDroppedPath("/tmp/a\nrm -rf x", "/bin/zsh")).toBe("/tmp/arm\\ -rf\\ x");
+    expect(escapeDroppedPath("/tmp/a\r\x1bb", "/usr/bin/nu")).toBe("/tmp/ab");
   });
 
   it("double-quotes for cmd.exe", () => {
@@ -2554,6 +2604,34 @@ describe("services/terminal controller — OSC title sync", () => {
     expect(updated.processTitle).toBeUndefined();
     expect(updated.title).toBe("Terminal");
 
+    controller.dispose();
+    mockForegroundProcessName = "lazygit";
+  });
+
+  it("takes the title off when the program clears it, or when it ends", async () => {
+    mockForegroundProcessName = "zsh";
+    const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
+    const harness = makeTerminalControllerDeps();
+    harness.setBufferType("normal");
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: tab.id,
+        cwd: "/workspace",
+        container: {} as HTMLElement,
+        autoSpawn: false,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    const title = () => useTabsStore.getState().byWorkspace[WS][tab.id].title;
+    const { setProcessTitle, setTerminalDead } = useTabsStore.getState();
+    setProcessTitle(WS, tab.id, "Claude");
+    harness.getTitleHandler()?.("");
+    expect(title()).toBe("Terminal");
+    setProcessTitle(WS, tab.id, "vim");
+    setTerminalDead(WS, tab.id, true);
+    expect(title()).toBe("Terminal");
     controller.dispose();
     mockForegroundProcessName = "lazygit";
   });
