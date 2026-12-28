@@ -150,3 +150,39 @@ test("chat.attach refused for a linked attach folder is a failure with its code,
     host.dispose();
   }
 });
+
+test("chat.claudeConfig tells whether the settings are shared, as the agent told it", async () => {
+  setupRouter();
+  const handler = ipcCall;
+  if (!handler) throw new Error("IPC call handler was not installed");
+  let told: Record<string, unknown> = {};
+  const channel = {
+    ready: Promise.resolve(),
+    call: async () => told,
+    on: () => () => {},
+    onLifecycle: () => () => {},
+  };
+  const host = registerChatChannel({
+    workspaceManager: {
+      getAgentChannel: async () => channel as never,
+      tryGetAgentChannel: async () => null,
+      onProviderReady: () => () => {},
+      getSpawnHookInfo: async () => null,
+      getWrapperBinDir: () => null,
+      getWrapperAgentBin: () => null,
+      getWrapperShimDir: () => null,
+    },
+  });
+  const read = () =>
+    handler({}, "chat", "claudeConfig", { workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" });
+  try {
+    told = { found: true, values: { theme: "dark" }, shared: true };
+    expect(await read()).toEqual(ipcOk({ found: true, values: { theme: "dark" }, shared: true }));
+    told = { found: false, values: {}, shared: false };
+    expect(await read()).toEqual(ipcOk({ found: false, values: {}, shared: false }));
+    told = { found: true, values: {} };
+    expect(await read()).toEqual(ipcOk({ found: true, values: {} }));
+  } finally {
+    host.dispose();
+  }
+});

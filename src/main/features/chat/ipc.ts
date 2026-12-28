@@ -232,10 +232,15 @@ export function registerChatChannel(options: Omit<ChatHostOptions, "broadcast">)
         const result = (await host.claudeConfig(workspaceId, profileId)) as {
           found?: boolean;
           values?: unknown;
+          shared?: boolean;
         };
-        if (result.found !== true) return ipcOk({ found: false, values: {} });
+        const found = result.found === true;
         return ipcOk(
-          validateArgs(c.claudeConfig.result, { found: true, values: result.values ?? {} }),
+          validateArgs(c.claudeConfig.result, {
+            found,
+            values: found ? (result.values ?? {}) : {},
+            shared: result.shared,
+          }),
         );
       }),
       setClaudePermissionMode: withProfileError(async (args: unknown) => {
