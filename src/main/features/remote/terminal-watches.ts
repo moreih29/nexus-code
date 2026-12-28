@@ -60,6 +60,17 @@ export class TerminalWatches extends DeviceWatches<Watch> {
     throw new RpcFailure(RpcErrorCode.Unavailable, "the terminal's text is too large to send");
   }
 
+  async older(
+    from: string,
+    { watchId, before }: RpcParams<"terminal.older">,
+  ): Promise<RpcResult<"terminal.older">> {
+    const watch = this.owned(from, watchId);
+    const older = await this.servicesOrFail()
+      .ui("terminal.older", { watchId, ...(before === undefined ? {} : { before }) })
+      .catch(unavailable);
+    return { rev: watch.rev, ...older };
+  }
+
   async unwatch(
     from: string,
     { watchId }: RpcParams<"terminal.unwatch">,

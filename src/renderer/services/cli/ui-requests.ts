@@ -15,7 +15,7 @@ import { existingCodexController } from "../chat/codex/controller";
 import { rowGoalOf } from "../chat/goal";
 import { chatKey, useChatStore } from "../chat/store";
 import { focusHolder, restoreFocus } from "../keep-focus";
-import { startTerminalWatch, stopTerminalWatch } from "../remote/terminal-watch";
+import { olderTerminalText, startTerminalWatch, stopTerminalWatch } from "../remote/terminal-watch";
 import { getTerminalController } from "../terminal/terminal-registry";
 import {
   actionHandlers,
@@ -153,6 +153,7 @@ const handlers: { [K in CliUiOp]: CliUiHandler<K> } = {
     const controller = await startedTerminal(workspaceId, tabId);
     return { applied: controller.fitTo({ cols, rows }) };
   },
+  "terminal.older": async ({ watchId, before }) => olderTerminalText(watchId, before),
   "terminal.unwatch": async ({ watchId }) => {
     stopTerminalWatch(watchId);
     return {};

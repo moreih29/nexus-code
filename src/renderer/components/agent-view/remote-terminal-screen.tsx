@@ -12,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { TERMINAL_PALETTES } from "../../../shared/editor/terminal-palette";
+import type { OlderBlock } from "../../services/remote/terminal-older";
 import type { TypedInput } from "../../services/remote/terminal-typing";
 import { terminalKeyOf } from "../../services/remote/terminal-typing";
 import {
@@ -176,14 +177,43 @@ const Line = memo(function Line({
   );
 });
 
+const OlderLinesBlock = memo(function OlderLinesBlock({
+  lines,
+  colors,
+  onOpenUrl,
+}: {
+  lines: readonly string[];
+  colors: Colors;
+  onOpenUrl: (url: string) => void;
+}) {
+  return (
+    <div>
+      {lines.map((line, i) => (
+        <Line
+          // biome-ignore lint/suspicious/noArrayIndexKey: a block only grows and shrinks at its end
+          key={i}
+          text={line}
+          colors={colors}
+          end={false}
+          onOpenUrl={onOpenUrl}
+        />
+      ))}
+    </div>
+  );
+});
+
 export function RemoteTerminalScreen({
   text,
+  older,
+  onWantOlder,
   caret,
   typing,
   onSize,
   onOpenUrl,
 }: {
   text: string;
+  older: readonly OlderBlock[];
+  onWantOlder: (wanted: boolean) => void;
   caret?: TerminalCaret;
   typing?: { type(input: TypedInput): void };
   onSize?: (size: ScreenSize) => void;
@@ -242,6 +272,15 @@ export function RemoteTerminalScreen({
   const stuck = useRef(true);
   const size = useRef({ width: 0, height: 0 });
   const [away, setAway] = useState(false);
+  const finding = useRef(false);
+  const tellWanted = () => {
+    const el = ref.current;
+    if (finding.current) onWantOlder(true);
+    else if (stuck.current) onWantOlder(false);
+    else if (el && el.scrollTop < el.clientHeight) onWantOlder(true);
+  };
+  const olderBefore = useRef(older);
+  const olderRef = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new text keeps the end in sight
   useLayoutEffect(() => {
     const el = ref.current;
@@ -252,6 +291,14 @@ export function RemoteTerminalScreen({
       setAway(false);
     }
   }, [lines]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const before = olderBefore.current;
+    olderBefore.current = older;
+    if (stuck.current) el.scrollTop = el.scrollHeight;
+    else if (before.length === 0) el.scrollTop += olderRef.current?.offsetHeight ?? 0;
+  }, [older]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -294,6 +341,10 @@ export function RemoteTerminalScreen({
     <FindScope
       className={cn("min-h-0 flex-1", typingHere && "ring-1 ring-ring ring-inset")}
       terminal={terminal}
+      onOpenChange={(open) => {
+        finding.current = open;
+        tellWanted();
+      }}
     >
       <pre
         ref={ref}
@@ -304,6 +355,7 @@ export function RemoteTerminalScreen({
           const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END_PX;
           stuck.current = atEnd;
           setAway(!atEnd);
+          tellWanted();
         }}
         onMouseUp={() => {
           if (typing && !window.getSelection()?.toString()) {
@@ -336,6 +388,18 @@ export function RemoteTerminalScreen({
               {SAMPLE}
             </span>
           </span>
+        )}
+        {older.length > 0 && (
+          <div ref={olderRef}>
+            {older.map((block) => (
+              <OlderLinesBlock
+                key={block.id}
+                lines={block.lines}
+                colors={colors}
+                onOpenUrl={openUrl}
+              />
+            ))}
+          </div>
         )}
         {lines.map((line, i) => (
           <Line

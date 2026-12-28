@@ -42,7 +42,11 @@ export function RemoteTerminal({
 }) {
   const { t } = useTranslation();
   const { deviceId, workspaceId, tabId } = target;
-  const read = usePeerTerminal({ deviceId, workspaceId, tabId }, TERMINAL_LINES, visible);
+  const { read, older, wantOlder } = usePeerTerminal(
+    { deviceId, workspaceId, tabId },
+    TERMINAL_LINES,
+    visible,
+  );
   useSessionGone(visible && read.status === "gone");
   useEffect(() => {
     if (visible && read.status === "gone") forgetRemoteResult({ deviceId, workspaceId, tabId });
@@ -87,6 +91,8 @@ export function RemoteTerminal({
     <>
       <RemoteTerminalScreen
         text={read.value.text}
+        older={older}
+        onWantOlder={wantOlder}
         {...(read.value.caret ? { caret: read.value.caret } : {})}
         {...(typing && visible && types && reach === "online" ? { typing } : {})}
         onSize={onSize}

@@ -41,6 +41,10 @@ export interface CliUiViewOps {
     };
     result: { text: string; caret?: TerminalCaret };
   };
+  "terminal.older": {
+    args: { watchId: string; before?: number };
+    result: { text: string; before?: number };
+  };
   "terminal.unwatch": {
     args: { watchId: string };
     result: Record<string, never>;

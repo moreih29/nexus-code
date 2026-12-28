@@ -80,6 +80,7 @@ export const actionHandlers: {
     | "tab.sandboxSession"
     | "terminal.read"
     | "terminal.watch"
+    | "terminal.older"
     | "terminal.unwatch"
     | "terminal.resize"
     | "events.read"

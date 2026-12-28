@@ -179,6 +179,9 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
     if (terminals && method === "terminal.watch") {
       return terminals.watch(from, params as RpcParams<"terminal.watch">);
     }
+    if (terminals && method === "terminal.older") {
+      return terminals.older(from, params as RpcParams<"terminal.older">);
+    }
     if (terminals && method === "terminal.unwatch") {
       return terminals.unwatch(from, params as RpcParams<"terminal.unwatch">);
     }
