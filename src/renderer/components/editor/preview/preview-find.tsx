@@ -9,13 +9,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   createDomFinder,
   FIND_COLORS,
   MAX_FIND_MATCHES,
 } from "../../../services/editor/preview/find/dom-finder";
+import { createFindHighlights } from "../../../services/editor/preview/find/find-highlights";
 import { findMatches } from "../../../services/editor/preview/find/find-matches";
+import { FIND_EVENT } from "../../../services/find-event";
 import { cn } from "../../../utils/cn";
 import { IconButton } from "../../ui/icon-button";
 
@@ -64,13 +67,22 @@ let scopes = 0;
 
 const NO_RESULT: FindResult = { total: 0, current: 0 };
 
+export interface TerminalFocus {
+  focus(): boolean;
+}
+
 export function PreviewFindScope({
   children,
   className,
+  terminal,
 }: {
   children: ReactNode;
   className?: string;
+  terminal?: TerminalFocus;
 }): React.JSX.Element {
+  const newestFirst = terminal !== undefined;
+  const terminalRef = useRef(terminal);
+  terminalRef.current = terminal;
   const rootRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -89,24 +101,22 @@ export function PreviewFindScope({
       () => contentRef.current,
       findMatches,
       MAX_FIND_MATCHES,
-      nameRef.current,
-      FIND_COLORS,
+      createFindHighlights(nameRef.current, FIND_COLORS),
       (total, current) => setResult({ total, current }),
+      newestFirst,
     );
     return ownRef.current;
-  }, [custom]);
+  }, [custom, newestFirst]);
 
   const openBar = useCallback(() => {
-    setOpen(true);
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    });
+    flushSync(() => setOpen(true));
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, []);
 
   const close = useCallback(() => {
     setOpen(false);
-    rootRef.current?.focus();
+    if (!terminalRef.current?.focus()) rootRef.current?.focus();
   }, []);
   const openRef = useRef(open);
   openRef.current = open;
@@ -142,9 +152,17 @@ export function PreviewFindScope({
 
   useEffect(() => () => ownRef.current?.clear(), []);
 
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!newestFirst || !root) return;
+    root.addEventListener(FIND_EVENT, openBar);
+    return () => root.removeEventListener(FIND_EVENT, openBar);
+  }, [newestFirst, openBar]);
+
   const move = (direction: 1 | -1) => finder().move(direction);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (terminal && !(e.target as Element).closest("search")) return;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     if (mod && !e.altKey && !e.shiftKey && key === "f") {
@@ -169,6 +187,7 @@ export function PreviewFindScope({
         ref={rootRef}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        data-terminal={terminal ? "" : undefined}
         className={cn("relative flex flex-col outline-none", className)}
       >
         <div ref={contentRef} className="flex flex-col flex-1 min-h-0">
@@ -183,6 +202,7 @@ export function PreviewFindScope({
             onCaseSensitive={setCaseSensitive}
             result={result}
             onMove={move}
+            onEnter={(back) => move(back === newestFirst ? 1 : -1)}
             onClose={close}
             top={custom?.barTop ?? BAR_TOP}
           />
@@ -202,6 +222,7 @@ function FindBar({
   onCaseSensitive,
   result,
   onMove,
+  onEnter,
   onClose,
   top,
 }: {
@@ -212,6 +233,7 @@ function FindBar({
   onCaseSensitive: (on: boolean) => void;
   result: FindResult;
   onMove: (direction: 1 | -1) => void;
+  onEnter: (back: boolean) => void;
   onClose: () => void;
   top: number;
 }): React.JSX.Element {
@@ -235,7 +257,7 @@ function FindBar({
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            onMove(e.shiftKey ? -1 : 1);
+            onEnter(e.shiftKey);
           }
         }}
         placeholder={t("previewFind.placeholder")}

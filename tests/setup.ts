@@ -54,6 +54,12 @@ mock.module("@xterm/xterm", () => ({
     onSelectionChange(_callback: () => void): typeof disposable {
       return disposable;
     }
+    onWriteParsed(_callback: () => void): typeof disposable {
+      return disposable;
+    }
+    registerLinkProvider(_provider: unknown): typeof disposable {
+      return disposable;
+    }
     getSelection(): string {
       return "";
     }

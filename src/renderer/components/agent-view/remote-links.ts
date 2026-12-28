@@ -1,7 +1,5 @@
-import i18next from "i18next";
 import { useEffect, useMemo, useRef } from "react";
 import { remoteFileKey } from "../../../shared/fs/remote-file-key";
-import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { useChangedState } from "../../hooks/use-changed-state";
 import { showHeldRemoteFile } from "../../services/agent-view/file-tabs";
 import { remoteSessionKey } from "../../services/agent-view/layout";
@@ -18,7 +16,6 @@ import { grantMessage, pathInRoot, readableInRoot } from "../../services/chat/li
 import {
   type FileLink,
   fileKind,
-  isLocalAddress,
   resolveFileLink,
   resolveFilePath,
 } from "../../services/chat/links";
@@ -31,9 +28,8 @@ import type { RemoteTarget } from "../../state/stores/remote-view";
 import type { ChatLinks, OpenFileOptions } from "../chat/chat-links";
 import type { QuickLookList } from "../chat/quick-look";
 import { showToast } from "../ui/toast";
+import { openRemoteUrl } from "./open-remote-url";
 import type { OpenRemoteFileBeside } from "./remote-session-host";
-
-const t = (key: string, options?: Record<string, unknown>) => String(i18next.t(key, options));
 
 export interface RemoteLinkSource {
   model: Pick<ChatModel, "items" | "tools" | "agentItems">;
@@ -245,16 +241,7 @@ export function useRemoteLinks(
         else
           show(readRemoteFileBefore(file, tabId, workspaceRoot).then(list, () => list(undefined)));
       },
-      openUrl(url) {
-        if (isLocalAddress(url)) {
-          showToast({
-            kind: "info",
-            message: t("agentView.remote.localAddress", { url, device: deviceName }),
-          });
-          return;
-        }
-        if (isExternalSchemeAllowed(url)) window.open(url, "_blank", "noopener,noreferrer");
-      },
+      openUrl: (url) => openRemoteUrl(url, deviceName),
       urlsOneWay: true as const,
     };
   }, [

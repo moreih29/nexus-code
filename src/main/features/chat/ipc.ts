@@ -238,6 +238,11 @@ export function registerChatChannel(options: Omit<ChatHostOptions, "broadcast">)
           validateArgs(c.claudeConfig.result, { found: true, values: result.values ?? {} }),
         );
       }),
+      setClaudePermissionMode: withProfileError(async (args: unknown) => {
+        const { workspaceId, mode, profileId } = validateArgs(c.setClaudePermissionMode.args, args);
+        await host.setClaudePermissionMode(workspaceId, mode, profileId);
+        return ipcOk(undefined);
+      }),
       oauthListen: async () => {
         try {
           return ipcOk(await oauth.listen());

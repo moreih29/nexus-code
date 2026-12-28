@@ -41,7 +41,7 @@ test("Cmd/Ctrl+P dispatches only in the peer workspace view", () => {
       shiftKey: false,
       altKey: false,
       target: terminal
-        ? { closest: (selector: string) => (selector === ".xterm" ? {} : null) }
+        ? { closest: (selector: string) => (selector === "[data-terminal]" ? {} : null) }
         : null,
       preventDefault() {},
     } as KeyboardEvent);

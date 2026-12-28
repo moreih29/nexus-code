@@ -1,6 +1,7 @@
 import { type WrittenLink, writtenLinksIn } from "../../../shared/chat/link-text";
 import { linkDestination, linkHrefOf } from "../../../shared/chat/link-text-scan";
 import { RELAY_MARK } from "../../../shared/chat/relay";
+import { webUrlsIn } from "../../../shared/text/web-urls";
 import type { FileLinkSource } from "./chat-files";
 import { attachmentTarget, isFolder, splitAttachments } from "./composer-input";
 import { fileKind, resolveFilePath } from "./links";
@@ -20,7 +21,6 @@ export function resultSource(result: ResultEntry): FileLinkSource | undefined {
   return resultSources.get(result);
 }
 
-const URL_RE = /\bhttps?:\/\/[^\s<>()[\]"'`]+[^\s<>()[\]"'`.,;:!?]/g;
 export const CODE_RE = /`([^`\n]+)`/g;
 
 const EXTENSION_RE = /\.[A-Za-z0-9]{1,8}$/;
@@ -171,7 +171,7 @@ export function resultsOf(
         else if (looksLikePath(target))
           add("file", target, answer, false, linkHrefOf(link.written));
       }
-      for (const match of block.text.matchAll(URL_RE)) add("url", match[0], answer);
+      for (const { url } of webUrlsIn(block.text)) add("url", url, answer);
       for (const match of block.text.matchAll(CODE_RE)) {
         const text = match[1];
         if (looksLikePath(text) && tookIt(text)) add("file", text, answer);

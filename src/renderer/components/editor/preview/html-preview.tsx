@@ -8,6 +8,7 @@ import {
   FIND_COLORS,
   MAX_FIND_MATCHES,
 } from "../../../services/editor/preview/find/dom-finder";
+import { createFindHighlights } from "../../../services/editor/preview/find/find-highlights";
 import { findMatches } from "../../../services/editor/preview/find/find-matches";
 import {
   buildPreviewDocument,
@@ -188,6 +189,7 @@ const HTML_PREVIEW_PREAMBLE = `<style>
 <script>
 (function () {
   var createDomFinder = ${createDomFinder.toString()};
+  var createFindHighlights = ${createFindHighlights.toString()};
   var findMatches = ${findMatches.toString()};
   var finder = null;
   function post(message) {
@@ -199,8 +201,7 @@ const HTML_PREVIEW_PREAMBLE = `<style>
         function () { return document.body || document.documentElement; },
         findMatches,
         ${MAX_FIND_MATCHES},
-        'nexus-find',
-        ${JSON.stringify(FIND_COLORS)},
+        createFindHighlights('nexus-find', ${JSON.stringify(FIND_COLORS)}),
         function (total, current) {
           post({ nexusHtmlPreview: 'find', total: total, current: current });
         }

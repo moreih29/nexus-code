@@ -120,9 +120,15 @@ describe("the changes another device saves", () => {
     expect(() => configSetOf({ changes: { permissionMode: "bypassPermissions" } }, told())).toThrow(
       "not set from another device",
     );
-    expect(configSetOf({ changes: { permissionMode: "plan" } }, told()).messages).toEqual([
-      "/config permissionMode=plan",
+    expect(told().keys.find((k) => k.key === "permissionMode")?.options).toEqual([
+      "default",
+      "plan",
+      "acceptEdits",
     ]);
+    expect(configSetOf({ changes: { permissionMode: "plan" } }, told())).toEqual({
+      messages: [],
+      permissionMode: "plan",
+    });
   });
 
   test("a default effort the model then run takes, but max", () => {

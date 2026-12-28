@@ -89,7 +89,7 @@ function terminalTarget(code: string, mods: Partial<Omit<MockKE, "code" | "key">
   const target = {
     tagName: "DIV",
     isContentEditable: false,
-    closest: (sel: string) => (sel === ".xterm" ? ({} as HTMLElement) : null),
+    closest: (sel: string) => (sel === "[data-terminal]" ? ({} as HTMLElement) : null),
   };
   return { ...ev(code, mods), target } as unknown as KeyboardEvent;
 }
@@ -116,6 +116,14 @@ describe("resolveEvent — terminal shell-key guard (Win/Linux)", () => {
         kind: "single",
         command: COMMANDS.tabClose,
       });
+    });
+
+    it(`finds with Ctrl+Shift+F and leaves Ctrl+F to the shell on ${platform}`, () => {
+      setPlatformForTests(platform);
+      expect(resolveEvent(terminalTarget("KeyF", { ctrlKey: true }), null).kind).toBe("none");
+      expect(resolveEvent(terminalTarget("KeyF", { ctrlKey: true, shiftKey: true }), null)).toEqual(
+        { kind: "single", command: COMMANDS.terminalFind },
+      );
     });
   }
 

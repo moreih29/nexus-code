@@ -320,6 +320,8 @@ function makeTerminalControllerDeps(
         return { dispose: () => {} };
       },
       onSelectionChange: () => ({ dispose: () => {} }),
+      onWriteParsed: () => ({ dispose: () => {} }),
+      registerLinkProvider: () => ({ dispose: () => {} }),
       onTitleChange: (handler) => {
         capturedTitleHandler = handler;
         return { dispose: () => {} };

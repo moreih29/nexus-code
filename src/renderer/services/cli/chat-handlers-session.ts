@@ -229,7 +229,7 @@ export const sessionHandlers = {
       if (err instanceof ConfigRefusal) throw new UiRequestError(err.message);
       throw err;
     }
-    await controller.applyConfig(plan.messages, { model: plan.model, effort: plan.effort });
+    await controller.applyConfig(plan);
     return {};
   },
 

@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import {
   type CSSProperties,
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -21,6 +22,7 @@ import {
   type Style,
   sixteenOf,
   withCaret,
+  withUrls,
 } from "../../services/terminal/ansi-runs";
 import { linesCutFromHead } from "../../services/terminal/line-numbers";
 import {
@@ -32,6 +34,7 @@ import {
 import { useThemeStore } from "../../state/stores/theme";
 import { cn } from "../../utils/cn";
 import { isImeComposing } from "../../utils/ime";
+import { PreviewFindScope, type TerminalFocus } from "../editor/preview/preview-find";
 
 const AT_END_PX = 24;
 const LINE_HEIGHT = 1.2;
@@ -99,27 +102,66 @@ function runLook(run: Run, colors: Colors, focused: boolean): CSSProperties | un
   return run.caret ? caretLook(run.style, colors, focused) : lookOf(run.style, colors);
 }
 
+function WebLink({
+  url,
+  look,
+  onOpen,
+  children,
+}: {
+  url: string;
+  look: CSSProperties | undefined;
+  onOpen: (url: string) => void;
+  children: string;
+}) {
+  return (
+    <a
+      href={url}
+      title={url}
+      draggable={false}
+      tabIndex={-1}
+      className="cursor-pointer hover:underline"
+      style={look}
+      onClick={(e) => {
+        e.preventDefault();
+        if (!window.getSelection()?.toString()) onOpen(url);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 const Line = memo(function Line({
   text,
   colors,
   end,
   caret,
   focused = false,
+  onOpenUrl,
 }: {
   text: string;
   colors: Colors;
   end: boolean;
   caret?: number;
   focused?: boolean;
+  onOpenUrl: (url: string) => void;
 }) {
   const runs = useMemo(() => {
     const parsed = parseAnsi(text);
-    return caret === undefined ? parsed : withCaret(parsed, caret);
+    return withUrls(caret === undefined ? parsed : withCaret(parsed, caret));
   }, [text, caret]);
   return (
     <>
       {runs.map((run, i) => {
         const look = runLook(run, colors, focused);
+        if (run.url) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity but their place
+            <WebLink key={i} url={run.url} look={look} onOpen={onOpenUrl}>
+              {run.text}
+            </WebLink>
+          );
+        }
         return look ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity but their place
           <span key={i} style={look}>
@@ -139,11 +181,13 @@ export function RemoteTerminalScreen({
   caret,
   typing,
   onSize,
+  onOpenUrl,
 }: {
   text: string;
   caret?: TerminalCaret;
   typing?: { type(input: TypedInput): void };
   onSize?: (size: ScreenSize) => void;
+  onOpenUrl: (url: string) => void;
 }) {
   const { t } = useTranslation();
   const themeId = useThemeStore((s) => s.resolved);
@@ -224,6 +268,18 @@ export function RemoteTerminalScreen({
     setAway(false);
     el?.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   };
+  const opens = useRef(onOpenUrl);
+  opens.current = onOpenUrl;
+  const openUrl = useCallback((url: string) => opens.current(url), []);
+  const terminal = useMemo<TerminalFocus>(
+    () => ({
+      focus() {
+        input.current?.focus({ preventScroll: true });
+        return input.current !== null;
+      },
+    }),
+    [],
+  );
   const type = (given: TypedInput) => {
     typing?.type(given);
     toEnd(false);
@@ -235,7 +291,10 @@ export function RemoteTerminalScreen({
   };
 
   return (
-    <div className={cn("relative min-h-0 flex-1", typingHere && "ring-1 ring-ring ring-inset")}>
+    <PreviewFindScope
+      className={cn("min-h-0 flex-1", typingHere && "ring-1 ring-ring ring-inset")}
+      terminal={terminal}
+    >
       <pre
         ref={ref}
         onScroll={(e) => {
@@ -285,6 +344,7 @@ export function RemoteTerminalScreen({
             text={line}
             colors={colors}
             end={i === lines.length - 1}
+            onOpenUrl={openUrl}
             {...(i === caretLine ? { caret: caret?.column, focused: typingHere } : {})}
           />
         ))}
@@ -334,6 +394,6 @@ export function RemoteTerminalScreen({
           <ChevronDown className="size-4" />
         </button>
       )}
-    </div>
+    </PreviewFindScope>
   );
 }
