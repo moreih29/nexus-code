@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { patchTerminalText, type TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { createLogger } from "../../../shared/log/renderer";
 import type { RoomState } from "../../../shared/remote/room";
 import { ipcCallResult, ipcListen, unwrapIpcResult } from "../../ipc/client";
 import { holdPeerWatch, usePeerWatch } from "./peer-watch";
 import { PEER_READ_MS, type PeerRead, peerRejoins } from "./room";
+import { type OlderBlock, OlderLines } from "./terminal-older";
 import { TerminalTyping } from "./terminal-typing";
 
 const log = createLogger("peer-terminal");
@@ -94,12 +95,20 @@ interface TerminalWatch {
   rev: number;
 }
 
-export function usePeerTerminal(
-  ref: TerminalRef,
-  lines: number,
-  shown: boolean,
-): PeerRead<PeerScreen> {
+export interface PeerTerminal {
+  readonly read: PeerRead<PeerScreen>;
+  readonly older: readonly OlderBlock[];
+  readonly wantOlder: (wanted: boolean) => void;
+}
+
+const NO_OLDER: readonly OlderBlock[] = [];
+
+export function usePeerTerminal(ref: TerminalRef, lines: number, shown: boolean): PeerTerminal {
   const { deviceId, workspaceId, tabId } = ref;
+  const [older, setOlder] = useState<readonly OlderBlock[]>(NO_OLDER);
+  const olderLines = useRef<OlderLines | null>(null);
+  const olderWanted = useRef(false);
+  const heardText = useRef("");
   const [read, setRead] = useState<PeerRead<PeerScreen>>({ status: "loading" });
   const latest = useRef(read);
   latest.current = read;
@@ -152,7 +161,19 @@ export function usePeerTerminal(
             heardAt.current = Date.now();
             checkedAt.current = heardAt.current;
             changedSinceCheck.current = false;
-            session.opened({ id: result.value.watchId, rev: 0 });
+            const { watchId } = result.value;
+            session.opened({ id: watchId, rev: 0 });
+            heardText.current = result.value.text;
+            olderLines.current = new OlderLines({
+              fetch: (before) =>
+                ipcCallResult("remote", "peerTerminalOlder", {
+                  deviceId,
+                  watchId,
+                  ...(before === undefined ? {} : { before }),
+                }),
+              show: setOlder,
+            });
+            olderLines.current.want(olderWanted.current);
             setRead({ status: "ready", value: screenOf(result.value.text, result.value.caret) });
             return;
           }
@@ -165,13 +186,12 @@ export function usePeerTerminal(
         update(update) {
           heardAt.current = Date.now();
           changedSinceCheck.current = true;
+          const before = heardText.current;
+          const text = patchTerminalText(before, update);
+          heardText.current = text;
+          olderLines.current?.changed(update, before, text);
           setRead((now) =>
-            now.status === "ready"
-              ? {
-                  status: "ready",
-                  value: screenOf(patchTerminalText(now.value.text, update), update.caret),
-                }
-              : now,
+            now.status === "ready" ? { status: "ready", value: screenOf(text, update.caret) } : now,
           );
         },
         probe(w) {
@@ -215,14 +235,25 @@ export function usePeerTerminal(
         },
         stop() {
           clearTimeout(poll);
+          olderLines.current?.end();
+          olderLines.current = null;
           stop();
         },
       };
     },
   });
 
-  if (!online && read.status === "loading") return { status: "unavailable" };
-  return read;
+  const wantOlder = useCallback((wanted: boolean) => {
+    if (olderWanted.current === wanted) return;
+    olderWanted.current = wanted;
+    olderLines.current?.want(wanted);
+  }, []);
+
+  return {
+    read: !online && read.status === "loading" ? { status: "unavailable" } : read,
+    older,
+    wantOlder,
+  };
 }
 
 export const TERMINAL_RESIZE_MS = 150;

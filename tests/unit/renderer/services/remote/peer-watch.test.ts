@@ -310,9 +310,9 @@ test.each([
     return ipcOk(undefined);
   }) as unknown as typeof ipc.ipcCallResult);
   try {
-    let read: ReturnType<typeof usePeerTerminal> | undefined;
+    let read: ReturnType<typeof usePeerTerminal>["read"] | undefined;
     const view = mount(() => {
-      read = usePeerTerminal({ deviceId, workspaceId: "repo", tabId: "t" }, 10, true);
+      ({ read } = usePeerTerminal({ deviceId, workspaceId: "repo", tabId: "t" }, 10, true));
     });
     view.render();
     await settled();

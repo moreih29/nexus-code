@@ -42,9 +42,14 @@ export abstract class DeviceWatches<Watch extends { from: string }> {
     if (oldest) await this.end(oldest);
   }
 
-  protected async endOwned(from: string, watchId: string): Promise<void> {
+  protected owned(from: string, watchId: string): Watch {
     const watch = this.watches.get(watchId);
     if (!watch || watch.from !== from) throw new RpcFailure(RpcErrorCode.NotFound, "no such watch");
+    return watch;
+  }
+
+  protected async endOwned(from: string, watchId: string): Promise<void> {
+    this.owned(from, watchId);
     await this.end(watchId);
   }
 

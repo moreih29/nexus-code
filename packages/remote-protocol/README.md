@@ -206,7 +206,9 @@ A `file` or `url` entry carries `source` (`{ kind: "tool", toolUseId }` or `{ ki
 
 `chat.send` takes optional `dictation: { heard }`, the text speech recognition produced before the user edited it, at most `MAX_DICTATION_HEARD` (4,000) characters. This field is deprecated. Current clients omit it and current hosts ignore it. A 0.43.0 host keeps it on that computer with the text it sent, for 30 days, and uses the pairs only to add voice terms when its user turned that on. A host before 0.43.0 drops the field. No method or capability is added. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
-### Schema 0.54.0: whose settings /config changes
+### Schema 0.54.0: whose settings /config changes, and a terminal's older lines
+
+`terminal.older` (capability `terminal.read`) gives a watcher the lines above the text `terminal.watch` told it, as far as the host's own terminal keeps them: `{ watchId, before? }`. The answer's `text` ends right before the watched text's first line as of update `rev`, and a line end closes it. A record too long for one answer comes in parts, the last lines first: ask again with the `before` it gave until none comes. All parts belong to the first answer's `rev`. A reader that shows them moves the lines later updates take off the front (`dropped`) to their end. An older host does not know the method.
 
 `chat.config` can carry `config.shared` for a Claude chat: `true` when the chat's profile uses the same `settings.json` as that computer's default `claude`, `false` when it has its own. It is absent for a Codex chat and from older hosts; a reader then says neither. `PROTOCOL_VERSION`, `RELAY_VERSION` and `MAX_FRAME_BYTES` stay as they were.
 
@@ -2162,6 +2164,10 @@ cursor is (`caret`, TerminalCaretSchema; since 0.13.0).
 **`RPC_METHODS."terminal.watch"`**
 
 The terminal's text now, as terminal.read; then a terminal.update each time it changes, until terminal.unwatch.
+
+**`RPC_METHODS."terminal.older"`**
+
+The lines above a watched terminal's text, in the watch's own format (since 0.54.0).
 
 **`RPC_METHODS."terminal.input"`**
 

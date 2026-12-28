@@ -176,7 +176,7 @@ export function createDomFinder(
       ranges.push(range);
     }
     if (ranges.length > 0) {
-      if (fresh && newestFirst) {
+      if (newestFirst && (fresh || !before)) {
         const bottom = (root as Element).getBoundingClientRect().bottom;
         current = ranges.findLastIndex((range) => range.getBoundingClientRect().top < bottom);
         if (current === -1) current = 0;
@@ -199,7 +199,7 @@ export function createDomFinder(
     }
     paint();
     const focused = ranges[current];
-    if (focused && fresh) reveal(focused);
+    if (focused && (fresh || (newestFirst && !before))) reveal(focused);
     report(ranges.length, current + 1);
   }
 

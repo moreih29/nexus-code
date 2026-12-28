@@ -67,10 +67,12 @@ export function FindScope({
   children,
   className,
   terminal,
+  onOpenChange,
 }: {
   children: ReactNode;
   className?: string;
   terminal?: TerminalFocus;
+  onOpenChange?: (open: boolean) => void;
 }): React.JSX.Element {
   const newestFirst = terminal !== undefined;
   const terminalRef = useRef(terminal);
@@ -112,6 +114,9 @@ export function FindScope({
   }, []);
   const openRef = useRef(open);
   openRef.current = open;
+  const tellOpen = useRef(onOpenChange);
+  tellOpen.current = onOpenChange;
+  useEffect(() => tellOpen.current?.(open), [open]);
 
   const value = useMemo<FindScopeValue>(
     () => ({
