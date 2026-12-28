@@ -1,7 +1,7 @@
 import { slashWindowsPath } from "../../../shared/fs/relative-path";
 import type { ToolCall } from "./model";
 
-import { rec, str } from "./panel-values";
+import { rec, str } from "./values";
 
 export interface TodoItem {
   id: string;

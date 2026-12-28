@@ -14,7 +14,7 @@ import {
   touchedFiles,
   writtenImagesIn,
 } from "./panel-result-entries";
-import { rec, str } from "./panel-values";
+import { rec, str } from "./values";
 
 export interface AnswerExtras {
   files: string[];

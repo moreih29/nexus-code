@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { startPolling } from "../../../../../src/renderer/services/agent-sessions/polling";
 import {
   mergeReads,
-  startPolling,
   type WorktreeChanges,
 } from "../../../../../src/renderer/services/agent-sessions/use-family";
 

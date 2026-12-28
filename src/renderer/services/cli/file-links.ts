@@ -1,6 +1,7 @@
 import type { FileLinkSource } from "../../../../packages/remote-protocol/src";
 import { linksTo, linkTargetSet, sameLinkHref } from "../../../shared/chat/link-text";
 import { cleanLinkHref } from "../../../shared/chat/link-text-scan";
+import { drivePathKey } from "../../../shared/fs/drive-path";
 import { networkLinkPath } from "../../../shared/fs/outside-url";
 import { ipcCallResult } from "../../ipc/client";
 import { useTabsStore } from "../../state/stores/tabs";
@@ -33,10 +34,6 @@ export interface OutsideFiles {
 }
 
 const LOOK_ONLY_TOOLS = new Set(["Read", "NotebookRead", "ViewImage"]);
-
-function pathKey(path: string): string {
-  return /^[A-Za-z]:\//.test(path) ? path.toLowerCase() : path;
-}
 
 function agentFilesOf(
   items: ChatItem[],
@@ -211,7 +208,7 @@ export function linkCandidates(
         const touched = touchedFiles(tools, cwd);
         const code = (written: string) => {
           const path = resolveFilePath(written, cwd);
-          return path !== null && touched.has(pathKey(path));
+          return path !== null && touched.has(drivePathKey(path));
         };
         return linkTargetSet(text, { code });
       });

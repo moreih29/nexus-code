@@ -6,9 +6,9 @@ import {
 } from "../../../shared/notes/links";
 import { codexItemTools } from "../chat/codex/model";
 import { type ChatItem, type ChatModel, opensTurn } from "../chat/model";
-import { num, rec, str } from "../chat/model-draft";
 import { changedFilesOf } from "../chat/panel";
 import type { ChatTabState } from "../chat/store";
+import { num, rec, str } from "../chat/values";
 
 function liveCardFileCount(tools: ChatModel["tools"]): number {
   const paths = new Set(changedFilesOf(tools).map(({ path }) => path));

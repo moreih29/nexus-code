@@ -1,6 +1,7 @@
 import { isRelayHeader, RELAY_MARK, relaySenderOf } from "../../../../shared/chat/relay";
 import type { UserItem } from "../model";
-import { type Draft, rec, str } from "../model-draft";
+import type { Draft } from "../model-draft";
+import { rec, str } from "../values";
 
 const textIn = (block: unknown): string | undefined => {
   const read = rec(block);

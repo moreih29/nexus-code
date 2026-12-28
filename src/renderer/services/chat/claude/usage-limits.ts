@@ -1,14 +1,4 @@
-type Rec = Record<string, unknown>;
-
-function rec(value: unknown): Rec | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Rec)
-    : null;
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
+import { rec, str } from "../values";
 
 export interface UsageLimit {
   kind: string;

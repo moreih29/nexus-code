@@ -6,6 +6,7 @@ import { createLogger } from "../../../shared/log/renderer";
 import { ipcCallResult, unwrapGitResult } from "../../ipc/client";
 import { closeTab, openDiffTab } from "../../state/operations/tabs";
 import { useTabsStore } from "../../state/stores/tabs";
+import { errorKind } from "../../utils/error-kind";
 import { CommitFileButton, CommitView } from "./commit-view";
 
 const log = createLogger("commit-tab");
@@ -88,14 +89,6 @@ export function commitTabErrorFrom(error: unknown, sha: string): CommitTabError 
 }
 
 function isCommitNotFoundError(error: unknown): boolean {
-  const kind = gitErrorKind(error);
+  const kind = errorKind(error);
   return kind === "ref-not-found" || kind === "missing" || kind === "no-such-ref";
-}
-
-function gitErrorKind(error: unknown): string | null {
-  if (typeof error === "object" && error !== null && "kind" in error) {
-    const kind = (error as { kind?: unknown }).kind;
-    return typeof kind === "string" ? kind : null;
-  }
-  return null;
 }

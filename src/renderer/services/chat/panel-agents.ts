@@ -1,7 +1,7 @@
 import type { AgentRun } from "../../../shared/claude/activity";
 import type { AssistantItem, ChatItem, ChatModel, TaskInfo, ToolCall, UserItem } from "./model";
 
-import { num, rec, str } from "./panel-values";
+import { num, rec, str } from "./values";
 
 export const AGENT_TOOLS = new Set(["Agent", "Task"]);
 

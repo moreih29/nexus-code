@@ -1,8 +1,9 @@
 import { codexErrorStatus, codexRetryCount, codexTurnFailure, retryReasonOf } from "../api-errors";
 import { noteTurnActivity, type ToolCall } from "../model";
-import { endTurn, num, rec, stopRunningTools, stopTurn, str } from "../model-draft";
+import { endTurn, stopRunningTools, stopTurn } from "../model-draft";
 import { pushNotice } from "../notices";
 import { commandLabel, WAITED_CALL_DELAY_MS } from "../running";
+import { num, rec, str } from "../values";
 import { type CodexDraft, type CodexModel, idKey, MAX_LIVE_OUTPUT, type Rec } from "./model";
 import { goalCleared, goalTold } from "./model-goal";
 import { appendText, applyItem, enterTurn, outputResult } from "./model-items";

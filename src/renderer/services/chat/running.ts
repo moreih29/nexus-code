@@ -1,5 +1,6 @@
 import type { ChatItem, ChatModel, ToolCall } from "./model";
 import { AGENT_TOOLS, type AgentRow, type AgentStatus, jobsOf } from "./panel";
+import { str } from "./values";
 
 export interface JobLike {
   taskId: string;
@@ -80,10 +81,6 @@ export function jobToolStatuses({
     statuses[id] = JOB_TOOL_STATUS[jobStatus(job.status)];
   }
   return statuses;
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
 }
 
 export function commandLabel(tool: ToolCall): string {

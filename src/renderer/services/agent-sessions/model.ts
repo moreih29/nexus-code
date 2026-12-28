@@ -111,6 +111,7 @@ export function sameActivity(
   a: ReadonlyMap<string, TabActivity>,
   b: ReadonlyMap<string, TabActivity>,
 ): boolean {
+  if (a === b) return true;
   if (a.size !== b.size) return false;
   for (const [key, x] of a) {
     const y = b.get(key);

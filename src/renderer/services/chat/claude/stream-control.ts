@@ -1,6 +1,7 @@
 import type { AccountInfo, CommandInfo, ImageBlock, ModelInfo, ToolResult } from "../model";
-import { clearInterrupt, type Draft, type Rec, rec, str } from "../model-draft";
+import { clearInterrupt, type Draft } from "../model-draft";
 import { pushNotice } from "../notices";
+import { type Rec, rec, str } from "../values";
 import { appliedEffort, settingsChoice, settingsModel } from "./settings-defaults";
 import { usageLimitsOf } from "./usage-limits";
 

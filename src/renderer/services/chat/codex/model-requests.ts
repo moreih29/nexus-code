@@ -1,6 +1,7 @@
+import { drivePathKey } from "../../../../shared/fs/drive-path";
 import { fileMention } from "../composer-input";
 import type { ImageBlock, ModelInfo, PermissionRequest, ToolCall, UserItem } from "../model";
-import { num, rec, str } from "../model-draft";
+import { num, rec, str } from "../values";
 import { CODEX_INIT_PROMPT } from "./commands";
 import type { CodexDraft, CodexLimitWindow, CodexModel, CodexRateLimits, Rec } from "./model";
 
@@ -80,17 +81,13 @@ export function originalsFor(
   files: readonly string[],
 ): Record<string, string | null> {
   const known = new Map<string, string | null>();
-  for (const [path, before] of Object.entries(originals)) known.set(pathKey(path), before);
+  for (const [path, before] of Object.entries(originals)) known.set(drivePathKey(path), before);
   const found: Record<string, string | null> = {};
   for (const file of files) {
-    const before = known.get(pathKey(file));
+    const before = known.get(drivePathKey(file));
     if (before !== undefined) found[file] = before;
   }
   return found;
-}
-
-function pathKey(path: string): string {
-  return /^[A-Za-z]:[\\/]/.test(path) ? path.replace(/\\/g, "/").toLowerCase() : path;
 }
 
 function changedPathOf(tool: ToolCall): string {

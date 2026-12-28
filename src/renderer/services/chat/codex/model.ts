@@ -7,7 +7,8 @@ import {
   noteTurnActivity,
   type ToolCall,
 } from "../model";
-import { applySys, Draft, rec, stopRunningTasks, stopRunningTools, str } from "../model-draft";
+import { applySys, Draft, stopRunningTasks, stopRunningTools } from "../model-draft";
+import { rec, str } from "../values";
 import type {
   CodexCollaborationMode,
   CodexCollaborationSettings,

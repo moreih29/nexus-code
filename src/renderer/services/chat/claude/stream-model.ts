@@ -7,7 +7,8 @@ import {
   type ToolCall,
   type UserItem,
 } from "../model";
-import { applySys, Draft, num, type Rec, rec, str } from "../model-draft";
+import { applySys, Draft } from "../model-draft";
+import { num, type Rec, rec, str } from "../values";
 import { applyAssistant } from "./stream-assistant";
 import { applyControlRequest, applyControlResponse, userContent } from "./stream-control";
 import { applyStreamEvent, applySystem } from "./stream-system";

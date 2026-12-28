@@ -3,16 +3,7 @@ import { claudeTurnResult } from "../../../../shared/claude/turn-result";
 import { claudeTurnFailure } from "../api-errors";
 import { type ClaudeGoal, goalFeedbackReason } from "../goal";
 import type { ChatItem, ChatModel, MessageSource, UserItem } from "../model";
-import {
-  type Draft,
-  endTurn,
-  num,
-  type Rec,
-  rec,
-  stopRunningTools,
-  stopTurn,
-  str,
-} from "../model-draft";
+import { type Draft, endTurn, stopRunningTools, stopTurn } from "../model-draft";
 import {
   goalClearedNotice,
   goalEndedNotice,
@@ -22,6 +13,7 @@ import {
   pushNotice,
   withNotice,
 } from "../notices";
+import { num, type Rec, rec, str } from "../values";
 import { markMerged, ownWords } from "./merged-message";
 import { isCommandOutput, typedCommand } from "./stream-assistant";
 import { toolResult, userContent } from "./stream-control";
