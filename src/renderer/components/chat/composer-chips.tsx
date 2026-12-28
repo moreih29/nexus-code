@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHAT_MODES } from "../../../shared/sessions/chat-modes";
 import { firstVersionOf } from "../../services/chat/claude/versions";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { modelPickerOf } from "../../services/chat/model-picker";
 import { type ChatTabState, type RevealPart, takeReveal } from "../../services/chat/store";
 import { cn } from "../../utils/cn";
@@ -31,7 +32,7 @@ interface ChipProps {
 }
 
 export function showError(err: Error): void {
-  showToast({ kind: "error", message: err.message });
+  showToast({ kind: "error", message: shownFailure(err.message) });
 }
 
 function useRevealedMenu(

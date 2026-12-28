@@ -33,6 +33,23 @@ test("a session that waits says what it waits for, not the line written for the 
   expect(messageOf(done)).toBe("All tests pass.");
 });
 
+test("a chat that failed says why in the app's language, whatever computer it runs on", () => {
+  const failed = (last: string, kind: RemoteSession["kind"] = "claude") =>
+    messageOf(session({ kind, state: "needs-you", failed: true, last }));
+  expect(failed("the program exited")).toBe("Claude exited");
+  expect(failed("the program exited (code 3)")).toBe("Claude exited");
+  expect(failed("the program exited (signal SIGKILL)", "codex")).toBe("Codex exited");
+  expect(failed("claude was not found where the workspace runs")).toStartWith(
+    "Claude Code was not",
+  );
+  expect(failed("codex was not found where the workspace runs", "codex")).toStartWith(
+    "Codex was not",
+  );
+  expect(failed("the turn failed")).toBe("Error");
+  expect(failed("API Error: overloaded")).toBe("API Error: overloaded");
+  expect(messageOf(session({ last: "the program exited" }))).toBe("the program exited");
+});
+
 test("the text beside another computer's workspace belongs to the status shown", () => {
   const ids = new Set(["w1"]);
   const rows = [asking, done, session({ workspaceId: "w2", state: "running", since: 30 })];

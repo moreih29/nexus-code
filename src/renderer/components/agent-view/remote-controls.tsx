@@ -10,6 +10,7 @@ import { CODEX_COMMANDS, codexStatusMarkdown } from "../../services/chat/codex/c
 import { emptyCodexModel } from "../../services/chat/codex/model";
 import type { PeerSendState } from "../../services/chat/composer-submit";
 import type { PermissionAnswer } from "../../services/chat/controller/support";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ChatModel, PermissionRequest } from "../../services/chat/model";
 import type { CommandCard } from "../../services/chat/store";
 import type { WatchedChat } from "../../services/remote/peer-chat";
@@ -137,7 +138,10 @@ export function RemoteControls({
   );
   const onError = useCallback(
     (message: string) =>
-      showToast({ kind: "error", message: t("agentView.remote.failed", { message }) }),
+      showToast({
+        kind: "error",
+        message: t("agentView.remote.failed", { message: shownFailure(message) }),
+      }),
     [t],
   );
   const composition = usePeerComposition({ deviceId, workspaceId, tabId });

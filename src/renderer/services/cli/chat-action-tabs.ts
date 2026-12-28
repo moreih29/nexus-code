@@ -9,6 +9,7 @@ import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { type Tab, useTabsStore } from "../../state/stores/tabs";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { type AgentTabController, agentTabController } from "../chat/agent-tab";
+import { FAILURE } from "../chat/failure-text";
 import type { ChatItem, UserItem } from "../chat/model";
 import { relayedOf } from "../chat/relayed";
 import { chatKey, useChatStore } from "../chat/store";
@@ -247,7 +248,7 @@ export function userMessageByKey(
 
 export function sourceOf(workspaceId: string, tabId: string, agent: ChatAgent): ChatSource {
   const source = tabSource(workspaceId, tabId, agent);
-  if (!source) throw new UiRequestError("that tab is gone");
+  if (!source) throw new UiRequestError(FAILURE.tabGone);
   return source;
 }
 

@@ -1955,7 +1955,32 @@
     "close_working_confirm": "Close",
     "close_running_mixed_title": "Stop the running work?",
     "close_running_mixed_description_one": "Closing the tabs terminates “{{name}}” and stops the work in progress in {{count}} conversation.",
-    "close_running_mixed_description_other": "Closing the tabs terminates “{{name}}” and stops the work in progress in {{count}} conversations."
+    "close_running_mixed_description_other": "Closing the tabs terminates “{{name}}” and stops the work in progress in {{count}} conversations.",
+    "problem": {
+      "programGone": "The agent stopped before it answered.",
+      "notRunning": "Claude is not running.",
+      "codexNotRunning": "Codex is not running.",
+      "tabClosed": "The tab was closed.",
+      "tabGone": "That tab is no longer open.",
+      "terminalClosed": "That terminal has closed.",
+      "noConversation": "This tab has no conversation yet.",
+      "noMessageId": "This message is not saved yet. Try again in a moment.",
+      "earlierNeeded": "Load the earlier messages, then try again.",
+      "remoteControlLate": "Remote Control did not change in time.",
+      "noTurn": "Codex has nothing running to interrupt.",
+      "configUnconfirmed": "Codex did not confirm that the settings were saved.",
+      "modeChanging": "Codex is already changing modes.",
+      "modesMissing": "This Codex version has no Plan mode.",
+      "noThread": "Codex has no conversation yet.",
+      "threadChanged": "The Codex conversation changed. Try again.",
+      "threadBusy": "The Codex conversation is busy. Wait until it finishes.",
+      "waitForTurn": "Wait until the current work, approvals and queued messages are done.",
+      "noHistory": "There is no conversation to fork yet.",
+      "forkUnsupported": "This Codex version cannot fork from a message.",
+      "notTurnEnd": "Codex cannot fork from this message.",
+      "notTurnStart": "Codex cannot go back to this message.",
+      "filesKept": "Codex cannot restore files when it goes back."
+    }
   },
   "agentView": {
     "toggle": {

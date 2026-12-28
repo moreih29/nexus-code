@@ -1955,7 +1955,32 @@
     "close_working_confirm": "닫기",
     "close_running_mixed_title": "실행 중인 작업을 멈출까요?",
     "close_running_mixed_description_one": "탭을 닫으면 “{{name}}” 프로세스가 종료되고 대화 {{count}}개에서 하던 작업도 멈춥니다.",
-    "close_running_mixed_description_other": "탭을 닫으면 “{{name}}” 프로세스가 종료되고 대화 {{count}}개에서 하던 작업도 멈춥니다."
+    "close_running_mixed_description_other": "탭을 닫으면 “{{name}}” 프로세스가 종료되고 대화 {{count}}개에서 하던 작업도 멈춥니다.",
+    "problem": {
+      "programGone": "에이전트가 답하기 전에 종료되었습니다.",
+      "notRunning": "Claude가 실행 중이 아닙니다.",
+      "codexNotRunning": "Codex가 실행 중이 아닙니다.",
+      "tabClosed": "탭이 닫혔습니다.",
+      "tabGone": "그 탭은 이미 닫혔습니다.",
+      "terminalClosed": "그 터미널은 이미 종료되었습니다.",
+      "noConversation": "이 탭에는 아직 대화가 없습니다.",
+      "noMessageId": "이 메시지는 아직 저장되지 않았습니다. 잠시 뒤 다시 시도하세요.",
+      "earlierNeeded": "이전 메시지를 불러온 뒤 다시 시도하세요.",
+      "remoteControlLate": "Remote Control이 제때 바뀌지 않았습니다.",
+      "noTurn": "중단할 Codex 작업이 없습니다.",
+      "configUnconfirmed": "Codex가 설정 저장을 확인해 주지 않았습니다.",
+      "modeChanging": "Codex가 이미 모드를 바꾸는 중입니다.",
+      "modesMissing": "이 Codex 버전에는 계획 모드가 없습니다.",
+      "noThread": "Codex 대화가 아직 없습니다.",
+      "threadChanged": "Codex 대화가 바뀌었습니다. 다시 시도하세요.",
+      "threadBusy": "Codex 대화가 작업 중입니다. 끝난 뒤 다시 시도하세요.",
+      "waitForTurn": "진행 중인 작업과 승인, 대기 중인 메시지가 끝난 뒤 다시 시도하세요.",
+      "noHistory": "포크할 대화가 아직 없습니다.",
+      "forkUnsupported": "이 Codex 버전은 메시지 지점에서 포크할 수 없습니다.",
+      "notTurnEnd": "이 메시지에서는 Codex 대화를 포크할 수 없습니다.",
+      "notTurnStart": "이 메시지로는 Codex 대화를 되돌릴 수 없습니다.",
+      "filesKept": "Codex는 되돌릴 때 파일을 복원할 수 없습니다."
+    }
   },
   "agentView": {
     "toggle": {

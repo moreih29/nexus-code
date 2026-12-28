@@ -2,6 +2,7 @@ import i18next from "i18next";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { ipcCallResult } from "../../ipc/client";
 import type { ChatController } from "../../services/chat/claude/controller";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ImageBlock, UserItem } from "../../services/chat/model";
 import { askOnce } from "../../services/remote/ask-once";
 import { putPeerDraft } from "../../services/remote/peer-drafts";
@@ -81,7 +82,9 @@ export async function forkPeerChat(
   } catch (error) {
     showToast({
       kind: "error",
-      message: i18next.t("agentView.remote.failed", { message: (error as Error).message }),
+      message: i18next.t("agentView.remote.failed", {
+        message: shownFailure((error as Error).message),
+      }),
     });
   }
 }

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FS_ERROR } from "../../../shared/fs/errors";
 import { formatBytes } from "../../../shared/util/format-bytes";
 import { isCommandMessage } from "../../services/chat/composer-input";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { CommandInfo, ImageBlock, UserItem } from "../../services/chat/model";
 import type { QueuedMessage } from "../../services/chat/transport/queue";
 import type { NoteChoice } from "../../services/notes/choices";
@@ -179,7 +180,10 @@ export function QueueRow({
   const { t } = useTranslation();
   return (
     <li className="flex items-center gap-2 rounded-(--radius-control) bg-muted px-2 py-1 text-app-ui-sm">
-      <span className="shrink-0 text-app-micro text-muted-foreground" title={item.error}>
+      <span
+        className="shrink-0 text-app-micro text-muted-foreground"
+        title={item.error && shownFailure(item.error)}
+      >
         {label}
       </span>
       <span className="min-w-0 flex-1 truncate" title={item.text}>

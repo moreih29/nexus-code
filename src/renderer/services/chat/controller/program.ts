@@ -1,6 +1,7 @@
 import type { RelaySender } from "../../../../shared/chat/relay";
 import { safeText } from "../../../../shared/log/limit";
 import { redactLogSecrets } from "../../../../shared/log/redact-secrets";
+import { FAILURE } from "../failure-text";
 import { type ChatModel, isSaid } from "../model";
 import type { ChatTabState } from "../store";
 import { heldTab, holdUnread, type ReplayResult, ResyncRetry, replayTab } from "../tab-core";
@@ -203,7 +204,7 @@ export abstract class AgentControllerProgram<
     if (!left) return;
     this.programLost();
     this.update(() => ({ ...left, phase: "ended" }));
-    this.rejectPending("the program is gone");
+    this.rejectPending(FAILURE.programGone);
     this.sendNextQueued();
   }
 
@@ -281,12 +282,12 @@ export abstract class AgentControllerProgram<
       if (beforeStop) {
         await beforeStop();
         this.flushNow();
-        if (this.disposed) throw new Error("the tab closed");
+        if (this.disposed) throw new Error(FAILURE.tabClosed);
         checkTarget?.();
       }
       const shown = this.model.items.length;
       await this.stopProgram();
-      if (this.disposed) throw new Error("the tab closed");
+      if (this.disposed) throw new Error(FAILURE.tabClosed);
       checkTarget?.();
       this.sandboxSessionId = crypto.randomUUID();
       const source = this.state;

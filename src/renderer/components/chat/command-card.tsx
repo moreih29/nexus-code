@@ -1,5 +1,6 @@
 import { FileText, LoaderCircle, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { CommandCard } from "../../services/chat/store";
 import { IconButton } from "../ui/icon-button";
 import { useChatLinks } from "./chat-links";
@@ -42,7 +43,9 @@ export function CommandCardView({
           </div>
         )}
         {card.error && (
-          <div className="text-app-ui-sm text-[var(--state-error-fg)]">{card.error}</div>
+          <div className="text-app-ui-sm text-[var(--state-error-fg)]">
+            {shownFailure(card.error)}
+          </div>
         )}
         {card.text && (
           <ChatMarkdown text={card.text} workspaceId={workspaceId} cwd={cwd} rootPath={rootPath} />

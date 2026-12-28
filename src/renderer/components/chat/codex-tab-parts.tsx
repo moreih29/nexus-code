@@ -6,6 +6,7 @@ import { locationLabel, type WorkspaceLocation } from "../../../shared/types/wor
 import type { CodexController } from "../../services/chat/codex/controller";
 import type { CodexModel } from "../../services/chat/codex/model";
 import { titledForkPoint } from "../../services/chat/codex/titled-fork";
+import { shownFailure } from "../../services/chat/failure-text";
 import { goalViewOf } from "../../services/chat/goal";
 import type { AssistantItem, UserItem } from "../../services/chat/model";
 import type { AgentRow } from "../../services/chat/panel";
@@ -183,7 +184,7 @@ export function CodexTabPanel({
         threadId && model.items.length > 0 && !historyBusy
           ? () =>
               void runCommand({ name: "fork", args: "" }).catch((err: Error) =>
-                showToast({ kind: "error", message: err.message }),
+                showToast({ kind: "error", message: shownFailure(err.message) }),
               )
           : undefined
       }
@@ -233,7 +234,7 @@ export function CodexPlanModeButton({
         aria-label={t("chat.codex.commands.describe.default")}
         onClick={() => {
           void runCommand({ name: "default", args: "" }).catch((error: Error) =>
-            showToast({ kind: "error", message: error.message }),
+            showToast({ kind: "error", message: shownFailure(error.message) }),
           );
         }}
       >
@@ -259,7 +260,7 @@ export function forkCodexFrom(
     });
     draftAgain(workspaceId, tab.id, item);
   } catch (error) {
-    showToast({ kind: "error", message: (error as Error).message });
+    showToast({ kind: "error", message: shownFailure((error as Error).message) });
   }
 }
 

@@ -13,6 +13,7 @@ import { cutText } from "../../../shared/util/cut-text";
 import { chatSinceOf, lastAnswer } from "../agent-sessions/chat-state";
 import { waitText } from "../agent-sessions/row-wait";
 import { chatRowFacts, inputTarget } from "../agent-sessions/rows";
+import { notFoundText, TURN_FAILED } from "../chat/failure-text";
 import { shownGoalOf } from "../chat/goal";
 import { type ChatItem, type ChatModel, isWaiting, opensTurn, type ToolCall } from "../chat/model";
 import { followsMessage } from "../chat/profile-moves";
@@ -58,7 +59,7 @@ function turnError(model: ChatModel): string | undefined {
   for (let i = model.items.length - 1; i >= 0; i--) {
     const item = model.items[i];
     if (opensTurn(item)) return undefined;
-    if (item.kind === "notice" && item.code === "error") return item.detail ?? "the turn failed";
+    if (item.kind === "notice" && item.code === "error") return item.detail ?? TURN_FAILED;
   }
   return model.lastResult.subtype;
 }
@@ -98,8 +99,7 @@ export function chatInfoOf(
   const goal = goalOf(chat);
   const at = { ...(since === undefined ? {} : { since }), ...(goal ? { goal } : {}) };
   if (chat.phase === "failed" || chat.phase === "not-found") {
-    const message =
-      chat.phase === "not-found" ? `${agent} was not found where the workspace runs` : chat.error;
+    const message = chat.phase === "not-found" ? notFoundText(agent) : chat.error;
     return { agent, state: "error", ...(message ? { message } : {}), ...at };
   }
   const asked = model.permissions.length > 0 ? askedOf(model) : undefined;

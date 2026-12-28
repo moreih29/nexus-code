@@ -1,4 +1,5 @@
 import { terminalText } from "../editor/preview/notebook";
+import { PROGRAM_EXITED } from "./failure-text";
 import type { ChatItem, ChatModel, ResultInfo, TaskInfo, ToolCall } from "./model";
 import { pushNotice } from "./notices";
 
@@ -89,7 +90,7 @@ export function applySys(draft: Draft, message: Rec, seq: number, at: number | u
       const stderrTail = stderr === undefined ? undefined : terminalText(stderr);
       m.process = "exited";
       m.confirmedPermissionMode = undefined;
-      finishSubmittedTurn(draft, m.turn?.id, "the program exited");
+      finishSubmittedTurn(draft, m.turn?.id, PROGRAM_EXITED);
       m.exit = { code, ...(signal ? { signal } : {}), ...(stderrTail ? { stderrTail } : {}) };
       stopTurn(m);
       m.permissions = [];

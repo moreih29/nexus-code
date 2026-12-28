@@ -8,6 +8,7 @@ import type { AgentSession } from "../../services/agent-sessions/model";
 import { useFirstPermission } from "../../services/agent-sessions/use-row-facts";
 import { existingChatController } from "../../services/chat/claude/controller";
 import { existingCodexController } from "../../services/chat/codex/controller";
+import { shownFailure } from "../../services/chat/failure-text";
 import { Button } from "../ui/button";
 import { showToast } from "../ui/toast";
 
@@ -73,7 +74,7 @@ export function AnswerButtons({
     setSending(true);
     answer(allow)
       .catch((failure: unknown) =>
-        showToast({ kind: "error", message: (failure as Error).message }),
+        showToast({ kind: "error", message: shownFailure((failure as Error).message) }),
       )
       .finally(() => setSending(false));
   };

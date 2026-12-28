@@ -17,6 +17,7 @@ import { useTabsStore } from "../../state/stores/tabs";
 import { supportsControl } from "../chat/claude/versions";
 import { codexHistoryAvailable, codexHistoryBusy, codexServerVersion } from "../chat/codex/history";
 import type { CodexModel } from "../chat/codex/model";
+import { FAILURE } from "../chat/failure-text";
 import type { AssistantItem, ToolCall } from "../chat/model";
 import { planUsageKeyFor, usePlanUsageStore, watchPlanUsageAfar } from "../chat/plan-usage";
 import { relayedOf } from "../chat/relayed";
@@ -242,7 +243,7 @@ export function startChatWatch(
 ): ChatPage & { panel: ChatPanel } {
   stopChatWatch(watchId);
   const source = sourceOf();
-  if (!source) throw new Error("that tab is gone");
+  if (!source) throw new Error(FAILURE.tabGone);
   const count = Math.min(limit ?? DEFAULT_READ_ITEMS, MAX_READ_ITEMS);
   const page = chatPageOf(source, { limit: count });
   const work = options.work === true;

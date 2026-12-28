@@ -1,4 +1,5 @@
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
+import { FAILURE } from "../failure-text";
 import { wantPlanUsage } from "../plan-usage";
 import { backgroundIdOf, sandboxOn } from "./command-data";
 import {
@@ -193,7 +194,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     const { model } = this.state;
     if (model.running) throw new Error("a turn is running");
     const sessionId = this.sessionId;
-    if (!sessionId && !prompt) throw new Error("the tab has no conversation yet");
+    if (!sessionId && !prompt) throw new Error(FAILURE.noConversation);
     if (model.process === "running") {
       await ipcCallResult("chat", "stop", { workspaceId, tabId });
     }
@@ -436,7 +437,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     const deadline = performance.now() + 45_000;
     const change = this.remoteControlChange.then(async () => {
       const left = deadline - performance.now();
-      if (left <= 0) throw new Error("Remote Control was not changed in time");
+      if (left <= 0) throw new Error(FAILURE.remoteControlLate);
       this.flushNow();
       const next = enabled ?? this.state.model.remoteControl?.enabled !== true;
       const answer = await this.request(

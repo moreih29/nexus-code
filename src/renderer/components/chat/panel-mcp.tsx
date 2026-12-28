@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
+import { shownFailure } from "../../services/chat/failure-text";
 import { IconButton } from "../ui/icon-button";
 import { Switch } from "../ui/switch";
 import { showToast } from "../ui/toast";
@@ -34,7 +35,7 @@ export function McpSection({
   openAgain?: boolean;
 }) {
   const { t } = useTranslation();
-  const fail = (err: Error) => showToast({ kind: "error", message: err.message });
+  const fail = (err: Error) => showToast({ kind: "error", message: shownFailure(err.message) });
   return (
     <Section
       title={t("chat.panel.mcp.title")}
@@ -128,7 +129,7 @@ export function CodexMcpSection({
     pending.current = true;
     setBusy(true);
     void action()
-      .catch((error: Error) => showToast({ kind: "error", message: error.message }))
+      .catch((error: Error) => showToast({ kind: "error", message: shownFailure(error.message) }))
       .finally(() => {
         pending.current = false;
         setBusy(false);
