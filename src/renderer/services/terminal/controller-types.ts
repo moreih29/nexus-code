@@ -29,6 +29,11 @@ export interface BufferLike extends AnsiBufferLike {
   readonly viewportY?: number;
 }
 
+export interface MarkerLike {
+  readonly line: number;
+  dispose: () => void;
+}
+
 export interface TerminalLike {
   readonly element?: HTMLElement;
   readonly textarea?: HTMLTextAreaElement;
@@ -68,7 +73,8 @@ export interface TerminalLike {
   focus: () => void;
   resize: (cols: number, rows: number) => void;
   scrollLines: (amount: number) => void;
-  registerMarker: (cursorYOffset?: number) => { readonly line: number; dispose: () => void };
+  registerMarker: (cursorYOffset?: number) => MarkerLike;
+  readonly markers?: readonly MarkerLike[];
 }
 
 export type FitAddonLike = Pick<FitAddon, "dispose" | "fit" | "proposeDimensions">;

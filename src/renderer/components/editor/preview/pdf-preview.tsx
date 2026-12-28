@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { READ_RANGE_MAX_BYTES } from "../../../../shared/fs/defaults";
 import { pdfKept } from "../../../services/editor/preview/file-refresh";
-import { FIND_COLORS } from "../../../services/editor/preview/find/dom-finder";
 import { nextZoomStep } from "../../../services/editor/preview/pdf";
 import { type FilePart, readWorkspaceRange } from "../../../services/editor/preview/read-range";
+import { FIND_COLORS } from "../../../services/find/dom-finder";
 import { cn } from "../../../utils/cn";
+import { type FindResult, useFinder } from "../../find/find-scope";
 import { EmptyState } from "../../ui/empty-state";
 import { usePreviewDraft } from "./preview-draft";
-import { type FindResult, usePreviewFinder } from "./preview-find";
 import { useFileVersion } from "./use-file-version";
 import { useWorkspaceFile } from "./use-workspace-file";
 
@@ -108,7 +108,7 @@ function PdfDocument({ workspaceId, relPath, onControls }: PdfDocumentProps) {
   const reportRef = useRef<(result: FindResult) => void>(() => {});
   const fitPendingRef = useRef(false);
 
-  usePreviewFinder(
+  useFinder(
     useCallback((report: (result: FindResult) => void) => {
       reportRef.current = report;
       const close = () =>

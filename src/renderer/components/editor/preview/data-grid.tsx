@@ -1,11 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { displayWidth } from "../../../services/editor/preview/delimited";
-import { MAX_FIND_MATCHES } from "../../../services/editor/preview/find/dom-finder";
-import { findMatches } from "../../../services/editor/preview/find/find-matches";
+import { MAX_FIND_MATCHES } from "../../../services/find/dom-finder";
+import { findMatches } from "../../../services/find/find-matches";
 import { cn } from "../../../utils/cn";
+import { type FindMark, type FindResult, MarkedLine, useFinder } from "../../find/find-scope";
 import { gridTemplate } from "./grid-template";
-import { type FindMark, type FindResult, MarkedLine, usePreviewFinder } from "./preview-find";
 
 const ROW_PX = 24;
 
@@ -85,7 +85,7 @@ export function DataGrid({ header, rowCount, rowAt, widths, centerHeader }: Data
   const freshRef = useRef(false);
   const revealRef = useRef(false);
 
-  usePreviewFinder(
+  useFinder(
     useCallback((report: (result: FindResult) => void) => {
       reportRef.current = report;
       return {

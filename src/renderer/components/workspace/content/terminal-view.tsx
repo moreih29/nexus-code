@@ -21,11 +21,7 @@ import { selectIsWorkspaceOnline, useWorkspacesStore } from "@/state/stores/work
 import { cn } from "@/utils/cn";
 import type { TerminalTabProps } from "../../../../shared/types/layout";
 import { bannerEventId, useBannerDismissal } from "../../../hooks/use-banner-dismissal";
-import {
-  PreviewFindScope,
-  type TerminalFocus,
-  usePreviewFinder,
-} from "../../editor/preview/preview-find";
+import { FindScope, type TerminalFocus, useFinder } from "../../find/find-scope";
 import { Banner, type BannerDismiss } from "../../ui/banner";
 import { TerminalProgressEdge } from "./terminal-progress";
 
@@ -68,7 +64,7 @@ interface ShownTerminal extends TerminalFocus {
 const NO_TERMINAL: ShownTerminal = { focus: () => false, term: () => null };
 
 function TerminalFinder({ terminal }: { terminal: ShownTerminal }) {
-  usePreviewFinder(
+  useFinder(
     useCallback(
       (report) =>
         createTerminalFinder(
@@ -124,7 +120,7 @@ export function TerminalViewLayout({
     <div className="w-full h-full flex flex-col min-h-0">
       {banner}
       <div className="relative w-full min-h-0 flex-1 flex flex-col">
-        <PreviewFindScope className="w-full min-h-0 flex-1" terminal={terminal}>
+        <FindScope className="w-full min-h-0 flex-1" terminal={terminal}>
           <div
             ref={containerRef}
             className={cn(
@@ -133,7 +129,7 @@ export function TerminalViewLayout({
             )}
           />
           <TerminalFinder terminal={terminal} />
-        </PreviewFindScope>
+        </FindScope>
         {progress && <TerminalProgressEdge progress={progress} />}
       </div>
     </div>

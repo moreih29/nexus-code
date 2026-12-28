@@ -34,7 +34,7 @@ import {
 import { useThemeStore } from "../../state/stores/theme";
 import { cn } from "../../utils/cn";
 import { isImeComposing } from "../../utils/ime";
-import { PreviewFindScope, type TerminalFocus } from "../editor/preview/preview-find";
+import { FindScope, type TerminalFocus } from "../find/find-scope";
 
 const AT_END_PX = 24;
 const LINE_HEIGHT = 1.2;
@@ -291,7 +291,7 @@ export function RemoteTerminalScreen({
   };
 
   return (
-    <PreviewFindScope
+    <FindScope
       className={cn("min-h-0 flex-1", typingHere && "ring-1 ring-ring ring-inset")}
       terminal={terminal}
     >
@@ -394,6 +394,6 @@ export function RemoteTerminalScreen({
           <ChevronDown className="size-4" />
         </button>
       )}
-    </PreviewFindScope>
+    </FindScope>
   );
 }

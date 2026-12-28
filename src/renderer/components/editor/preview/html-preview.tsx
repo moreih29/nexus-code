@@ -4,13 +4,6 @@ import { PANE_FRAME_FOCUS_EVENT } from "@/utils/pane-activation";
 import { PREVIEW_LINK_WINDOW } from "../../../../shared/window/preview-link";
 import { ipcCallResult } from "../../../ipc/client";
 import {
-  createDomFinder,
-  FIND_COLORS,
-  MAX_FIND_MATCHES,
-} from "../../../services/editor/preview/find/dom-finder";
-import { createFindHighlights } from "../../../services/editor/preview/find/find-highlights";
-import { findMatches } from "../../../services/editor/preview/find/find-matches";
-import {
   buildPreviewDocument,
   loadsFromWeb,
   previewSafeHtml,
@@ -21,9 +14,12 @@ import {
   type PreviewDocumentStore,
   type PreviewFrame,
 } from "../../../services/editor/preview/preview-document-loader";
+import { createDomFinder, FIND_COLORS, MAX_FIND_MATCHES } from "../../../services/find/dom-finder";
+import { createFindHighlights } from "../../../services/find/find-highlights";
+import { findMatches } from "../../../services/find/find-matches";
 import { peerOf, peerRoot } from "../../../services/remote/peer-workspace";
 import { useWorkspace } from "../../../state/stores/workspaces";
-import { type FindResult, usePreviewFindBar, usePreviewFinder } from "./preview-find";
+import { type FindResult, useFindBar, useFinder } from "../../find/find-scope";
 import { type BlockedReach, PreviewReachBar } from "./preview-reach-bar";
 import { type PreviewScope, usePreviewScope } from "./use-preview-scope";
 
@@ -309,14 +305,14 @@ export function HtmlPreview({ source, workspaceId, currentFileAbsPath, thumb }: 
   const scope = usePreviewScope(workspaceId, candidates, both || !fromWeb);
   const baseTag = buildBaseTag(scope ?? null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const findBar = usePreviewFindBar();
+  const findBar = useFindBar();
   const findRef = useRef<{ query: string; caseSensitive: boolean } | null>(null);
   const reportRef = useRef<(result: FindResult) => void>(() => {});
 
   const postFind = useCallback((message: Record<string, unknown>) => {
     iframeRef.current?.contentWindow?.postMessage(message, "*");
   }, []);
-  usePreviewFinder(
+  useFinder(
     useCallback(
       (report: (result: FindResult) => void) => {
         reportRef.current = report;

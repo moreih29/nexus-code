@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { useWorkspace } from "../../../state/stores/workspaces";
-import { PreviewFindScope } from "../../editor/preview/preview-find";
+import { FindScope } from "../../find/find-scope";
 import { EditorBreadcrumbs } from "./editor-breadcrumbs";
 
 export const EDITOR_HEADER_CLASS =
@@ -39,7 +39,7 @@ export function PreviewFrame({
         {aside}
       </div>
       {findable ? (
-        <PreviewFindScope className="flex-1 min-h-0">{children}</PreviewFindScope>
+        <FindScope className="flex-1 min-h-0">{children}</FindScope>
       ) : (
         <div className="flex-1 min-h-0 flex">{children}</div>
       )}

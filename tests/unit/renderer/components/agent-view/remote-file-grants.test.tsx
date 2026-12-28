@@ -18,7 +18,7 @@ import {
   type LinkedFile,
   LinkGrantError,
 } from "../../../../../src/renderer/services/chat/chat-files";
-import * as domFinder from "../../../../../src/renderer/services/editor/preview/find/dom-finder";
+import * as domFinder from "../../../../../src/renderer/services/find/dom-finder";
 import * as peerWorkspace from "../../../../../src/renderer/services/remote/peer-workspace";
 import type { RemoteTarget } from "../../../../../src/renderer/state/stores/remote-view";
 import { withTestDom } from "../../../../helpers/test-dom";

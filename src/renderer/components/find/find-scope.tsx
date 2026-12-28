@@ -14,28 +14,22 @@ import { useTranslation } from "react-i18next";
 import {
   createDomFinder,
   FIND_COLORS,
+  type Finder,
   MAX_FIND_MATCHES,
-} from "../../../services/editor/preview/find/dom-finder";
-import { createFindHighlights } from "../../../services/editor/preview/find/find-highlights";
-import { findMatches } from "../../../services/editor/preview/find/find-matches";
-import { FIND_EVENT } from "../../../services/find-event";
-import { cn } from "../../../utils/cn";
-import { IconButton } from "../../ui/icon-button";
+} from "../../services/find/dom-finder";
+import { FIND_EVENT } from "../../services/find/find-event";
+import { createFindHighlights } from "../../services/find/find-highlights";
+import { findMatches } from "../../services/find/find-matches";
+import { cn } from "../../utils/cn";
+import { IconButton } from "../ui/icon-button";
 
 export interface FindResult {
   readonly total: number;
   readonly current: number;
 }
 
-export interface PreviewFinder {
-  search(query: string, caseSensitive: boolean): void;
-  move(direction: 1 | -1): void;
-  clear(): void;
-  readonly barTop?: number;
-}
-
 interface FindScopeValue {
-  register(finder: PreviewFinder): () => void;
+  register(finder: Finder): () => void;
   report(result: FindResult): void;
   open(): void;
   close(): void;
@@ -43,9 +37,7 @@ interface FindScopeValue {
 
 const FindScopeContext = createContext<FindScopeValue | null>(null);
 
-export function usePreviewFinder(
-  create: (report: (result: FindResult) => void) => PreviewFinder,
-): void {
+export function useFinder(create: (report: (result: FindResult) => void) => Finder): void {
   const scope = useContext(FindScopeContext);
   useEffect(() => {
     if (!scope) return;
@@ -58,7 +50,7 @@ export function usePreviewFinder(
   }, [scope, create]);
 }
 
-export function usePreviewFindBar(): { open(): void; close(): void } {
+export function useFindBar(): { open(): void; close(): void } {
   const scope = useContext(FindScopeContext);
   return useMemo(() => ({ open: () => scope?.open(), close: () => scope?.close() }), [scope]);
 }
@@ -71,7 +63,7 @@ export interface TerminalFocus {
   focus(): boolean;
 }
 
-export function PreviewFindScope({
+export function FindScope({
   children,
   className,
   terminal,
@@ -90,12 +82,12 @@ export function PreviewFindScope({
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [result, setResult] = useState<FindResult>(NO_RESULT);
-  const [custom, setCustom] = useState<PreviewFinder | null>(null);
-  const ownRef = useRef<PreviewFinder | null>(null);
+  const [custom, setCustom] = useState<Finder | null>(null);
+  const ownRef = useRef<Finder | null>(null);
   const nameRef = useRef("");
   if (!nameRef.current) nameRef.current = `nexus-find-${++scopes}`;
 
-  const finder = useCallback((): PreviewFinder => {
+  const finder = useCallback((): Finder => {
     if (custom) return custom;
     ownRef.current ??= createDomFinder(
       () => contentRef.current,

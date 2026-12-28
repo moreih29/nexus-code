@@ -7,10 +7,11 @@ export const FIND_COLORS = {
   current: "rgba(255, 140, 0, 0.85)",
 } as const;
 
-export interface DomFinder {
+export interface Finder {
   search(query: string, caseSensitive: boolean): void;
   move(direction: 1 | -1): void;
   clear(): void;
+  readonly barTop?: number;
 }
 
 export function createDomFinder(
@@ -20,7 +21,7 @@ export function createDomFinder(
   highlights: FindHighlights,
   report: (total: number, current: number) => void,
   newestFirst = false,
-): DomFinder {
+): Finder {
   const BLOCK =
     /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|BR|CAPTION|DD|DETAILS|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|IMG|LI|MAIN|NAV|OL|P|PRE|SECTION|SUMMARY|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/i;
   const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|IFRAME|OBJECT|TEXTAREA|SELECT)$/i;
