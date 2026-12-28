@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   configKeysOf,
-  configMessages,
+  configPlanOf,
   configUsageOf,
   configValues,
   defaultEffortOf,
@@ -52,16 +52,24 @@ describe("configValues", () => {
   });
 });
 
-describe("configMessages", () => {
+describe("configPlanOf", () => {
   test("one-word values go in one message, a value with a space alone", () => {
     expect(
-      configMessages({ verbose: true, language: "Korean formal", permissionMode: "plan" }),
-    ).toEqual(["/config permissionMode=plan verbose=true", "/config language=Korean formal"]);
+      configPlanOf({ verbose: true, language: "Korean formal", editor: "vim" }).messages,
+    ).toEqual(["/config editor=vim verbose=true", "/config language=Korean formal"]);
+  });
+
+  test("the permission mode, which /config no longer sets, is told apart from the messages", () => {
+    expect(configPlanOf({ permissionMode: "bypassPermissions", model: "opus" })).toEqual({
+      messages: ["/config model=opus"],
+      model: "opus",
+      permissionMode: "bypassPermissions",
+    });
   });
 
   test("the language emptied goes back to its default; nothing changed sends nothing", () => {
-    expect(configMessages({ language: "  " })).toEqual(["/config language=default"]);
-    expect(configMessages({})).toEqual([]);
+    expect(configPlanOf({ language: "  " }).messages).toEqual(["/config language=default"]);
+    expect(configPlanOf({})).toEqual({ messages: [] });
   });
 });
 
@@ -84,6 +92,7 @@ describe("the keys /config lists", () => {
       "model",
       "autoCompact",
       "language",
+      "permissionMode",
       "remoteControl",
       "theme",
       "someNewKey",
@@ -124,9 +133,25 @@ describe("the keys /config lists", () => {
     expect(configValues({ remoteControlAtStartup: true }, {}, keys).remoteControl).toBe("true");
     expect(configValues({}, { remoteControlAtStartup: false }, keys).remoteControl).toBe("false");
     expect(configValues({}, {}, keys).remoteControl).toBe("default");
-    expect(configMessages({ remoteControl: "true", model: "opus" }, keys)).toEqual([
+    expect(configPlanOf({ remoteControl: "true", model: "opus" }, keys).messages).toEqual([
       "/config model=opus remoteControl=true",
     ]);
+  });
+});
+
+describe("the permission modes offered", () => {
+  const modes = (listed: Parameters<typeof configKeysOf>[0]) =>
+    configKeysOf(listed).find((k) => k.key === "permissionMode")?.options;
+
+  test("those its CLI lists and the one that asks nothing, which it leaves out", () => {
+    expect(
+      modes([{ key: "permissionMode", kind: "choice", options: ["default", "plan"] }]),
+    ).toEqual(["default", "plan", "bypassPermissions"]);
+  });
+
+  test("the app's own where its CLI no longer lists the key", () => {
+    expect(modes([{ key: "verbose", kind: "boolean" }])).toContain("bypassPermissions");
+    expect(modes(null)).toContain("plan");
   });
 });
 

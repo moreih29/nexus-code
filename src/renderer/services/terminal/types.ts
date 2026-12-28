@@ -2,6 +2,7 @@ import type { IWindowsPty } from "@xterm/xterm";
 import type { TerminalOpener } from "../../../shared/chat/relay";
 import type { ShellChoice } from "../../../shared/pty/shell";
 import type { AnsiScreen } from "./buffer-ansi";
+import type { TerminalLike } from "./controller-types";
 
 export interface TerminalInput {
   openedBy?: TerminalOpener;
@@ -77,6 +78,7 @@ export interface TerminalInputCheckpoint {
 
 export interface TerminalController {
   readonly sandboxSession: string | null;
+  readonly term: TerminalLike | null;
   refresh: () => void;
   focus: (wanted?: () => boolean) => void;
   readText: (lines: number, ansi?: boolean) => string;

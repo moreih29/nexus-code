@@ -19,7 +19,7 @@ export function peerConfigSource(ref: PeerChatRef): ConfigSource {
         live = false;
       };
     },
-    async apply(changes, _keys, { effort }) {
+    async apply(changes, _keys, effort) {
       unwrapIpcResult(
         await ipcCallResult("remote", "peerChatConfig", {
           ...ref,

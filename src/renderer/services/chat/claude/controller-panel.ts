@@ -2,6 +2,7 @@ import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { wantPlanUsage } from "../plan-usage";
 import { backgroundIdOf, sandboxOn } from "./command-data";
 import {
+  type ConfigPlan,
   configUsageOf,
   LISTED_KEYS_STORAGE,
   type ListedKey,
@@ -325,18 +326,30 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     return listed;
   }
 
-  async applyConfig(
-    messages: readonly string[],
-    after: { model?: string; effort?: string } = {},
-  ): Promise<void> {
+  async applyConfig({
+    messages,
+    model,
+    effort,
+    permissionMode,
+  }: ConfigPlan & { effort?: string }): Promise<void> {
+    if (permissionMode) {
+      const { workspaceId, profileId } = this.target;
+      unwrapIpcResult(
+        await ipcCallResult("chat", "setClaudePermissionMode", {
+          workspaceId,
+          mode: permissionMode,
+          ...profileArg(profileId),
+        }),
+      );
+    }
     await this.sendCommands(messages, true);
-    if (after.model) await this.setModel(after.model);
-    if (after.effort) {
+    if (model) await this.setModel(model);
+    if (effort) {
       await this.request("update_settings", {
         source: "userSettings",
-        settings: { effortLevel: after.effort },
+        settings: { effortLevel: effort },
       });
-      await this.setEffort(after.effort);
+      await this.setEffort(effort);
     }
   }
 

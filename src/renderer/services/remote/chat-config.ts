@@ -1,11 +1,13 @@
 import type { ChatConfig } from "../../../../packages/remote-protocol/src";
 import {
+  type ConfigKey,
+  type ConfigPlan,
   type ConfigShown,
   type ConfigValue,
   changesOf,
   choicesOf,
   configKeysOf,
-  configMessages,
+  configPlanOf,
   configValues,
   defaultEffortLevels,
   effortModelOf,
@@ -14,6 +16,10 @@ import {
 import type { ModelInfo } from "../chat/model";
 
 const MAX_VALUE = 1000;
+
+function optionsElsewhere(key: ConfigKey, value: ConfigValue | undefined): string[] {
+  return (key.options ?? []).filter((option) => option !== "bypassPermissions" || option === value);
+}
 
 export function chatConfigOf(read: {
   effective: Readonly<Record<string, unknown>>;
@@ -34,7 +40,7 @@ export function chatConfigOf(read: {
         key: key.key,
         group: key.group,
         kind: key.kind,
-        ...(key.options ? { options: [...key.options] } : {}),
+        ...(key.options ? { options: optionsElsewhere(key, value) } : {}),
         ...(value !== undefined
           ? { value: typeof value === "string" ? value.slice(0, MAX_VALUE) : value }
           : {}),
@@ -97,7 +103,7 @@ export class ConfigRefusal extends Error {}
 export function configSetOf(
   set: { changes: Readonly<Record<string, ConfigValue>>; effort?: string },
   config: ChatConfig,
-): { messages: string[]; model?: string; effort?: string } {
+): ConfigPlan & { effort?: string } {
   const { changes, effort } = set;
   const shown = configShownOf(config);
   const byKey = new Map(shown.keys.map((k) => [k.key, k]));
@@ -109,30 +115,25 @@ export function configSetOf(
         `"${name}" takes ${key.kind === "boolean" ? "true or false" : "text"}`,
       );
     }
+    if (name === "permissionMode" && value === "bypassPermissions") {
+      throw new ConfigRefusal("the mode that lets everything run is not set from another device");
+    }
     if (
       key.kind === "choice" &&
       !choicesOf(key, shown.values[name], config.outputStyles).includes(value as string)
     ) {
       throw new ConfigRefusal(`"${name}" cannot be "${String(value)}"`);
     }
-    if (name === "permissionMode" && value === "bypassPermissions") {
-      throw new ConfigRefusal("the mode that lets everything run is not set from another device");
-    }
   }
-  const changed = changesOf(changes, shown.values);
-  const model = typeof changed.model === "string" ? changed.model : undefined;
+  const plan = configPlanOf(changesOf(changes, shown.values), shown.keys);
   if (effort !== undefined) {
     const levels = shown.effort
       ? defaultEffortLevels(
-          effortModelOf(model, config.model, config.models)?.info?.supportedEffortLevels,
+          effortModelOf(plan.model, config.model, config.models)?.info?.supportedEffortLevels,
         )
       : [];
     if (!levels.includes(effort))
       throw new ConfigRefusal(`the default effort cannot be "${effort}"`);
   }
-  return {
-    messages: configMessages(changed, shown.keys),
-    ...(model ? { model } : {}),
-    ...(effort ? { effort } : {}),
-  };
+  return { ...plan, ...(effort ? { effort } : {}) };
 }

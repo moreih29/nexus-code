@@ -276,20 +276,34 @@ function applyJson(
   return { text: text === "" || text.endsWith("\n") ? `${body}\n` : body };
 }
 
-export async function writeBehavior(
-  profile: AgentProfile,
-  version: string,
+function editsOf(
+  agent: AgentProfile["agent"],
   changes: BehaviorChanges,
-): Promise<BehaviorWriteResult> {
+): Map<BehaviorField, BehaviorValue | undefined> {
   const fields = new Map<BehaviorField, BehaviorValue | undefined>();
   for (const [id, value] of Object.entries(changes)) {
-    const field = fieldsOf(profile.agent).find((f) => f.id === id);
+    const field = fieldsOf(agent).find((f) => f.id === id);
     if (!field) throw new Error(`unknown field ${id}`);
     fields.set(
       field,
       field.id === "attribution" ? (value === null ? true : value) : normalize(field, value),
     );
   }
+  return fields;
+}
+
+export function editClaudeSettings(text: string, changes: BehaviorChanges): string {
+  const done = applyJson(text, editsOf("claude", changes));
+  if ("unsupported" in done) throw new Error(`its ${done.unsupported} is not one the app can edit`);
+  return done.text;
+}
+
+export async function writeBehavior(
+  profile: AgentProfile,
+  version: string,
+  changes: BehaviorChanges,
+): Promise<BehaviorWriteResult> {
+  const fields = editsOf(profile.agent, changes);
   if (profile.dir.trim() !== "") await prepareLocalProfile(profile).catch(() => {});
   const file = behaviorFilePath(profile);
   const text = await readText(file);

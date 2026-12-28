@@ -1,5 +1,5 @@
 import type { FitAddon } from "@xterm/addon-fit";
-import type { ITheme, IWindowsPty } from "@xterm/xterm";
+import type { ILinkProvider, ITheme, IWindowsPty } from "@xterm/xterm";
 import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
 
 export type Disposable = { dispose: () => void };
@@ -58,6 +58,8 @@ export interface TerminalLike {
   clearSelection: () => void;
   open: (parent: HTMLElement) => void;
   onResize?: (callback: () => void) => Disposable;
+  onWriteParsed: (callback: () => void) => Disposable;
+  registerLinkProvider: (provider: ILinkProvider) => Disposable;
   onRender: (callback: () => void) => Disposable;
   refresh: (start: number, end: number) => void;
   write: (data: string, callback?: () => void) => void;

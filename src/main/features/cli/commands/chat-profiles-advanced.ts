@@ -172,7 +172,7 @@ function behaviorValue(
       return value;
     default: {
       const options: string[] = [
-        ...(field.options ?? []),
+        ...(field.options ?? []).filter((option) => option !== "bypassPermissions"),
         ...(field.id === "outputStyle" ? file.outputStyles : []),
       ];
       if (typeof current === "string") options.push(current);

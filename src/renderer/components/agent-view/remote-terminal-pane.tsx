@@ -22,6 +22,7 @@ import {
 } from "../../services/remote/terminal-typing";
 import { askOf, type RemoteTarget } from "../../state/stores/remote-view";
 import { BannerDismissButton } from "../ui/banner";
+import { openRemoteUrl } from "./open-remote-url";
 import { Unreachable, useSessionGone, Waiting } from "./remote-pane-notices";
 import { RemoteTerminalAsk } from "./remote-terminal-ask";
 import { RemoteTerminalScreen } from "./remote-terminal-screen";
@@ -89,6 +90,7 @@ export function RemoteTerminal({
         {...(read.value.caret ? { caret: read.value.caret } : {})}
         {...(typing && visible && types && reach === "online" ? { typing } : {})}
         onSize={onSize}
+        onOpenUrl={(url) => openRemoteUrl(url, target.deviceName)}
       />
       {visible && reach === "online" && controls && ask && ask.requestId !== answered && (
         <RemoteTerminalAsk

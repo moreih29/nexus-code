@@ -152,6 +152,8 @@ func Register(d *dispatch.Dispatcher, service *Service) {
 	d.Register("chat.deleteSession", service.DeleteSession)
 	d.Register("chat.fileSizes", service.FileSizes)
 	d.Register("chat.claudeConfig", service.ClaudeConfig)
+	d.Register("chat.claudeSettings", service.ClaudeSettings)
+	d.Register("chat.writeClaudeSettings", service.WriteClaudeSettings)
 	d.Register("chat.attach", service.Attach)
 	d.Register("chat.attachRoot", service.AttachRoot)
 	d.Register("chat.pruneAttachments", service.PruneAttachments)

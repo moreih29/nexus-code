@@ -13,6 +13,7 @@ import {
 } from "../../../shared/agent-profiles/profiles";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import type { AgentChannel } from "../../infra/agent/channel";
+import { editClaudeSettings } from "../agent-profiles/behavior";
 import { claudeConnectionEnv } from "../agent-profiles/connection-launch";
 import {
   AgentProfileSelectionError,
@@ -29,6 +30,8 @@ import {
 } from "./host-support";
 import { type ClaudeCommand, claudeCommandArgs, parseClaudeVersion } from "./launch";
 import { OAuthCallbacks } from "./oauth-callback";
+
+const SETTINGS_WRITE_TRIES = 3;
 
 export abstract class ChatHostBase {
   readonly oauth = new OAuthCallbacks();
@@ -94,6 +97,27 @@ export abstract class ChatHostBase {
     const config = this.configDir(workspaceId, profileId);
     const channel = await this.channelFor(workspaceId);
     return channel.call("chat.claudeConfig", config);
+  }
+
+  async setClaudePermissionMode(
+    workspaceId: string,
+    mode: string,
+    profileId?: string,
+  ): Promise<void> {
+    const config = this.configDir(workspaceId, profileId);
+    const channel = await this.channelFor(workspaceId);
+    for (let tries = 0; tries < SETTINGS_WRITE_TRIES; tries++) {
+      const { text } = await channel.call<{ text: string | null }>("chat.claudeSettings", config);
+      const next = editClaudeSettings(text ?? "", { permissionMode: mode });
+      if (next === text) return;
+      const { saved } = await channel.call<{ saved: boolean }>("chat.writeClaudeSettings", {
+        ...config,
+        before: text,
+        text: next,
+      });
+      if (saved) return;
+    }
+    throw new Error("its settings file keeps changing");
   }
 
   async cli(

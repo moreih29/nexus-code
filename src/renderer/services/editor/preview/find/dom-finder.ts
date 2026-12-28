@@ -1,3 +1,5 @@
+import type { FindHighlights } from "./find-highlights";
+
 export const MAX_FIND_MATCHES = 10000;
 
 export const FIND_COLORS = {
@@ -15,19 +17,13 @@ export function createDomFinder(
   getRoot: () => Node | null,
   findMatches: (text: string, query: string, caseSensitive: boolean, limit: number) => number[],
   limit: number,
-  name: string,
-  colors: { readonly match: string; readonly current: string },
+  highlights: FindHighlights,
   report: (total: number, current: number) => void,
+  newestFirst = false,
 ): DomFinder {
   const BLOCK =
     /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|BR|CAPTION|DD|DETAILS|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|IMG|LI|MAIN|NAV|OL|P|PRE|SECTION|SUMMARY|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/i;
   const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|IFRAME|OBJECT|TEXTAREA|SELECT)$/i;
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(
-    `::highlight(${name}) { background-color: ${colors.match}; }\n` +
-      `::highlight(${name}-current) { background-color: ${colors.current}; }`,
-  );
-  const adopted = new Set<Document | ShadowRoot>();
   let ranges: Range[] = [];
   let current = -1;
   let query = "";
@@ -35,12 +31,6 @@ export function createDomFinder(
   let observer: MutationObserver | null = null;
   let observed = new Set<Node>();
   let again: ReturnType<typeof setTimeout> | undefined;
-
-  function adopt(scope: Document | ShadowRoot): void {
-    if (adopted.has(scope)) return;
-    adopted.add(scope);
-    scope.adoptedStyleSheets = [...scope.adoptedStyleSheets, sheet];
-  }
 
   function read(root: Node): { text: string; nodes: Text[]; starts: number[]; scopes: Node[] } {
     const nodes: Text[] = [];
@@ -53,7 +43,10 @@ export function createDomFinder(
       if (!el) return true;
       let seen = shown.get(el);
       if (seen === undefined) {
-        seen = typeof el.checkVisibility === "function" ? el.checkVisibility() : true;
+        seen =
+          typeof el.checkVisibility === "function"
+            ? el.checkVisibility({ visibilityProperty: true })
+            : true;
         shown.set(el, seen);
       }
       return seen;
@@ -76,7 +69,7 @@ export function createDomFinder(
             broken = true;
           }
           if (el.shadowRoot) {
-            adopt(el.shadowRoot);
+            highlights.adopt(el.shadowRoot);
             scopes.push(el.shadowRoot);
             walk(el.shadowRoot);
           }
@@ -106,21 +99,7 @@ export function createDomFinder(
   }
 
   function paint(): void {
-    const registry = CSS.highlights;
-    if (ranges.length === 0) {
-      registry.delete(name);
-      registry.delete(`${name}-current`);
-      return;
-    }
-    registry.set(name, new Highlight(...ranges));
-    const focused = ranges[current];
-    if (focused) {
-      const highlight = new Highlight(focused);
-      highlight.priority = 1;
-      registry.set(`${name}-current`, highlight);
-    } else {
-      registry.delete(`${name}-current`);
-    }
+    highlights.show(ranges, ranges[current]);
   }
 
   function reveal(range: Range): void {
@@ -181,10 +160,12 @@ export function createDomFinder(
       return;
     }
     const doc = root.ownerDocument ?? (root as Document);
-    adopt(doc);
+    highlights.adopt(doc);
     const { text, nodes, starts, scopes } = read(root);
     watch(scopes);
-    const found = findMatches(text, query, caseSensitive, limit);
+    const found = newestFirst
+      ? findMatches(text, query, caseSensitive, Number.POSITIVE_INFINITY).slice(-limit * 2)
+      : findMatches(text, query, caseSensitive, limit);
     for (let i = 0; i < found.length; i += 2) {
       const range = doc.createRange();
       const [startNode, startOffset] = locate(nodes, starts, found[i] as number, false);
@@ -194,7 +175,11 @@ export function createDomFinder(
       ranges.push(range);
     }
     if (ranges.length > 0) {
-      if (fresh) {
+      if (fresh && newestFirst) {
+        const bottom = (root as Element).getBoundingClientRect().bottom;
+        current = ranges.findLastIndex((range) => range.getBoundingClientRect().top < bottom);
+        if (current === -1) current = 0;
+      } else if (fresh) {
         const top =
           root.nodeType === 1
             ? (root as Element).getBoundingClientRect().top

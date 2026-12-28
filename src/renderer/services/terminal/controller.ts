@@ -54,6 +54,7 @@ import type {
   TerminalDimensions,
   TerminalInputCheckpoint,
 } from "./types";
+import { installWebLinks } from "./web-links";
 
 export { bufferText, type TerminalControllerDeps } from "./controller-support";
 export { escapeDroppedPath } from "./dom-hooks";
@@ -79,7 +80,7 @@ class XtermTerminalController implements TerminalController {
   private shellIsPowerShell = false;
   private heldPaste = false;
   private shellTakesHomeEnd = false;
-  private term: TerminalLike | null = null;
+  term: TerminalLike | null = null;
   private fitAddon: FitAddonLike | null = null;
   private ligaturesAddon: Disposable | null = null;
   private cursorHidden = false;
@@ -112,8 +113,7 @@ class XtermTerminalController implements TerminalController {
   }
 
   refresh(): void {
-    if (this.disposed) return;
-    const term = this.term;
+    const term = this.disposed ? null : this.term;
     if (!term) return;
     const el = term.element;
     if (el) {
@@ -243,8 +243,7 @@ class XtermTerminalController implements TerminalController {
   }
 
   applyTheme(themeId: ThemeId): void {
-    if (this.disposed) return;
-    const term = this.term;
+    const term = this.disposed ? null : this.term;
     if (!term) return;
     term.options.theme = TERMINAL_PALETTES[themeId];
   }
@@ -368,6 +367,7 @@ class XtermTerminalController implements TerminalController {
       ...installCursorTracking(term, (hidden) => {
         this.cursorHidden = hidden;
       }),
+      installWebLinks(term, links),
       installFocusReport({ term, write, disposed, replaying }),
       ...installOscHandlers({
         term,

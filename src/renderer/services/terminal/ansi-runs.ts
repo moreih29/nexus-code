@@ -1,3 +1,5 @@
+import { webUrlsIn } from "../../../shared/text/web-urls";
+
 export type Color = number | string;
 
 export interface Style {
@@ -16,6 +18,7 @@ export interface Run {
   text: string;
   style: Style;
   caret?: boolean;
+  url?: string;
 }
 
 const ESCAPE =
@@ -62,6 +65,30 @@ export function withCaret(runs: readonly Run[], column: number): Run[] {
   if (!placed) {
     if (left > 0) out.push({ text: " ".repeat(left), style: {} });
     out.push({ text: " ", style: {}, caret: true });
+  }
+  return out;
+}
+
+export function withUrls(runs: Run[]): Run[] {
+  const urls = webUrlsIn(runs.map((run) => run.text).join(""));
+  if (urls.length === 0) return runs;
+  const out: Run[] = [];
+  let at = 0;
+  for (const run of runs) {
+    const end = at + run.text.length;
+    let from = at;
+    const push = (to: number, url?: string) => {
+      if (to <= from) return;
+      out.push({ ...run, text: run.text.slice(from - at, to - at), ...(url ? { url } : {}) });
+      from = to;
+    };
+    for (const link of urls) {
+      if (link.end <= at || link.start >= end) continue;
+      push(link.start);
+      push(Math.min(link.end, end), link.url);
+    }
+    push(end);
+    at = end;
   }
   return out;
 }

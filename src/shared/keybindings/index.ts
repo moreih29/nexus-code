@@ -99,6 +99,16 @@ export const KEYBINDINGS: readonly KeybindingDecl[] = [
 
   { command: COMMANDS.terminalNew, primary: "CmdOrCtrl+T", when: UNLESS_TERMINAL },
   { command: COMMANDS.terminalNew, primary: "Ctrl+Shift+T", when: "!isMac" },
+  {
+    command: COMMANDS.terminalFind,
+    primary: "Cmd+F",
+    when: "!browserTabActive && terminalFocus && isMac",
+  },
+  {
+    command: COMMANDS.terminalFind,
+    primary: "Ctrl+Shift+F",
+    when: "!browserTabActive && terminalFocus && !isMac",
+  },
 
   { command: COMMANDS.browserFocusUrl, primary: "CmdOrCtrl+L", when: "browserTabActive" },
   { command: COMMANDS.browserReload, primary: "CmdOrCtrl+R", when: "browserTabActive" },

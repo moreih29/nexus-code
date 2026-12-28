@@ -1,12 +1,14 @@
 import i18next from "i18next";
 import type { ReactNode, Ref } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "@xterm/xterm/css/xterm.css";
 import { ipcListen } from "@/ipc/client";
 import { openUrlBeside } from "@/services/chat/open-beside";
 import { registerTabFocusTarget, requestTabFocus } from "@/services/tab-focus";
 import { createTerminalController } from "@/services/terminal/controller";
+import type { TerminalLike } from "@/services/terminal/controller-types";
+import { createTerminalFinder } from "@/services/terminal/find";
 import type { TerminalProgress } from "@/services/terminal/osc-progress";
 import { sessionFollowsCursor } from "@/services/terminal/pty-client";
 import { subscribeTerminalReopenRequest } from "@/services/terminal/reopen-requests";
@@ -19,6 +21,11 @@ import { selectIsWorkspaceOnline, useWorkspacesStore } from "@/state/stores/work
 import { cn } from "@/utils/cn";
 import type { TerminalTabProps } from "../../../../shared/types/layout";
 import { bannerEventId, useBannerDismissal } from "../../../hooks/use-banner-dismissal";
+import {
+  PreviewFindScope,
+  type TerminalFocus,
+  usePreviewFinder,
+} from "../../editor/preview/preview-find";
 import { Banner, type BannerDismiss } from "../../ui/banner";
 import { TerminalProgressEdge } from "./terminal-progress";
 
@@ -51,6 +58,27 @@ interface TerminalViewLayoutProps {
   banner?: ReactNode;
   containerRef?: Ref<HTMLDivElement>;
   progress?: TerminalProgress;
+  terminal?: ShownTerminal;
+}
+
+interface ShownTerminal extends TerminalFocus {
+  term(): TerminalLike | null;
+}
+
+const NO_TERMINAL: ShownTerminal = { focus: () => false, term: () => null };
+
+function TerminalFinder({ terminal }: { terminal: ShownTerminal }) {
+  usePreviewFinder(
+    useCallback(
+      (report) =>
+        createTerminalFinder(
+          () => terminal.term(),
+          (total, current) => report({ total, current }),
+        ),
+      [terminal],
+    ),
+  );
+  return null;
 }
 
 export function terminalEndedMessage(reopenState: ReopenState): string {
@@ -90,18 +118,22 @@ export function TerminalViewLayout({
   banner,
   containerRef,
   progress,
+  terminal = NO_TERMINAL,
 }: TerminalViewLayoutProps) {
   return (
     <div className="w-full h-full flex flex-col min-h-0">
       {banner}
       <div className="relative w-full min-h-0 flex-1 flex flex-col">
-        <div
-          ref={containerRef}
-          className={cn(
-            "w-full min-h-0 flex-1 pointer-events-auto",
-            (terminalEnded || held) && "opacity-60",
-          )}
-        />
+        <PreviewFindScope className="w-full min-h-0 flex-1" terminal={terminal}>
+          <div
+            ref={containerRef}
+            className={cn(
+              "w-full min-h-0 flex-1 pointer-events-auto",
+              (terminalEnded || held) && "opacity-60",
+            )}
+          />
+          <TerminalFinder terminal={terminal} />
+        </PreviewFindScope>
         {progress && <TerminalProgressEdge progress={progress} />}
       </div>
     </div>
@@ -125,6 +157,16 @@ export function TerminalView({
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<TerminalController | null>(null);
+  const terminal = useMemo<ShownTerminal>(
+    () => ({
+      focus() {
+        controllerRef.current?.focus();
+        return controllerRef.current !== null;
+      },
+      term: () => controllerRef.current?.term ?? null,
+    }),
+    [],
+  );
   const reopenPending = useRef(false);
   const [reopen, setReopen] = useState({ pending: false });
 
@@ -351,6 +393,7 @@ export function TerminalView({
       containerRef={containerRef}
       banner={activeBanner}
       progress={progress}
+      terminal={terminal}
     />
   );
 }

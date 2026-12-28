@@ -1,3 +1,4 @@
+import { CLAUDE_PERMISSION_MODES } from "../../../../shared/agent-profiles/behavior";
 import { type ModelInfo, modelRunning } from "../model";
 import { compareVersions } from "../versions";
 
@@ -15,6 +16,14 @@ export interface ConfigKey {
   fallback?: ConfigValue;
   since?: string;
 }
+
+export interface ConfigPlan {
+  messages: string[];
+  model?: string;
+  permissionMode?: string;
+}
+
+const PERMISSION_MODE = "permissionMode";
 
 export interface ConfigShown {
   keys: ConfigKey[];
@@ -44,7 +53,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   { key: "language", group: "conversation", kind: "text", setting: "language", fallback: "" },
   { key: "checkpoints", group: "conversation", kind: "boolean", setting: "fileCheckpointingEnabled", global: "fileCheckpointingEnabled", fallback: true },
   { key: "switchModelsOnFlag", group: "conversation", kind: "boolean", setting: "switchModelsOnFlag" },
-  { key: "permissionMode", group: "work", kind: "choice", options: ["default", "plan", "acceptEdits", "auto", "dontAsk"], setting: "permissions.defaultMode", fallback: "default" },
+  { key: "permissionMode", group: "work", kind: "choice", options: CLAUDE_PERMISSION_MODES, setting: "permissions.defaultMode", fallback: "default" },
   { key: "useAutoModeDuringPlan", group: "work", kind: "boolean", setting: "useAutoModeDuringPlan", fallback: true },
   { key: "gitignore", group: "work", kind: "boolean", global: "respectGitignore", fallback: true },
   { key: "worktreeBaseRef", group: "work", kind: "choice", options: ["fresh", "head"], setting: "worktree.baseRef", fallback: "fresh" },
@@ -112,6 +121,11 @@ function supportedBy(key: ConfigKey, version: string | null | undefined): boolea
   return !key.since || !version || compareVersions(version, key.since) >= 0;
 }
 
+function permissionModesOf(listed: ListedKey | undefined): readonly string[] {
+  if (!listed?.options) return CLAUDE_PERMISSION_MODES;
+  return [...new Set([...listed.options, "bypassPermissions"])];
+}
+
 export function configKeysOf(
   listed: readonly ListedKey[] | null,
   version?: string | null,
@@ -121,6 +135,7 @@ export function configKeysOf(
   const byKey = new Map(listed.map((k) => [k.key, k]));
   const known = supported.flatMap((key) => {
     const from = byKey.get(key.key);
+    if (key.key === PERMISSION_MODE) return [{ ...key, options: permissionModesOf(from) }];
     if (!from) return [];
     if (from.kind !== key.kind) return [{ ...key, kind: from.kind, options: from.options }];
     return [key.kind === "choice" && from.options ? { ...key, options: from.options } : key];
@@ -244,7 +259,19 @@ function argOf(key: string, value: ConfigValue): string {
   return key === "language" && !text ? "default" : text;
 }
 
-export function configMessages(
+export function configPlanOf(
+  changes: Readonly<Record<string, ConfigValue>>,
+  keys: readonly ConfigKey[] = CONFIG_KEYS,
+): ConfigPlan {
+  const { [PERMISSION_MODE]: permissionMode, ...sent } = changes;
+  return {
+    messages: configMessages(sent, keys),
+    ...(typeof sent.model === "string" ? { model: sent.model } : {}),
+    ...(typeof permissionMode === "string" ? { permissionMode } : {}),
+  };
+}
+
+function configMessages(
   changes: Readonly<Record<string, ConfigValue>>,
   keys: readonly ConfigKey[] = CONFIG_KEYS,
 ): string[] {
