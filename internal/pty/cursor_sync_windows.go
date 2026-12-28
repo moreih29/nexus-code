@@ -3,7 +3,6 @@
 package pty
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -23,7 +23,18 @@ const (
 	cursorSyncTimeout = 3 * time.Second
 )
 
-var procAttachConsole = windows.NewLazySystemDLL("kernel32.dll").NewProc("AttachConsole")
+const consoleMenuEvent = 0x0008
+
+type consoleInputRecord struct {
+	kind  uint16
+	_     uint16
+	event [4]uint32
+}
+
+var (
+	procAttachConsole     = windows.NewLazySystemDLL("kernel32.dll").NewProc("AttachConsole")
+	procWriteConsoleInput = windows.NewLazySystemDLL("kernel32.dll").NewProc("WriteConsoleInputW")
+)
 
 func RunCursorSync(args []string) int {
 	if len(args) != 1 {
@@ -33,14 +44,14 @@ func RunCursorSync(args []string) int {
 	if err != nil {
 		return 2
 	}
-	if err := readConsoleCursor(uint32(pid)); err != nil {
+	if err := syncConsole(uint32(pid)); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return 0
 }
 
-func readConsoleCursor(pid uint32) error {
+func syncConsole(pid uint32) error {
 	if ok, _, err := procAttachConsole.Call(uintptr(pid)); ok == 0 {
 		return fmt.Errorf("attach to the console of %d: %w", pid, err)
 	}
@@ -50,7 +61,26 @@ func readConsoleCursor(pid uint32) error {
 	}
 	defer screen.Close()
 	var info windows.ConsoleScreenBufferInfo
-	return windows.GetConsoleScreenBufferInfo(windows.Handle(screen.Fd()), &info)
+	if err := windows.GetConsoleScreenBufferInfo(windows.Handle(screen.Fd()), &info); err != nil {
+		return err
+	}
+	return wakeConsoleReader()
+}
+
+func wakeConsoleReader() error {
+	input, err := os.OpenFile("CONIN$", os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	record := consoleInputRecord{kind: consoleMenuEvent}
+	var written uint32
+	if ok, _, err := procWriteConsoleInput.Call(
+		input.Fd(), uintptr(unsafe.Pointer(&record)), 1, uintptr(unsafe.Pointer(&written)),
+	); ok == 0 {
+		return fmt.Errorf("wake the console reader: %w", err)
+	}
+	return nil
 }
 
 func startCursorSync(ctx context.Context, shellPID uint32) error {
@@ -66,7 +96,6 @@ func startCursorSync(ctx context.Context, shellPID uint32) error {
 type cursorSync struct {
 	resizes atomic.Int64
 	running atomic.Bool
-	asked   atomic.Bool
 }
 
 func (c *cursorSync) request(sync func()) {
@@ -84,21 +113,13 @@ func (c *cursorSync) run(sync func()) {
 			if c.resizes.Load() != seen {
 				continue
 			}
-			if !c.asked.Load() {
-				sync()
-			}
+			sync()
 			synced = seen
 		}
 		c.running.Store(false)
 		if c.resizes.Load() == synced || !c.running.CompareAndSwap(false, true) {
 			return
 		}
-	}
-}
-
-func (c *cursorSync) noteOutput(chunk []byte) {
-	if bytes.Contains(chunk, []byte(cursorQuery)) {
-		c.asked.Store(true)
 	}
 }
 

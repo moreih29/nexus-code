@@ -117,6 +117,8 @@ test("a scrollbar that learns the new length as it draws still ends on the text"
   let reach = term.buffer.active.baseY;
   const drawing = {
     buffer: term.buffer,
+    options: term.options,
+    write: (data: string) => term.write(data),
     get cols() {
       return term.cols;
     },

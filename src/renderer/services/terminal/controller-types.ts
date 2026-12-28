@@ -47,6 +47,7 @@ export interface TerminalLike {
     cursorStyle: string;
     fontFamily: string;
     windowsPty?: IWindowsPty;
+    reflowCursorLine?: boolean;
   };
   dispose: () => void;
   loadAddon: (addon: Disposable) => void;

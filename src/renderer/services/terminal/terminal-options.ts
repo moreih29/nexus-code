@@ -8,6 +8,8 @@ import {
 } from "../../state/stores/terminal";
 import type { TerminalLike } from "./controller-types";
 
+export const FOLLOWS_CURSOR = { windowsPty: {}, reflowCursorLine: true } as const;
+
 export const TERMINAL_SCROLLBACK_LINES = 10_000;
 
 export function terminalLinkHandler(
@@ -42,6 +44,6 @@ export function terminalOptions(
     cursorStyle: resolvedTerminalCursorStyle(),
     theme: TERMINAL_PALETTES[theme],
     linkHandler,
-    ...(windowsPty ? { windowsPty } : {}),
+    ...(windowsPty ? { windowsPty, reflowCursorLine: windowsPty.backend === undefined } : {}),
   };
 }

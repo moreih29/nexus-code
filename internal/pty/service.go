@@ -98,6 +98,8 @@ type session struct {
 
 	createdAt time.Time
 
+	cursorAnswers cursorAnswers
+
 	sizeMu   sync.Mutex
 	lastCols int
 	lastRows int
@@ -228,14 +230,14 @@ func (s *Service) Spawn(ctx context.Context, raw json.RawMessage) (any, error) {
 			if starting.err != nil {
 				return nil, starting.err
 			}
-			return starting.session.attach(p.Cols, p.Rows), nil
+			return starting.session.attach(), nil
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 	}
 	if existing := s.sessions[key]; existing != nil {
 		s.mu.Unlock()
-		return existing.attach(p.Cols, p.Rows), nil
+		return existing.attach(), nil
 	}
 	attempt := &pendingSpawn{done: make(chan struct{})}
 	s.spawning[key] = attempt
@@ -287,8 +289,7 @@ func (s *Service) spawnSession(key tabKey, p SpawnParams) (*session, error) {
 	return session, nil
 }
 
-func (s *session) attach(cols, rows int) SpawnResult {
-	_ = s.resize(cols, rows)
+func (s *session) attach() SpawnResult {
 	return SpawnResult{PID: s.child.Pid, Attached: true, FollowsCursor: s.master.followsCursor()}
 }
 
@@ -517,7 +518,10 @@ func (s *session) deliver(chunk []byte) {
 	s.outputMu.Lock()
 	defer s.outputMu.Unlock()
 	s.ringAppend(chunk)
-	_ = s.emitData(chunk, nil)
+	if s.master.followsCursor() {
+		s.cursorAnswers.noteOutput(chunk)
+	}
+	_ = s.emitData(chunk)
 }
 
 func (s *session) resize(cols int, rows int) error {
@@ -618,6 +622,7 @@ func (s *session) wiggleSIGWINCH() {
 func (s *session) write(data []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	data = s.cursorAnswers.dropStale(data)
 	for len(data) > 0 {
 		next := len(data)
 		if next > maxWriteChunkSize {
@@ -836,6 +841,7 @@ func (s *Service) Replay(ctx context.Context, raw json.RawMessage) (any, error) 
 	sess.ringMu.Lock()
 	contents := sess.ringContentsLocked()
 	sess.ringMu.Unlock()
+	sess.cursorAnswers.forget()
 	if sess.master.followsCursor() {
 		contents = answeredCursorQuery.ReplaceAll(contents, nil)
 	}
@@ -859,12 +865,16 @@ func (s *session) emitReplay(ctx context.Context, output *outputSink, data []byt
 	})
 	defer stopWake()
 
+	s.sizeMu.Lock()
+	part := replayPart{cols: s.lastCols, rows: s.lastRows}
+	s.sizeMu.Unlock()
 	for len(data) > 0 {
 		if err := s.waitForOutputWindow(ctx, output); err != nil {
 			return err
 		}
 		n := min(len(data), MaxChunkSize)
-		if err := s.emitData(data[:n], output); err != nil {
+		part.end = n == len(data)
+		if err := s.emitTo(output, data[:n], &part); err != nil {
 			return err
 		}
 		data = data[n:]
@@ -872,7 +882,16 @@ func (s *session) emitReplay(ctx context.Context, output *outputSink, data []byt
 	return nil
 }
 
-func (s *session) emitData(chunk []byte, replay *outputSink) error {
+type replayPart struct {
+	cols, rows int
+	end        bool
+}
+
+func (s *session) emitData(chunk []byte) error {
+	return s.emitTo(nil, chunk, nil)
+}
+
+func (s *session) emitTo(replay *outputSink, chunk []byte, part *replayPart) error {
 	svc := s.service
 	svc.mu.Lock()
 	output := svc.output
@@ -890,12 +909,16 @@ func (s *session) emitData(chunk []byte, replay *outputSink) error {
 	}
 	svc.mu.Unlock()
 
-	err := output.emit(EventData, DataPayload{
+	payload := DataPayload{
 		WorkspaceID: s.key.WorkspaceID,
 		TabID:       s.key.TabID,
 		Chunk:       base64.StdEncoding.EncodeToString(chunk),
-		Replay:      replay != nil,
-	})
+	}
+	if part != nil {
+		payload.Replay = true
+		payload.Cols, payload.Rows, payload.ReplayEnd = part.cols, part.rows, part.end
+	}
+	err := output.emit(EventData, payload)
 	if err != nil {
 		svc.mu.Lock()
 		if svc.output == output {

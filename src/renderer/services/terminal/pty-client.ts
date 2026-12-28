@@ -262,9 +262,14 @@ export function createPtyClient({
   onData,
   onExit,
 }: PtyClientOptions): PtyClient {
+  let size: TerminalDimensions | null = null;
   const unlistenData = ipcListen("pty", "data", (args) => {
     if (args.workspaceId !== workspaceId || args.tabId !== tabId) return;
-    onData(args.chunk, args.replay === true);
+    if (args.replaySize) size = args.replaySize;
+    onData(
+      args.chunk,
+      args.replay ? { size: args.replaySize, end: args.replayEnd === true } : null,
+    );
     ackData(workspaceId, tabId, args.chunk);
     if (args.replay !== true) noteStartupOutput(sessionKey(workspaceId, tabId), args.chunk);
   });
@@ -275,7 +280,6 @@ export function createPtyClient({
     onExit({ code: args.code });
   });
 
-  let size: TerminalDimensions | null = null;
   const unlistenRestored = ipcListen("pty", "restored", (args) => {
     if (args.workspaceId !== workspaceId || args.tabId !== tabId) return;
     if (size) resizeSession(workspaceId, tabId, size);
