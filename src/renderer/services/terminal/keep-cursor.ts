@@ -42,7 +42,7 @@ export function resizeKeepingCursor(
   if (row - baseY !== cursorY || column !== cursorX) place(cursorTo(row - baseY, column));
 }
 
-function cursorTo(row: number, column: number): string {
+export function cursorTo(row: number, column: number): string {
   return `\x1b[${row + 1};${column + 1}f`;
 }
 
@@ -58,12 +58,20 @@ function widthAt(buffer: BufferLike, row: number, column: number): number | unde
   return lineAt(buffer, row)?.getCell?.(column)?.getWidth();
 }
 
-function cursorRow({ baseY = 0, cursorY = 0 }: BufferLike): number {
+export function cursorRow({ baseY = 0, cursorY = 0 }: BufferLike): number {
   return baseY + cursorY;
 }
 
-function lineAt(buffer: BufferLike, row: number): AnsiLineLike | undefined {
+export function lineAt(buffer: BufferLike, row: number): AnsiLineLike | undefined {
   return row < (buffer.length ?? 0) ? buffer.getLine?.(row) : undefined;
+}
+
+export function lineTextAt(buffer: BufferLike, at: number, cols: number): string {
+  let row = at;
+  while (continues(buffer, row)) row--;
+  let text = rowText(buffer, row, cols);
+  while (continues(buffer, row + 1)) text += rowText(buffer, ++row, cols);
+  return text;
 }
 
 function continues(buffer: BufferLike, row: number): boolean {
