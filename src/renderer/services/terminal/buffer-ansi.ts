@@ -35,7 +35,18 @@ export interface AnsiBufferLike {
   getNullCell?(): CellLike;
 }
 
+export type RowUrls = (y: number) => (x: number, cell: CellLike) => string | undefined;
+
 const ESC = "\x1b[";
+const MAX_URL_LENGTH = 2048;
+
+export function carriesInOsc(url: string): boolean {
+  return url !== "" && url.length <= MAX_URL_LENGTH && !/\p{Cc}/u.test(url);
+}
+
+function linkMark(url: string): string {
+  return `\x1b]8;;${url}\x1b\\`;
+}
 
 function colorParams(
   palette: boolean,
@@ -90,7 +101,12 @@ function blank(cell: CellLike): boolean {
   );
 }
 
-function rowAnsi(line: AnsiLineLike, cell: CellLike | undefined, trim: boolean): string {
+function rowAnsi(
+  line: AnsiLineLike,
+  cell: CellLike | undefined,
+  trim: boolean,
+  urlOf?: ReturnType<RowUrls>,
+): string {
   const at = line.getCell?.bind(line);
   if (!at || line.length === undefined) return line.translateToString(trim);
   let end = line.length;
@@ -103,9 +119,15 @@ function rowAnsi(line: AnsiLineLike, cell: CellLike | undefined, trim: boolean):
   }
   let out = "";
   let style = "";
+  let link = "";
   for (let x = 0; x < end; x++) {
     const c = at(x, cell);
     if (!c || c.getWidth() === 0) continue;
+    const url = urlOf?.(x, c) ?? "";
+    if (url !== link) {
+      out += linkMark(url);
+      link = url;
+    }
     const sgr = sgrOf(c);
     if (sgr !== style) {
       out += sgr ? `${ESC}0;${sgr}m` : `${ESC}0m`;
@@ -114,6 +136,7 @@ function rowAnsi(line: AnsiLineLike, cell: CellLike | undefined, trim: boolean):
     out += c.getChars() || " ";
   }
   if (style) out += `${ESC}0m`;
+  if (link) out += linkMark("");
   return out;
 }
 
@@ -183,6 +206,7 @@ export function bufferScreen(
   buffer: AnsiBufferLike,
   lines: number,
   cursor?: CursorAt | null,
+  urls?: RowUrls,
 ): AnsiScreen {
   const rows = lastRows(buffer, lines);
   const last = countToLastText(rows);
@@ -193,7 +217,7 @@ export function bufferScreen(
       let out = "";
       for (let y = start; y <= end; y++) {
         const line = buffer.getLine?.(y);
-        if (line) out += rowAnsi(line, cell, y === end);
+        if (line) out += rowAnsi(line, cell, y === end, urls?.(y));
       }
       return out;
     })
@@ -206,6 +230,6 @@ export function bufferScreen(
   return column === undefined ? { text } : { text, caret: { line: at, column } };
 }
 
-export function bufferAnsi(buffer: AnsiBufferLike, lines: number): string {
-  return bufferScreen(buffer, lines).text;
+export function bufferAnsi(buffer: AnsiBufferLike, lines: number, urls?: RowUrls): string {
+  return bufferScreen(buffer, lines, null, urls).text;
 }
