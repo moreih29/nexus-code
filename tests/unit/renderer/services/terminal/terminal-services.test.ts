@@ -44,6 +44,7 @@ const terminalWindow = {
 };
 
 const terminalDocument = {
+  createElement: () => ({}),
   documentElement: {
     getAttribute: (_name: string): string | null => null,
     addEventListener: (_type: string, _listener: EventListenerOrEventListenerObject): void => {},
@@ -1399,6 +1400,43 @@ describe("services/terminal controller focus", () => {
     await afterFocusReportDelay();
     expect(harness.ptyWrites).toEqual(["\x1b[O"]);
 
+    controller.dispose();
+  });
+
+  it("puts a terminal that opened hidden in its pane before focusing it", async () => {
+    const harness = makeTerminalControllerDeps();
+    const steps: string[] = [];
+    const container = { clientWidth: 0, clientHeight: 0, append: () => steps.push("attached") };
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: "tab-hidden-open",
+        cwd: "/workspace",
+        container: container as unknown as HTMLElement,
+      },
+      {
+        ...harness.deps,
+        createTerminal: (options) => ({
+          ...harness.deps.createTerminal(options),
+          element: {
+            style: { contentVisibility: "" },
+            parentElement: null,
+            querySelector: () => null,
+          } as unknown as HTMLElement,
+          textarea: undefined,
+          open: (parent) => steps.push(parent === (container as unknown) ? "in pane" : "detached"),
+          focus: () => steps.push("focused"),
+        }),
+      },
+    );
+    await flushTerminalInit();
+    harness.resize();
+    expect(steps).toEqual(["detached"]);
+    expect(harness.spawnCalls).toEqual([{ cols: 80, rows: 24 }]);
+
+    Object.assign(container, { clientWidth: 800, clientHeight: 480 });
+    controller.focus();
+    expect(steps).toEqual(["detached", "attached", "focused"]);
     controller.dispose();
   });
 
