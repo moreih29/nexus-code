@@ -3,6 +3,7 @@ import { createFindHighlights, type FindHighlights } from "../editor/preview/fin
 import { findMatches } from "../editor/preview/find/find-matches";
 import { type RowsText, rowAt, rowsText } from "./buffer-rows";
 import type { Disposable, TerminalLike } from "./controller-types";
+import { cursorRow } from "./keep-cursor";
 
 const AGAIN_MS = 250;
 
@@ -51,6 +52,13 @@ export function createTerminalFinder(
   let found: number[] = [];
   let current = -1;
   let mark: { marker: ReturnType<TerminalLike["registerMarker"]>; line: number } | null = null;
+  let place: {
+    marker: ReturnType<TerminalLike["registerMarker"]>;
+    row: number;
+    offset: number;
+  } | null = null;
+  let cols = 0;
+  let rewrapped = false;
   let watching: { term: TerminalLike; stop: Disposable[] } | null = null;
   let again: ReturnType<typeof setTimeout> | undefined;
 
@@ -62,6 +70,10 @@ export function createTerminalFinder(
     const term = watching?.term;
     const shown = term?.element?.querySelector(".xterm-rows");
     if (!term || !shown || !highlights) return;
+    if (rewrapped) {
+      highlights.show([], undefined);
+      return;
+    }
     const ranges: Range[] = [];
     let focused: Range | undefined;
     const first = (term.buffer.active.viewportY ?? 0) - shift();
@@ -91,11 +103,27 @@ export function createTerminalFinder(
     if (row < top || row >= top + term.rows) term.scrollLines(row - top - (term.rows >> 1));
   }
 
+  function holdPlace(): void {
+    place?.marker.dispose();
+    place = null;
+    const term = watching?.term;
+    const start = found[current * 2];
+    if (!term || start === undefined) return;
+    const buffer = term.buffer.active;
+    let row = rowAt(rows.starts, start);
+    while (row > 0 && buffer.getLine?.(row + shift())?.isWrapped) row--;
+    const marker = term.registerMarker(row + shift() - cursorRow(buffer));
+    if (marker) place = { marker, row, offset: start - (rows.starts[row] as number) };
+  }
+
   function forget(): void {
     clearTimeout(again);
     again = undefined;
     mark?.marker.dispose();
     mark = null;
+    place?.marker.dispose();
+    place = null;
+    rewrapped = false;
     rows = { text: "", starts: [0] };
     found = [];
     current = -1;
@@ -125,19 +153,21 @@ export function createTerminalFinder(
       stop: [
         { dispose: () => drawn.disconnect() },
         term.onWriteParsed(later),
-        term.onResize?.(later) ?? { dispose: () => {} },
+        term.onResize?.(() => {
+          rewrapped ||= term.cols !== cols;
+          paint();
+          later();
+        }) ?? { dispose: () => {} },
       ],
     };
   }
 
   function run(fresh: boolean): void {
     const term = terminal();
-    const before = found[current * 2];
-    const row = before === undefined ? undefined : rowAt(rows.starts, before);
-    const held =
-      before === undefined || row === undefined
-        ? undefined
-        : { row: row + shift(), column: before - (rows.starts[row] as number) };
+    const held = place && {
+      line: place.marker.line >= 0 ? place.marker.line : Math.max(0, place.row + shift()),
+      offset: place.offset,
+    };
     forget();
     if (!term || !query.trim()) {
       stop();
@@ -145,6 +175,7 @@ export function createTerminalFinder(
       return;
     }
     watch(term);
+    cols = term.cols;
     const buffer = term.buffer.active;
     rows = rowsText(buffer);
     found = findMatches(rows.text, query, caseSensitive, Number.POSITIVE_INFINITY);
@@ -158,9 +189,10 @@ export function createTerminalFinder(
       if (next < total && (found[next * 2] as number) < end) next++;
       current = total === 0 ? -1 : Math.max(0, next - 1);
     } else {
-      const at = (rows.starts[Math.max(0, held.row)] ?? 0) + held.column;
+      const at = (rows.starts[held.line] ?? 0) + held.offset;
       current = Math.min(total - 1, matchFrom(found, at));
     }
+    holdPlace();
     if (fresh) reveal();
     paint();
     report(total, current + 1);
@@ -173,9 +205,11 @@ export function createTerminalFinder(
       run(true);
     },
     move(direction) {
+      if (rewrapped) run(false);
       const total = found.length / 2;
       if (total === 0) return;
       current = (current + direction + total) % total;
+      holdPlace();
       reveal();
       paint();
       report(total, current + 1);
