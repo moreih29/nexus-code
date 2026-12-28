@@ -5,8 +5,7 @@ import { sessionParentName } from "../../services/agent-sessions/model";
 import { remoteTitle } from "../../services/remote/display-name";
 import { sessionGoalView } from "../../services/remote/goal";
 import type { PeerDiffTab, PeerFileTab, PeerSessionTab } from "../../state/stores/peer-workspace";
-import { ProfileMark } from "../agent-profiles/tab-profile";
-import { peerProfileName } from "../agent-view/remote-profile-chip";
+import { PeerProfileMark } from "../agent-view/remote-profile-chip";
 import { RemoteStateGlyph } from "../agent-view/remote-session-row";
 import { GoalBadge } from "../chat/goal-bar";
 import { formatDiffRefPair } from "../editor/format-diff-refs";
@@ -43,8 +42,6 @@ export function peerSessionFace(
   const name = remoteTitle(target.title) || t(DEFAULT_TITLES[kind]);
   const suffix = gone ? t("peerWorkspace.sessionGone") : undefined;
   const icon = <TabTypeIcon type={kind} />;
-  const choosesProfile = sessions?.some(({ profile }) => profile && profile !== "default");
-  const { profile } = target;
   const goal = session?.goal;
   return {
     icon,
@@ -76,7 +73,7 @@ export function peerSessionFace(
                   }}
                 />
               )}
-              {profile && choosesProfile && <ProfileMark name={peerProfileName(profile, t)} />}
+              <PeerProfileMark profile={target.profile} />
             </>
           )
         }

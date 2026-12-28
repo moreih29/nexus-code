@@ -12,7 +12,7 @@ import { shortId } from "../../../shared/util/short-id";
 import type { Tab } from "../../state/stores/tabs";
 import type { ChatTabState } from "../chat/store";
 import { remoteDisplayName, remoteTitle } from "../remote/display-name";
-import { chatStateOf, claudeChatStateOf } from "./chat-state";
+import { chatSinceOf, chatStateOf, claudeChatStateOf } from "./chat-state";
 
 export type SessionPhase = "attention" | "running" | "done" | "idle";
 
@@ -221,7 +221,11 @@ export function tabSessionsOf(
         state,
         phase: phaseOf(state),
         estimated: false,
-        since: streamed ? streamed.since : status?.since,
+        since: streamed
+          ? streamed.since
+          : chat && state === "idle"
+            ? chatSinceOf(chat)
+            : status?.since,
         message: streamed ? streamed.message : status?.message,
         prompt: streamed?.prompt ?? status?.prompt,
         hasTurns,

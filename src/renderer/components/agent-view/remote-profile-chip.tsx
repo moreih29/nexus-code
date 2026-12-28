@@ -7,11 +7,24 @@ import { remoteDisplayName } from "../../services/remote/display-name";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { type RemoteTarget, useRemoteViewStore } from "../../state/stores/remote-view";
 import { ProfileChipView } from "../agent-profiles/profile-chip-view";
+import { ProfileMark } from "../agent-profiles/tab-profile";
 import { showToast } from "../ui/toast";
 import { RemoteSessionHostContext } from "./remote-session-host";
 
 export function peerProfileName(name: string, t: TFunction): string {
   return name === "default" ? t("settings:profiles.default_name") : remoteDisplayName(name);
+}
+
+export function PeerProfileMark({
+  profile,
+  nameClassName,
+}: {
+  profile: string | undefined;
+  nameClassName?: string;
+}) {
+  const { t } = useTranslation();
+  if (!profile) return null;
+  return <ProfileMark name={peerProfileName(profile, t)} nameClassName={nameClassName} />;
 }
 
 interface PeerProfile {

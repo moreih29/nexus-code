@@ -37,7 +37,7 @@ const allowedImports: readonly [file: string, module: string, ...names: string[]
   ["panel.tsx", `${agentView}/remote-session-actions`, "PeerSessionRef", "renamePeerSession"],
   ["panel.tsx", `${remote}/peer-git-paths`, "peerGitPaths"],
   ["tab-face.tsx", `${agentView}/remote-session-row`, "RemoteStateGlyph"],
-  ["tab-face.tsx", `${agentView}/remote-profile-chip`, "peerProfileName"],
+  ["tab-face.tsx", `${agentView}/remote-profile-chip`, "PeerProfileMark"],
   ["tab-face.tsx", `${remote}/display-name`, "remoteTitle"],
   ["tab-face.tsx", `${remote}/goal`, "sessionGoalView"],
   ["session-tab.tsx", `${agentView}/remote-pane`, "RemoteSessionPane"],

@@ -13,6 +13,14 @@ export interface ChatSessionState {
   readonly prompt: string | undefined;
 }
 
+export function chatSinceOf({ model, history }: ChatTabState): number | undefined {
+  if (model.running && model.turn?.startedAt !== undefined) return model.turn.startedAt;
+  const dated = ({ at }: { at?: number }) => at !== undefined;
+  return (
+    model.lastResult?.at ?? model.items.findLast(dated)?.at ?? history?.items.findLast(dated)?.at
+  );
+}
+
 export function chatStateOf(
   chat: ChatTabState | undefined,
   seenAt: number | undefined,
@@ -21,22 +29,23 @@ export function chatStateOf(
 ): ChatSessionState {
   if (!chat) return { state: "idle", since: undefined, message: undefined, prompt: undefined };
   const { model } = chat;
+  const since = chatSinceOf(chat);
   const told = { message: lastAnswer(model), prompt: lastPrompt(model) };
   if (model.permissions.length > 0) {
     const asks = model.permissions.some((p) => p.toolName === "AskUserQuestion");
     return {
       state: asks ? "needsInput" : "permissionPending",
-      since: model.turn?.startedAt,
+      since,
       ...told,
     };
   }
   if (chat.phase === "failed" || chat.phase === "not-found") {
-    return { state: "error", since: undefined, ...told };
+    return { state: "error", since, ...told };
   }
-  if (model.running) return { state: "running", since: model.turn?.startedAt, ...told };
+  if (model.running) return { state: "running", since, ...told };
   const result = model.lastResult;
   if (result?.outcome === "error") {
-    return { state: "error", since: result.at, message: result.error, prompt: told.prompt };
+    return { state: "error", since, message: result.error, prompt: told.prompt };
   }
   const endedAt = result?.at;
   const unseen =
@@ -47,7 +56,7 @@ export function chatStateOf(
   if (unseen && result?.outcome !== "interrupted") {
     return { state: "completed", since: endedAt, ...told };
   }
-  return { state: "idle", since: endedAt, ...told };
+  return { state: "idle", since, ...told };
 }
 
 export function claudeChatStateOf(

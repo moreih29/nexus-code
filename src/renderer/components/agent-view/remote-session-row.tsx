@@ -28,6 +28,7 @@ import { GROUP_TINT, remoteStateLook } from "../agent-list/state-look";
 import { TaskRowLine } from "../agent-list/task-row-line";
 import { GoalLine } from "../chat/goal-bar";
 import { PANEL_SHOWN_BG, PanelMark, type PanelPlace, panelPlaceOf } from "./panel-mark";
+import { PeerProfileMark } from "./remote-profile-chip";
 import { answerPeerSession } from "./remote-session-actions";
 import type { RemoteRowTree } from "./remote-session-branch";
 import {
@@ -47,6 +48,7 @@ export function OpenRemoteSessionRow({
   showContext,
   tree,
   compact,
+  showProfile,
   onOpenSession,
   ...buttonProps
 }: {
@@ -58,6 +60,7 @@ export function OpenRemoteSessionRow({
   resultFeed?: RemoteResults;
   showContext?: boolean;
   tree?: RemoteRowTree;
+  showProfile?: boolean;
   onOpenSession?: OpenRemoteSession;
 } & Omit<ComponentProps<"button">, "type" | "onClick" | "children" | "title">) {
   const where = useAgentViewStore((s) =>
@@ -73,6 +76,7 @@ export function OpenRemoteSessionRow({
       {...buttonProps}
       session={session}
       compact={compact}
+      showProfile={showProfile}
       deviceId={peer.id}
       onReorder={reorder}
       where={where}
@@ -123,6 +127,7 @@ export function RemoteSessionRow({
   parent,
   family,
   compact,
+  showProfile,
   className,
   ...rest
 }: {
@@ -137,6 +142,7 @@ export function RemoteSessionRow({
   place?: RowPlace;
   parent?: ReactNode;
   family?: ReactNode;
+  showProfile?: boolean;
 } & Omit<ComponentProps<"button">, "type" | "onClick" | "children" | "title">) {
   const { t, i18n } = useTranslation();
   const group = remoteGroupOf(session);
@@ -225,7 +231,14 @@ export function RemoteSessionRow({
       <SessionRowLines
         icon={<AgentMark session={session} />}
         title={title}
-        sign={sign}
+        sign={
+          <>
+            {showProfile && session.kind !== "terminal" && (
+              <PeerProfileMark profile={session.profile} nameClassName="@max-xs/agents:hidden" />
+            )}
+            {sign}
+          </>
+        }
         time={duration}
         timeHint={state}
         urgent={group === "attention" && !session.failed}

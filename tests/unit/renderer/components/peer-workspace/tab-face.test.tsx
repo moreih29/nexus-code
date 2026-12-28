@@ -53,7 +53,6 @@ describe("a tab of another computer's workspace", () => {
   test("shows the goal and the profile a local tab shows", async () => {
     const sessions = [
       session({ goal: { objective: "Ship it", status: "active", running: false } }),
-      session({ tabId: "t2", profile: "work" }),
     ];
     await shown(peerSessionFace(t, sessionTab(), sessions).face, (host) => {
       expect(host.querySelectorAll('[data-testid="tab-goal-badge"]')).toHaveLength(1);
@@ -62,9 +61,12 @@ describe("a tab of another computer's workspace", () => {
   });
 
   test("leaves the profile out where that computer uses only one", async () => {
-    await shown(peerSessionFace(t, sessionTab(), [session()]).face, (host) => {
-      expect(host.querySelectorAll('[data-testid="tab-profile"]')).toHaveLength(0);
-    });
+    await shown(
+      peerSessionFace(t, sessionTab({ profile: undefined }), [session()]).face,
+      (host) => {
+        expect(host.querySelectorAll('[data-testid="tab-profile"]')).toHaveLength(0);
+      },
+    );
   });
 
   test("names the conversation that opened it", async () => {

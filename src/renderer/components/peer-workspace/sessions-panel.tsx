@@ -166,6 +166,7 @@ export function PeerSessionsPanel({
           workspace={workspace}
           resultFeed={results}
           compact={compact}
+          showProfile
           tree={
             compact
               ? tree
