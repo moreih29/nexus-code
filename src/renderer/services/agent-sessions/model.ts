@@ -55,6 +55,7 @@ export interface WorktreeEntry {
   readonly isRoot: boolean;
   readonly branch: string | undefined;
   readonly sessions: readonly AgentSession[];
+  readonly shells: readonly AgentSession[];
 }
 
 export interface SessionFamily {
@@ -175,10 +176,18 @@ export function workspaceEstimatedGlyph(
 }
 
 export function sessionsOf(input: SessionsInput, workspace: WorkspaceMeta): AgentSession[] {
+  return tabSessionsOf(input, workspace).sessions;
+}
+
+export function tabSessionsOf(
+  input: SessionsInput,
+  workspace: WorkspaceMeta,
+): { sessions: AgentSession[]; shells: AgentSession[] } {
   const tabs = input.tabsByWorkspace[workspace.id] ?? {};
   const claude = input.claudeByWorkspace[workspace.id] ?? {};
   const seen = input.seenByWorkspace?.[workspace.id] ?? {};
   const sessions: AgentSession[] = [];
+  const shells: AgentSession[] = [];
   for (const tab of Object.values(tabs)) {
     const key = sessionKey(workspace.id, tab.id);
     const status = claude[tab.id];
@@ -243,7 +252,23 @@ export function sessionsOf(input: SessionsInput, workspace: WorkspaceMeta): Agen
       tab.title,
       input.now,
     );
-    if (!isAgentSession(terminal)) continue;
+    if (!isAgentSession(terminal)) {
+      shells.push({
+        key,
+        workspaceId: workspace.id,
+        tabId: tab.id,
+        title: tab.title,
+        kind: "terminal",
+        agent: undefined,
+        state: "quiet",
+        phase: "idle",
+        estimated: false,
+        since: terminal.since,
+        message: undefined,
+        prompt: undefined,
+      });
+      continue;
+    }
     const state = tab.props.dead
       ? "exited"
       : status === undefined && terminal.state === "completed" && seenSince(seen[tab.id], terminal)
@@ -265,7 +290,7 @@ export function sessionsOf(input: SessionsInput, workspace: WorkspaceMeta): Agen
       prompt: status?.prompt,
     });
   }
-  return sessions;
+  return { sessions, shells };
 }
 
 export function buildFamily(input: FamilyInput): SessionFamily | null {
@@ -279,7 +304,7 @@ export function buildFamily(input: FamilyInput): SessionFamily | null {
     workspace,
     isRoot: workspace.id === root.id,
     branch: workspace.task?.branch,
-    sessions: sessionsOf(input, workspace),
+    ...tabSessionsOf(input, workspace),
   }));
   return { root, worktrees };
 }
@@ -306,6 +331,16 @@ export function sameSession(a: AgentSession, b: AgentSession): boolean {
   );
 }
 
+function sameSessions(a: readonly AgentSession[], b: readonly AgentSession[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((session, i) => {
+      const other = b[i];
+      return other !== undefined && sameSession(session, other);
+    })
+  );
+}
+
 export function sameFamily(a: SessionFamily | null, b: SessionFamily | null): boolean {
   if (a === null || b === null) return a === b;
   if (a.root !== b.root || a.worktrees.length !== b.worktrees.length) return false;
@@ -315,8 +350,8 @@ export function sameFamily(a: SessionFamily | null, b: SessionFamily | null): bo
       x.workspace === y.workspace &&
       x.isRoot === y.isRoot &&
       x.branch === y.branch &&
-      x.sessions.length === y.sessions.length &&
-      x.sessions.every((s, j) => sameSession(s, y.sessions[j]))
+      sameSessions(x.sessions, y.sessions) &&
+      sameSessions(x.shells, y.shells)
     );
   });
 }

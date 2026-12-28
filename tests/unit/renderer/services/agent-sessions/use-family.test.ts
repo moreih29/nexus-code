@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
-  mergeChanges,
+  mergeReads,
   startPolling,
   type WorktreeChanges,
 } from "../../../../../src/renderer/services/agent-sessions/use-family";
@@ -53,7 +53,7 @@ describe("startPolling", () => {
   });
 });
 
-describe("mergeChanges", () => {
+describe("mergeReads", () => {
   const a: WorktreeChanges = { branch: "main", files: [{ relPath: "a.ts", code: "M" }] };
   const b: WorktreeChanges = { branch: "task", files: [] };
 
@@ -62,7 +62,7 @@ describe("mergeChanges", () => {
       ["a", a],
       ["gone", b],
     ]);
-    const next = mergeChanges(prev, [
+    const next = mergeReads(prev, [
       ["a", undefined],
       ["b", b],
       ["never", undefined],

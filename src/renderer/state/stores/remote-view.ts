@@ -15,6 +15,7 @@ export interface RemoteTarget {
   path: string;
   tabId: string;
   kind: "claude" | "codex" | "terminal";
+  agent?: string;
   title: string;
   state?: SessionState;
   profile?: string;
@@ -51,6 +52,7 @@ export interface ListedSessions {
     workspaceId: string;
     tabId: string;
     kind: RemoteTarget["kind"];
+    agent?: string;
     title: string;
     state: SessionState;
     profile?: string;
@@ -64,13 +66,15 @@ export function refreshRemoteTarget(
   workspace?: ListedSessions["workspaces"][number],
   session?: ListedSessions["sessions"][number],
 ): RemoteTarget {
-  const { cwd: _cwd, ask: _ask, ...rest } = target;
+  const { cwd: _cwd, ask: _ask, agent: _agent, ...rest } = target;
+  const agent = session ? session.agent : target.agent;
   const cwd = session ? session.cwd : target.cwd;
   const ask = session ? askOf(session) : target.ask;
   const updated: RemoteTarget = {
     ...rest,
     ...(cwd ? { cwd } : {}),
     ...(ask ? { ask } : {}),
+    ...(agent ? { agent } : {}),
     title: remoteDisplayName(session?.title ?? target.title),
     kind: session?.kind ?? target.kind,
     state: session?.state ?? target.state,
@@ -83,6 +87,7 @@ export function refreshRemoteTarget(
   if (
     updated.title === target.title &&
     updated.kind === target.kind &&
+    updated.agent === target.agent &&
     updated.state === target.state &&
     updated.profile === target.profile &&
     updated.cwd === target.cwd &&

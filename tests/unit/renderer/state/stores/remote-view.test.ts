@@ -48,6 +48,19 @@ describe("remote sessions as tabs", () => {
     expect(useRemoteViewStore.getState().targets.get(KEY)).toEqual(target);
   });
 
+  it("follows the agent that a terminal runs", () => {
+    const terminal = { ...target, kind: "terminal" as const };
+    const listed = (agent?: string) => ({
+      workspaces: [{ id: "w1", name: "api", path: "/src/api" }],
+      sessions: [{ ...terminal, ...(agent ? { agent } : {}) }],
+    });
+    useRemoteViewStore.getState().open(terminal);
+    useRemoteViewStore.getState().refresh("d2", listed("claude"));
+    expect(useRemoteViewStore.getState().targets.get(KEY)?.agent).toBe("claude");
+    useRemoteViewStore.getState().refresh("d2", listed());
+    expect(useRemoteViewStore.getState().targets.get(KEY)?.agent).toBeUndefined();
+  });
+
   it("opened again, comes to the front of its panel once", () => {
     const other = { ...target, tabId: "t2", title: "Other" };
     useRemoteViewStore.getState().open(target);

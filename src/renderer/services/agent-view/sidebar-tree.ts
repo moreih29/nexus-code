@@ -1,7 +1,8 @@
 import type { SessionFamily, WorktreeEntry } from "../agent-sessions/model";
 import type { RowGroup } from "../agent-sessions/rows";
-import { type SessionTreeNode, treeSessions } from "../agent-sessions/session-tree";
+import { leafNode, type SessionTreeNode, treeSessions } from "../agent-sessions/session-tree";
 import { type AgentOrder, type DropEdge, moveKey, orderSessions, reorderSubset } from "./order";
+import type { ListEntry } from "./workspace-sections";
 
 export function statusTrees(
   roots: readonly SessionTreeNode[],
@@ -44,8 +45,7 @@ export function workspaceTrees(
   families: readonly SessionFamily[],
   roots: readonly SessionTreeNode[],
   order: AgentOrder,
-  searching: boolean,
-  includeEmpty: (worktree: WorktreeEntry) => boolean = (worktree) => worktree.isRoot && !searching,
+  includeEmpty: (worktree: WorktreeEntry) => boolean,
 ): readonly { family: SessionFamily; worktrees: readonly SidebarWorktree[] }[] {
   const byWorkspace = new Map<string, SessionTreeNode[]>();
   const hosted = new Map<string, number>();
@@ -72,4 +72,27 @@ export function workspaceTrees(
     });
     return worktrees.length ? [{ family, worktrees }] : [];
   });
+}
+
+export function localListEntries(
+  families: readonly SessionFamily[],
+  roots: readonly SessionTreeNode[],
+  order: AgentOrder,
+): readonly ListEntry[] {
+  const byWorkspace = Map.groupBy(roots, ({ session }) => session.workspaceId);
+  return families.flatMap(({ worktrees }) =>
+    worktrees.flatMap(({ workspace, shells }) =>
+      orderSessions(
+        [
+          ...(byWorkspace.get(workspace.id) ?? []).map((node) => ({ key: node.session.key, node })),
+          ...shells.map((shell) => ({
+            key: shell.key,
+            node: leafNode(shell),
+            shell: true as const,
+          })),
+        ],
+        order[workspace.id],
+      ),
+    ),
+  );
 }

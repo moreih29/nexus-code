@@ -5,7 +5,6 @@ import type { RemoteSession } from "../../../../packages/remote-protocol/src/rpc
 import type { RoomPeer } from "../../../shared/remote/room";
 import { boundedPeerFoldKey } from "../../../shared/types/agent-view";
 import { shortId } from "../../../shared/util/short-id";
-import { leafHolding, remoteSessionKey } from "../../services/agent-view/layout";
 import { reorderSubset } from "../../services/agent-view/order";
 import type { RemoteResults } from "../../services/agent-view/remote-results";
 import { remoteGroupOf } from "../../services/agent-view/remote-session-tree";
@@ -13,12 +12,9 @@ import { moveSessionRoot } from "../../services/agent-view/sidebar-tree";
 import { remoteDisplayName } from "../../services/remote/display-name";
 import { type PeerSessions, peerServes, peerSpeaks } from "../../services/remote/room";
 import { useAgentViewStore } from "../../state/stores/agent-view";
-import { cn } from "../../utils/cn";
 import { AgentRows } from "../agent-list/agent-rows";
 import { SessionMenu, useSessionRename } from "../agent-list/session-menu";
-import { StateGlyph } from "../agent-list/session-status";
-import { FoldChevron } from "../agent-list/session-tree-rows";
-import { GROUP_STATE, GROUP_TINT } from "../agent-list/state-look";
+import { FoldChevron, StateSummary } from "../agent-list/session-tree-rows";
 import { ConsentPages, PeerConsentCard, usePeerConsents } from "./remote-consents";
 import { RemoteNewMenu } from "./remote-new-menu";
 import { type PeerAction, PLATFORMS, RemotePeerActions } from "./remote-peer-actions";
@@ -38,25 +34,20 @@ import {
   agentRunsOf,
   canReorderSession,
   FAILURE_SCHEMA,
+  remoteListEntries,
+  remoteSessionBusy,
   tabIdOf,
-  workspaceGroups,
 } from "./remote-session-lists";
 import { OpenRemoteSessionRow } from "./remote-session-row";
-import { HungTerminals, WorkspaceHeading } from "./remote-workspace-heading";
+import type { SessionReorder } from "./session-drop";
+import { WorkspaceHeading } from "./workspace-heading";
 import {
-  hoverWorkspaceReorder,
-  leaveWorkspaceReorder,
-  type SessionReorder,
-  useSessionReordering,
-} from "./session-drop";
+  useWorkspaceSections,
+  type WorkspaceFoldKey,
+  WorkspaceSections,
+} from "./workspace-sections";
 
 const ORDER_CONFIRM_MS = 18_000;
-
-function toggleWorkspace(current: ReadonlySet<string>, id: string): ReadonlySet<string> {
-  const next = new Set(current);
-  if (!next.delete(id)) next.add(id);
-  return next;
-}
 
 export function PeerGroup({
   peer,
@@ -78,11 +69,9 @@ export function PeerGroup({
   const { t } = useTranslation();
   const folds = useAgentViewStore((s) => s.folded);
   const peerFoldKey = boundedPeerFoldKey(`peer:${peer.id}`);
-  const workspaceFoldKey = (id: string) => boundedPeerFoldKey(`peer-ws:${peer.id}:${id}`);
-  const reorderingRow = useSessionReordering(peer.id);
+  const foldKey: WorkspaceFoldKey = (id, part) =>
+    boundedPeerFoldKey(`peer-ws:${peer.id}:${id}${part ? `:${part}` : ""}`);
   const searching = query.trim() !== "";
-  const [terminalsIn, setTerminalsIn] = useState<ReadonlySet<string>>(() => new Set());
-  const [worktreesIn, setWorktreesIn] = useState<ReadonlySet<string>>(() => new Set());
   const rename = useSessionRename(renamePeerSession);
   const [pendingOrders, setPendingOrders] = useState<ReadonlyMap<string, readonly string[]>>(
     () => new Map(),
@@ -103,43 +92,27 @@ export function PeerGroup({
           ),
         }
       : rawList;
-  const root = useAgentViewStore((s) => s.root);
   const opens = peerServes(peer, "chat.control") || peerServes(peer, "terminal.control");
   const canReorder = !searching && peerServes(peer, "sessions.reorder");
-  const ids = new Set([
-    ...(list?.workspaces ?? []).map((workspace) => workspace.id),
-    ...(list?.sessions ?? []).map((session) => session.workspaceId),
-  ]);
-  const workspaceFolds = new Set([...ids].filter((id) => folds.has(workspaceFoldKey(id))));
-  const reordering = reorderingRow ? new Set([reorderingRow.workspaceId]) : undefined;
-  const {
-    groups,
-    workspaces,
-    branches,
-    byKey,
-    plain,
-    worktreeCounts,
-    foldedWorkspaces,
-    hiddenCounts,
-  } = workspaceGroups(list, {
-    query,
+  const ordered = [...pendingOrders].reduce<readonly RemoteSession[]>(
+    (rows, [workspaceId, tabIds]) =>
+      reorderSubset(rows, tabIds, (s) => (s.workspaceId === workspaceId ? s.tabId : "")),
+    list?.sessions ?? [],
+  );
+  const { entries, byKey } = remoteListEntries(peer.id, ordered, query);
+  const workspaces = new Map(list?.workspaces.map((w) => [w.id, w]) ?? []);
+  const sections = useWorkspaceSections({
     deviceId: peer.id,
-    opens,
-    inPanel: (s) => leafHolding(root, remoteSessionKey({ deviceId: peer.id, ...s })) !== null,
-    worktreesIn,
-    terminalsIn,
-    folds: workspaceFolds,
-    reordering,
+    workspaces: list?.workspaces ?? [],
+    entries,
+    query,
+    canStart: opens,
+    busy: (key) => remoteSessionBusy(byKey.get(key)),
+    foldKey,
   });
   const consents = usePeerConsents(peer.id, list?.consents);
-  const counts = [
-    [
-      "attention",
-      (list?.sessions.filter((s) => remoteGroupOf(s) === "attention").length ?? 0) +
-        consents.length,
-    ],
-    ["running", list?.sessions.filter((s) => s.state === "running").length ?? 0],
-  ] as const;
+  const counts = { attention: consents.length, running: 0, done: 0, idle: 0 };
+  for (const session of list?.sessions ?? []) counts[remoteGroupOf(session)]++;
   const names = new Map(list?.workspaces.map((w) => [w.id, remoteDisplayName(w.name)]) ?? []);
   useEffect(() => {
     if (!rawList) return;
@@ -154,13 +127,20 @@ export function PeerGroup({
     });
   }, [rawList]);
 
-  const isDraggableRoot = (session: RemoteSession) =>
-    canReorderSession(session) && branches.has(remoteSessionKey({ deviceId: peer.id, ...session }));
+  const movableIn = Map.groupBy(
+    entries.flatMap(({ node }) => {
+      const session = byKey.get(node.session.key);
+      return session && canReorderSession(session) ? [session] : [];
+    }),
+    (session) => session.workspaceId,
+  );
   const reorderIn =
-    (workspaceId: string, rows: readonly RemoteSession[]): SessionReorder =>
+    (workspaceId: string): SessionReorder =>
     (moved, target, edge) => {
-      const keys = rows.filter(canReorderSession).map(tabIdOf);
-      const roots = rows.filter(isDraggableRoot).map(tabIdOf);
+      const keys = ordered
+        .filter((session) => session.workspaceId === workspaceId && canReorderSession(session))
+        .map(tabIdOf);
+      const roots = (movableIn.get(workspaceId) ?? []).map(tabIdOf);
       const tabIds = moveSessionRoot(keys, roots, moved, target, edge).filter(
         (id, i) => id !== keys[i],
       );
@@ -177,7 +157,6 @@ export function PeerGroup({
         if (ok) setTimeout(() => preview(undefined), ORDER_CONFIRM_MS);
       });
     };
-  const headed = new Set(groups.map(([id]) => id));
   const rowOf = (
     workspaceId: string,
     session: RemoteSession,
@@ -242,22 +221,8 @@ export function PeerGroup({
             {PLATFORMS.get(peer.platform) ?? remoteDisplayName(peer.platform)}
           </span>
           {folded && list && (
-            <span className="ml-auto flex shrink-0 items-center gap-2 text-app-micro whitespace-nowrap tabular-nums">
-              {counts.map(
-                ([group, count]) =>
-                  count > 0 && (
-                    <span
-                      key={group}
-                      className={cn("inline-flex items-center gap-0.5", GROUP_TINT[group])}
-                      title={t(`agentList.group.${group}`)}
-                      data-testid={`remote-peer-count-${group}`}
-                    >
-                      <StateGlyph state={GROUP_STATE[group]} still />
-                      <span className="sr-only">{t(`agentList.group.${group}`)} </span>
-                      {count}
-                    </span>
-                  ),
-              )}
+            <span className="ml-auto">
+              <StateSummary counts={counts} testPrefix="remote-peer" />
             </span>
           )}
         </RemotePeerHeader>
@@ -293,127 +258,57 @@ export function PeerGroup({
                   </ConsentPages>
                 </div>
               )}
-              {groups.length === 0 ? (
+              {sections.length === 0 ? (
                 <p className="px-2 py-1 text-app-micro text-muted-foreground">
                   {t("agentView.remote.empty")}
                 </p>
               ) : (
-                groups.map(([workspaceId, rows]) => {
-                  const pending = pendingOrders.get(workspaceId);
-                  const ordered = pending ? reorderSubset(rows, pending, tabIdOf) : rows;
-                  const orderRows =
-                    rawList?.sessions.filter((session) => session.workspaceId === workspaceId) ??
-                    rows;
-                  const reorder =
-                    canReorder && !pending && orderRows.filter(isDraggableRoot).length > 1
-                      ? reorderIn(workspaceId, orderRows)
-                      : undefined;
-                  const terminals = plain.get(workspaceId) ?? [];
-                  const unfolded = terminalsIn.has(workspaceId);
-                  const workspace = workspaces.get(workspaceId);
-                  const worktreeCount = worktreeCounts.get(workspaceId);
-                  const parent = workspace?.parentId;
-                  const hung = parent !== undefined && workspaces.has(parent) && headed.has(parent);
-                  const workspaceFolded = foldedWorkspaces.has(workspaceId);
-                  const parentFolded = parent !== undefined && foldedWorkspaces.has(parent);
-                  return (
-                    // biome-ignore lint/a11y/noStaticElementInteractions: restores the fold when a native row drag leaves
-                    <div
-                      key={workspaceId}
-                      onDragLeave={(event) => leaveWorkspaceReorder(event, peer.id, workspaceId)}
-                      className={cn(
-                        "flex flex-col not-first:mt-1.5",
-                        hung && "ml-3.5 border-border border-l",
-                      )}
-                      data-task={hung ? "" : undefined}
-                    >
+                <WorkspaceSections
+                  sections={sections}
+                  deviceId={peer.id}
+                  foldKey={foldKey}
+                  nameOf={(id) => names.get(id) ?? id}
+                  reorderOf={({ id }) =>
+                    canReorder && !pendingOrders.has(id) && (movableIn.get(id)?.length ?? 0) > 1
+                      ? reorderIn(id)
+                      : undefined
+                  }
+                  renderHeading={(state) => {
+                    const workspace = workspaces.get(state.workspaceId);
+                    return (
                       <WorkspaceHeading
-                        name={names.get(workspaceId) ?? workspaceId}
-                        workspace={workspace}
-                        onDragOver={
-                          reorder
-                            ? (event) => hoverWorkspaceReorder(event, workspaceId, peer.id)
-                            : undefined
-                        }
-                        fold={
-                          parentFolded
-                            ? undefined
-                            : {
-                                folded: workspaceFolded,
-                                hidden: hiddenCounts.get(workspaceId) ?? 0,
-                                toggle: () =>
-                                  useAgentViewStore
-                                    .getState()
-                                    .toggleFolded(workspaceFoldKey(workspaceId)),
-                              }
-                        }
-                        worktrees={
-                          workspaceFolded || worktreeCount === undefined
-                            ? undefined
-                            : {
-                                count: worktreeCount,
-                                open: worktreesIn.has(workspaceId),
-                                toggle: () =>
-                                  setWorktreesIn((now) => toggleWorkspace(now, workspaceId)),
-                              }
-                        }
-                        terminals={
-                          terminals.length > 0
-                            ? {
-                                count: terminals.length,
-                                open: unfolded,
-                                toggle: () =>
-                                  setTerminalsIn((now) => toggleWorkspace(now, workspaceId)),
-                              }
-                            : undefined
-                        }
+                        {...state}
+                        name={names.get(state.workspaceId) ?? state.workspaceId}
+                        git={workspace?.git}
                         menu={
-                          opens && workspace ? (
-                            <RemoteNewMenu peer={peer} workspace={workspace} />
-                          ) : undefined
+                          opens && workspace && <RemoteNewMenu peer={peer} workspace={workspace} />
                         }
                       />
-                      {unfolded && terminals.length > 0 && (
-                        <HungTerminals
-                          rows={terminals.map((session) => ({
-                            key: session.tabId,
-                            row: rowOf(workspaceId, session),
-                          }))}
-                        />
-                      )}
-                      {ordered.map((session) => {
-                        const key = remoteSessionKey({ deviceId: peer.id, ...session });
-                        const node = branches.get(key);
-                        return node ? (
-                          <RemoteSessionBranch
-                            key={key}
-                            root={node}
-                            folded={folds}
-                            searching={searching}
-                            navigation={navigation}
-                            workspaceOf={(id) => workspaces.get(id)}
-                            renderRow={(branch, tree) => {
-                              const row = byKey.get(branch.session.key);
-                              return (
-                                row &&
-                                rowOf(
-                                  row.workspaceId,
-                                  row,
-                                  branch.depth === 0 && canReorderSession(row)
-                                    ? reorder
-                                    : undefined,
-                                  tree,
-                                )
-                              );
-                            }}
-                          />
-                        ) : (
-                          rowOf(workspaceId, session)
+                    );
+                  }}
+                  renderBranch={(root, _section, reorder) => (
+                    <RemoteSessionBranch
+                      key={root.session.key}
+                      root={root}
+                      folded={folds}
+                      searching={searching}
+                      navigation={navigation}
+                      workspaceOf={(id) => workspaces.get(id)}
+                      renderRow={(branch, tree) => {
+                        const row = byKey.get(branch.session.key);
+                        return (
+                          row &&
+                          rowOf(
+                            row.workspaceId,
+                            row,
+                            branch.depth === 0 && canReorderSession(row) ? reorder : undefined,
+                            tree,
+                          )
                         );
-                      })}
-                    </div>
-                  );
-                })
+                      }}
+                    />
+                  )}
+                />
               )}
             </>
           )}

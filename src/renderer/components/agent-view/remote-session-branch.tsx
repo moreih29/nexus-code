@@ -60,7 +60,7 @@ export function RemoteSessionBranch({
             node.session.workspaceId !== root.session.workspaceId
               ? workspaceOf(node.session.workspaceId)
               : undefined,
-          parent: <RemoteParent node={node} navigation={navigation} />,
+          parent: remoteParent(node, navigation),
           family: node.count > 0 && (
             <FamilyFold
               session={node.session}
@@ -76,17 +76,11 @@ export function RemoteSessionBranch({
   );
 }
 
-function RemoteParent({
-  node,
-  navigation,
-}: {
-  node: SessionTreeNode;
-  navigation?: RemoteTreeNavigation;
-}) {
+function remoteParent(node: SessionTreeNode, navigation?: RemoteTreeNavigation): ReactNode {
   const parentName =
     visibleParentName(node) ??
     (node.depth === 0 && !node.session.parent?.tabId ? node.parentName : undefined);
-  if (!parentName && !node.parentClosed) return null;
+  if (!parentName && !node.parentClosed) return undefined;
   return (
     <RemoteParentChip
       name={parentName}

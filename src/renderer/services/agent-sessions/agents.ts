@@ -47,6 +47,10 @@ export function agentsOf(activity: ActivityByKey, key: string): readonly AgentRu
   return activity.get(key)?.agents ?? [];
 }
 
+export function hasWorkingAgent(agents: readonly AgentRun[]): boolean {
+  return agents.some(({ state }) => state === "running" || state === "permissionPending");
+}
+
 export function liveAgents(agents: readonly AgentRun[]): AgentRun[] {
   return agents.filter(isLive);
 }

@@ -94,6 +94,18 @@ export function sessionTree(sessions: readonly AgentSession[]): readonly Session
   return roots.map((root) => branch(root, 0));
 }
 
+export function leafNode(session: AgentSession): SessionTreeNode {
+  return {
+    session,
+    children: [],
+    depth: 0,
+    count: 0,
+    counts: { attention: 0, running: 0, done: 0, idle: 0 },
+    group: session.phase,
+    since: session.since,
+  };
+}
+
 export function searchSessionTree(
   roots: readonly SessionTreeNode[],
   query: string,
@@ -122,7 +134,7 @@ export function sessionChildren(
   };
 }
 
-export function* treeSessions(roots: readonly SessionTreeNode[]): Iterable<AgentSession> {
+export function* treeSessions(roots: readonly SessionTreeNode[]): Generator<AgentSession> {
   for (const node of roots) {
     yield node.session;
     yield* treeSessions(node.children);

@@ -67,24 +67,23 @@ export function PeerStatusView({
   const folds = useUIStore((s) => s.agentListFoldedGroups);
   const familyFolds = useAgentViewStore((s) => s.folded);
   const searching = query.trim() !== "";
-  const { groups } = statusGroups([], [{ peer: device, list }], query, () => false);
+  const { groups } = statusGroups([{ peer: device, list }], query, () => false);
   return (
     <StatusSections
       searching={searching}
       empty={<ListNote>{searching ? t("agentList.list.no_match") : t("agentList.none")}</ListNote>}
       testId="peer-agent-list-status-view"
       sections={groups.map(({ group, rows }) => {
-        const remoteRows = rows.flatMap((row) => (row.kind === "remote" ? [row] : []));
         return {
           group,
-          count: remoteRows.length,
+          count: rows.length,
           folded: !searching && folds.has(group),
           onToggle: () => useUIStore.getState().toggleAgentListGroup(group),
           onMarkRead:
             group === "done"
               ? () =>
                   results.markSeen(
-                    remoteRows.flatMap((row) =>
+                    rows.flatMap((row) =>
                       [...treeSessions([row.node])].flatMap((member) => {
                         const session = row.byKey.get(member.key);
                         return session
@@ -101,7 +100,7 @@ export function PeerStatusView({
                   )
               : undefined,
           body: () =>
-            remoteRows.map((row) => (
+            rows.map((row) => (
               <RemoteSessionBranch
                 key={row.node.session.key}
                 root={row.node}

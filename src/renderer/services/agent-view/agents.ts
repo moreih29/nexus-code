@@ -11,7 +11,7 @@ import {
   type SessionsInput,
   sameFamily,
   sameSession,
-  sessionsOf,
+  tabSessionsOf,
 } from "../agent-sessions/model";
 
 export interface AgentsInput extends SessionsInput {
@@ -35,7 +35,8 @@ export function buildAgents(input: AgentsInput, previous?: Agents): Agents {
   const byKey = new Map<string, AgentEntry>();
   const families = ordered.map((root) => {
     const worktrees = [root, ...tasksOf(input.workspaces, root.id)].map((workspace) => {
-      const sessions = sessionsOf(input, workspace).map((session) => {
+      const tabs = tabSessionsOf(input, workspace);
+      const sessions = tabs.sessions.map((session) => {
         const prior = previous?.byKey.get(session.key);
         const kept = prior && sameSession(prior.session, session) ? prior.session : session;
         const entry =
@@ -50,6 +51,7 @@ export function buildAgents(input: AgentsInput, previous?: Agents): Agents {
         isRoot: workspace.id === root.id,
         branch: workspace.task?.branch,
         sessions,
+        shells: tabs.shells,
       };
     });
     return { root, worktrees };

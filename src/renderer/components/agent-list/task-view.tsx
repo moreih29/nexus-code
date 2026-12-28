@@ -80,7 +80,7 @@ export function TaskView({
   const needle = query.trim().toLowerCase();
   const searching = needle !== "";
   const groups =
-    workspaceTrees([family], roots, order, searching, (worktree) =>
+    workspaceTrees([family], roots, order, (worktree) =>
       localWorktreeName(worktree, undefined).toLowerCase().includes(needle),
     )[0]?.worktrees ?? [];
   const base = changes.get(family.root.id)?.branch;
