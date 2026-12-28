@@ -6,6 +6,7 @@ import { useShallow } from "zustand/shallow";
 import { cn } from "@/utils/cn";
 import type { StatusEntry } from "../../../shared/claude/status";
 import { appErrorFailed } from "../../../shared/error/app-error";
+import type { GitFacts } from "../../../shared/git/facts";
 import { locationLabel, type WorkspaceMeta } from "../../../shared/types/workspace";
 import { useIpcAction } from "../../hooks/use-ipc-action";
 import { ipcCallResult } from "../../ipc/client";
@@ -29,6 +30,7 @@ import { useWorkspaceUpdate } from "./workspace-rename";
 
 interface WorkspaceRowProps {
   ws: WorkspaceMeta;
+  git: GitFacts | undefined;
   taskIds: readonly string[];
   isActive: boolean;
   isDragSource: boolean;
@@ -41,6 +43,7 @@ interface WorkspaceRowProps {
 
 export function WorkspaceRow({
   ws,
+  git,
   taskIds,
   isActive,
   isDragSource,
@@ -96,7 +99,7 @@ export function WorkspaceRow({
     [wsTabs, shownGlyph],
   );
 
-  const branch = useWorkspaceBranch(ws.id);
+  const branch = useWorkspaceBranch(ws.id, git);
 
   const pathLine = useMemo(() => secondaryWorkspaceText(ws), [ws]);
 
