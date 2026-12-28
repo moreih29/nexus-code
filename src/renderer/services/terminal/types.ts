@@ -3,6 +3,7 @@ import type { TerminalOpener } from "../../../shared/chat/relay";
 import type { ShellChoice } from "../../../shared/pty/shell";
 import type { AnsiScreen } from "./buffer-ansi";
 import type { TerminalLike } from "./controller-types";
+import type { ScreenReader } from "./screen-reader";
 
 export interface TerminalInput {
   openedBy?: TerminalOpener;
@@ -83,6 +84,7 @@ export interface TerminalController {
   focus: (wanted?: () => boolean) => void;
   readText: (lines: number, ansi?: boolean) => string;
   readScreen: (lines: number) => AnsiScreen;
+  screenReader: () => ScreenReader;
   fitTo: (dimensions: TerminalDimensions) => boolean;
   input: (text: string, mode: "paste" | "keys") => boolean;
   getInputCheckpoint: () => TerminalInputCheckpoint;

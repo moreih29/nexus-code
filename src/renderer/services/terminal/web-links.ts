@@ -94,8 +94,11 @@ function hiddenUrlOf(term: TerminalLike, cell: LinkCell): string | undefined {
 export function rowUrlsOf(term: TerminalLike): RowUrls {
   const buffer = term.buffer.active;
   let cut: readonly RowPart[] = [];
+  let last = -1;
   return (y) => {
-    if (!cut.some((row) => row.y === y)) cut = cutAddressFrom(buffer, y) ?? [];
+    const find = y === last + 1 ? cutAddressFrom : cutAddressAt;
+    if (!cut.some((row) => row.y === y)) cut = find(buffer, y) ?? [];
+    last = y;
     const links = cutLinks(buffer, cut, y);
     return (x, cell) =>
       hiddenUrlOf(term, cell) ??

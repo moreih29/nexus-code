@@ -10,7 +10,7 @@ import {
   resolvedTerminalFontSize,
 } from "../../state/stores/terminal";
 import { useTerminalProgressStore } from "../../state/stores/terminal-progress";
-import { type AnsiScreen, bufferAnsi, bufferScreen } from "./buffer-ansi";
+import { type AnsiScreen, bufferAnsi } from "./buffer-ansi";
 import {
   bufferText,
   currentThemeId,
@@ -43,6 +43,7 @@ import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
 import { ReplayWriter } from "./replay-writer";
 import { restWhileHidden } from "./rest-while-hidden";
+import { createScreenReader, readTerminalScreen, type ScreenReader } from "./screen-reader";
 import { FOLLOWS_CURSOR, terminalLinkHandler, terminalOptions } from "./terminal-options";
 import { TerminalSignals } from "./terminal-signals";
 import { installTitleSync } from "./title-sync";
@@ -137,13 +138,11 @@ class XtermTerminalController implements TerminalController {
   }
 
   readScreen(lines: number): AnsiScreen {
-    const { term } = this;
-    const buffer = term?.buffer.active;
-    if (!term || !buffer?.getLine || buffer.length === undefined) return { text: "" };
-    const { cursorX, cursorY, baseY } = buffer;
-    const shown = !this.cursorHidden && cursorX !== undefined && cursorY !== undefined;
-    const cursor = shown ? { row: (baseY ?? 0) + cursorY, cell: cursorX } : null;
-    return bufferScreen(buffer, lines, cursor, rowUrlsOf(term));
+    return readTerminalScreen(this.term, lines, this.cursorHidden);
+  }
+
+  screenReader(): ScreenReader {
+    return createScreenReader(() => ({ term: this.term, cursorHidden: this.cursorHidden }));
   }
 
   nextOutput(timeoutMs: number): Promise<boolean> {
