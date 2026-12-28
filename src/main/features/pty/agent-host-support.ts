@@ -12,6 +12,7 @@ export type EventCallback = (args: unknown) => void;
 export interface AgentSpawnResult {
   pid: number;
   attached?: boolean;
+  followsCursor?: boolean;
 }
 
 export interface AgentPtySession {

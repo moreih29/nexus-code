@@ -161,6 +161,7 @@ export const workspaceContracts = {
           pid: IntegerSchema,
           shellPath: z.string().optional(),
           missingShell: z.string().optional(),
+          followsCursor: z.boolean().optional(),
         }),
       ),
       write: call(PtyWorkspaceTabSchema.extend({ data: z.string() }), z.void()),

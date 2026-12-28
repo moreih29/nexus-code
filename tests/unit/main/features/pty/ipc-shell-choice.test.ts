@@ -42,11 +42,16 @@ class FakeAgentChannel implements AgentChannel {
   readonly ready = Promise.resolve();
   readonly spawnCalls: SpawnCall[] = [];
   attach = false;
+  followsCursor = false;
 
   async call<TResult = unknown>(method: string, params?: unknown): Promise<TResult> {
     if (method === "pty.spawn") {
       this.spawnCalls.push(params as SpawnCall);
-      return (this.attach ? { pid: 42, attached: true } : { pid: 42 }) as TResult;
+      return {
+        pid: 42,
+        ...(this.attach ? { attached: true } : {}),
+        ...(this.followsCursor ? { followsCursor: true } : {}),
+      } as TResult;
     }
     return {} as TResult;
   }
@@ -178,6 +183,17 @@ describe("pty.spawn — the shell of a local terminal", () => {
     const result = await call("spawn", spawnArgs({ shell: { kind: "detected", id: "pwsh" } }));
 
     expect(result).toEqual({ pid: 42, shellPath: GIT_BASH });
+  });
+
+  test("a terminal that asks for the cursor after a resize says so, new or reconnected", async () => {
+    const { call, agent } = setup({});
+    agent.followsCursor = true;
+    const opened = await call("spawn", spawnArgs());
+    agent.attach = true;
+    const reconnected = await call("spawn", spawnArgs());
+
+    expect(opened).toEqual({ pid: 42, shellPath: POWERSHELL, followsCursor: true });
+    expect(reconnected).toEqual({ pid: 42, shellPath: POWERSHELL, followsCursor: true });
   });
 
   test("an SSH workspace never gets a local shell", async () => {

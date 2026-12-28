@@ -7,6 +7,7 @@ import { ipcListen } from "@/ipc/client";
 import { registerTabFocusTarget, requestTabFocus } from "@/services/tab-focus";
 import { createTerminalController } from "@/services/terminal/controller";
 import type { TerminalProgress } from "@/services/terminal/osc-progress";
+import { sessionFollowsCursor } from "@/services/terminal/pty-client";
 import { subscribeTerminalReopenRequest } from "@/services/terminal/reopen-requests";
 import { registerTerminalController } from "@/services/terminal/terminal-registry";
 import type { TerminalController } from "@/services/terminal/types";
@@ -208,7 +209,9 @@ export function TerminalView({
     const location = useWorkspacesStore
       .getState()
       .workspaces.find((w) => w.id === workspaceId)?.location;
-    const windowsPty = windowsPtyFor(window.host, location);
+    const windowsPty = sessionFollowsCursor(workspaceId, tabId)
+      ? undefined
+      : windowsPtyFor(window.host, location);
     const controller = createTerminalController({
       workspaceId,
       tabId,

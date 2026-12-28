@@ -83,11 +83,7 @@ class AgentPtyHostHandle extends AgentPtyHostEvents implements PtyHostHandle {
     this.listeners.clear();
   }
 
-  protected spawn(
-    args: unknown,
-    workspaceId: string,
-    tabId: string,
-  ): Promise<{ pid: number; attached?: boolean }> {
+  protected spawn(args: unknown, workspaceId: string, tabId: string): Promise<AgentSpawnResult> {
     const key = sessionKey(workspaceId, tabId);
     const wasUnwanted = this.isUnwanted(workspaceId, tabId);
     this.settleUnwanted(workspaceId, tabId);
@@ -142,7 +138,11 @@ class AgentPtyHostHandle extends AgentPtyHostEvents implements PtyHostHandle {
       log.info(
         `a terminal started (tab=${key}, pid=${result.pid}${result.attached ? ", already running" : ""})`,
       );
-      return result.attached ? { pid: result.pid, attached: true } : { pid: result.pid };
+      return {
+        pid: result.pid,
+        ...(result.attached ? { attached: true } : {}),
+        ...(result.followsCursor ? { followsCursor: true } : {}),
+      };
     });
     void run.then(
       () => this.spawning.delete(key),

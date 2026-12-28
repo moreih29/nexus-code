@@ -7,6 +7,7 @@ import type { PtyClient, PtyClientOptions, SpawnedSession, TerminalDimensions } 
 
 const pendingAckBytesBySessionKey = new Map<string, number>();
 const liveSessions = new Set<string>();
+const cursorFollowingSessions = new Set<string>();
 const spawnPromisesBySessionKey = new Map<string, Promise<SpawnedSession>>();
 interface InputQueue {
   pending: string;
@@ -60,6 +61,8 @@ export function spawnSession(
       const result = unwrapIpcResult(ipcRes);
       if (spawnPromisesBySessionKey.get(key) === promise) {
         liveSessions.add(key);
+        if (result.followsCursor) cursorFollowingSessions.add(key);
+        else cursorFollowingSessions.delete(key);
         noteStartupSpawn(key, workspaceId, tabId, result.shellPath);
       }
       return result;
@@ -75,6 +78,10 @@ export function spawnSession(
 
   spawnPromisesBySessionKey.set(key, promise);
   return promise;
+}
+
+export function sessionFollowsCursor(workspaceId: string, tabId: string): boolean {
+  return cursorFollowingSessions.has(sessionKey(workspaceId, tabId));
 }
 
 export function writeSession(workspaceId: string, tabId: string, data: string): void {
@@ -215,6 +222,7 @@ export function killSession(workspaceId: string, tabId: string): void {
 export function forgetSession(workspaceId: string, tabId: string): void {
   const key = sessionKey(workspaceId, tabId);
   liveSessions.delete(key);
+  cursorFollowingSessions.delete(key);
   spawnPromisesBySessionKey.delete(key);
   pendingAckBytesBySessionKey.delete(key);
   queuedInputBySessionKey.delete(key);

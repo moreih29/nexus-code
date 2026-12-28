@@ -224,6 +224,7 @@ class XtermTerminalController implements TerminalController {
 
   private noteSpawned(result: SpawnedSession): void {
     this.sandboxSessionId = crypto.randomUUID();
+    if (result.followsCursor && this.term) this.term.options.windowsPty = {};
     if (result.missingShell !== undefined) reportMissingShell(result.missingShell);
     if (result.shellPath !== undefined) {
       this.shellPath = result.shellPath;
@@ -240,8 +241,7 @@ class XtermTerminalController implements TerminalController {
   }
 
   applyTerminalSettings(): void {
-    if (this.disposed) return;
-    const term = this.term;
+    const term = this.disposed ? null : this.term;
     if (!term) return;
     term.options.fontSize = resolvedTerminalFontSize();
     term.options.cursorStyle = resolvedTerminalCursorStyle();

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -106,6 +107,8 @@ type session struct {
 }
 
 const wiggleRestoreDelay = 200 * time.Millisecond
+
+var answeredCursorQuery = regexp.MustCompile(`\x1b\[6n\x1b\[\d+;\d+H`)
 
 func New() *Service {
 	return &Service{
@@ -247,7 +250,7 @@ func (s *Service) Spawn(ctx context.Context, raw json.RawMessage) (any, error) {
 	if attempt.err != nil {
 		return nil, attempt.err
 	}
-	return SpawnResult{PID: attempt.session.child.Pid}, nil
+	return SpawnResult{PID: attempt.session.child.Pid, FollowsCursor: attempt.session.master.followsCursor()}, nil
 }
 
 func (s *Service) spawnSession(key tabKey, p SpawnParams) (*session, error) {
@@ -285,7 +288,7 @@ func (s *Service) spawnSession(key tabKey, p SpawnParams) (*session, error) {
 
 func (s *session) attach(cols, rows int) SpawnResult {
 	_ = s.resize(cols, rows)
-	return SpawnResult{PID: s.child.Pid, Attached: true}
+	return SpawnResult{PID: s.child.Pid, Attached: true, FollowsCursor: s.master.followsCursor()}
 }
 
 func (s *Service) Write(_ context.Context, raw json.RawMessage) (any, error) {
@@ -593,7 +596,11 @@ func (s *session) wiggleSIGWINCH() {
 	if s.setSizeFn != nil {
 		setSize = s.setSizeFn
 	}
-	_ = setSize(cols, rows-1)
+	nudged := rows - 1
+	if s.master.followsCursor() {
+		nudged = rows + 1
+	}
+	_ = setSize(cols, nudged)
 
 	time.Sleep(wiggleRestoreDelay)
 
@@ -815,8 +822,12 @@ func (s *Service) Replay(ctx context.Context, raw json.RawMessage) (any, error) 
 
 	sess.outputMu.Lock()
 	sess.ringMu.Lock()
-	replay := append([]byte(terminalReset), sess.ringContentsLocked()...)
+	contents := sess.ringContentsLocked()
 	sess.ringMu.Unlock()
+	if sess.master.followsCursor() {
+		contents = answeredCursorQuery.ReplaceAll(contents, nil)
+	}
+	replay := append([]byte(terminalReset), contents...)
 	err = sess.emitReplay(ctx, output, replay)
 	sess.outputMu.Unlock()
 	if err != nil {
