@@ -1,26 +1,18 @@
 import type { ILink, ILinkHandler } from "@xterm/xterm";
 import { webUrlsIn } from "../../../shared/text/web-urls";
 import { type AnsiLineLike, type CellLike, carriesInOsc, type RowUrls } from "./buffer-ansi";
-import { cellAt, rowAt, rowsText } from "./buffer-rows";
+import { cellAt, rowAt, wrappedLine } from "./buffer-rows";
 import type { BufferLike, Disposable, TerminalLike } from "./controller-types";
+import { keepCutAddresses, lengthOf, rememberedAddressAt } from "./cut-address-memory";
 import { cutAddressAt, cutAddressFrom, type RowPart } from "./cut-addresses";
-
-const MAX_WRAPPED_ROWS = 60;
 
 type WebLink = Pick<ILink, "text" | "range">;
 
 function wrappedRows(buffer: BufferLike, y: number): RowPart[] {
-  const wrapped = (row: number) => buffer.getLine?.(row)?.isWrapped === true;
-  let from = y;
-  while (from > 0 && y - from < MAX_WRAPPED_ROWS && wrapped(from)) from--;
-  let to = y + 1;
-  while (to - y < MAX_WRAPPED_ROWS && wrapped(to)) to++;
-  const { text, starts } = rowsText(buffer, from, to);
-  return Array.from({ length: to - from }, (_, i) => ({
-    y: from + i,
-    from: 0,
-    text: text.slice(starts[i], starts[i + 1]),
-  }));
+  const { first, text, starts } = wrappedLine(buffer, y);
+  return starts
+    .slice(0, -1)
+    .map((start, i) => ({ y: first + i, from: 0, text: text.slice(start, starts[i + 1]) }));
 }
 
 function linksIn(buffer: BufferLike, rows: readonly RowPart[], y: number): WebLink[] {
@@ -68,8 +60,13 @@ function cutLinks(buffer: BufferLike, rows: readonly RowPart[], y: number): WebL
   return row && line ? linksIn(buffer, rows, y).map((link) => onRow(link, row, line)) : [];
 }
 
-export function webLinksOn(buffer: BufferLike, y: number): WebLink[] {
-  const cut = cutAddressAt(buffer, y);
+function longerOf(one: RowPart[] | null, other: RowPart[] | null): RowPart[] | null {
+  return one && other && lengthOf(other) > lengthOf(one) ? other : (one ?? other);
+}
+
+export function webLinksOn(term: Pick<TerminalLike, "buffer">, y: number): WebLink[] {
+  const buffer = term.buffer.active;
+  const cut = longerOf(cutAddressAt(buffer, y), rememberedAddressAt(term, y));
   return cut ? cutLinks(buffer, cut, y) : linksIn(buffer, wrappedRows(buffer, y), y);
 }
 
@@ -96,8 +93,12 @@ export function rowUrlsOf(term: TerminalLike): RowUrls {
   let cut: readonly RowPart[] = [];
   let last = -1;
   return (y) => {
-    const find = y === last + 1 ? cutAddressFrom : cutAddressAt;
-    if (!cut.some((row) => row.y === y)) cut = find(buffer, y) ?? [];
+    if (!cut.some((row) => row.y === y)) {
+      const follows = y === last + 1;
+      const find = follows ? cutAddressFrom : cutAddressAt;
+      const known = rememberedAddressAt(term, y, follows);
+      cut = longerOf(find(buffer, y), known) ?? [];
+    }
     last = y;
     const links = cutLinks(buffer, cut, y);
     return (x, cell) =>
@@ -107,9 +108,10 @@ export function rowUrlsOf(term: TerminalLike): RowUrls {
 }
 
 export function installWebLinks(term: TerminalLike, handler: ILinkHandler): Disposable {
-  return term.registerLinkProvider({
+  const memory = keepCutAddresses(term);
+  const provider = term.registerLinkProvider({
     provideLinks(y, show) {
-      const links = webLinksOn(term.buffer.active, y - 1);
+      const links = webLinksOn(term, y - 1);
       show(
         links.map((link) => ({
           ...link,
@@ -120,4 +122,10 @@ export function installWebLinks(term: TerminalLike, handler: ILinkHandler): Disp
       );
     },
   });
+  return {
+    dispose() {
+      provider.dispose();
+      memory.dispose();
+    },
+  };
 }

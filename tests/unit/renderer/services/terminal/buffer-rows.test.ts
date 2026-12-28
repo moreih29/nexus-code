@@ -37,9 +37,9 @@ test("the match at or after a place", () => {
 
 test("an address over wrapped rows is one link on each of its rows", async () => {
   const url = "https://example.com/a/long/path?q=서울";
-  const buffer = await shown(`한글 ${url} end`);
-  const links = [0, 1, 2].map((y) => webLinksOn(buffer, y));
+  const active = await shown(`한글 ${url} end`);
+  const links = [0, 1, 2].map((y) => webLinksOn({ buffer: { active } }, y));
   expect(links[0]).toEqual(links[1] ?? []);
   expect(links[0]).toEqual([{ text: url, range: { start: { x: 6, y: 1 }, end: { x: 4, y: 3 } } }]);
-  expect(webLinksOn(buffer, 3)).toEqual([]);
+  expect(webLinksOn({ buffer: { active } }, 3)).toEqual([]);
 });

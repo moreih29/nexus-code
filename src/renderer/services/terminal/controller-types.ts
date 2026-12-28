@@ -40,7 +40,11 @@ export interface TerminalLike {
   readonly rows: number;
   readonly cols: number;
   readonly parser: ParserLike;
-  readonly buffer: { active: BufferLike };
+  readonly buffer: {
+    readonly active: BufferLike;
+    readonly normal?: BufferLike;
+    readonly onBufferChange?: (callback: () => void) => Disposable;
+  };
   readonly modes: {
     readonly applicationCursorKeysMode: boolean;
     readonly bracketedPasteMode: boolean;
