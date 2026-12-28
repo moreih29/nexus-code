@@ -601,6 +601,36 @@ describe("hook-handler — subcommand 상태 전이", () => {
     expect(broker.get("ws-test", "tab-test")?.status).toBe("needsInput");
   });
 
+  test.each([
+    { notification_type: "idle_prompt" },
+    {},
+  ])("a read answer stays read when Claude only says it waits (%o)", async (type) => {
+    const { broker, emit, notifInstances } = makeHarness(false);
+    emit(makeHookPayload("user-prompt-submit", { prompt: "build it" }));
+    await new Promise((r) => setTimeout(r, 0));
+    broker.set("ws-test", "tab-test", "completed", "Done.");
+    broker.set("ws-test", "tab-test", "idle");
+    emit(makeHookPayload("notification", { message: "Claude is waiting for your input", ...type }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(broker.get("ws-test", "tab-test")?.status).toBe("idle");
+    expect(broker.get("ws-test", "tab-test")?.message).toBe("Done.");
+    expect(notifInstances).toHaveLength(0);
+  });
+
+  test("a real question after a read answer still waits on the user", async () => {
+    const { broker, emit, notifInstances } = makeHarness(false);
+    broker.set("ws-test", "tab-test", "idle", "Done.");
+    emit(
+      makeHookPayload("notification", {
+        message: "MCP server needs your input",
+        notification_type: "elicitation_dialog",
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(broker.get("ws-test", "tab-test")?.status).toBe("needsInput");
+    expect(notifInstances).toHaveLength(1);
+  });
+
   test("permission-request → permissionPending + tool_name message", async () => {
     const { broker, emit } = makeHarness();
     emit(makeHookPayload("permission-request", { tool_name: "Bash" }));
