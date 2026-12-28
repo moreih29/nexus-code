@@ -35,7 +35,7 @@ import {
   installInputTracking,
   installSelectionCopy,
 } from "./dom-hooks";
-import { resizeRowsKeepingTop } from "./keep-top-row";
+import { TopRowKeeper } from "./keep-top-row";
 import { terminalKeyHandler } from "./key-handler";
 import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
@@ -82,6 +82,7 @@ class XtermTerminalController implements TerminalController {
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private cleanups: Array<() => void> = [];
   private resizeObserver: ResizeObserverLike | null = null;
+  private readonly topRow = new TopRowKeeper();
   private pendingRaf: number | null = null;
   private lastDims: TerminalDimensions | null = null;
   private viewerDims: TerminalDimensions | null = null;
@@ -460,8 +461,7 @@ class XtermTerminalController implements TerminalController {
     const { clientWidth, clientHeight } = this.options.container;
     const dimensions = clientWidth && clientHeight ? this.fitAddon?.proposeDimensions() : undefined;
     if (!dimensions) return null;
-    if (this.term) resizeRowsKeepingTop(this.term, dimensions.rows);
-    this.fitAddon?.fit();
+    if (this.term) this.topRow.resize(this.term, () => this.fitAddon?.fit());
     return { cols: dimensions.cols, rows: dimensions.rows };
   }
 
@@ -485,8 +485,8 @@ class XtermTerminalController implements TerminalController {
 
   private applyDims(dimensions: TerminalDimensions): void {
     if (this.lastDims?.cols === dimensions.cols && this.lastDims.rows === dimensions.rows) return;
-    if (this.term) resizeRowsKeepingTop(this.term, dimensions.rows);
-    this.term?.resize(dimensions.cols, dimensions.rows);
+    const { term } = this;
+    if (term) this.topRow.resize(term, () => term.resize(dimensions.cols, dimensions.rows));
     this.lastDims = dimensions;
     this.ptyClient?.resize(dimensions);
   }

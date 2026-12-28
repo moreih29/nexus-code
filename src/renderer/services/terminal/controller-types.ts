@@ -51,6 +51,7 @@ export interface TerminalLike {
   getSelection: () => string;
   clearSelection: () => void;
   open: (parent: HTMLElement) => void;
+  onRender: (callback: () => void) => Disposable;
   refresh: (start: number, end: number) => void;
   write: (data: string, callback?: () => void) => void;
   paste: (data: string) => void;
