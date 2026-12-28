@@ -1,7 +1,7 @@
-import { Monitor } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession } from "../../../../packages/remote-protocol/src/rpc";
+import { platformName } from "../../../shared/remote/platform-name";
 import type { RoomPeer } from "../../../shared/remote/room";
 import { boundedPeerFoldKey } from "../../../shared/types/agent-view";
 import { shortId } from "../../../shared/util/short-id";
@@ -10,14 +10,15 @@ import type { RemoteResults } from "../../services/agent-view/remote-results";
 import { remoteGroupOf } from "../../services/agent-view/remote-session-tree";
 import { moveSessionRoot } from "../../services/agent-view/sidebar-tree";
 import { remoteDisplayName } from "../../services/remote/display-name";
-import { type PeerSessions, peerServes, peerSpeaks } from "../../services/remote/room";
+import { type PeerSessions, peerServes } from "../../services/remote/room";
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import { AgentRows } from "../agent-list/agent-rows";
 import { SessionMenu, useSessionRename } from "../agent-list/session-menu";
 import { FoldChevron, StateSummary } from "../agent-list/session-tree-rows";
+import { DeviceIcon } from "../ui/device-icon";
 import { ConsentPages, PeerConsentCard, usePeerConsents } from "./remote-consents";
 import { RemoteNewMenu } from "./remote-new-menu";
-import { type PeerAction, PLATFORMS, RemotePeerActions } from "./remote-peer-actions";
+import { type PeerAction, RemotePeerActions } from "./remote-peer-actions";
 import { type PeerReorder, RemotePeerHeader } from "./remote-peer-header";
 import {
   closePeerSession,
@@ -33,9 +34,9 @@ import {
 import {
   agentRunsOf,
   canReorderSession,
-  FAILURE_SCHEMA,
   remoteListEntries,
   remoteSessionBusy,
+  shownSessions,
   tabIdOf,
 } from "./remote-session-lists";
 import { OpenRemoteSessionRow } from "./remote-session-row";
@@ -82,14 +83,7 @@ export function PeerGroup({
     rawList && results
       ? {
           ...rawList,
-          sessions: rawList.sessions.map((session) =>
-            results.session(
-              peer.id,
-              session,
-              peerSpeaks(peer, FAILURE_SCHEMA),
-              peerServes(peer, "sessions.markSeen"),
-            ),
-          ),
+          sessions: shownSessions(results, peer, rawList.sessions),
         }
       : rawList;
   const opens = peerServes(peer, "chat.control") || peerServes(peer, "terminal.control");
@@ -213,12 +207,12 @@ export function PeerGroup({
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded-(--radius-control) py-1 pr-2 pl-1 hover:bg-[var(--state-hover-bg)]"
         >
           <FoldChevron folded={folded} />
-          <Monitor aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <DeviceIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 truncate text-app-ui-sm text-foreground">
             {remoteDisplayName(peer.name)}
           </span>
           <span className="min-w-0 truncate text-app-micro text-muted-foreground">
-            {PLATFORMS.get(peer.platform) ?? remoteDisplayName(peer.platform)}
+            {remoteDisplayName(platformName(peer.platform))}
           </span>
           {folded && list && (
             <span className="ml-auto">

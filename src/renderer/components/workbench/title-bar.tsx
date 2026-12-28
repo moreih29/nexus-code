@@ -22,6 +22,7 @@ import { useAgentViewStore } from "../../state/stores/agent-view";
 import { useSettingsUIStore } from "../../state/stores/settings-ui";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { isMac } from "../../utils/platform";
+import { RemoteInboxSync } from "../agent-view/remote-inbox-sync";
 import { ViewToggle } from "../agent-view/view-toggle";
 import { IconButton } from "../ui/icon-button";
 import { InboxButton } from "./inbox-button";
@@ -103,6 +104,7 @@ export function TitleBar({
 
         <UpdateButton />
 
+        <RemoteInboxSync />
         <InboxButton />
 
         <IconButton

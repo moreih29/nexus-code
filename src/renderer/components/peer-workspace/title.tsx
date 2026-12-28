@@ -2,11 +2,11 @@ import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import { selectPeerWorkspace } from "../../state/operations/workspace-selection";
 import type { PeerWorkspaceTarget } from "../../state/stores/peer-workspace";
+import { DeviceIcon } from "../ui/device-icon";
 import { branchLabel } from "../workbench/branch-label";
 import { cardGlyph } from "../workbench/card-preview";
 import { TaskSwitcherItem, TaskSwitcherView } from "../workbench/task-switcher-view";
 import { showPeerAgentList } from "./agent-list-panel";
-import { PeerDeviceIcon } from "./sidebar";
 import { peerWorkspaceStatus } from "./workspace-status";
 
 export function PeerWorkspaceTitle({
@@ -23,7 +23,7 @@ export function PeerWorkspaceTitle({
   maxWidth?: number;
 }) {
   const { t } = useTranslation();
-  const { workspace, deviceName, platform } = target;
+  const { workspace, deviceName } = target;
   const parentId = workspace.parentId ?? workspace.id;
   const listed = workspaces?.filter((item) => item.id === parentId || item.parentId === parentId);
   const choices: readonly RemoteWorkspace[] = listed?.length ? listed : [workspace];
@@ -41,7 +41,7 @@ export function PeerWorkspaceTitle({
           className="inline-flex h-[18px] min-w-0 items-center gap-1 rounded-full border border-border px-1.5 text-app-micro text-muted-foreground"
           title={`${deviceName} · ${t("peerWorkspace.readOnly")}`}
         >
-          <PeerDeviceIcon platform={platform} className="size-3 shrink-0" />
+          <DeviceIcon className="size-3 shrink-0" />
           <span className="max-w-32 truncate">{deviceName}</span>
         </span>
       }

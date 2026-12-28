@@ -1,4 +1,3 @@
-import { Monitor } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
@@ -36,6 +35,7 @@ import {
 import { GROUP_TINT, programStateLabel, stateText } from "../agent-list/state-look";
 import { TaskRowLine } from "../agent-list/task-row-line";
 import { GoalLine } from "../chat/goal-bar";
+import { DeviceIcon } from "../ui/device-icon";
 import { PANEL_SHOWN_BG, PanelMark, type PanelPlace, panelPlaceOf } from "./panel-mark";
 import { PeerProfileMark } from "./remote-profile-chip";
 import { answerPeerSession } from "./remote-session-actions";
@@ -277,7 +277,7 @@ export function DeviceChip({ name, className }: { name: string; className?: stri
         className,
       )}
     >
-      <Monitor aria-hidden className="size-2.5 shrink-0" />
+      <DeviceIcon className="size-2.5 shrink-0" />
       <span className="truncate">{remoteDisplayName(name)}</span>
     </span>
   );

@@ -1,4 +1,9 @@
-import type { RpcParams } from "../../../../packages/remote-protocol/src/rpc";
+import type {
+  RemoteSession,
+  RemoteWorkspace,
+  RpcParams,
+} from "../../../../packages/remote-protocol/src/rpc";
+import type { RoomPeer } from "../../../shared/remote/room";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { type AgentSession, type SessionsInput, sessionKey, sessionsOf } from "./model";
 
@@ -8,13 +13,30 @@ export interface InboxInput extends SessionsInput {
   readonly viewing: string | null;
 }
 
-export interface InboxItem {
+export interface LocalInboxItem {
   readonly workspace: WorkspaceMeta;
   readonly session: AgentSession;
 }
 
-export interface Inbox {
-  readonly items: readonly InboxItem[];
+export interface RemoteInboxItem {
+  readonly session: AgentSession;
+  readonly remote: {
+    readonly accountKey: string;
+    readonly peer: RoomPeer;
+    readonly workspace?: RemoteWorkspace;
+    readonly parent?: RemoteWorkspace;
+    readonly listed?: RemoteSession;
+  };
+}
+
+export type InboxItem = LocalInboxItem | RemoteInboxItem;
+
+export function isRemoteItem(item: InboxItem): item is RemoteInboxItem {
+  return "remote" in item;
+}
+
+export interface Inbox<Item extends InboxItem = InboxItem> {
+  readonly items: readonly Item[];
   readonly attention: number;
   readonly unread: number;
 }
@@ -29,23 +51,28 @@ export function isUnread(session: AgentSession, seenAt: number | undefined): boo
   return seenAt === undefined || (session.since ?? 0) > seenAt;
 }
 
-export function buildInbox(input: InboxInput): Inbox {
-  const attention: InboxItem[] = [];
-  const done: InboxItem[] = [];
+export function buildInbox(input: InboxInput): Inbox<LocalInboxItem> {
+  const items: LocalInboxItem[] = [];
   for (const workspace of input.workspaces) {
     const seen = input.seenByWorkspace[workspace.id] ?? {};
     for (const session of sessionsOf(input, workspace)) {
       if (session.phase === "attention") {
-        attention.push({ workspace, session });
+        items.push({ workspace, session });
       } else if (
         session.phase === "done" &&
         session.key !== input.viewing &&
         isUnread(session, seen[session.tabId])
       ) {
-        done.push({ workspace, session });
+        items.push({ workspace, session });
       }
     }
   }
+  return inboxOf(items);
+}
+
+export function inboxOf<Item extends InboxItem>(items: readonly Item[]): Inbox<Item> {
+  const attention = items.filter(({ session }) => session.phase === "attention");
+  const done = items.filter(({ session }) => session.phase === "done");
   attention.sort(
     (a, b) =>
       (ATTENTION_RANK[a.session.state] ?? 3) - (ATTENTION_RANK[b.session.state] ?? 3) ||
@@ -82,7 +109,7 @@ export function acknowledgedResults(inbox: Inbox, seen: RpcParams<"sessions.mark
   });
 }
 
-export function sameInbox(a: Inbox, b: Inbox): boolean {
+export function sameInbox(a: Inbox<LocalInboxItem>, b: Inbox<LocalInboxItem>): boolean {
   return (
     a.items.length === b.items.length &&
     a.items.every((item, i) => {

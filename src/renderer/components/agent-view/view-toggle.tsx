@@ -4,14 +4,14 @@ import { cn } from "@/utils/cn";
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import type { AgentViewMode } from "../../../shared/types/agent-view";
 import { shortcutFor } from "../../keybindings/shortcut-labels";
-import { useInbox } from "../../services/agent-sessions/use-inbox";
 import { switchView } from "../../services/agent-view/show";
+import { useAllInbox } from "../../services/agent-view/use-all-inbox";
 import { useAgentViewStore } from "../../state/stores/agent-view";
 
 export function ViewToggle() {
   const { t } = useTranslation();
   const mode = useAgentViewStore((s) => s.mode);
-  const waiting = useInbox().attention;
+  const waiting = useAllInbox().attention;
   const shortcut = shortcutFor(COMMANDS.workbenchToggleAgentView);
   const option = (value: AgentViewMode, label: string, icon: React.ReactNode, count = 0) => {
     const on = mode === value;
