@@ -30,6 +30,7 @@ export function chatConfigOf(read: {
   models: readonly ModelInfo[];
   outputStyles?: readonly string[];
   effort: boolean;
+  shared?: boolean;
 }): ChatConfig {
   const keys = configKeysOf(read.listed, read.version);
   const values = configValues(read.effective, read.global, keys);
@@ -55,6 +56,7 @@ export function chatConfigOf(read: {
     })),
     ...(read.outputStyles?.length ? { outputStyles: [...read.outputStyles] } : {}),
     ...(read.effort ? { efforts: effortsOf(read.effective) } : {}),
+    ...(read.shared !== undefined ? { shared: read.shared } : {}),
   };
 }
 
@@ -95,6 +97,7 @@ export function configShownOf(config: ChatConfig): ConfigShown {
     effort: efforts !== undefined,
     models: config.models,
     ...(config.outputStyles ? { outputStyles: config.outputStyles } : {}),
+    ...(config.shared !== undefined ? { shared: config.shared } : {}),
   };
 }
 

@@ -229,6 +229,7 @@ export const chatContracts = {
         z.object({
           found: z.boolean(),
           values: z.record(z.string(), z.union([z.string(), NumberSchema, z.boolean()])),
+          shared: z.boolean().optional(),
         }),
       ),
       setClaudePermissionMode: call(

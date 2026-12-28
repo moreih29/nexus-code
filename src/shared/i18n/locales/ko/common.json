@@ -1761,7 +1761,11 @@
     },
     "config": {
       "title": "Claude 설정",
-      "description": "Claude Code 자체 설정 · 이 호스트 터미널의 claude와 공유",
+      "description": {
+        "plain": "Claude Code 자체 설정",
+        "shared": "Claude Code 자체 설정 · 이 호스트 터미널의 claude와 공유",
+        "own": "Claude Code 자체 설정 · 이 프로필에만 적용"
+      },
       "loading": "설정을 읽는 중…",
       "read_failed": "설정을 읽지 못했습니다: {{error}}",
       "not_running": "이 탭의 Claude가 실행 중이 아닙니다. 대화가 다시 시작된 뒤 여세요.",

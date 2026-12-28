@@ -93,6 +93,7 @@ export const ChatConfigSchema = z.object({
   efforts: z
     .object({ level: z.string().optional(), byModel: wireRecord(z.string(), z.string()) })
     .optional(),
+  shared: z.boolean().optional(),
 });
 export type ChatConfig = z.infer<typeof ChatConfigSchema>;
 
