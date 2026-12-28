@@ -4,6 +4,7 @@ import { useAgentConversationsStore } from "../../../state/stores/agent-conversa
 import { useCodexCommandsStore } from "../../../state/stores/codex-commands";
 import { readOpenHistories, removeConversationAttachments } from "../attach-retention";
 import type { RewindPreview } from "../controller/support";
+import { FAILURE } from "../failure-text";
 import type { AssistantItem, ChatItem, UserItem } from "../model";
 import { sameProfile } from "../profile-moves";
 import type { ListedSession } from "../sessions";
@@ -43,14 +44,14 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
       (beforeTurnId || lastTurnId) &&
       !codexHistoryAvailable(codexServerVersion(this.model, this.state.version))
     ) {
-      throw new Error("This Codex version cannot fork at a turn boundary");
+      throw new Error(FAILURE.forkUnsupported);
     }
     let expected: string[] | undefined;
     if (beforeTurnId || lastTurnId) {
       expected = await this.readForkPrefix(fork);
       this.flushNow();
       if (threadId === this.model.threadId && codexHistoryBusy(this.state)) {
-        throw new Error("The source Codex thread is busy");
+        throw new Error(FAILURE.threadBusy);
       }
     }
     const own = this.model.threadId;
@@ -120,7 +121,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
     const { threadId } = fork;
     const source = await this.request("thread/read", { threadId, includeTurns: false });
     const status = codexForkSourceStatus(threadId, source);
-    if (status === "active") throw new Error("The source Codex thread is busy");
+    if (status === "active") throw new Error(FAILURE.threadBusy);
     if (!status) throw new Error("Codex could not verify the source thread");
 
     let pages = emptyCodexForkPages();
@@ -145,17 +146,17 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
   protected requireHistoryIdle(): void {
     this.flushNow();
     if (this.changing || this.startingTurn || codexHistoryBusy(this.state)) {
-      throw new Error("Wait for the current turn, approvals and queued messages to finish");
+      throw new Error(FAILURE.waitForTurn);
     }
   }
 
   forkPoint(item?: UserItem | AssistantItem): CodexFork {
     this.requireHistoryIdle();
     const threadId = this.currentThread();
-    if (!threadId || this.model.items.length === 0) throw new Error("Codex has no history to fork");
+    if (!threadId || this.model.items.length === 0) throw new Error(FAILURE.noHistory);
     if (!item) return { threadId };
     if (!codexHistoryAvailable(codexServerVersion(this.model, this.state.version))) {
-      throw new Error("This Codex version cannot fork at a turn boundary");
+      throw new Error(FAILURE.forkUnsupported);
     }
     const current = this.model.items.find((each) => each.key === item.key);
     if (current?.kind === "user" && current.forkable && current.turnId) {
@@ -164,24 +165,24 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
     if (current?.kind === "assistant" && current.forkable) {
       return { threadId, lastTurnId: current.messageId };
     }
-    throw new Error("This message is not at a Codex turn boundary");
+    throw new Error(FAILURE.notTurnEnd);
   }
 
   async previewRewind(itemKey: string): Promise<RewindPreview> {
     const item = this.model.items.find((each) => each.key === itemKey);
     if (item?.kind !== "user" || !item.rewindable) {
-      throw new Error("This message is not at the start of a Codex turn");
+      throw new Error(FAILURE.notTurnStart);
     }
     this.forkPoint(item);
     return { canRewind: false, filesChanged: [], insertions: 0, deletions: 0 };
   }
 
   async rewind(item: UserItem, options: { files: boolean; draft?: boolean }): Promise<void> {
-    if (options.files) throw new Error("Codex conversation rewind cannot restore files");
+    if (options.files) throw new Error(FAILURE.filesKept);
     this.requireHistoryIdle();
     await this.prepareSend();
     const fork = this.forkPoint(item);
-    if (!fork.beforeTurnId) throw new Error("This message is not at the start of a Codex turn");
+    if (!fork.beforeTurnId) throw new Error(FAILURE.notTurnStart);
     this.rewinding = true;
     try {
       const copy = await this.forkThread(fork);
@@ -243,7 +244,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
 
   async listThreads(): Promise<Omit<ListedSession, "profileId">[]> {
     await this.threadChange;
-    if (!(await this.ensureRunning())) throw new Error("Codex is not running");
+    if (!(await this.ensureRunning())) throw new Error(FAILURE.codexNotRunning);
     return this.readThreadList(this.currentThread());
   }
 
@@ -288,7 +289,7 @@ export abstract class CodexControllerThreads extends CodexControllerStartup {
 
   async deleteThread(threadId: string): Promise<void> {
     if (threadId === this.currentThread()) throw new Error("the tab's own thread");
-    if (!(await this.ensureRunning())) throw new Error("Codex is not running");
+    if (!(await this.ensureRunning())) throw new Error(FAILURE.codexNotRunning);
     const read = await this.readThreadWhole(threadId).catch(() => null);
     const inherited = read ? await this.forkParentItems(threadId) : null;
     await readOpenHistories(this.target.workspaceId);

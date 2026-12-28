@@ -1,4 +1,4 @@
-import { ChevronDown, GitBranchPlus, Plus } from "lucide-react";
+import { GitBranchPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,12 +26,12 @@ import { useTerminalStore } from "../../state/stores/terminal";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
 import { NewChatMenuItems } from "../agent-profiles/new-chat-menu";
 import { hasProfileChoice, ProfileDot, profileName } from "../agent-profiles/profile-badge";
-import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { Button } from "../ui/button";
 import { DropdownMenuContent, DropdownMenuRoot, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { SearchInput } from "../ui/search-input";
 import { AgentPeek } from "./agent-peek";
 import { LocalSessionMenus } from "./local-session-menu";
+import { NewChatButton } from "./new-chat-button";
 import type { AgentListSelection } from "./selection";
 import { StatusView } from "./status-view";
 import { TaskView } from "./task-view";
@@ -174,46 +174,30 @@ function NewChat({ workspace }: { workspace: WorkspaceMeta }) {
     if (chat === "claude") openClaudeTab(workspace.id, props);
     else openCodexTab(workspace.id, props);
   };
-  const Icon = agent === "claude" ? ClaudeIcon : CodexIcon;
-  const label = t(agent === "claude" ? "tabBar.new_claude" : "tabBar.new_codex");
-  const title = profile ? `${label} · ${profileName(profile, t)}` : label;
   return (
-    <div className="ml-auto flex">
-      <Button
-        size="icon-sm"
-        className="w-auto gap-1 rounded-r-none px-2 @max-[200px]/agents:px-1.5"
-        tooltip={title}
-        onClick={() => open(agent)}
-        data-testid="agent-list-new-chat"
-        data-agent={agent}
-      >
-        <Plus aria-hidden className="size-3.5" />
-        <Icon aria-hidden className="size-3.5 @max-[200px]/agents:hidden" />
-        {profile && <ProfileDot color={profile.color} className="@max-[200px]/agents:hidden" />}
-      </Button>
-      <DropdownMenuRoot>
-        <DropdownMenuTrigger>
-          <Button
-            size="icon-sm"
-            className="w-6 rounded-l-none border-l border-primary-foreground/25"
-            tooltip={t("agentList.list.new_chat")}
-          >
-            <ChevronDown aria-hidden className="size-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <NewChatMenuItems
-            workspaceId={workspace.id}
-            agent="claude"
-            onOpen={(profileId) => open("claude", profileId)}
-          />
-          <NewChatMenuItems
-            workspaceId={workspace.id}
-            agent="codex"
-            onOpen={(profileId) => open("codex", profileId)}
-          />
-        </DropdownMenuContent>
-      </DropdownMenuRoot>
-    </div>
+    <NewChatButton
+      agent={agent}
+      detail={profile ? profileName(profile, t) : undefined}
+      mark={profile && <ProfileDot color={profile.color} className="@max-[200px]/agents:hidden" />}
+      onOpen={() => open(agent)}
+      testId="agent-list-new-chat"
+      renderMenu={(trigger) => (
+        <DropdownMenuRoot>
+          <DropdownMenuTrigger>{trigger}</DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <NewChatMenuItems
+              workspaceId={workspace.id}
+              agent="claude"
+              onOpen={(profileId) => open("claude", profileId)}
+            />
+            <NewChatMenuItems
+              workspaceId={workspace.id}
+              agent="codex"
+              onOpen={(profileId) => open("codex", profileId)}
+            />
+          </DropdownMenuContent>
+        </DropdownMenuRoot>
+      )}
+    />
   );
 }

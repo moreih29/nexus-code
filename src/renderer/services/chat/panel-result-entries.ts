@@ -1,12 +1,14 @@
 import { type WrittenLink, writtenLinksIn } from "../../../shared/chat/link-text";
 import { linkDestination, linkHrefOf } from "../../../shared/chat/link-text-scan";
 import { RELAY_MARK } from "../../../shared/chat/relay";
+import { drivePathKey } from "../../../shared/fs/drive-path";
+import { webUrlsIn } from "../../../shared/text/web-urls";
 import type { FileLinkSource } from "./chat-files";
 import { attachmentTarget, isFolder, splitAttachments } from "./composer-input";
 import { fileKind, resolveFilePath } from "./links";
 import type { ChatItem, ToolCall, UserItem } from "./model";
 
-import { rec, str } from "./panel-values";
+import { rec, str } from "./values";
 
 export interface ResultEntry {
   kind: "file" | "url";
@@ -20,7 +22,6 @@ export function resultSource(result: ResultEntry): FileLinkSource | undefined {
   return resultSources.get(result);
 }
 
-const URL_RE = /\bhttps?:\/\/[^\s<>()[\]"'`]+[^\s<>()[\]"'`.,;:!?]/g;
 export const CODE_RE = /`([^`\n]+)`/g;
 
 const EXTENSION_RE = /\.[A-Za-z0-9]{1,8}$/;
@@ -95,15 +96,11 @@ export function sentFilesOf(tool: ToolCall): string[] {
     : [];
 }
 
-export function pathKey(path: string): string {
-  return /^[A-Za-z]:\//.test(path) ? path.toLowerCase() : path;
-}
-
 export function touchedFiles(tools: Record<string, ToolCall>, cwd: string): Set<string> {
   const touched = new Set<string>();
   const take = (named: string) => {
     const path = resolveFilePath(named, cwd);
-    if (path) touched.add(pathKey(path));
+    if (path) touched.add(drivePathKey(path));
   };
   for (const tool of Object.values(tools)) {
     for (const file of sentFilesOf(tool)) take(file);
@@ -150,7 +147,7 @@ export function resultsOf(
   };
   const tookIt = (text: string) => {
     const path = resolveFilePath(text, cwd);
-    return path !== null && touched.has(pathKey(path));
+    return path !== null && touched.has(drivePathKey(path));
   };
   for (const tool of Object.values(tools)) {
     if (tool.status !== "done") continue;
@@ -171,7 +168,7 @@ export function resultsOf(
         else if (looksLikePath(target))
           add("file", target, answer, false, linkHrefOf(link.written));
       }
-      for (const match of block.text.matchAll(URL_RE)) add("url", match[0], answer);
+      for (const { url } of webUrlsIn(block.text)) add("url", url, answer);
       for (const match of block.text.matchAll(CODE_RE)) {
         const text = match[1];
         if (looksLikePath(text) && tookIt(text)) add("file", text, answer);
@@ -190,7 +187,7 @@ export function distinctResults(
   const byPath = new Map<string, number>();
   for (const result of results) {
     const path = result.kind === "file" ? pathOf(result.target) : null;
-    const key = path ? pathKey(path) : undefined;
+    const key = path ? drivePathKey(path) : undefined;
     const at = key ? byPath.get(key) : undefined;
     if (at !== undefined) {
       if (result.created && !out[at].created) {

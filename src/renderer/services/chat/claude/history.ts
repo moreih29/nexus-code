@@ -8,6 +8,7 @@ import {
   type ToolCall,
   type UserItem,
 } from "../model";
+import { type Rec, rec } from "../values";
 import { messageIdOf, partsOfEntry, QueuedTexts } from "./merged-message";
 import { userContent } from "./stream-control";
 import {
@@ -18,14 +19,6 @@ import {
   type TranscriptLine,
   typedCommand,
 } from "./stream-model";
-
-type Rec = Record<string, unknown>;
-
-function rec(value: unknown): Rec | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Rec)
-    : null;
-}
 
 export function transcriptLines(
   entries: readonly unknown[],

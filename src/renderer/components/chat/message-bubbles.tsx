@@ -19,6 +19,7 @@ import { shortId } from "../../../shared/util/short-id";
 import { revealInWorkspace } from "../../services/agent-sessions/actions";
 import { type FileLinkSource, FileLinkSourceContext } from "../../services/chat/chat-files";
 import { splitAttachments } from "../../services/chat/composer-input";
+import { shownFailure } from "../../services/chat/failure-text";
 import type {
   MessageSource,
   ReceivedItem,
@@ -380,7 +381,7 @@ export function UserBubble({ item, ctx }: { item: UserItem; ctx: ItemContext }) 
         )}
         {optimistic ? (
           <div className="flex items-center gap-2 text-app-micro text-muted-foreground">
-            <span role="status" title={optimistic.error}>
+            <span role="status" title={optimistic.error && shownFailure(optimistic.error)}>
               {t(`chat.message.peer_${status}`, {
                 context: optimistic.queued ? "queued" : undefined,
               })}

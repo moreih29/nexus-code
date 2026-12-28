@@ -1,32 +1,23 @@
-import { Check, ChevronDown, GitBranch } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/utils/cn";
-import { portsLabel } from "../../../shared/pty/ports";
+import type { GitFacts } from "../../../shared/git/facts";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { showAgentList } from "../../services/agent-sessions/actions";
 import { useCodexWorkspaceStatus } from "../../services/agent-sessions/use-codex-status";
+import { useGitFacts } from "../../services/agent-sessions/use-family";
 import { activateWorkspace } from "../../state/operations/workspace-selection";
 import {
   selectWorkspaceAggregateStatus,
   useClaudeStatusStore,
   WORKSPACE_VISIBLE_STATUSES,
 } from "../../state/stores/claude-status";
-import { useGitStore } from "../../state/stores/git/index";
 import { NO_PORTS, usePortsStore } from "../../state/stores/ports";
 import { useTaskUIStore } from "../../state/stores/task-ui";
 import { tasksOf, useWorkspacesStore } from "../../state/stores/workspaces";
-import { WorkspaceStatusGlyph } from "../sidebar/workspace-status-glyph";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRoot,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { cardGlyph } from "./workspace-row";
-
-const SHOWN_PORTS = 2;
+import { DropdownMenuItem } from "../ui/dropdown-menu";
+import { cardGlyph } from "./card-preview";
+import { TaskSwitcherItem, TaskSwitcherView } from "./task-switcher-view";
+import { useWorkspaceBranch } from "./use-workspace-branch";
 
 interface TaskSwitcherProps {
   active: WorkspaceMeta;
@@ -40,62 +31,58 @@ export function TaskSwitcher({ active, label, maxWidth }: TaskSwitcherProps) {
   const rootId = active.task?.parentId ?? active.id;
   const root = workspaces.find((w) => w.id === rootId) ?? active;
   const tasks = useMemo(() => tasksOf(workspaces, rootId), [workspaces, rootId]);
-  const rootLabel = label(root);
 
   return (
-    <DropdownMenuRoot>
-      <DropdownMenuTrigger>
-        <button
-          type="button"
-          aria-label={t("task.switcher_aria")}
-          title={rootLabel}
-          style={maxWidth === undefined ? undefined : { maxWidth: `min(40%, ${maxWidth}px)` }}
-          className={cn(
-            "app-no-drag absolute left-1/2 -translate-x-1/2 max-w-[40%]",
-            "flex items-center gap-1.5 whitespace-nowrap px-2 h-7 rounded-(--radius-control)",
-            "text-app-body-emphasis text-foreground",
-            "hover:bg-[var(--state-hover-bg)] data-[state=open]:bg-[var(--state-active-bg)]",
-            "transition-colors duration-150",
-          )}
-        >
-          <span className="truncate">{rootLabel}</span>
-          {active.task && (
-            <>
-              <GitBranch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="truncate">{active.name}</span>
-            </>
-          )}
-          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center">
-        <TaskItem workspace={root} active={active.id === root.id} />
-        {tasks.map((task) => (
-          <TaskItem key={task.id} workspace={task} active={active.id === task.id} />
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => showAgentList(active.id)}>
-          {t("task.show_agent_list")}
+    <TaskSwitcherView
+      rootName={label(root)}
+      taskName={active.task ? active.name : undefined}
+      maxWidth={maxWidth}
+      items={<TaskItems workspaces={[root, ...tasks]} activeId={active.id} />}
+      onShowAgentList={() => showAgentList(active.id)}
+    >
+      <DropdownMenuItem onSelect={() => useTaskUIStore.getState().openNewTask(root.id)}>
+        {t("task.new")}
+      </DropdownMenuItem>
+      {active.task && (
+        <DropdownMenuItem onSelect={() => useTaskUIStore.getState().openRemoveTask(active.id)}>
+          {t("task.remove_current")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => useTaskUIStore.getState().openNewTask(root.id)}>
-          {t("task.new")}
-        </DropdownMenuItem>
-        {active.task && (
-          <DropdownMenuItem onSelect={() => useTaskUIStore.getState().openRemoveTask(active.id)}>
-            {t("task.remove_current")}
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenuRoot>
+      )}
+    </TaskSwitcherView>
   );
 }
 
-function TaskItem({ workspace, active }: { workspace: WorkspaceMeta; active: boolean }) {
-  const { t } = useTranslation();
-  const gitBranch = useGitStore((s) => {
-    const session = s.sessions.get(workspace.id);
-    return session?.branchInfo?.current ?? session?.status?.branch?.current ?? null;
-  });
+function TaskItems({
+  workspaces,
+  activeId,
+}: {
+  workspaces: readonly WorkspaceMeta[];
+  activeId: string;
+}) {
+  const git = useGitFacts(
+    workspaces.map(({ id }) => id),
+    true,
+  );
+  return workspaces.map((workspace) => (
+    <TaskItem
+      key={workspace.id}
+      workspace={workspace}
+      active={activeId === workspace.id}
+      git={git.get(workspace.id)}
+    />
+  ));
+}
+
+function TaskItem({
+  workspace,
+  active,
+  git,
+}: {
+  workspace: WorkspaceMeta;
+  active: boolean;
+  git: GitFacts | undefined;
+}) {
+  const branch = useWorkspaceBranch(workspace.id, git, workspace.task?.branch);
   const tabs = useClaudeStatusStore((s) => s.byWorkspace[workspace.id]);
   const status = useMemo(() => {
     if (tabs === undefined) return null;
@@ -110,30 +97,16 @@ function TaskItem({ workspace, active }: { workspace: WorkspaceMeta; active: boo
       : null;
   }, [tabs, workspace.id]);
   const codexStatus = useCodexWorkspaceStatus([workspace.id]);
-  const glyph = cardGlyph(status, null, codexStatus);
-  const branch = gitBranch ?? workspace.task?.branch ?? null;
   const ports = usePortsStore((s) => s.byWorkspace[workspace.id] ?? NO_PORTS);
 
   return (
-    <DropdownMenuItem onSelect={() => activateWorkspace(workspace.id)}>
-      <span className="flex items-center gap-2 min-w-0">
-        <span className="inline-flex size-3.5 shrink-0 items-center justify-center">
-          {active && <Check className="size-3.5" aria-hidden="true" />}
-        </span>
-        <span className="truncate max-w-[240px]">{workspace.name}</span>
-        {glyph && <WorkspaceStatusGlyph status={glyph.status} codex={glyph.codex} />}
-      </span>
-      {branch && (
-        <span className="ml-4 truncate max-w-[180px] text-muted-foreground">{branch}</span>
-      )}
-      {ports.length > 0 && (
-        <span
-          className="ml-3 shrink-0 tabular-nums text-muted-foreground"
-          title={t("task.ports_title", { ports: portsLabel(ports, ports.length) })}
-        >
-          {portsLabel(ports, SHOWN_PORTS)}
-        </span>
-      )}
-    </DropdownMenuItem>
+    <TaskSwitcherItem
+      name={workspace.name}
+      active={active}
+      glyph={cardGlyph(status, null, codexStatus)}
+      branch={branch}
+      ports={ports}
+      onSelect={() => activateWorkspace(workspace.id)}
+    />
   );
 }

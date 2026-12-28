@@ -7,7 +7,7 @@ import type { RoomPeer } from "../../../shared/remote/room";
 import { useRemoteResults } from "../../services/agent-view/remote-results";
 import { remoteDisplayName } from "../../services/remote/display-name";
 import type { PeerGitFile } from "../../services/remote/peer-git-status";
-import { type PeerSessions, peerServes, peerSpeaks } from "../../services/remote/room";
+import { type PeerSessions, peerServes } from "../../services/remote/room";
 import { selectPeerWorkspace } from "../../state/operations/workspace-selection";
 import { useAgentListViewStore } from "../../state/stores/agent-list-view";
 import {
@@ -26,7 +26,7 @@ import {
   type PeerSessionRef,
   renamePeerSession,
 } from "../agent-view/remote-session-actions";
-import { agentRunsOf, FAILURE_SCHEMA } from "../agent-view/remote-session-lists";
+import { agentRunsOf, shownSessions } from "../agent-view/remote-session-lists";
 import { OpenRemoteSessionRow } from "../agent-view/remote-session-row";
 import { EmptyState } from "../ui/empty-state";
 import { SearchInput } from "../ui/search-input";
@@ -140,14 +140,7 @@ export function PeerSessionsPanel({
     }
     const list = {
       workspaces: [...family.workspaces],
-      sessions: family.sessions.map((session) =>
-        results.session(
-          device.id,
-          session,
-          peerSpeaks(device, FAILURE_SCHEMA),
-          peerServes(device, "sessions.markSeen"),
-        ),
-      ),
+      sessions: shownSessions(results, device, family.sessions),
     };
     const renderSession: RenderSession = (session, tree, compact = false) => {
       const workspace = list.workspaces.find(({ id }) => id === session.workspaceId);
@@ -166,6 +159,7 @@ export function PeerSessionsPanel({
           workspace={workspace}
           resultFeed={results}
           compact={compact}
+          showProfile
           tree={
             compact
               ? tree

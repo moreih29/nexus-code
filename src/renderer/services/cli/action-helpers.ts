@@ -1,10 +1,11 @@
 import { type Tab, useTabsStore } from "@/state/stores/tabs";
 import { classifyUrl } from "../../../shared/browser/url-classifier";
+import { FAILURE } from "../chat/failure-text";
 import { UiRequestError } from "./handler";
 
 export function tabRecord(workspaceId: string, tabId: string): Tab {
   const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
-  if (!tab) throw new UiRequestError("that tab is gone");
+  if (!tab) throw new UiRequestError(FAILURE.tabGone);
   return tab;
 }
 

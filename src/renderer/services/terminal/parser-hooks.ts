@@ -1,5 +1,6 @@
 import { useTerminalProgressStore } from "../../state/stores/terminal-progress";
 import { copyTextViaIpc } from "../../utils/clipboard";
+import { followConsoleCursor } from "./console-cursor";
 import type { CsiParamsLike, Disposable, TerminalLike } from "./controller-types";
 import { clipboardTextOf } from "./osc-clipboard";
 import { progressOf, type TerminalProgress } from "./osc-progress";
@@ -74,6 +75,7 @@ export function installCursorTracking(
     return false;
   };
   return [
+    ...followConsoleCursor(term),
     term.parser.registerCsiHandler({ prefix: "?", final: "h" }, cursorShown(true)),
     term.parser.registerCsiHandler({ prefix: "?", final: "l" }, cursorShown(false)),
     term.parser.registerCsiHandler({ intermediates: "!", final: "p" }, reset),

@@ -1,7 +1,9 @@
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
+import { FAILURE } from "../failure-text";
 import { wantPlanUsage } from "../plan-usage";
 import { backgroundIdOf, sandboxOn } from "./command-data";
 import {
+  type ConfigPlan,
   configUsageOf,
   LISTED_KEYS_STORAGE,
   type ListedKey,
@@ -192,7 +194,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     const { model } = this.state;
     if (model.running) throw new Error("a turn is running");
     const sessionId = this.sessionId;
-    if (!sessionId && !prompt) throw new Error("the tab has no conversation yet");
+    if (!sessionId && !prompt) throw new Error(FAILURE.noConversation);
     if (model.process === "running") {
       await ipcCallResult("chat", "stop", { workspaceId, tabId });
     }
@@ -241,17 +243,18 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     effective: Record<string, unknown>;
     global: Record<string, unknown>;
     model?: string;
+    shared?: boolean;
   }> {
-    const [settings, global] = await Promise.all([
+    const [settings, { values: global, shared }] = await Promise.all([
       this.ask("get_settings"),
       ipcCallResult("chat", "claudeConfig", {
         workspaceId: this.target.workspaceId,
         ...profileArg(this.target.profileId),
       })
-        .then((result) => unwrapIpcResult(result).values)
+        .then(unwrapIpcResult)
         .catch((err: Error) => {
           log.warn(`Claude Code's global config not read: ${err.message}`);
-          return {};
+          return { values: {}, shared: undefined };
         }),
     ]);
     const effective = settings.effective;
@@ -263,6 +266,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
           : {},
       global,
       model: typeof applied?.model === "string" ? applied.model : undefined,
+      shared,
     };
   }
 
@@ -325,18 +329,30 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     return listed;
   }
 
-  async applyConfig(
-    messages: readonly string[],
-    after: { model?: string; effort?: string } = {},
-  ): Promise<void> {
+  async applyConfig({
+    messages,
+    model,
+    effort,
+    permissionMode,
+  }: ConfigPlan & { effort?: string }): Promise<void> {
+    if (permissionMode) {
+      const { workspaceId, profileId } = this.target;
+      unwrapIpcResult(
+        await ipcCallResult("chat", "setClaudePermissionMode", {
+          workspaceId,
+          mode: permissionMode,
+          ...profileArg(profileId),
+        }),
+      );
+    }
     await this.sendCommands(messages, true);
-    if (after.model) await this.setModel(after.model);
-    if (after.effort) {
+    if (model) await this.setModel(model);
+    if (effort) {
       await this.request("update_settings", {
         source: "userSettings",
-        settings: { effortLevel: after.effort },
+        settings: { effortLevel: effort },
       });
-      await this.setEffort(after.effort);
+      await this.setEffort(effort);
     }
   }
 
@@ -421,7 +437,7 @@ export abstract class ChatControllerPanel extends ChatControllerLive {
     const deadline = performance.now() + 45_000;
     const change = this.remoteControlChange.then(async () => {
       const left = deadline - performance.now();
-      if (left <= 0) throw new Error("Remote Control was not changed in time");
+      if (left <= 0) throw new Error(FAILURE.remoteControlLate);
       this.flushNow();
       const next = enabled ?? this.state.model.remoteControl?.enabled !== true;
       const answer = await this.request(

@@ -10,9 +10,11 @@ import {
   type RpcRequest,
   type RpcResult,
   type SessionState,
+  UNSTARTED_TERMINALS_SCHEMA,
 } from "../../../../../packages/remote-protocol/src";
 import type { AgentRun } from "../../../../shared/claude/activity";
 import type { CliChatState, CliSessionTab } from "../../../../shared/cli/ui";
+import { speaks } from "../../../../shared/remote/room";
 import { describeTerminal, isAgentSession } from "../../../../shared/sessions/agent-state";
 import type { WorkspaceMeta } from "../../../../shared/types/workspace";
 import { compareWorkspaceOrder } from "../../../../shared/workspace-order";
@@ -23,8 +25,8 @@ import { RpcFailure } from "../room";
 import { fitSessionReply } from "../session-list-size";
 import { oneLine, unavailable, workspaceOf } from "./common";
 import { RENDERER_READ_MAX_MS, ReadBudget } from "./read-budget";
-
 import { liveReceipts, readRenderer, receiptCovers } from "./sessions-read";
+import { remoteWorkspace } from "./workspaces";
 
 const CHAT_STATES: Record<CliChatState, SessionState> = {
   working: "running",
@@ -99,11 +101,11 @@ function chatSession(
   services: CliServices,
   workspaceId: string,
   tab: CliSessionTab,
-): { row: RemoteSession; waitingId?: string } | undefined {
+): RemoteSession | undefined {
   if (tab.type !== "claude" && tab.type !== "codex") return undefined;
   const info = tab.chat;
   if (!info) return undefined;
-  const row: RemoteSession = {
+  return {
     workspaceId,
     tabId: tab.id,
     kind: tab.type,
@@ -115,15 +117,21 @@ function chatSession(
     ...(info.profile ? { profile: info.profile } : {}),
     ...(info.cwd ? { cwd: info.cwd } : {}),
     ...(info.state === "asking" && info.waiting
-      ? { waiting: { kind: info.waiting.kind, text: oneLine(info.waiting.text) } }
+      ? {
+          waiting: {
+            kind: info.waiting.kind,
+            text: oneLine(info.waiting.text),
+            ...(info.waitingId ? { requestId: info.waitingId } : {}),
+          },
+        }
       : {}),
+    ...(info.goal ? { goal: info.goal } : {}),
     ...(info.limitResume?.state === "waiting" && info.limitResume.at !== undefined
       ? { limitWait: { at: info.limitResume.at } }
       : {}),
     ...agentsField(services, workspaceId, tab.id),
     ...openerField(tab.openedBy),
   };
-  return { row, ...(row.waiting && info.waitingId ? { waitingId: info.waitingId } : {}) };
 }
 
 function terminalSession(
@@ -158,6 +166,7 @@ function terminalSession(
           },
         }
       : {}),
+    ...(tab.unstarted && !tab.dead ? { unstarted: true } : {}),
     ...(tab.dead ? {} : agentsField(services, workspaceId, tab.id)),
     ...openerField(tab.openedBy),
   };
@@ -186,9 +195,10 @@ export async function serveSessionsList(
   from: string,
   controls: ConsentControls,
   id: RpcRequest["id"] = 0,
+  schema?: string,
 ): Promise<RpcResult<"sessions.list">> {
   const snapshot = await snapshotSessions(services, git, notes, "sessions.list", from);
-  const list = await snapshot.forDevice(controls);
+  const list = await snapshot.forDevice(controls, schema);
   return fitSessionReply(list, id)?.list ?? list;
 }
 
@@ -213,17 +223,7 @@ export async function snapshotSessions(
 ) {
   const budget = new ReadBudget(services, method, from, RENDERER_READ_MAX_MS);
   const workspaces = ordered(services.listWorkspaces());
-  const listed: RemoteWorkspace[] = workspaces.map((w) => {
-    const facts = w.task ? git?.(w) : undefined;
-    return {
-      id: w.id,
-      name: w.name,
-      path: w.rootPath,
-      ...(w.task ? { parentId: w.task.parentId } : {}),
-      ...(!w.task && w.pinned ? { pinned: true } : {}),
-      ...(facts ? { git: facts } : {}),
-    };
-  });
+  const listed = workspaces.map((w) => remoteWorkspace(w, git?.(w)));
   const now = Date.now();
   const read = await readRenderer(
     services,
@@ -234,7 +234,6 @@ export async function snapshotSessions(
   const incompleteWorkspaces = new Set<string>();
   const tabsByWorkspace = new Map<string, readonly CliSessionTab[]>();
   const sessions: (RemoteSession | undefined)[] = [];
-  const waitingIds = new Map<number, string>();
   const chats: { index: number; workspaceId: string; tab: CliSessionTab }[] = [];
   for (const [index, { id: workspaceId }] of workspaces.entries()) {
     const tabs = read.tabs[index];
@@ -247,15 +246,13 @@ export async function snapshotSessions(
       if (tab.type === "claude" || tab.type === "codex") {
         chats.push({ index: sessions.length, workspaceId, tab });
         sessions.push(undefined);
-      } else if (tab.type === "terminal" && !tab.unstarted) {
+      } else if (tab.type === "terminal") {
         sessions.push(terminalSession(services, workspaceId, tab, now));
       }
     }
   }
   for (const { index, workspaceId, tab } of chats) {
-    const result = chatSession(services, workspaceId, tab);
-    sessions[index] = result?.row;
-    if (includeWaitingIds && result?.waitingId) waitingIds.set(index, result.waitingId);
+    sessions[index] = chatSession(services, workspaceId, tab);
   }
   for (const { index, workspaceId } of chats) {
     if (!sessions[index]) incompleteWorkspaces.add(workspaceId);
@@ -290,10 +287,10 @@ export async function snapshotSessions(
     ...(recording ? { recording } : {}),
   };
   const waitingRequests = includeWaitingIds
-    ? sessions.flatMap((row, index) => {
+    ? sessions.flatMap((row) => {
         if (!row?.waiting) return [];
         const { workspaceId, tabId, kind } = row;
-        const id = row.waiting.requestId ?? waitingIds.get(index);
+        const id = row.waiting.requestId;
         if (!id) return [];
         if (
           kind === "terminal" &&
@@ -313,7 +310,10 @@ export async function snapshotSessions(
     list,
     incompleteWorkspaces,
     waitingRequests,
-    async forDevice(controls: ConsentControls): Promise<RpcResult<"sessions.list">> {
+    async forDevice(
+      controls: ConsentControls,
+      schema: string | undefined,
+    ): Promise<RpcResult<"sessions.list">> {
       const consentResolutions = services.consents.listResolutions();
       const consents = await remoteConsents(
         services,
@@ -321,8 +321,10 @@ export async function snapshotSessions(
         Date.now(),
         async (id) => tabsByWorkspace.get(id) ?? [],
       );
+      const startable = controls.terminal && speaks(schema, UNSTARTED_TERMINALS_SCHEMA);
       return {
         ...list,
+        ...(startable ? {} : { sessions: list.sessions.filter((row) => !row.unstarted) }),
         consents,
         ...(consentResolutions.length > 0 ? { consentResolutions } : {}),
       };

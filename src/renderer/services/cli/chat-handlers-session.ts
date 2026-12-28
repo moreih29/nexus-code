@@ -10,6 +10,7 @@ import type { ForkPoint } from "../chat/claude/controller";
 import { firstVersionOf } from "../chat/claude/versions";
 import { CodexConfigRefusal } from "../chat/codex/config";
 import { titledForkPoint } from "../chat/codex/titled-fork";
+import { FAILURE } from "../chat/failure-text";
 import type { UserItem } from "../chat/model";
 import { movedOriginals } from "../chat/moved-originals";
 import { scopesOf } from "../chat/permission-scopes";
@@ -89,7 +90,7 @@ export const sessionHandlers = {
   "chat.fork": async ({ workspaceId, tabId, itemKey, openedBy }) => {
     const target = await readableTab(workspaceId, tabId);
     const props = chatPropsOf(workspaceId, tabId);
-    if (!props) throw new UiRequestError("that tab is gone");
+    if (!props) throw new UiRequestError(FAILURE.tabGone);
     if (target.agent === "codex") {
       const item = itemKey ? itemByKey(workspaceId, tabId, itemKey, "codex") : undefined;
       if (item && item.kind !== "user" && item.kind !== "assistant") {
@@ -229,7 +230,7 @@ export const sessionHandlers = {
       if (err instanceof ConfigRefusal) throw new UiRequestError(err.message);
       throw err;
     }
-    await controller.applyConfig(plan.messages, { model: plan.model, effort: plan.effort });
+    await controller.applyConfig(plan);
     return {};
   },
 

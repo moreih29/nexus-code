@@ -7,12 +7,14 @@ import type { PtyClient, PtyClientOptions, SpawnedSession, TerminalDimensions } 
 
 const pendingAckBytesBySessionKey = new Map<string, number>();
 const liveSessions = new Set<string>();
+const cursorFollowingSessions = new Set<string>();
 const spawnPromisesBySessionKey = new Map<string, Promise<SpawnedSession>>();
 interface InputQueue {
   pending: string;
 }
 const queuedInputBySessionKey = new Map<string, InputQueue>();
 const startupInputBySessionKey = new Map<string, StartupInput>();
+const resizeWaitingForSpawn = new Map<string, TerminalDimensions>();
 const textEncoder = new TextEncoder();
 
 function sessionKey(workspaceId: string, tabId: string): string {
@@ -59,22 +61,29 @@ export function spawnSession(
     .then((ipcRes) => {
       const result = unwrapIpcResult(ipcRes);
       if (spawnPromisesBySessionKey.get(key) === promise) {
+        spawnPromisesBySessionKey.delete(key);
         liveSessions.add(key);
+        if (result.followsCursor) cursorFollowingSessions.add(key);
+        else cursorFollowingSessions.delete(key);
         noteStartupSpawn(key, workspaceId, tabId, result.shellPath);
       }
       return result;
     })
     .catch((error: unknown) => {
-      liveSessions.delete(key);
-      dropStartupInput(key);
+      if (spawnPromisesBySessionKey.get(key) === promise) {
+        spawnPromisesBySessionKey.delete(key);
+        liveSessions.delete(key);
+        dropStartupInput(key);
+      }
       throw error;
-    })
-    .finally(() => {
-      spawnPromisesBySessionKey.delete(key);
     });
 
   spawnPromisesBySessionKey.set(key, promise);
   return promise;
+}
+
+export function sessionFollowsCursor(workspaceId: string, tabId: string): boolean {
+  return cursorFollowingSessions.has(sessionKey(workspaceId, tabId));
 }
 
 export function writeSession(workspaceId: string, tabId: string, data: string): void {
@@ -98,6 +107,11 @@ async function sendInput(
 ): Promise<void> {
   let next = data;
   try {
+    const starting = spawnPromisesBySessionKey.get(key);
+    if (starting) {
+      await starting.catch(() => {});
+      if (queuedInputBySessionKey.get(key) !== queue || !liveSessions.has(key)) return;
+    }
     while (next.length > 0) {
       const result = await ipcCallResult("pty", "write", { workspaceId, tabId, data: next });
       if (queuedInputBySessionKey.get(key) !== queue) return;
@@ -202,9 +216,25 @@ function dropStartupInput(key: string): void {
 export function resizeSession(
   workspaceId: string,
   tabId: string,
-  { cols, rows }: TerminalDimensions,
+  dimensions: TerminalDimensions,
 ): void {
-  void ipcCallResult("pty", "resize", { workspaceId, tabId, cols, rows });
+  const key = sessionKey(workspaceId, tabId);
+  const starting = spawnPromisesBySessionKey.get(key);
+  if (!starting) {
+    void ipcCallResult("pty", "resize", { workspaceId, tabId, ...dimensions });
+    return;
+  }
+  const waiting = resizeWaitingForSpawn.has(key);
+  resizeWaitingForSpawn.set(key, dimensions);
+  if (waiting) return;
+  const send = () => {
+    const latest = resizeWaitingForSpawn.get(key);
+    resizeWaitingForSpawn.delete(key);
+    if (latest && liveSessions.has(key)) {
+      void ipcCallResult("pty", "resize", { workspaceId, tabId, ...latest });
+    }
+  };
+  void starting.then(send, send);
 }
 
 export function killSession(workspaceId: string, tabId: string): void {
@@ -215,9 +245,11 @@ export function killSession(workspaceId: string, tabId: string): void {
 export function forgetSession(workspaceId: string, tabId: string): void {
   const key = sessionKey(workspaceId, tabId);
   liveSessions.delete(key);
+  cursorFollowingSessions.delete(key);
   spawnPromisesBySessionKey.delete(key);
   pendingAckBytesBySessionKey.delete(key);
   queuedInputBySessionKey.delete(key);
+  resizeWaitingForSpawn.delete(key);
   dropStartupInput(key);
 }
 
@@ -230,9 +262,14 @@ export function createPtyClient({
   onData,
   onExit,
 }: PtyClientOptions): PtyClient {
+  let size: TerminalDimensions | null = null;
   const unlistenData = ipcListen("pty", "data", (args) => {
     if (args.workspaceId !== workspaceId || args.tabId !== tabId) return;
-    onData(args.chunk, args.replay === true);
+    if (args.replaySize) size = args.replaySize;
+    onData(
+      args.chunk,
+      args.replay ? { size: args.replaySize, end: args.replayEnd === true } : null,
+    );
     ackData(workspaceId, tabId, args.chunk);
     if (args.replay !== true) noteStartupOutput(sessionKey(workspaceId, tabId), args.chunk);
   });
@@ -243,11 +280,23 @@ export function createPtyClient({
     onExit({ code: args.code });
   });
 
+  const unlistenRestored = ipcListen("pty", "restored", (args) => {
+    if (args.workspaceId !== workspaceId || args.tabId !== tabId) return;
+    if (size) resizeSession(workspaceId, tabId, size);
+  });
+
   return {
-    spawn: (dimensions) => spawnSession(workspaceId, tabId, cwd, dimensions, shell, profile),
+    spawn: (dimensions) => {
+      size = dimensions;
+      return spawnSession(workspaceId, tabId, cwd, dimensions, shell, profile);
+    },
     write: (data) => writeSession(workspaceId, tabId, data),
-    resize: (dimensions) => resizeSession(workspaceId, tabId, dimensions),
+    resize: (dimensions) => {
+      size = dimensions;
+      resizeSession(workspaceId, tabId, dimensions);
+    },
     dispose() {
+      unlistenRestored();
       unlistenData();
       unlistenExit();
     },

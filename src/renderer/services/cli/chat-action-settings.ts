@@ -5,6 +5,7 @@ import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import type { AgentTabController } from "../chat/agent-tab";
 import { borrowedClaudeModels, useClaudeModelCatalog } from "../chat/claude/model-catalog";
+import { FAILURE } from "../chat/failure-text";
 import type { ChatModel } from "../chat/model";
 import type { ModelPickerContext } from "../chat/model-picker";
 import { chatKey, useChatStore } from "../chat/store";
@@ -46,7 +47,7 @@ export function whenReady(
   const key = chatKey(workspaceId, tabId);
   const check = (): boolean | Error => {
     const chat = useChatStore.getState().tabs[key];
-    if (!chat) return new UiRequestError("that tab is gone");
+    if (!chat) return new UiRequestError(FAILURE.tabGone);
     const { phase, model } = chat;
     if (phase === "held") return new UiRequestError("its workspace's connection dropped");
     const told = agent === "claude" || model.model !== undefined;
@@ -134,7 +135,7 @@ export async function applySettings(
   await whenReady(workspaceId, tabId, agent, true);
   const currentTab = () => {
     const chat = useChatStore.getState().tabs[chatKey(workspaceId, tabId)];
-    if (!chat) throw new UiRequestError("that tab is gone");
+    if (!chat) throw new UiRequestError(FAILURE.tabGone);
     if (
       wanted.mode !== undefined &&
       expectedMode !== undefined &&

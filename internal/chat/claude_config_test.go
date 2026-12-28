@@ -51,3 +51,49 @@ func TestClaudeConfigFallsBackToTheLegacyFile(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestClaudeConfigTellsWhetherTheSettingsAreTheDefaults(t *testing.T) {
+	write := func(t *testing.T, path string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(make func(string, string) error) func(*testing.T, string, string) string {
+		return func(t *testing.T, def, own string) string {
+			if err := make(filepath.Join(def, "settings.json"), filepath.Join(own, "settings.json")); err != nil {
+				t.Skip(err)
+			}
+			return own
+		}
+	}
+	for name, tc := range map[string]struct {
+		dir    func(t *testing.T, def, own string) string
+		shared bool
+	}{
+		"no folder named":    {func(*testing.T, string, string) string { return "" }, true},
+		"the default folder": {func(_ *testing.T, def, _ string) string { return def }, true},
+		"a symbolic link":    {link(os.Symlink), true},
+		"a hard link":        {link(os.Link), true},
+		"no settings yet":    {func(_ *testing.T, _, own string) string { return own }, false},
+		"settings of its own": {func(t *testing.T, _, own string) string {
+			write(t, filepath.Join(own, "settings.json"))
+			return own
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			t.Setenv("CLAUDE_CONFIG_DIR", "")
+			def, own := filepath.Join(home, ".claude"), t.TempDir()
+			if err := os.MkdirAll(def, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(def, "settings.json"))
+			if got := claudeConfigOf(t, tc.dir(t, def, own)); got.Shared != tc.shared {
+				t.Fatalf("shared = %v, want %v", got.Shared, tc.shared)
+			}
+		})
+	}
+}

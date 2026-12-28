@@ -842,7 +842,8 @@
         "toggleAgentView": "Toggle Agent View"
       },
       "terminal": {
-        "new": "New Terminal"
+        "new": "New Terminal",
+        "find": "Find in Terminal"
       },
       "path": {
         "reveal": "Reveal in File Manager",

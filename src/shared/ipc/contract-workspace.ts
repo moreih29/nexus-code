@@ -161,6 +161,7 @@ export const workspaceContracts = {
           pid: IntegerSchema,
           shellPath: z.string().optional(),
           missingShell: z.string().optional(),
+          followsCursor: z.boolean().optional(),
         }),
       ),
       write: call(PtyWorkspaceTabSchema.extend({ data: z.string() }), z.void()),
@@ -201,7 +202,12 @@ export const workspaceContracts = {
       ports: listen(WorkspacePortsSchema),
       forwards: listen(WorkspaceForwardsSchema),
       data: listen(
-        PtyWorkspaceTabSchema.extend({ chunk: z.string(), replay: z.boolean().optional() }),
+        PtyWorkspaceTabSchema.extend({
+          chunk: z.string(),
+          replay: z.boolean().optional(),
+          replaySize: z.object({ cols: IntegerSchema, rows: IntegerSchema }).optional(),
+          replayEnd: z.boolean().optional(),
+        }),
       ),
       exit: listen(PtyWorkspaceTabSchema.extend({ code: IntegerSchema.nullable() })),
       notificationClick: listen(z.object({ workspaceId: z.string(), tabId: z.string() })),

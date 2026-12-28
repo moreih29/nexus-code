@@ -202,6 +202,21 @@ type ClaudeConfigParams struct {
 type ClaudeConfigResult struct {
 	Found  bool                       `json:"found"`
 	Values map[string]json.RawMessage `json:"values"`
+	Shared bool                       `json:"shared"`
+}
+
+type ClaudeSettingsResult struct {
+	Text *string `json:"text"`
+}
+
+type WriteClaudeSettingsParams struct {
+	ConfigDir string  `json:"configDir,omitempty"`
+	Before    *string `json:"before"`
+	Text      string  `json:"text"`
+}
+
+type WriteClaudeSettingsResult struct {
+	Saved bool `json:"saved"`
 }
 
 type SessionsParams struct {

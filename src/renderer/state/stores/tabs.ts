@@ -250,7 +250,15 @@ export const useTabsStore = create<TabsState>((set, get) => {
         withTab(state, workspaceId, tabId, (tab) =>
           tab.type !== "terminal" || Boolean(tab.props.dead) === dead
             ? tab
-            : { ...tab, props: { ...tab.props, dead } },
+            : {
+                ...tab,
+                props: { ...tab.props, dead },
+                processTitle: undefined,
+                title: computeDisplayTitle({
+                  defaultTitle: tab.defaultTitle,
+                  customTitle: tab.customTitle,
+                }),
+              },
         ),
       );
 

@@ -1,3 +1,6 @@
+import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
+import { webUrlsIn } from "../../../shared/text/web-urls";
+
 export type Color = number | string;
 
 export interface Style {
@@ -16,26 +19,33 @@ export interface Run {
   text: string;
   style: Style;
   caret?: boolean;
+  url?: string;
 }
 
 const ESCAPE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: escapes are what it reads
   /\x1b\[([0-9;:?<=>]*)[ -/]*([@-~])|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[()*+][0-9A-Za-z]|\x1b[@-Z\\-_]|\x1b./g;
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: escapes are what it reads
+const HIDDEN_LINK = /^\x1b\]8;[^;]*;([^\x07\x1b]*)/;
+
 export function parseAnsi(text: string): Run[] {
   const runs: Run[] = [];
   let style: Style = {};
+  let url: string | undefined;
   let at = 0;
   const push = (part: string) => {
     if (!part) return;
     const last = runs.at(-1);
-    if (last && last.style === style) last.text += part;
-    else runs.push({ text: part, style });
+    if (last && last.style === style && last.url === url) last.text += part;
+    else runs.push({ text: part, style, ...(url ? { url } : {}) });
   };
   for (const match of text.matchAll(ESCAPE)) {
     push(text.slice(at, match.index));
     at = match.index + match[0].length;
     if (match[2] === "m") style = applySgr(style, match[1] ?? "");
+    const link = HIDDEN_LINK.exec(match[0]);
+    if (link) url = isExternalSchemeAllowed(link[1] ?? "") ? link[1] : undefined;
   }
   push(text.slice(at));
   return runs;
@@ -54,14 +64,42 @@ export function withCaret(runs: readonly Run[], column: number): Run[] {
     }
     const before = chars.slice(0, left).join("");
     const after = chars.slice(left + 1).join("");
-    if (before) out.push({ text: before, style: run.style });
-    out.push({ text: chars[left] ?? " ", style: run.style, caret: true });
-    if (after) out.push({ text: after, style: run.style });
+    if (before) out.push({ ...run, text: before });
+    out.push({ ...run, text: chars[left] ?? " ", caret: true });
+    if (after) out.push({ ...run, text: after });
     placed = true;
   }
   if (!placed) {
     if (left > 0) out.push({ text: " ".repeat(left), style: {} });
     out.push({ text: " ", style: {}, caret: true });
+  }
+  return out;
+}
+
+export function withUrls(runs: Run[]): Run[] {
+  const urls = webUrlsIn(runs.map((run) => run.text).join(""));
+  if (urls.length === 0) return runs;
+  const out: Run[] = [];
+  let at = 0;
+  for (const run of runs) {
+    const end = at + run.text.length;
+    let from = at;
+    const push = (to: number, url?: string) => {
+      if (to <= from) return;
+      out.push({
+        ...run,
+        text: run.text.slice(from - at, to - at),
+        ...(url && !run.url ? { url } : {}),
+      });
+      from = to;
+    };
+    for (const link of urls) {
+      if (link.end <= at || link.start >= end) continue;
+      push(link.start);
+      push(Math.min(link.end, end), link.url);
+    }
+    push(end);
+    at = end;
   }
   return out;
 }

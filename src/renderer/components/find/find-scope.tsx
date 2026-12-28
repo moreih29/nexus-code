@@ -9,30 +9,27 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   createDomFinder,
   FIND_COLORS,
+  type Finder,
   MAX_FIND_MATCHES,
-} from "../../../services/editor/preview/find/dom-finder";
-import { findMatches } from "../../../services/editor/preview/find/find-matches";
-import { cn } from "../../../utils/cn";
-import { IconButton } from "../../ui/icon-button";
+} from "../../services/find/dom-finder";
+import { FIND_EVENT } from "../../services/find/find-event";
+import { createFindHighlights } from "../../services/find/find-highlights";
+import { findMatches } from "../../services/find/find-matches";
+import { cn } from "../../utils/cn";
+import { IconButton } from "../ui/icon-button";
 
 export interface FindResult {
   readonly total: number;
   readonly current: number;
 }
 
-export interface PreviewFinder {
-  search(query: string, caseSensitive: boolean): void;
-  move(direction: 1 | -1): void;
-  clear(): void;
-  readonly barTop?: number;
-}
-
 interface FindScopeValue {
-  register(finder: PreviewFinder): () => void;
+  register(finder: Finder): () => void;
   report(result: FindResult): void;
   open(): void;
   close(): void;
@@ -40,9 +37,7 @@ interface FindScopeValue {
 
 const FindScopeContext = createContext<FindScopeValue | null>(null);
 
-export function usePreviewFinder(
-  create: (report: (result: FindResult) => void) => PreviewFinder,
-): void {
+export function useFinder(create: (report: (result: FindResult) => void) => Finder): void {
   const scope = useContext(FindScopeContext);
   useEffect(() => {
     if (!scope) return;
@@ -55,7 +50,7 @@ export function usePreviewFinder(
   }, [scope, create]);
 }
 
-export function usePreviewFindBar(): { open(): void; close(): void } {
+export function useFindBar(): { open(): void; close(): void } {
   const scope = useContext(FindScopeContext);
   return useMemo(() => ({ open: () => scope?.open(), close: () => scope?.close() }), [scope]);
 }
@@ -64,13 +59,24 @@ let scopes = 0;
 
 const NO_RESULT: FindResult = { total: 0, current: 0 };
 
-export function PreviewFindScope({
+export interface TerminalFocus {
+  focus(): boolean;
+}
+
+export function FindScope({
   children,
   className,
+  terminal,
+  onOpenChange,
 }: {
   children: ReactNode;
   className?: string;
+  terminal?: TerminalFocus;
+  onOpenChange?: (open: boolean) => void;
 }): React.JSX.Element {
+  const newestFirst = terminal !== undefined;
+  const terminalRef = useRef(terminal);
+  terminalRef.current = terminal;
   const rootRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,38 +84,39 @@ export function PreviewFindScope({
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [result, setResult] = useState<FindResult>(NO_RESULT);
-  const [custom, setCustom] = useState<PreviewFinder | null>(null);
-  const ownRef = useRef<PreviewFinder | null>(null);
+  const [custom, setCustom] = useState<Finder | null>(null);
+  const ownRef = useRef<Finder | null>(null);
   const nameRef = useRef("");
   if (!nameRef.current) nameRef.current = `nexus-find-${++scopes}`;
 
-  const finder = useCallback((): PreviewFinder => {
+  const finder = useCallback((): Finder => {
     if (custom) return custom;
     ownRef.current ??= createDomFinder(
       () => contentRef.current,
       findMatches,
       MAX_FIND_MATCHES,
-      nameRef.current,
-      FIND_COLORS,
+      createFindHighlights(nameRef.current, FIND_COLORS),
       (total, current) => setResult({ total, current }),
+      newestFirst,
     );
     return ownRef.current;
-  }, [custom]);
+  }, [custom, newestFirst]);
 
   const openBar = useCallback(() => {
-    setOpen(true);
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    });
+    flushSync(() => setOpen(true));
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, []);
 
   const close = useCallback(() => {
     setOpen(false);
-    rootRef.current?.focus();
+    if (!terminalRef.current?.focus()) rootRef.current?.focus();
   }, []);
   const openRef = useRef(open);
   openRef.current = open;
+  const tellOpen = useRef(onOpenChange);
+  tellOpen.current = onOpenChange;
+  useEffect(() => tellOpen.current?.(open), [open]);
 
   const value = useMemo<FindScopeValue>(
     () => ({
@@ -142,9 +149,17 @@ export function PreviewFindScope({
 
   useEffect(() => () => ownRef.current?.clear(), []);
 
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!newestFirst || !root) return;
+    root.addEventListener(FIND_EVENT, openBar);
+    return () => root.removeEventListener(FIND_EVENT, openBar);
+  }, [newestFirst, openBar]);
+
   const move = (direction: 1 | -1) => finder().move(direction);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (terminal && !(e.target as Element).closest("search")) return;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     if (mod && !e.altKey && !e.shiftKey && key === "f") {
@@ -169,6 +184,7 @@ export function PreviewFindScope({
         ref={rootRef}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        data-terminal={terminal ? "" : undefined}
         className={cn("relative flex flex-col outline-none", className)}
       >
         <div ref={contentRef} className="flex flex-col flex-1 min-h-0">
@@ -183,6 +199,7 @@ export function PreviewFindScope({
             onCaseSensitive={setCaseSensitive}
             result={result}
             onMove={move}
+            onEnter={(back) => move(back === newestFirst ? 1 : -1)}
             onClose={close}
             top={custom?.barTop ?? BAR_TOP}
           />
@@ -202,6 +219,7 @@ function FindBar({
   onCaseSensitive,
   result,
   onMove,
+  onEnter,
   onClose,
   top,
 }: {
@@ -212,6 +230,7 @@ function FindBar({
   onCaseSensitive: (on: boolean) => void;
   result: FindResult;
   onMove: (direction: 1 | -1) => void;
+  onEnter: (back: boolean) => void;
   onClose: () => void;
   top: number;
 }): React.JSX.Element {
@@ -235,7 +254,7 @@ function FindBar({
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            onMove(e.shiftKey ? -1 : 1);
+            onEnter(e.shiftKey);
           }
         }}
         placeholder={t("previewFind.placeholder")}

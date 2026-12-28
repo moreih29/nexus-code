@@ -1,3 +1,4 @@
+import type { RemoteSessionGoal } from "../../../../packages/remote-protocol/src/rpc";
 import type { ViewGoal } from "../../../../packages/remote-protocol/src/view";
 import type { GoalStatus, GoalView } from "../chat/goal";
 
@@ -10,6 +11,11 @@ const STATUSES: ReadonlySet<string> = new Set<GoalStatus>([
   "met",
   "failed",
 ]);
+
+export function sessionGoalView(goal: RemoteSessionGoal, agent: "claude" | "codex"): GoalView {
+  const { objective, running: _running, startedAt: _startedAt, ...facts } = goal;
+  return remoteGoalView({ ...facts, condition: objective, checks: 0 }, agent);
+}
 
 export function remoteGoalView(goal: ViewGoal, agent: "claude" | "codex"): GoalView {
   const status = (STATUSES.has(goal.status) ? goal.status : "active") as GoalStatus;

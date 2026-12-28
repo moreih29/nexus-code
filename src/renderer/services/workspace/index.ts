@@ -20,7 +20,6 @@ export {
   browseSshSession,
   closeSshBrowseSession,
   openSshBrowseSession,
-  prefetchSshDirectory,
   subscribeSshBrowseProgress,
 } from "./ssh-browse";
 export type { CreateSshWorkspaceArgs } from "./workspace-create";

@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/shallow";
 import { useNow } from "../../hooks/use-now";
 import type { CodexModel } from "../../services/chat/codex/model";
+import { shownFailure } from "../../services/chat/failure-text";
 import {
   clockLabel,
   firstLineOf,
@@ -134,7 +135,7 @@ export function GoalBar({ tab, onClear, onStatus, onClose }: GoalBarProps) {
       .catch((err: Error) =>
         showToast({
           kind: "error",
-          message: t("chat.goal.failed_action", { message: err.message }),
+          message: t("chat.goal.failed_action", { message: shownFailure(err.message) }),
         }),
       )
       .finally(() => setBusy(false));
@@ -402,10 +403,14 @@ function shortTime(seconds: number, t: ReturnType<typeof useTranslation>["t"]): 
 }
 
 export function GoalTabBadge({ workspaceId, tabId }: { workspaceId: string; tabId: string }) {
-  const { t } = useTranslation();
   const tab = useTabGoal(workspaceId, tabId);
-  const now = useNow(tab !== null && ticks(tab), 10_000);
-  if (!tab || tab.goal.ended) return null;
+  return tab && <GoalBadge tab={tab} />;
+}
+
+export function GoalBadge({ tab }: { tab: TabGoal }) {
+  const { t } = useTranslation();
+  const now = useNow(ticks(tab), 10_000);
+  if (tab.goal.ended) return null;
   const seconds = goalSeconds(tab.goal, now, tab);
   const status = shownStatus(tab);
   const time = seconds !== null ? shortTime(seconds, t) : "";
@@ -425,8 +430,12 @@ export function GoalTabBadge({ workspaceId, tabId }: { workspaceId: string; tabI
 
 export function GoalRowLine({ workspaceId, tabId }: { workspaceId: string; tabId: string }) {
   const tab = useTabGoal(workspaceId, tabId);
-  const now = useNow(tab !== null && ticks(tab), 1000);
-  if (!tab || tab.goal.ended) return null;
+  return tab && <GoalLine tab={tab} />;
+}
+
+export function GoalLine({ tab }: { tab: TabGoal }) {
+  const now = useNow(ticks(tab), 1000);
+  if (tab.goal.ended) return null;
   const seconds = goalSeconds(tab.goal, now, tab);
   const status = shownStatus(tab);
   return (

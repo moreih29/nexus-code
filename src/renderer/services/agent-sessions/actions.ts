@@ -11,6 +11,7 @@ import { activateWorkspace } from "../../state/operations/workspace-selection";
 import { showInAgentView } from "../agent-view/show";
 import { existingChatController } from "../chat/claude/controller";
 import { existingCodexController } from "../chat/codex/controller";
+import { FAILURE } from "../chat/failure-text";
 import { actionHandlers, UiRequestError } from "../cli/actions";
 import { groupOf } from "../cli/placement";
 import { requestTabFocus } from "../tab-focus";
@@ -79,7 +80,7 @@ export async function sendLine(session: SessionRef, text: string): Promise<void>
   await typeText(
     {
       write: (chunk) => {
-        if (!terminal.input(chunk, "keys")) throw new UiRequestError("that terminal has closed");
+        if (!terminal.input(chunk, "keys")) throw new UiRequestError(FAILURE.terminalClosed);
       },
       nextOutput: (timeoutMs) => terminal.nextOutput(timeoutMs),
     },

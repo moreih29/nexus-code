@@ -182,6 +182,10 @@ export function useNodeParentCaption(node: SessionTreeNode): ReactNode {
   );
 }
 
+export function summedStates(counts: SessionCounts) {
+  return SUMMED.filter((group) => counts[group] > 0);
+}
+
 export function StateSummary({
   counts,
   compact = false,
@@ -192,7 +196,7 @@ export function StateSummary({
   testPrefix?: string;
 }) {
   const { t } = useTranslation();
-  const shown = SUMMED.filter((group) => counts[group] > 0);
+  const shown = summedStates(counts);
   if (shown.length === 0) return null;
   return (
     <span

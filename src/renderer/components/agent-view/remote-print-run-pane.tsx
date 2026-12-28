@@ -4,6 +4,7 @@ import type { AgentRun } from "../../../shared/claude/activity";
 import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { FileLinkRunContext } from "../../services/chat/chat-files";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ImageLook } from "../../services/chat/image-look";
 import type { ImageLoader } from "../../services/chat/model";
 import {
@@ -77,7 +78,7 @@ export function RemotePrintRunPane({
       if (!result.ok) {
         showToast({
           kind: "error",
-          message: t("chat.sessions.resume_failed", { message: result.message }),
+          message: t("chat.sessions.resume_failed", { message: shownFailure(result.message) }),
         });
         return;
       }

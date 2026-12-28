@@ -184,7 +184,9 @@
       "blue": "파랑",
       "violet": "보라",
       "pink": "분홍"
-    }
+    },
+    "changes_one": "변경 {{count}}",
+    "changes_other": "변경 {{count}}"
   },
   "forward": {
     "not_connected": "{{host}}에 연결되어 있지 않아 {{port}}번 포트를 열 수 없습니다.",
@@ -308,6 +310,8 @@
     }
   },
   "sshPicker": {
+    "home": "홈 폴더",
+    "show_hidden": "숨김 폴더 표시",
     "go_to_parent": "상위 디렉토리로 이동",
     "remote_path": "원격 경로",
     "path_suggestions": "경로 제안",
@@ -725,8 +729,8 @@
       "answer_failed": "응답을 보내지 못했습니다",
       "new_claude": "새 Claude 대화",
       "new_chat": "새 대화",
-      "rename": "대화 이름 변경",
-      "rename_menu": "대화 이름 변경…"
+      "rename": "이름 바꾸기",
+      "rename_menu": "이름 바꾸기…"
     },
     "task": {
       "no_conversations": "대화 없음",
@@ -1757,7 +1761,11 @@
     },
     "config": {
       "title": "Claude 설정",
-      "description": "Claude Code 자체 설정 · 이 호스트 터미널의 claude와 공유",
+      "description": {
+        "plain": "Claude Code 자체 설정",
+        "shared": "Claude Code 자체 설정 · 이 호스트 터미널의 claude와 공유",
+        "own": "Claude Code 자체 설정 · 이 프로필에만 적용"
+      },
       "loading": "설정을 읽는 중…",
       "read_failed": "설정을 읽지 못했습니다: {{error}}",
       "not_running": "이 탭의 Claude가 실행 중이 아닙니다. 대화가 다시 시작된 뒤 여세요.",
@@ -1947,7 +1955,32 @@
     "close_working_confirm": "닫기",
     "close_running_mixed_title": "실행 중인 작업을 멈출까요?",
     "close_running_mixed_description_one": "탭을 닫으면 “{{name}}” 프로세스가 종료되고 대화 {{count}}개에서 하던 작업도 멈춥니다.",
-    "close_running_mixed_description_other": "탭을 닫으면 “{{name}}” 프로세스가 종료되고 대화 {{count}}개에서 하던 작업도 멈춥니다."
+    "close_running_mixed_description_other": "탭을 닫으면 “{{name}}” 프로세스가 종료되고 대화 {{count}}개에서 하던 작업도 멈춥니다.",
+    "problem": {
+      "programGone": "에이전트가 답하기 전에 종료되었습니다.",
+      "notRunning": "Claude가 실행 중이 아닙니다.",
+      "codexNotRunning": "Codex가 실행 중이 아닙니다.",
+      "tabClosed": "탭이 닫혔습니다.",
+      "tabGone": "그 탭은 이미 닫혔습니다.",
+      "terminalClosed": "그 터미널은 이미 종료되었습니다.",
+      "noConversation": "이 탭에는 아직 대화가 없습니다.",
+      "noMessageId": "이 메시지는 아직 저장되지 않았습니다. 잠시 뒤 다시 시도하세요.",
+      "earlierNeeded": "이전 메시지를 불러온 뒤 다시 시도하세요.",
+      "remoteControlLate": "Remote Control이 제때 바뀌지 않았습니다.",
+      "noTurn": "중단할 Codex 작업이 없습니다.",
+      "configUnconfirmed": "Codex가 설정 저장을 확인해 주지 않았습니다.",
+      "modeChanging": "Codex가 이미 모드를 바꾸는 중입니다.",
+      "modesMissing": "이 Codex 버전에는 계획 모드가 없습니다.",
+      "noThread": "Codex 대화가 아직 없습니다.",
+      "threadChanged": "Codex 대화가 바뀌었습니다. 다시 시도하세요.",
+      "threadBusy": "Codex 대화가 작업 중입니다. 끝난 뒤 다시 시도하세요.",
+      "waitForTurn": "진행 중인 작업과 승인, 대기 중인 메시지가 끝난 뒤 다시 시도하세요.",
+      "noHistory": "포크할 대화가 아직 없습니다.",
+      "forkUnsupported": "이 Codex 버전은 메시지 지점에서 포크할 수 없습니다.",
+      "notTurnEnd": "이 메시지에서는 Codex 대화를 포크할 수 없습니다.",
+      "notTurnStart": "이 메시지로는 Codex 대화를 되돌릴 수 없습니다.",
+      "filesKept": "Codex는 되돌릴 때 파일을 복원할 수 없습니다."
+    }
   },
   "agentView": {
     "toggle": {
@@ -1964,9 +1997,14 @@
         "status": "상태",
         "workspace": "워크스페이스"
       },
-      "no_agents": "에이전트 없음",
-      "worktree": "워크트리",
-      "new_agent": "{{name}}에서 새 에이전트",
+      "worktreesShow_one": "{{workspace}}의 작업 {{count}}개 펼치기",
+      "worktreesShow_other": "{{workspace}}의 작업 {{count}}개 펼치기",
+      "worktreesHide_one": "{{workspace}}의 작업 {{count}}개 접기",
+      "worktreesHide_other": "{{workspace}}의 작업 {{count}}개 접기",
+      "terminalsShow_one": "터미널 {{count}}개 보기",
+      "terminalsShow_other": "터미널 {{count}}개 보기",
+      "terminalsHide": "터미널 숨기기",
+      "newIn": "{{name}}에 새로 열기",
       "shown": "패널에 보이는 중",
       "held": "패널에 있음 (다른 탭 뒤)",
       "failed": "실패",
@@ -2008,8 +2046,6 @@
       "computerActions": "컴퓨터 작업 · {{device}}",
       "workspaceAdd": {
         "choose": "이 폴더 선택",
-        "home": "홈 폴더",
-        "showHidden": "숨김 폴더 표시",
         "name": "워크스페이스 이름",
         "listFailed": "폴더를 열지 못했습니다.",
         "addRefused": "이 폴더는 다른 기기에서 추가할 수 없습니다.",
@@ -2037,13 +2073,6 @@
       "loading": "불러오는 중…",
       "unavailable": "원격 응답 없음",
       "empty": "대화 없음",
-      "worktreesShow_one": "{{workspace}}의 작업 {{count}}개 펼치기",
-      "worktreesShow_other": "{{workspace}}의 작업 {{count}}개 펼치기",
-      "worktreesHide_one": "{{workspace}}의 작업 {{count}}개 접기",
-      "worktreesHide_other": "{{workspace}}의 작업 {{count}}개 접기",
-      "terminalsShow_one": "터미널 {{count}}개 보기",
-      "terminalsShow_other": "터미널 {{count}}개 보기",
-      "terminalsHide": "터미널 숨기기",
       "terminalToEnd": "맨 아래로 이동",
       "terminalInput": "터미널에 입력",
       "terminalViewOnly": "{{device}}에서 터미널 조작을 허용하지 않아 보기만 됩니다",
@@ -2068,7 +2097,6 @@
       "offlineTag": "오프라인",
       "profileBusy": "응답 후 또는 요청에 답한 뒤 변경할 수 있습니다.",
       "localAddress": "{{device}}의 주소입니다: {{url}}. 그 컴퓨터에서 여세요.",
-      "newIn": "{{name}}에 새로 열기",
       "closeTerminalTitle": "{{device}}의 터미널을 닫을까요?",
       "closeTerminalBody": "그 컴퓨터에서 닫힙니다.",
       "consentThere": "{{device}}에서 답하세요",
@@ -2135,7 +2163,6 @@
   "peerWorkspace": {
     "online": "온라인",
     "listUnavailable": "워크스페이스 목록 없음",
-    "changes_other": "변경 {{count}}",
     "readOnly": "읽기 전용",
     "selectFile": "파일 트리에서 파일 열기",
     "returnLocal": "이 컴퓨터로 돌아가기",
@@ -2150,12 +2177,6 @@
     "truncated": "{{count, number}}개까지만",
     "textPrefix": "일부만 · 앞 {{size}} KB",
     "textPrefixOutsideLine": "일부만 · 이 줄은 범위 밖",
-    "changes_one": "변경 {{count}}",
-    "searchFilters": "검색 필터",
-    "searchInclude": "포함할 파일 이름 또는 확장자",
-    "searchExclude": "제외할 파일 이름, 확장자 또는 폴더",
-    "searchInvalidFilters": "잘못된 필터 · 쉼표로 구분, 최대 32개, 항목당 256자",
-    "searchTruncated": "일부 결과",
     "quickOpen": "다른 컴퓨터 파일 빠른 열기",
     "quickOpenPlaceholder": "파일 이름 또는 경로",
     "quickOpenPrompt": "그 컴퓨터의 파일 이름 또는 경로",
@@ -2166,12 +2187,9 @@
     "gitTruncated": "파일 목록 일부만",
     "gitNotRepository": "Git 저장소 아님",
     "gitChangeMissing": "사라진 변경 사항",
-    "gitDiffLeft": "좌측 {{path}} ({{ref}})",
-    "gitDiffRight": "우측 {{path}} ({{ref}})",
     "gitPatchOnly": "전체 비교 없음 · 바뀐 부분만",
     "gitPatchTruncated": "바뀐 부분 일부만",
     "gitOutsideWorkspace": "워크스페이스 밖",
-    "gitCommitMissing": "커밋 없음",
     "sessionGone": "없어짐"
   },
   "agentConfig": {

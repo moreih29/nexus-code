@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
-import type { InboxItem } from "@/services/agent-sessions/inbox";
+import type { LocalInboxItem } from "@/services/agent-sessions/inbox";
 import { compareStatusTime } from "@/services/agent-sessions/rows";
 import {
   type SessionTreeNode,
@@ -25,8 +25,8 @@ import { RemoteSessionBranch } from "./remote-session-branch";
 import {
   agentRunsOf,
   listedByDefault,
+  type RemoteStatusRow,
   type RemoteStatusSource,
-  type StatusRow,
   statusGroups,
 } from "./remote-session-lists";
 import { OpenRemoteSessionRow } from "./remote-session-row";
@@ -48,14 +48,14 @@ export function StatusGroups({
   );
   const searching = query.trim() !== "";
   const local = useMemo(() => statusTrees(searchSessionTree(tree, query)), [tree, query]);
-  const { groups: remoteGroups, consents } = statusGroups([], remote, query, pending);
+  const { groups: remoteGroups, consents } = statusGroups(remote, query, pending);
   const groups = remoteGroups.map(({ group, rows: remoteRows }) => {
     const key = `status:${group}`;
-    const rows: (LocalStatusTree | Extract<StatusRow, { kind: "remote" }>)[] = [
+    const rows: (LocalStatusTree | RemoteStatusTree)[] = [
       ...local[group].map(
         (node): LocalStatusTree => ({ kind: "local", node, key: node.session.key }),
       ),
-      ...remoteRows.filter((row) => row.kind === "remote"),
+      ...remoteRows.map((row): RemoteStatusTree => ({ kind: "remote", ...row })),
     ];
     const since = (row: (typeof rows)[number]) => row.node.since;
     rows.sort((a, b) => compareStatusTime(group, since(a), since(b)));
@@ -113,7 +113,7 @@ export function StatusGroups({
           onMarkRead:
             group === "done"
               ? () => {
-                  const local: InboxItem[] = [];
+                  const local: LocalInboxItem[] = [];
                   const remote: Parameters<RemoteResults["markSeen"]>[0][number][] = [];
                   for (const row of rows) {
                     if (row.kind === "remote") {
@@ -212,3 +212,4 @@ export function StatusGroups({
 }
 
 type LocalStatusTree = { kind: "local"; key: string; node: SessionTreeNode };
+type RemoteStatusTree = { kind: "remote" } & RemoteStatusRow;

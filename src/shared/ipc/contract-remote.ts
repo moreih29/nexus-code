@@ -234,6 +234,12 @@ export const remoteContracts = {
           .merge(RPC_METHODS["terminal.watch"].params),
         RPC_METHODS["terminal.watch"].result,
       ),
+      peerTerminalOlder: call(
+        z
+          .object({ deviceId: z.string().min(1).max(64) })
+          .merge(RPC_METHODS["terminal.older"].params),
+        RPC_METHODS["terminal.older"].result,
+      ),
       peerTerminalUnwatch: call(
         z
           .object({ deviceId: z.string().min(1).max(64) })

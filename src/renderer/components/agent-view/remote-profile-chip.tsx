@@ -3,15 +3,29 @@ import { useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
 import { remoteSessionKey } from "../../services/agent-view/layout";
+import { shownFailure } from "../../services/chat/failure-text";
 import { remoteDisplayName } from "../../services/remote/display-name";
 import { refreshPeerSessions } from "../../services/remote/room";
 import { type RemoteTarget, useRemoteViewStore } from "../../state/stores/remote-view";
 import { ProfileChipView } from "../agent-profiles/profile-chip-view";
+import { ProfileMark } from "../agent-profiles/tab-profile";
 import { showToast } from "../ui/toast";
 import { RemoteSessionHostContext } from "./remote-session-host";
 
 export function peerProfileName(name: string, t: TFunction): string {
   return name === "default" ? t("settings:profiles.default_name") : remoteDisplayName(name);
+}
+
+export function PeerProfileMark({
+  profile,
+  nameClassName,
+}: {
+  profile: string | undefined;
+  nameClassName?: string;
+}) {
+  const { t } = useTranslation();
+  if (!profile) return null;
+  return <ProfileMark name={peerProfileName(profile, t)} nameClassName={nameClassName} />;
 }
 
 interface PeerProfile {
@@ -67,7 +81,7 @@ export function RemoteProfileChip({
       }),
     ).then((result) => {
       if (!result.ok) {
-        showToast({ kind: "error", message: result.message });
+        showToast({ kind: "error", message: shownFailure(result.message) });
         return;
       }
       if (host) refreshPeerSessions(target.deviceId);

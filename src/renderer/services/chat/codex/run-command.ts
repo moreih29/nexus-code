@@ -3,6 +3,7 @@ import { showConfirmDialog } from "../../../components/ui/confirm-dialog";
 import { showToast } from "../../../components/ui/toast";
 import { openCodexTab } from "../../../state/operations/tabs";
 import { planChatSettings } from "../../cli/chat-settings";
+import { FAILURE } from "../failure-text";
 import { currentModelInfo } from "../model";
 import {
   type CommandAgent,
@@ -185,7 +186,7 @@ async function runFast(controller: CodexController, args: string): Promise<void>
   const model = controller.model;
   const tier = currentModelInfo(model.init?.models ?? [], model.model)?.fastTier;
   const threadId = controller.currentThread();
-  if (!threadId) throw new Error("Codex has no thread");
+  if (!threadId) throw new Error(FAILURE.noThread);
   if (!tier && action !== "off") throw new Error(t("chat.codex.commands.fast_unavailable"));
   const active =
     tier && (model.serviceTier == null ? tier.isDefault : model.serviceTier === tier.id);

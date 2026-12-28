@@ -62,7 +62,7 @@ import { unavailable, workspaceOf } from "./serving/common";
 import { serveFileGrant, serveFileResolve } from "./serving/file-links";
 import { serveFileDestination, serveFileRead, serveFileSearch } from "./serving/files";
 import { readTerminal } from "./serving/terminal";
-import { createWorkspace } from "./serving/workspaces";
+import { createWorkspace, editWorkspace } from "./serving/workspaces";
 import {
   answerTerminal,
   closeTerminal,
@@ -308,6 +308,8 @@ export async function routeMore(route: Route) {
         watches.deviceName?.(from),
         watches.folders,
       );
+    case "workspace.edit":
+      return editWorkspace(s, request.params as RpcParams<"workspace.edit">);
     case "chat.remoteControl":
       return setChatRemoteControl(s, request.params as RpcParams<"chat.remoteControl">);
     case "chat.mcp":

@@ -10,8 +10,10 @@ import type {
 } from "../../../shared/cli/ui";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { cutText } from "../../../shared/util/cut-text";
-import { lastAnswer } from "../agent-sessions/chat-state";
+import { chatSinceOf, lastAnswer } from "../agent-sessions/chat-state";
+import { waitText } from "../agent-sessions/row-wait";
 import { chatRowFacts, inputTarget } from "../agent-sessions/rows";
+import { notFoundText, TURN_FAILED } from "../chat/failure-text";
 import { shownGoalOf } from "../chat/goal";
 import { type ChatItem, type ChatModel, isWaiting, opensTurn, type ToolCall } from "../chat/model";
 import { followsMessage } from "../chat/profile-moves";
@@ -33,11 +35,7 @@ function askedOf(model: ChatModel): string | undefined {
 
 function waitingOf(model: ChatModel): CliChatWaiting | undefined {
   const wait = chatRowFacts(model).wait;
-  if (!wait) return undefined;
-  if (wait.kind === "permission") {
-    return { kind: "permission", text: wait.target ? `${wait.tool} ${wait.target}` : wait.tool };
-  }
-  return { kind: wait.kind, text: wait.text };
+  return wait && { kind: wait.kind, text: waitText(wait) };
 }
 
 const REQUEST_CHARS = 8_000;
@@ -61,7 +59,7 @@ function turnError(model: ChatModel): string | undefined {
   for (let i = model.items.length - 1; i >= 0; i--) {
     const item = model.items[i];
     if (opensTurn(item)) return undefined;
-    if (item.kind === "notice" && item.code === "error") return item.detail ?? "the turn failed";
+    if (item.kind === "notice" && item.code === "error") return item.detail ?? TURN_FAILED;
   }
   return model.lastResult.subtype;
 }
@@ -76,15 +74,6 @@ function cutShortTurn(model: ChatModel): string | undefined {
     if (exit?.signal) return `${error} (signal ${exit.signal})`;
     if (exit && exit.code !== null && exit.code !== 0) return `${error} (code ${exit.code})`;
     return error;
-  }
-  return undefined;
-}
-
-function sinceOf(model: ChatModel): number | undefined {
-  if (model.running && model.turn?.startedAt !== undefined) return model.turn.startedAt;
-  for (let i = model.items.length - 1; i >= 0; i--) {
-    const at = model.items[i]?.at;
-    if (at !== undefined) return at;
   }
   return undefined;
 }
@@ -106,12 +95,11 @@ export function chatInfoOf(
 ): CliChatInfo {
   if (!chat) return { agent, state: unseen ? "working" : "idle" };
   const { model } = chat;
-  const since = sinceOf(model);
+  const since = chatSinceOf(chat);
   const goal = goalOf(chat);
   const at = { ...(since === undefined ? {} : { since }), ...(goal ? { goal } : {}) };
   if (chat.phase === "failed" || chat.phase === "not-found") {
-    const message =
-      chat.phase === "not-found" ? `${agent} was not found where the workspace runs` : chat.error;
+    const message = chat.phase === "not-found" ? notFoundText(agent) : chat.error;
     return { agent, state: "error", ...(message ? { message } : {}), ...at };
   }
   const asked = model.permissions.length > 0 ? askedOf(model) : undefined;

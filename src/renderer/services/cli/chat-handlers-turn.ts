@@ -7,6 +7,7 @@ import { conversationMarkdown } from "../chat/app-commands";
 import { attachRootOf, attachSlotOf } from "../chat/attach-folders";
 import { existingChatController } from "../chat/claude/controller";
 import { existingCodexController } from "../chat/codex/controller";
+import { FAILURE } from "../chat/failure-text";
 import { isWaiting } from "../chat/model";
 import { renameSessionTab } from "../chat/rename-tab";
 import { chatKey, useChatStore } from "../chat/store";
@@ -239,7 +240,7 @@ export const turnHandlers = {
       });
     else await whenReady(workspaceId, tabId, target.agent, true);
     const chat = useChatStore.getState().tabs[chatKey(workspaceId, tabId)];
-    if (!chat) throw new UiRequestError("that tab is gone");
+    if (!chat) throw new UiRequestError(FAILURE.tabGone);
     return chatChoicesOf(target.agent, chat.model, modelPickerContextOf(target, chat.model));
   },
 
@@ -247,7 +248,7 @@ export const turnHandlers = {
     await readableTab(workspaceId, tabId);
     renameSessionTab(workspaceId, tabId, title);
     const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
-    if (!tab) throw new UiRequestError("that tab is gone");
+    if (!tab) throw new UiRequestError(FAILURE.tabGone);
     return { title: tab.title };
   },
 

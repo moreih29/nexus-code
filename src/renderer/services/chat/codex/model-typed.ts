@@ -1,8 +1,8 @@
 import { relayedText, withoutRelayHeader } from "../../../../shared/chat/relay";
 import { CODEX_COMMAND_TEXT_MAX, type CodexCommand } from "../../../../shared/types/app-state";
 import { type ChatItem, TYPED_COMMAND_KEY, type UserItem } from "../model";
-import { rec, str } from "../model-draft";
 import { placeByTime, REST_OF_SECOND_MS } from "../notices";
+import { rec, str } from "../values";
 import type { CodexDraft, CodexModel, Rec } from "./model";
 
 const KEPT_COMMAND_KEY = `${TYPED_COMMAND_KEY}kept-`;

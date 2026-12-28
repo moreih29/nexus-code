@@ -19,6 +19,7 @@ import {
   MIN_BUG_REPORT_DESCRIPTION,
 } from "../../../packages/remote-protocol/src/bug-report";
 import { PROTOCOL_VERSION, SCHEMA_VERSION } from "../../../packages/remote-protocol/src/sealed";
+import { platformName } from "./platform-name";
 
 export const BugReportLocaleSchema = z.enum(["ko", "en"]);
 export type BugReportLocale = z.infer<typeof BugReportLocaleSchema>;
@@ -93,15 +94,8 @@ export interface BugReportFacts {
   readonly arch: string;
 }
 
-const OS_NAMES: Readonly<Record<string, string>> = {
-  darwin: "macOS",
-  win32: "Windows",
-  linux: "Linux",
-};
-
 export function bugReportOsVersion(platform: string, version: string): string {
-  const name = Object.hasOwn(OS_NAMES, platform) ? OS_NAMES[platform] : platform;
-  return `${name}-${version}`.replace(/\s+/g, "-");
+  return `${platformName(platform)}-${version}`.replace(/\s+/g, "-");
 }
 
 const MAX_CODE = 40;

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -86,15 +87,18 @@ type session struct {
 	stopOnce        sync.Once
 	exitOnce        sync.Once
 
-	ringMu      sync.Mutex
-	ring        []byte
-	ringHead    int
-	ringSize    int
-	ringDropped bool
+	ringMu       sync.Mutex
+	ring         []byte
+	ringHead     int
+	ringSize     int
+	ringDropped  bool
+	droppedModes modeTracker
 
 	outputMu sync.Mutex
 
 	createdAt time.Time
+
+	cursorAnswers cursorAnswers
 
 	sizeMu   sync.Mutex
 	lastCols int
@@ -106,6 +110,8 @@ type session struct {
 }
 
 const wiggleRestoreDelay = 200 * time.Millisecond
+
+var answeredCursorQuery = regexp.MustCompile(`\x1b\[6n\x1b\[\d+;\d+H`)
 
 func New() *Service {
 	return &Service{
@@ -224,14 +230,14 @@ func (s *Service) Spawn(ctx context.Context, raw json.RawMessage) (any, error) {
 			if starting.err != nil {
 				return nil, starting.err
 			}
-			return starting.session.attach(p.Cols, p.Rows), nil
+			return starting.session.attach(), nil
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 	}
 	if existing := s.sessions[key]; existing != nil {
 		s.mu.Unlock()
-		return existing.attach(p.Cols, p.Rows), nil
+		return existing.attach(), nil
 	}
 	attempt := &pendingSpawn{done: make(chan struct{})}
 	s.spawning[key] = attempt
@@ -247,7 +253,7 @@ func (s *Service) Spawn(ctx context.Context, raw json.RawMessage) (any, error) {
 	if attempt.err != nil {
 		return nil, attempt.err
 	}
-	return SpawnResult{PID: attempt.session.child.Pid}, nil
+	return SpawnResult{PID: attempt.session.child.Pid, FollowsCursor: attempt.session.master.followsCursor()}, nil
 }
 
 func (s *Service) spawnSession(key tabKey, p SpawnParams) (*session, error) {
@@ -283,9 +289,8 @@ func (s *Service) spawnSession(key tabKey, p SpawnParams) (*session, error) {
 	return session, nil
 }
 
-func (s *session) attach(cols, rows int) SpawnResult {
-	_ = s.resize(cols, rows)
-	return SpawnResult{PID: s.child.Pid, Attached: true}
+func (s *session) attach() SpawnResult {
+	return SpawnResult{PID: s.child.Pid, Attached: true, FollowsCursor: s.master.followsCursor()}
 }
 
 func (s *Service) Write(_ context.Context, raw json.RawMessage) (any, error) {
@@ -513,7 +518,10 @@ func (s *session) deliver(chunk []byte) {
 	s.outputMu.Lock()
 	defer s.outputMu.Unlock()
 	s.ringAppend(chunk)
-	_ = s.emitData(chunk, nil)
+	if s.master.followsCursor() {
+		s.cursorAnswers.noteOutput(chunk)
+	}
+	_ = s.emitData(chunk)
 }
 
 func (s *session) resize(cols int, rows int) error {
@@ -593,7 +601,11 @@ func (s *session) wiggleSIGWINCH() {
 	if s.setSizeFn != nil {
 		setSize = s.setSizeFn
 	}
-	_ = setSize(cols, rows-1)
+	nudged := rows - 1
+	if s.master.followsCursor() {
+		nudged = rows + 1
+	}
+	_ = setSize(cols, nudged)
 
 	time.Sleep(wiggleRestoreDelay)
 
@@ -610,6 +622,7 @@ func (s *session) wiggleSIGWINCH() {
 func (s *session) write(data []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	data = s.cursorAnswers.dropStale(data)
 	for len(data) > 0 {
 		next := len(data)
 		if next > maxWriteChunkSize {
@@ -736,19 +749,27 @@ func (s *session) ringAppend(data []byte) {
 	}
 	cap := len(s.ring)
 	if len(data) > cap {
-		data = data[len(data)-cap:]
+		s.dropOldestLocked(s.ringSize)
+		s.droppedModes.feed(data[:len(data)-cap])
 		s.ringDropped = true
+		data = data[len(data)-cap:]
 	}
+	s.dropOldestLocked(s.ringSize + len(data) - cap)
 	for len(data) > 0 {
-		tail := (s.ringHead + s.ringSize) % cap
-		n := copy(s.ring[tail:], data)
+		n := copy(s.ring[(s.ringHead+s.ringSize)%cap:], data)
 		data = data[n:]
 		s.ringSize += n
-		if s.ringSize > cap {
-			s.ringHead = (s.ringHead + s.ringSize - cap) % cap
-			s.ringSize = cap
-			s.ringDropped = true
-		}
+	}
+}
+
+func (s *session) dropOldestLocked(count int) {
+	for count > 0 && s.ringSize > 0 {
+		n := min(count, s.ringSize, len(s.ring)-s.ringHead)
+		s.droppedModes.feed(s.ring[s.ringHead : s.ringHead+n])
+		s.ringHead = (s.ringHead + n) % len(s.ring)
+		s.ringSize -= n
+		count -= n
+		s.ringDropped = true
 	}
 }
 
@@ -761,9 +782,12 @@ func (s *session) ringContentsLocked() []byte {
 	n := copy(out, s.ring[s.ringHead:min(s.ringHead+s.ringSize, cap)])
 	copy(out[n:], s.ring)
 	if s.ringDropped {
+		modes := s.droppedModes.clone()
 		if i := bytes.IndexByte(out, '\n'); i >= 0 {
+			modes.feed(out[:i+1])
 			out = out[i+1:]
 		}
+		out = append(modes.sequences(), out...)
 	}
 	return out
 }
@@ -815,8 +839,13 @@ func (s *Service) Replay(ctx context.Context, raw json.RawMessage) (any, error) 
 
 	sess.outputMu.Lock()
 	sess.ringMu.Lock()
-	replay := append([]byte(terminalReset), sess.ringContentsLocked()...)
+	contents := sess.ringContentsLocked()
 	sess.ringMu.Unlock()
+	sess.cursorAnswers.forget()
+	if sess.master.followsCursor() {
+		contents = answeredCursorQuery.ReplaceAll(contents, nil)
+	}
+	replay := append([]byte(terminalReset), contents...)
 	err = sess.emitReplay(ctx, output, replay)
 	sess.outputMu.Unlock()
 	if err != nil {
@@ -836,12 +865,16 @@ func (s *session) emitReplay(ctx context.Context, output *outputSink, data []byt
 	})
 	defer stopWake()
 
+	s.sizeMu.Lock()
+	part := replayPart{cols: s.lastCols, rows: s.lastRows}
+	s.sizeMu.Unlock()
 	for len(data) > 0 {
 		if err := s.waitForOutputWindow(ctx, output); err != nil {
 			return err
 		}
 		n := min(len(data), MaxChunkSize)
-		if err := s.emitData(data[:n], output); err != nil {
+		part.end = n == len(data)
+		if err := s.emitTo(output, data[:n], &part); err != nil {
 			return err
 		}
 		data = data[n:]
@@ -849,7 +882,16 @@ func (s *session) emitReplay(ctx context.Context, output *outputSink, data []byt
 	return nil
 }
 
-func (s *session) emitData(chunk []byte, replay *outputSink) error {
+type replayPart struct {
+	cols, rows int
+	end        bool
+}
+
+func (s *session) emitData(chunk []byte) error {
+	return s.emitTo(nil, chunk, nil)
+}
+
+func (s *session) emitTo(replay *outputSink, chunk []byte, part *replayPart) error {
 	svc := s.service
 	svc.mu.Lock()
 	output := svc.output
@@ -867,12 +909,16 @@ func (s *session) emitData(chunk []byte, replay *outputSink) error {
 	}
 	svc.mu.Unlock()
 
-	err := output.emit(EventData, DataPayload{
+	payload := DataPayload{
 		WorkspaceID: s.key.WorkspaceID,
 		TabID:       s.key.TabID,
 		Chunk:       base64.StdEncoding.EncodeToString(chunk),
-		Replay:      replay != nil,
-	})
+	}
+	if part != nil {
+		payload.Replay = true
+		payload.Cols, payload.Rows, payload.ReplayEnd = part.cols, part.rows, part.end
+	}
+	err := output.emit(EventData, payload)
 	if err != nil {
 		svc.mu.Lock()
 		if svc.output == output {

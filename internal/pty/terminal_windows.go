@@ -28,6 +28,7 @@ type terminal struct {
 	conpty *pseudoConsole
 
 	shellPID uint32
+	cursor   cursorSync
 }
 
 func defaultShell() string {
@@ -162,7 +163,17 @@ func (t *terminal) setSize(cols, rows int) error {
 	if t.closed {
 		return os.ErrClosed
 	}
-	return t.conpty.resize(t.hpc, windows.Coord{X: int16(cols), Y: int16(rows)})
+	if err := t.conpty.resize(t.hpc, windows.Coord{X: int16(cols), Y: int16(rows)}); err != nil {
+		return err
+	}
+	if t.followsCursor() {
+		t.cursor.request(t.syncCursor)
+	}
+	return nil
+}
+
+func (t *terminal) followsCursor() bool {
+	return t != nil && t.conpty != nil && t.conpty != systemPseudoConsole && t.shellPID != 0
 }
 
 func (t *terminal) foregroundProcess(alone bool) (string, *bool) {

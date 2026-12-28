@@ -229,7 +229,16 @@ export const chatContracts = {
         z.object({
           found: z.boolean(),
           values: z.record(z.string(), z.union([z.string(), NumberSchema, z.boolean()])),
+          shared: z.boolean().optional(),
         }),
+      ),
+      setClaudePermissionMode: call(
+        z.object({
+          workspaceId: WorkspaceIdPrimitive,
+          mode: z.string().min(1).max(64),
+          profileId: z.string().max(64).optional(),
+        }),
+        z.void(),
       ),
       oauthListen: call(z.object({}), z.object({ id: z.string(), redirectUri: z.string() })),
       oauthWait: call(

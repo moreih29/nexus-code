@@ -22,6 +22,7 @@ import {
 } from "../../services/remote/terminal-typing";
 import { askOf, type RemoteTarget } from "../../state/stores/remote-view";
 import { BannerDismissButton } from "../ui/banner";
+import { openRemoteUrl } from "./open-remote-url";
 import { Unreachable, useSessionGone, Waiting } from "./remote-pane-notices";
 import { RemoteTerminalAsk } from "./remote-terminal-ask";
 import { RemoteTerminalScreen } from "./remote-terminal-screen";
@@ -41,7 +42,11 @@ export function RemoteTerminal({
 }) {
   const { t } = useTranslation();
   const { deviceId, workspaceId, tabId } = target;
-  const read = usePeerTerminal({ deviceId, workspaceId, tabId }, TERMINAL_LINES, visible);
+  const { read, older, wantOlder } = usePeerTerminal(
+    { deviceId, workspaceId, tabId },
+    TERMINAL_LINES,
+    visible,
+  );
   useSessionGone(visible && read.status === "gone");
   useEffect(() => {
     if (visible && read.status === "gone") forgetRemoteResult({ deviceId, workspaceId, tabId });
@@ -86,9 +91,12 @@ export function RemoteTerminal({
     <>
       <RemoteTerminalScreen
         text={read.value.text}
+        older={older}
+        onWantOlder={wantOlder}
         {...(read.value.caret ? { caret: read.value.caret } : {})}
         {...(typing && visible && types && reach === "online" ? { typing } : {})}
         onSize={onSize}
+        onOpenUrl={(url) => openRemoteUrl(url, target.deviceName)}
       />
       {visible && reach === "online" && controls && ask && ask.requestId !== answered && (
         <RemoteTerminalAsk

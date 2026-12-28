@@ -8,6 +8,7 @@ import {
   peerTargetId,
   usePeerWorkspaceStore,
 } from "../../state/stores/peer-workspace";
+import { DeviceIcon } from "../ui/device-icon";
 import {
   branchLabel,
   ChangeCountsSegment,
@@ -16,7 +17,6 @@ import {
 } from "../workbench/status-bar-items";
 import { STATS_MIN_WIDTH, useWiderThan } from "../workbench/system-stats";
 import { peerGitCounts } from "./git-groups";
-import { PeerDeviceIcon } from "./sidebar";
 import { PeerSystemStatsSegment } from "./system-stats";
 
 export function PeerStatusBar({
@@ -54,7 +54,7 @@ export function PeerStatusBar({
     >
       <div className="flex min-w-0 flex-1 items-center">
         <StatusBarItem title={target.deviceName}>
-          <PeerDeviceIcon platform={target.platform} className="size-3 shrink-0" />
+          <DeviceIcon className="size-3 shrink-0" />
           <span className="truncate max-w-40">{target.deviceName}</span>
         </StatusBarItem>
         <StatusBarItem className="shrink-0 text-[var(--state-warning-fg)]">

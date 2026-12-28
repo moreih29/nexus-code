@@ -18,7 +18,7 @@ import { usePeerWorkspaceText } from "../../services/remote/peer-file-live";
 import { type PeerText, usePeerText } from "../../services/remote/peer-workspace";
 import { useWorkspace } from "../../state/stores/workspaces";
 import { fileErrorMessage } from "../../utils/file-error";
-import { PreviewFindScope } from "../editor/preview/preview-find";
+import { FindScope } from "../find/find-scope";
 import { EmptyState } from "../ui/empty-state";
 import { useSharedModelAttach } from "../workspace/content/editor-mount/use-shared-model-attach";
 import { PreviewPane, useModelSource } from "../workspace/content/editor-view";
@@ -150,14 +150,14 @@ function PeerTextBody({
   }
   if (preview) {
     return (
-      <PreviewFindScope className="h-full">
+      <FindScope className="h-full">
         <PreviewPane
           filePath={toSlashPath(path)}
           workspaceId={workspaceId}
           workspaceRootAbsPath={toSlashPath(root)}
           source={read.text}
         />
-      </PreviewFindScope>
+      </FindScope>
     );
   }
   return <PeerSource path={path} text={read.text} at={at} />;
@@ -231,14 +231,14 @@ export function LookText({
   }
   if (preview) {
     return (
-      <PreviewFindScope className="h-full">
+      <FindScope className="h-full">
         <PreviewPane
           filePath={path}
           workspaceId={workspaceId}
           workspaceRootAbsPath={rootPath}
           source={source}
         />
-      </PreviewFindScope>
+      </FindScope>
     );
   }
   return <LookSource model={model ?? null} at={at} />;

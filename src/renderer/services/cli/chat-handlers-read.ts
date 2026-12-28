@@ -26,6 +26,7 @@ import { agentInstructionTarget, agentTabController } from "../chat/agent-tab";
 import { typedCommandOf } from "../chat/app-commands";
 import { CodexReplyError } from "../chat/codex/controller";
 import { fileMention } from "../chat/composer-input";
+import { FAILURE } from "../chat/failure-text";
 import { planUsageKeyFor } from "../chat/plan-usage";
 import { chatKey, useChatStore } from "../chat/store";
 import { titleOf } from "../chat/tab-title";
@@ -253,7 +254,7 @@ export const readHandlers = {
 
   "chat.original": async ({ workspaceId, tabId, path }) => {
     const chat = useChatStore.getState().tabs[chatKey(workspaceId, tabId)];
-    if (!chat) throw new UiRequestError("that tab is gone");
+    if (!chat) throw new UiRequestError(FAILURE.tabGone);
     const before = originalOf(chat, path);
     return before === undefined ? { found: false, before: null } : { found: true, before };
   },

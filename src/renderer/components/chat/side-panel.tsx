@@ -1,8 +1,6 @@
-import { RefreshCw } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { profileOf } from "../../../shared/agent-profiles/profiles";
-import { isUnder } from "../../../shared/fs/relative-path";
 import { createLogger } from "../../../shared/log/renderer";
 import { locationLabel } from "../../../shared/types/workspace";
 import type { ChatController } from "../../services/chat/claude/controller";
@@ -16,13 +14,11 @@ import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { useGitStore } from "../../state/stores/git";
 import { useWorkspace } from "../../state/stores/workspaces";
 import { profileName } from "../agent-profiles/profile-badge";
-import { IconButton } from "../ui/icon-button";
-import { Switch } from "../ui/switch";
 import { showToast } from "../ui/toast";
 import { ConversationChildren } from "./conversation-tree";
 import { usePanelAsk } from "./panel-ask";
-import { Row, Section } from "./panel-section";
-import { type RemotePanelPart, SessionSidePanel, TextButton } from "./session-side-panel";
+import { McpSection } from "./panel-mcp";
+import { type RemotePanelPart, SessionSidePanel } from "./session-side-panel";
 
 const log = createLogger("chat-side-panel");
 
@@ -110,7 +106,7 @@ export const SidePanel = memo(function SidePanel({
       }
       reveal={reveal}
       onRevealed={onRevealed}
-      branch={isUnder(cwd, rootPath) ? branch : null}
+      branch={branch}
       needsVersion={{
         ...(controller.supports("get_context_usage")
           ? {}
@@ -134,7 +130,7 @@ export const SidePanel = memo(function SidePanel({
           : undefined
       }
       onForkSession={onForkSession}
-      mcp={<McpSection controller={controller} state={state} />}
+      mcp={<ClaudeMcp controller={controller} state={state} />}
       conversations={
         conversationTabId ? <ConversationChildren tabId={conversationTabId} /> : undefined
       }
@@ -148,80 +144,26 @@ function revealSeq(state: ChatTabState, part: RemotePanelPart): number | undefin
   return state.reveal?.part === part ? state.reveal.seq : undefined;
 }
 
-function McpSection({ controller, state }: { controller: ChatController; state: ChatTabState }) {
-  const { t } = useTranslation();
-  const servers = state.model.mcp;
-  const signIn = state.mcpSignIn;
+function ClaudeMcp({ controller, state }: { controller: ChatController; state: ChatTabState }) {
   const ready = state.phase === "ready" && state.model.process === "running";
-  const fail = (err: Error) => showToast({ kind: "error", message: err.message });
   useEffect(() => {
     if (ready) controller.refreshPanel(["mcp"]);
   }, [ready, controller]);
   return (
-    <Section
-      title={t("chat.panel.mcp.title")}
-      count={servers?.length}
-      empty={servers?.length === 0}
-      folded
+    <McpSection
+      servers={state.model.mcp}
+      signingIn={state.mcpSignIn?.serverName}
+      actions={{
+        signIn: (server) => controller.mcpAuthenticate(server),
+        reopenSignIn: () => controller.reopenMcpSignIn(),
+        cancelSignIn: () => controller.cancelMcpSignIn(),
+        reconnect: (server) => controller.mcpReconnect(server),
+        toggle: (server, enabled) => controller.mcpToggle(server, enabled),
+      }}
       onOpen={() => controller.refreshPanel(["mcp"])}
       openAgain={ready}
       reveal={revealSeq(state, "mcp")}
       onRevealed={(seq) => takeReveal(controller.key, seq)}
-    >
-      {!servers || servers.length === 0 ? (
-        <div className="text-app-micro text-muted-foreground">{t("chat.panel.mcp.none")}</div>
-      ) : (
-        servers.map((server) => {
-          const signingIn = signIn?.serverName === server.name;
-          return (
-            <Row
-              key={server.name}
-              title={signingIn ? t("chat.panel.mcp.signing_in_hint") : server.name}
-            >
-              {signingIn ? (
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="break-all">{server.name}</span>
-                  <div className="flex flex-wrap items-center gap-1 text-app-micro text-muted-foreground">
-                    <span>{t("chat.panel.mcp.signing_in")}</span>
-                    <TextButton onClick={() => controller.reopenMcpSignIn()}>
-                      {t("chat.panel.mcp.reopen")}
-                    </TextButton>
-                    <TextButton onClick={() => controller.cancelMcpSignIn()}>
-                      {t("chat.panel.mcp.cancel")}
-                    </TextButton>
-                  </div>
-                </div>
-              ) : (
-                <span className="min-w-0 flex-1 truncate">{server.name}</span>
-              )}
-              {signingIn ? null : server.status === "needs-auth" ? (
-                <TextButton onClick={() => controller.mcpAuthenticate(server.name).catch(fail)}>
-                  {t("chat.panel.mcp.sign_in")}
-                </TextButton>
-              ) : (
-                <span className="shrink-0 text-app-micro text-muted-foreground">
-                  {t(`chat.panel.mcp.status.${server.status}`, { defaultValue: server.status })}
-                </span>
-              )}
-              {server.status !== "disabled" && !signingIn && (
-                <IconButton
-                  label={t("chat.panel.mcp.reconnect")}
-                  onClick={() => controller.mcpReconnect(server.name).catch(fail)}
-                >
-                  <RefreshCw className="size-3" />
-                </IconButton>
-              )}
-              <Switch
-                checked={server.status !== "disabled"}
-                onCheckedChange={(enabled) =>
-                  controller.mcpToggle(server.name, enabled).catch(fail)
-                }
-                aria-label={t("chat.panel.mcp.enabled", { name: server.name })}
-              />
-            </Row>
-          );
-        })
-      )}
-    </Section>
+    />
   );
 }

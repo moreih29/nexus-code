@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { CliServices } from "../../../../../src/main/features/cli/context";
 import { listSessions } from "../../../../../src/main/features/remote/serving/sessions";
-import { factsOf, REFRESH_MS, TaskGit } from "../../../../../src/main/features/remote/task-git";
+import { TaskGit } from "../../../../../src/main/features/remote/task-git";
+import { GIT_FACTS_REFRESH_MS, gitFactsOf } from "../../../../../src/shared/git/facts";
 import type { GitStatus } from "../../../../../src/shared/git/types";
 import type { WorkspaceMeta } from "../../../../../src/shared/types/workspace";
 
@@ -25,9 +26,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("a task's git facts", () => {
   test("its branch, ahead and behind, and each changed file once", () => {
-    expect(factsOf(status())).toEqual({ branch: "feat", ahead: 2, behind: 1, uncommitted: 3 });
+    expect(gitFactsOf(status())).toEqual({ branch: "feat", ahead: 2, behind: 1, uncommitted: 3 });
     const unborn = status({ branch: { current: "main", isUnborn: true } as GitStatus["branch"] });
-    expect(factsOf(unborn).branch).toBeNull();
+    expect(gitFactsOf(unborn).branch).toBeNull();
   });
 
   test("are seen on the next read, and git is asked again only once they are old", async () => {
@@ -44,7 +45,7 @@ describe("a task's git facts", () => {
     await settle();
     expect(git.facts(task)).toMatchObject({ branch: "feat", uncommitted: 3 });
     expect(asked).toBe(1);
-    clock += REFRESH_MS - 1;
+    clock += GIT_FACTS_REFRESH_MS - 1;
     git.facts(task);
     expect(asked).toBe(1);
     clock += 1;
@@ -74,7 +75,7 @@ describe("a task's git facts", () => {
     git.facts(task);
     await settle();
     fail = true;
-    clock += REFRESH_MS;
+    clock += GIT_FACTS_REFRESH_MS;
     git.facts(task);
     await settle();
     expect(git.facts(task)).toMatchObject({ branch: "feat" });
@@ -84,7 +85,10 @@ describe("a task's git facts", () => {
     const oldStatus = Promise.withResolvers<GitStatus>();
     const newStatus = Promise.withResolvers<GitStatus | null>();
     let lookups = 0;
-    const git = new TaskGit(() => (++lookups === 1 ? oldStatus.promise : newStatus.promise));
+    const git = new TaskGit((id) => {
+      if (id === root.id) return Promise.resolve(null);
+      return ++lookups === 1 ? oldStatus.promise : newStatus.promise;
+    });
 
     let workspaces = [root, task];
     let tabsReady = Promise.resolve();

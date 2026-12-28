@@ -49,6 +49,10 @@ func (t *terminal) setSize(cols, rows int) error {
 	})
 }
 
+func (t *terminal) followsCursor() bool {
+	return false
+}
+
 func (t *terminal) foregroundProcess(alone bool) (string, *bool) {
 	var pgid int
 	ioErr := withFd(t.File, func(fd int) (err error) {

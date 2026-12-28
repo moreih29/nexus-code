@@ -2,6 +2,8 @@ import type { IWindowsPty } from "@xterm/xterm";
 import type { TerminalOpener } from "../../../shared/chat/relay";
 import type { ShellChoice } from "../../../shared/pty/shell";
 import type { AnsiScreen } from "./buffer-ansi";
+import type { TerminalLike } from "./controller-types";
+import type { ScreenReader } from "./screen-reader";
 
 export interface TerminalInput {
   openedBy?: TerminalOpener;
@@ -29,13 +31,18 @@ export interface TerminalDimensions {
   rows: number;
 }
 
+export interface ReplayPart {
+  size?: TerminalDimensions;
+  end: boolean;
+}
+
 export interface PtyClientOptions {
   workspaceId: string;
   tabId: string;
   cwd: string;
   shell?: ShellChoice;
   profile?: string;
-  onData: (chunk: string, replay: boolean) => void;
+  onData: (chunk: string, replay: ReplayPart | null) => void;
   onExit: (args: { code: number | null }) => void;
 }
 
@@ -43,6 +50,7 @@ export interface SpawnedSession {
   pid: number;
   shellPath?: string;
   missingShell?: string;
+  followsCursor?: boolean;
 }
 
 export interface PtyClient {
@@ -61,6 +69,7 @@ export interface TerminalControllerOptions {
   container: HTMLElement;
   autoSpawn?: boolean;
   windowsPty?: IWindowsPty;
+  openLink?: (url: string) => void;
   onExit?: (args: { code: number | null }) => void;
 }
 
@@ -70,10 +79,12 @@ export interface TerminalInputCheckpoint {
 
 export interface TerminalController {
   readonly sandboxSession: string | null;
+  readonly term: TerminalLike | null;
   refresh: () => void;
   focus: (wanted?: () => boolean) => void;
   readText: (lines: number, ansi?: boolean) => string;
   readScreen: (lines: number) => AnsiScreen;
+  screenReader: () => ScreenReader;
   fitTo: (dimensions: TerminalDimensions) => boolean;
   input: (text: string, mode: "paste" | "keys") => boolean;
   getInputCheckpoint: () => TerminalInputCheckpoint;

@@ -39,6 +39,7 @@ export const CLAUDE_PERMISSION_MODES = [
   "acceptEdits",
   "auto",
   "dontAsk",
+  "bypassPermissions",
 ] as const;
 
 // biome-ignore format: a table, one field to a line

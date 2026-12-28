@@ -1,8 +1,10 @@
-import { ChartNoAxesColumn, ChevronRight, Ellipsis, FolderPlus, Monitor } from "lucide-react";
+import { ChartNoAxesColumn, ChevronRight, Ellipsis, FolderPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { platformName } from "../../../shared/remote/platform-name";
 import type { RoomPeer } from "../../../shared/remote/room";
 import { remoteDisplayName } from "../../services/remote/display-name";
 import { peerServes } from "../../services/remote/room";
+import { DeviceIcon } from "../ui/device-icon";
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -11,11 +13,6 @@ import {
 } from "../ui/dropdown-menu";
 import { IconButton } from "../ui/icon-button";
 
-export const PLATFORMS = new Map([
-  ["darwin", "macOS"],
-  ["win32", "Windows"],
-  ["linux", "Linux"],
-]);
 export const PEER_ACTION_CAPABILITIES = {
   workspace: "workspace.create",
   usage: "profiles.usage.people",
@@ -74,10 +71,10 @@ export function OfflinePeer({ peer }: { peer: RoomPeer }) {
       data-testid="remote-peer-offline"
     >
       <ChevronRight aria-hidden className="size-3.5 shrink-0 opacity-40" />
-      <Monitor aria-hidden className="size-3.5 shrink-0" />
+      <DeviceIcon className="size-3.5 shrink-0" />
       <span className="min-w-0 truncate text-app-ui-sm">{remoteDisplayName(peer.name)}</span>
       <span className="min-w-0 truncate text-app-micro">
-        {PLATFORMS.get(peer.platform) ?? remoteDisplayName(peer.platform)}
+        {remoteDisplayName(platformName(peer.platform))}
       </span>
       <span className="ml-auto shrink-0 text-app-micro whitespace-nowrap">
         {t("agentView.remote.offlineTag")}

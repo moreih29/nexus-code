@@ -32,8 +32,9 @@ type SpawnParams struct {
 }
 
 type SpawnResult struct {
-	PID      int  `json:"pid"`
-	Attached bool `json:"attached,omitempty"`
+	PID           int  `json:"pid"`
+	Attached      bool `json:"attached,omitempty"`
+	FollowsCursor bool `json:"followsCursor,omitempty"`
 }
 
 type WriteParams struct {
@@ -91,6 +92,9 @@ type DataPayload struct {
 	TabID       string `json:"tabId"`
 	Chunk       string `json:"chunk"`
 	Replay      bool   `json:"replay,omitempty"`
+	Cols        int    `json:"cols,omitempty"`
+	Rows        int    `json:"rows,omitempty"`
+	ReplayEnd   bool   `json:"replayEnd,omitempty"`
 }
 
 type ExitPayload struct {

@@ -1,6 +1,7 @@
 import { shortId } from "../../../shared/util/short-id";
 import { ipcCallResult } from "../../ipc/client";
 import { useRemoteViewStore } from "../../state/stores/remote-view";
+import { peerSessionState } from "./session-status";
 
 export interface PeerSessionRef {
   readonly device: { readonly id: string; readonly name: string };
@@ -30,7 +31,7 @@ export async function showPeerSession(ref: PeerSessionRef): Promise<void> {
     tabId: ref.tabId,
     kind: session?.kind ?? ref.kind,
     title: session?.title ?? ref.title,
-    ...(session ? { state: session.state } : {}),
+    ...(session ? { state: session.state, status: peerSessionState(session) } : {}),
     ...(session?.profile ? { profile: session.profile } : {}),
     ...(session?.cwd ? { cwd: session.cwd } : {}),
   });

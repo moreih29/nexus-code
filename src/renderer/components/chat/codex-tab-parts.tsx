@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
-import { isUnder } from "../../../shared/fs/relative-path";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { locationLabel, type WorkspaceLocation } from "../../../shared/types/workspace";
 import type { CodexController } from "../../services/chat/codex/controller";
 import type { CodexModel } from "../../services/chat/codex/model";
 import { titledForkPoint } from "../../services/chat/codex/titled-fork";
+import { shownFailure } from "../../services/chat/failure-text";
 import { goalViewOf } from "../../services/chat/goal";
 import type { AssistantItem, UserItem } from "../../services/chat/model";
 import type { AgentRow } from "../../services/chat/panel";
@@ -19,12 +19,12 @@ import { useGitStore } from "../../state/stores/git";
 import { profileName } from "../agent-profiles/profile-badge";
 import { ProfileUsageChip } from "../agent-profiles/tab-profile";
 import { useTabProfile } from "../agent-profiles/use-tab-profile";
-import { CodexPanelMcp } from "../agent-view/remote-side-panel";
 import { showToast } from "../ui/toast";
 import { draftAgain } from "./chat-tab-actions";
 import { ConversationChildren } from "./conversation-tree";
 import type { MessageActions } from "./message-list";
 import { usePanelAsk } from "./panel-ask";
+import { CodexMcpSection } from "./panel-mcp";
 import { SessionSidePanel } from "./session-side-panel";
 import type { TypedCommand } from "./tab-commands";
 import { CodexUsageLine } from "./usage-line";
@@ -170,7 +170,7 @@ export function CodexTabPanel({
       reveal={panelAsk}
       onRevealed={onRevealed}
       signedOut={model.account === null}
-      branch={isUnder(cwd, rootPath) ? branch : null}
+      branch={branch}
       contextUsed={model.tokens?.used}
       onShowAgent={showRun}
       onShowCall={showCall}
@@ -184,13 +184,13 @@ export function CodexTabPanel({
         threadId && model.items.length > 0 && !historyBusy
           ? () =>
               void runCommand({ name: "fork", args: "" }).catch((err: Error) =>
-                showToast({ kind: "error", message: err.message }),
+                showToast({ kind: "error", message: shownFailure(err.message) }),
               )
           : undefined
       }
       onRefreshAccount={ready ? () => controller.refreshAccount() : undefined}
       mcp={
-        <CodexPanelMcp
+        <CodexMcpSection
           key={threadId}
           servers={panelData?.mcp}
           onRefresh={ready ? refreshMcp : undefined}
@@ -234,7 +234,7 @@ export function CodexPlanModeButton({
         aria-label={t("chat.codex.commands.describe.default")}
         onClick={() => {
           void runCommand({ name: "default", args: "" }).catch((error: Error) =>
-            showToast({ kind: "error", message: error.message }),
+            showToast({ kind: "error", message: shownFailure(error.message) }),
           );
         }}
       >
@@ -260,7 +260,7 @@ export function forkCodexFrom(
     });
     draftAgain(workspaceId, tab.id, item);
   } catch (error) {
-    showToast({ kind: "error", message: (error as Error).message });
+    showToast({ kind: "error", message: shownFailure((error as Error).message) });
   }
 }
 

@@ -1,54 +1,41 @@
 import type { KeyboardEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isImeComposing } from "@/utils/ime";
-import type { DirEntry } from "../../../../shared/fs/types";
-import { browseSshSession } from "../../../services/workspace";
+import { joinPeerPath } from "../../../utils/peer-path";
+import { type FolderListing, matchingFolders, splitFolderInput } from "./folder-listing";
 
-export interface BrowseCacheEntry {
-  readonly entries: readonly DirEntry[];
-  readonly truncated: boolean;
-}
-
-function splitPathInput(input: string): { dir: string; partial: string } {
-  const idx = input.lastIndexOf("/");
-  if (idx < 0) return { dir: "", partial: input };
-  return { dir: idx === 0 ? "/" : input.slice(0, idx), partial: input.slice(idx + 1) };
-}
-
-function joinSegment(dir: string, name: string): string {
-  return dir === "/" ? `/${name}` : `${dir}/${name}`;
-}
+type FolderEntry = FolderListing["entries"][number];
 
 export interface UsePathAutocompleteParams {
-  readonly sessionId: string;
   readonly pathInput: string;
-  readonly browseCache: React.RefObject<Map<string, BrowseCacheEntry>>;
+  readonly showHidden: boolean;
+  readonly browse: (dir: string) => Promise<FolderListing>;
   readonly onSelectPath: (targetPath: string) => void;
 }
 
-export interface UsePathAutocomplete {
+export interface PathAutocomplete {
   readonly suggestionsOpen: boolean;
   readonly activeSuggestionIndex: number;
-  readonly filteredSuggestions: readonly DirEntry[];
+  readonly filteredSuggestions: readonly FolderEntry[];
   readonly suggestionsDirLoading: boolean;
   readonly comboboxRef: React.RefObject<HTMLDivElement | null>;
   readonly activeOptionRef: React.RefObject<HTMLButtonElement | null>;
   readonly handleInputChange: () => void;
   readonly handleKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-  readonly selectSuggestion: (entry: DirEntry) => void;
+  readonly selectSuggestion: (entry: FolderEntry) => void;
   readonly closeSuggestions: () => void;
 }
 
 export function usePathAutocomplete({
-  sessionId,
   pathInput,
-  browseCache,
+  showHidden,
+  browse,
   onSelectPath,
-}: UsePathAutocompleteParams): UsePathAutocomplete {
+}: UsePathAutocompleteParams): PathAutocomplete {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [suggestionDir, setSuggestionDir] = useState("");
-  const [suggestionEntries, setSuggestionEntries] = useState<readonly DirEntry[]>([]);
+  const [suggestionEntries, setSuggestionEntries] = useState<readonly FolderEntry[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const suggestAbortRef = useRef<AbortController | null>(null);
   const comboboxRef = useRef<HTMLDivElement>(null);
@@ -56,21 +43,12 @@ export function usePathAutocomplete({
 
   const loadSuggestions = useCallback(
     async (dir: string, abortSignal: AbortSignal): Promise<void> => {
-      const cached = browseCache.current.get(dir);
-      if (cached) {
-        setSuggestionDir(dir);
-        setSuggestionEntries(cached.entries);
-        setSuggestionsLoading(false);
-        return;
-      }
-
       setSuggestionsLoading(true);
       try {
-        const result = await browseSshSession(sessionId, dir);
+        const { entries } = await browse(dir);
         if (abortSignal.aborted) return;
-        if (result.ok) browseCache.current.set(dir, result.value);
         setSuggestionDir(dir);
-        setSuggestionEntries(result.ok ? result.value.entries : []);
+        setSuggestionEntries(entries);
       } catch {
         if (abortSignal.aborted) return;
         setSuggestionDir(dir);
@@ -79,19 +57,18 @@ export function usePathAutocomplete({
         if (!abortSignal.aborted) setSuggestionsLoading(false);
       }
     },
-    [sessionId, browseCache],
+    [browse],
   );
 
   const { dir: inputDir, partial: inputPartial } = useMemo(
-    () => splitPathInput(pathInput),
+    () => splitFolderInput(pathInput),
     [pathInput],
   );
 
-  const filteredSuggestions = useMemo<readonly DirEntry[]>(() => {
+  const filteredSuggestions = useMemo<readonly FolderEntry[]>(() => {
     if (suggestionDir !== inputDir) return [];
-    const needle = inputPartial.toLowerCase();
-    return suggestionEntries.filter((entry) => entry.name.toLowerCase().startsWith(needle));
-  }, [suggestionEntries, suggestionDir, inputDir, inputPartial]);
+    return matchingFolders(suggestionEntries, inputPartial, showHidden);
+  }, [suggestionEntries, suggestionDir, inputDir, inputPartial, showHidden]);
 
   const suggestionsDirLoading = suggestionsLoading || suggestionDir !== inputDir;
 
@@ -123,8 +100,18 @@ export function usePathAutocomplete({
         setSuggestionsOpen(false);
       }
     }
+    function handleEscape(event: globalThis.KeyboardEvent): void {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSuggestionsOpen(false);
+    }
     document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleEscape, true);
+    };
   }, [suggestionsOpen]);
 
   const closeSuggestions = useCallback((): void => {
@@ -132,8 +119,8 @@ export function usePathAutocomplete({
   }, []);
 
   const selectSuggestion = useCallback(
-    (entry: DirEntry): void => {
-      const targetPath = joinSegment(inputDir, entry.name);
+    (entry: FolderEntry): void => {
+      const targetPath = joinPeerPath(inputDir, entry.name);
       setActiveSuggestionIndex(-1);
       onSelectPath(targetPath);
     },
@@ -169,10 +156,6 @@ export function usePathAutocomplete({
           selectSuggestion(entry);
         }
         return;
-      }
-      if (event.key === "Escape" && suggestionsOpen) {
-        event.preventDefault();
-        setSuggestionsOpen(false);
       }
     },
     [filteredSuggestions, suggestionsOpen, activeSuggestionIndex, selectSuggestion],

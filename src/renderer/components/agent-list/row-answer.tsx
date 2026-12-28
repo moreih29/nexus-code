@@ -8,6 +8,7 @@ import type { AgentSession } from "../../services/agent-sessions/model";
 import { useFirstPermission } from "../../services/agent-sessions/use-row-facts";
 import { existingChatController } from "../../services/chat/claude/controller";
 import { existingCodexController } from "../../services/chat/codex/controller";
+import { shownFailure } from "../../services/chat/failure-text";
 import { Button } from "../ui/button";
 import { showToast } from "../ui/toast";
 
@@ -23,7 +24,6 @@ export function RowAnswer({
   testId?: string;
 }) {
   const { t } = useTranslation();
-  const [sending, setSending] = useState(false);
   const firstRequest = useFirstPermission(session);
   const asks = useUnansweredAsks(session, activity?.asks ?? NO_ASKS);
   let answer: ((allow: boolean) => Promise<void>) | null = null;
@@ -58,13 +58,23 @@ export function RowAnswer({
       };
     }
   }
-  if (!answer) return null;
+  return answer && <AnswerButtons answer={answer} testId={testId} />;
+}
+
+export function AnswerButtons({
+  answer,
+  testId,
+}: {
+  answer: (allow: boolean) => Promise<void>;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+  const [sending, setSending] = useState(false);
   const send = (allow: boolean) => {
-    if (!answer) return;
     setSending(true);
     answer(allow)
       .catch((failure: unknown) =>
-        showToast({ kind: "error", message: (failure as Error).message }),
+        showToast({ kind: "error", message: shownFailure((failure as Error).message) }),
       )
       .finally(() => setSending(false));
   };

@@ -1,52 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { GIT_FACTS_REFRESH_MS, type GitFacts, gitFactsOf } from "../../../shared/git/facts";
 import type { GitStatus } from "../../../shared/git/types";
 import type { GitChangeStats } from "../../../shared/git/types-operations";
-import { createLogger } from "../../../shared/log/renderer";
-import type { TabActivity, TerminalWait } from "../../../shared/sessions/agent-state";
+import type { TerminalWait } from "../../../shared/sessions/agent-state";
 import { useChangedState } from "../../hooks/use-changed-state";
 import { ipcCallResult } from "../../ipc/client";
-import { useClaudeStatusStore } from "../../state/stores/claude-status";
-import { useSessionSeenStore } from "../../state/stores/session-seen";
-import { useTabsStore } from "../../state/stores/tabs";
+import { useTabActivityStore } from "../../state/stores/tab-activity";
 import { selectIsWorkspaceOnline, useWorkspacesStore } from "../../state/stores/workspaces";
-import { useChatStore } from "../chat/store";
+import { readTabActivity } from "./activity-poll";
 import { type ActivityByKey, activityMap, sameActivityMap } from "./agents";
-import { activityByKey, buildFamily, type SessionFamily, sameActivity, sameFamily } from "./model";
-import { viewingKey } from "./viewing";
-
-const log = createLogger("agent-sessions");
+import { buildFamily, type SessionFamily, sameFamily } from "./model";
+import { startPolling } from "./polling";
+import { SESSION_STORES, sessionsInputNow } from "./use-inbox";
 
 const ACTIVITY_POLL_MS = 1_000;
 const CLAUDE_ACTIVITY_POLL_MS = 1_000;
 const WAITS_POLL_MS = 1_000;
 const CHANGES_POLL_MS = 5_000;
-
-export function startPolling(
-  read: (isLatest: () => boolean) => Promise<void>,
-  everyMs: number,
-): () => void {
-  let stopped = false;
-  let reading = false;
-  let sequence = 0;
-  const tick = async (): Promise<void> => {
-    if (stopped || reading) return;
-    reading = true;
-    const mine = ++sequence;
-    try {
-      await read(() => !stopped && mine === sequence);
-    } catch (failure) {
-      log.warn(`poll failed: ${(failure as Error).message}`);
-    } finally {
-      reading = false;
-    }
-  };
-  void tick();
-  const timer = setInterval(() => void tick(), everyMs);
-  return () => {
-    stopped = true;
-    clearInterval(timer);
-  };
-}
 
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -84,50 +54,19 @@ export function useSessionActivity(
   return activity;
 }
 
-function familyNow(
-  workspaceId: string,
-  activity: ReadonlyMap<string, TabActivity>,
-): SessionFamily | null {
-  return buildFamily({
-    workspaces: useWorkspacesStore.getState().workspaces,
-    workspaceId,
-    tabsByWorkspace: useTabsStore.getState().byWorkspace,
-    claudeByWorkspace: useClaudeStatusStore.getState().byWorkspace,
-    activity,
-    now: Date.now(),
-    seenByWorkspace: useSessionSeenStore.getState().byWorkspace,
-    chats: useChatStore.getState().tabs,
-    viewing: viewingKey(),
-  });
+function familyNow(workspaceId: string): SessionFamily | null {
+  const { activity } = useTabActivityStore.getState();
+  return buildFamily({ ...sessionsInputNow(activity), workspaceId });
 }
 
 export function useSessionFamily(workspaceId: string, visible: boolean): SessionFamily | null {
-  const activity = useRef<ReadonlyMap<string, TabActivity>>(new Map());
-  const [family, setFamily] = useChangedState(
-    () => familyNow(workspaceId, activity.current),
-    sameFamily,
-  );
+  const [family, setFamily] = useChangedState(() => familyNow(workspaceId), sameFamily);
   useEffect(() => {
     if (!visible) return;
-    const update = (): void => {
-      const next = familyNow(workspaceId, activity.current);
-      setFamily(next);
-    };
+    const update = (): void => setFamily(familyNow(workspaceId));
     const stops = [
-      useWorkspacesStore.subscribe(update),
-      useTabsStore.subscribe(update),
-      useClaudeStatusStore.subscribe(update),
-      useSessionSeenStore.subscribe(update),
-      useChatStore.subscribe(update),
-      startPolling(async (isLatest) => {
-        const result = await ipcCallResult("cli", "activity", {});
-        if (!isLatest()) return;
-        if (result.ok) {
-          const next = activityByKey(result.value);
-          if (!sameActivity(activity.current, next)) activity.current = next;
-        }
-        update();
-      }, ACTIVITY_POLL_MS),
+      ...SESSION_STORES.map((store) => store.subscribe(update)),
+      startPolling(readTabActivity, ACTIVITY_POLL_MS),
     ];
     update();
     return () => {
@@ -160,11 +99,11 @@ function changesOf(status: GitStatus): WorktreeChanges {
   return { branch: status.branch?.current || undefined, files: [...files.values()] };
 }
 
-export function mergeChanges(
-  prev: ReadonlyMap<string, WorktreeChanges>,
-  reads: readonly (readonly [string, WorktreeChanges | undefined])[],
-): ReadonlyMap<string, WorktreeChanges> {
-  const next = new Map<string, WorktreeChanges>();
+export function mergeReads<T>(
+  prev: ReadonlyMap<string, T>,
+  reads: readonly (readonly [string, T | undefined])[],
+): ReadonlyMap<string, T> {
+  const next = new Map<string, T>();
   for (const [id, read] of reads) {
     const kept = read ?? prev.get(id);
     if (kept) next.set(id, kept);
@@ -198,14 +137,16 @@ export function useChangeStats(
   return online && read?.key === key ? read.stats : undefined;
 }
 
-export function useWorktreeChanges(
+function useGitStatuses<T>(
   workspaceIds: readonly string[],
   visible: boolean,
-): ReadonlyMap<string, WorktreeChanges> {
+  everyMs: number,
+  read: (status: GitStatus) => T,
+): ReadonlyMap<string, T> {
   const online = useWorkspacesStore((s) =>
     workspaceIds.filter((id) => selectIsWorkspaceOnline(s, id)).join(","),
   );
-  const [changes, setChanges] = useChangedState<ReadonlyMap<string, WorktreeChanges>>(
+  const [known, setKnown] = useChangedState<ReadonlyMap<string, T>>(
     () => new Map(),
     (was, next) => sameJson([...was], [...next]),
   );
@@ -218,11 +159,25 @@ export function useWorktreeChanges(
           const result = await ipcCallResult("git", "getStatus", { workspaceId: id }).catch(
             () => null,
           );
-          return [id, result?.ok ? changesOf(result.value) : undefined] as const;
+          return [id, result?.ok ? read(result.value) : undefined] as const;
         }),
       );
-      if (isLatest()) setChanges((prev) => mergeChanges(prev, results));
-    }, CHANGES_POLL_MS);
-  }, [online, visible, setChanges]);
-  return changes;
+      if (isLatest()) setKnown((prev) => mergeReads(prev, results));
+    }, everyMs);
+  }, [online, visible, everyMs, read, setKnown]);
+  return known;
+}
+
+export function useWorktreeChanges(
+  workspaceIds: readonly string[],
+  visible: boolean,
+): ReadonlyMap<string, WorktreeChanges> {
+  return useGitStatuses(workspaceIds, visible, CHANGES_POLL_MS, changesOf);
+}
+
+export function useGitFacts(
+  workspaceIds: readonly string[],
+  visible: boolean,
+): ReadonlyMap<string, GitFacts> {
+  return useGitStatuses(workspaceIds, visible, GIT_FACTS_REFRESH_MS, gitFactsOf);
 }

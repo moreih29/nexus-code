@@ -61,6 +61,7 @@ class FakeChannel implements AgentChannel {
   transcriptPageError?: string;
   attachRootAnswer: unknown = {};
   listed: Array<{ workspaceId: string; tabId: string }> = [];
+  settings: { text: string | null; changedBy: string[] } = { text: null, changedBy: [] };
   historySlotsAnswer: unknown = {};
   attachRootError?: string;
   readonly failures = new Map<string, string>();
@@ -82,6 +83,12 @@ class FakeChannel implements AgentChannel {
       return "/home/u/.nexus-code/run/codex-catalogs/catalog.json" as T;
     if (method === "chat.transcriptPage" && this.transcriptPageError) {
       throw Object.assign(new Error("transcript page failed"), { code: this.transcriptPageError });
+    }
+    if (method === "chat.claudeSettings") return { text: this.settings.text } as T;
+    if (method === "chat.writeClaudeSettings") {
+      const theirs = this.settings.changedBy.shift();
+      this.settings.text = theirs ?? (params as { text: string }).text;
+      return { saved: theirs === undefined } as T;
     }
     if (method === "chat.transcript") return { found: true, lines: [] } as T;
     if (method === "chat.historySlots") return this.historySlotsAnswer as T;
@@ -2440,5 +2447,36 @@ describe("launch preparation", () => {
     expect(await host.startCodex(WS, TAB, "/repo", {})).toEqual(wrong);
     expect(await host.startPrintRunReader(WS, TAB, RUN)).toEqual(wrong);
     expect(channel.calls.some(({ method }) => method === "chat.start")).toBe(false);
+  });
+});
+
+describe("the mode new conversations start in", () => {
+  test("goes into the settings file, the rest of it kept", async () => {
+    const { host, channel } = setup();
+    channel.settings.text =
+      '{\n    "env": { "A": "1" },\n    "permissions": { "allow": ["Read"] }\n}\n';
+    await host.setClaudePermissionMode(WS, "bypassPermissions");
+    expect(JSON.parse(channel.settings.text)).toEqual({
+      env: { A: "1" },
+      permissions: { allow: ["Read"], defaultMode: "bypassPermissions" },
+    });
+    await host.setClaudePermissionMode(WS, "default");
+    expect(JSON.parse(channel.settings.text)).toEqual({
+      env: { A: "1" },
+      permissions: { allow: ["Read"] },
+    });
+  });
+
+  test("is written again over what someone else saved meanwhile, and a broken file is left", async () => {
+    const { host, channel } = setup();
+    channel.settings.changedBy = ['{"model":"opus"}'];
+    await host.setClaudePermissionMode(WS, "plan");
+    expect(JSON.parse(channel.settings.text ?? "")).toEqual({
+      model: "opus",
+      permissions: { defaultMode: "plan" },
+    });
+    channel.settings.text = "{ broken";
+    await expect(host.setClaudePermissionMode(WS, "auto")).rejects.toThrow();
+    expect(channel.settings.text).toBe("{ broken");
   });
 });

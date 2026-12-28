@@ -1,3 +1,9 @@
+import {
+  MAX_SESSION_GOAL,
+  type RemoteSessionGoal,
+} from "../../../../packages/remote-protocol/src/rpc";
+import { cutText } from "../../../shared/util/cut-text";
+
 export interface GoalCheck {
   at?: number;
   reason: string;
@@ -113,6 +119,26 @@ export function goalViewOf(model: { goal?: ClaudeGoal | null; threadGoal?: Codex
 export function shownGoalOf(chat: { model: object; goalClosed?: string }): GoalView | null {
   const goal = goalViewOf(chat.model as Parameters<typeof goalViewOf>[0]);
   return goal && !(goal.ended && chat.goalClosed === goal.key) ? goal : null;
+}
+
+export function rowGoalOf(
+  chat: { model: object; goalClosed?: string } | undefined,
+): RemoteSessionGoal | undefined {
+  const goal = chat && shownGoalOf(chat);
+  if (!goal || goal.ended) return undefined;
+  const { running = false, turn } = chat.model as {
+    running?: boolean;
+    turn?: { startedAt?: number } | null;
+  };
+  return {
+    objective: cutText(firstLineOf(goal.objective).line, MAX_SESSION_GOAL),
+    status: goal.status,
+    running,
+    ...(goal.setAt !== undefined ? { setAt: goal.setAt } : {}),
+    ...(goal.usedSeconds !== undefined ? { usedSeconds: goal.usedSeconds } : {}),
+    ...(goal.usedAt !== undefined ? { usedAt: goal.usedAt } : {}),
+    ...(turn?.startedAt !== undefined ? { startedAt: turn.startedAt } : {}),
+  };
 }
 
 export function goalSeconds(

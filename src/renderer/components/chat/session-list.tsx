@@ -9,6 +9,7 @@ import {
   type CodexController,
   CodexForkedHistoryError,
 } from "../../services/chat/codex/controller";
+import { shownFailure } from "../../services/chat/failure-text";
 import { movedOriginals } from "../../services/chat/moved-originals";
 import { revealTabById } from "../../services/chat/open-beside";
 import {
@@ -167,7 +168,7 @@ export function SessionPicker({
       setFailed(
         err instanceof CodexForkedHistoryError
           ? t("chat.sessions.delete_forked")
-          : t("chat.sessions.delete_failed", { message }),
+          : t("chat.sessions.delete_failed", { message: shownFailure(message) }),
       );
     } finally {
       setDeleting(false);

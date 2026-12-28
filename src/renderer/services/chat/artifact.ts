@@ -1,5 +1,6 @@
 import { baseName, resolveFilePath } from "./links";
 import type { ToolCall } from "./model";
+import { filled, rec } from "./values";
 
 export const ARTIFACT_TOOL = "Artifact";
 
@@ -12,18 +13,6 @@ export interface ArtifactPage {
   update: boolean;
 }
 
-type Rec = Record<string, unknown>;
-
-function rec(value: unknown): Rec | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Rec)
-    : null;
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
 const ARTIFACT_URL = /https:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9_-]+/;
 
 const PAGE_FILE = /\.(?:html?|md)$/i;
@@ -33,21 +22,21 @@ export function artifactOf(tool: ToolCall | undefined, cwd: string): ArtifactPag
   if (tool.result?.isError) return null;
   const input = rec(tool.input);
   if (!input) return null;
-  const action = str(input.action);
+  const action = filled(input.action);
   if (action !== undefined && action !== "publish") return null;
   if (input.asset === true) return null;
-  const path = str(input.file_path);
+  const path = filled(input.file_path);
   if (!path || !PAGE_FILE.test(path)) return null;
   const file = resolveFilePath(path, cwd);
   if (!file) return null;
-  const given = str(input.url);
+  const given = filled(input.url);
   const url = tool.result?.text.match(ARTIFACT_URL)?.[0] ?? given?.match(ARTIFACT_URL)?.[0];
   return {
     toolUseId: tool.id,
     file,
     ...(url ? { url } : {}),
-    ...(str(input.title) ? { title: str(input.title) } : {}),
-    ...(str(input.description) ? { description: str(input.description) } : {}),
+    ...(filled(input.title) ? { title: filled(input.title) } : {}),
+    ...(filled(input.description) ? { description: filled(input.description) } : {}),
     update: given !== undefined,
   };
 }

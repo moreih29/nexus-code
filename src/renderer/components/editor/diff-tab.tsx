@@ -1,7 +1,7 @@
 import { useMonaco } from "@monaco-editor/react";
 import i18next from "i18next";
 import type * as Monaco from "monaco-editor";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fontFamily, typeScale } from "../../../shared/design-tokens";
 import type { DiffTabPayload } from "../../../shared/types/tab";
@@ -17,16 +17,14 @@ import { useDiffWorkingFile } from "../../services/editor/tabs";
 import type { EditorInput } from "../../services/editor/types";
 import { registerTabFocusTarget } from "../../services/tab-focus";
 import { type BannerDismiss, BannerDismissButton } from "../ui/banner";
-import { Button } from "../ui/button";
 import { EmptyState } from "../ui/empty-state";
 import {
-  type DiffContentStatus,
   type DiffSideReadyState,
   type DiffSideState,
-  REFRESHING_INDICATOR_DELAY_MS,
   readyContentFor,
   useDiffContent,
 } from "./diff-content-loader";
+import { DiffFrame } from "./diff-frame";
 import { EMPTY_TREE } from "./diff-refs";
 import { languageIdForPath } from "./language-id-for-path";
 
@@ -45,21 +43,6 @@ const diffEditorOptions = {
 (diffEditorOptions as Record<string, unknown>)["semanticHighlighting.enabled"] = true;
 
 let nextDiffEditorId = 0;
-
-function useDelayedRefreshing(status: DiffContentStatus): boolean {
-  const [showRefreshing, setShowRefreshing] = useState(false);
-
-  useEffect(() => {
-    if (status !== "refreshing") {
-      setShowRefreshing(false);
-      return;
-    }
-    const timer = setTimeout(() => setShowRefreshing(true), REFRESHING_INDICATOR_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [status]);
-
-  return showRefreshing;
-}
 
 type DiffTabProps = DiffTabPayload & { tabId: string };
 
@@ -116,7 +99,6 @@ function DiffView({
 }) {
   const { t } = useTranslation();
   const { left, right, status, reload } = useDiffContent(payload);
-  const showRefreshing = useDelayedRefreshing(status);
   const monacoTheme = useMonacoThemeName();
   const monaco = useMonaco();
   const leftContent = readyContentFor(left);
@@ -144,16 +126,23 @@ function DiffView({
     return null;
   }, [placeholderSide, leftRef, rightRef, workspaceId, relPath, oldRelPath]);
 
+  const frame = {
+    left: { path: left.request.relPath, ref: left.request.ref },
+    right: { path: right.request.relPath, ref: right.request.ref },
+    refreshing: status === "refreshing",
+    onReload: reload,
+  };
+
   if (blocking) {
     return (
-      <DiffShell left={left} right={right} showRefreshing={showRefreshing} onReload={reload}>
+      <DiffFrame {...frame}>
         <EmptyState
           title={blocking.title}
           description={blocking.description}
           tone="status"
           className="min-h-0"
         />
-      </DiffShell>
+      </DiffFrame>
     );
   }
 
@@ -163,14 +152,14 @@ function DiffView({
         ? t("editor.loading_monaco")
         : t("editor.loading_diff");
     return (
-      <DiffShell left={left} right={right} showRefreshing={showRefreshing} onReload={reload}>
+      <DiffFrame {...frame}>
         <EmptyState title={title} tone="status" className="min-h-0" />
-      </DiffShell>
+      </DiffFrame>
     );
   }
 
   return (
-    <DiffShell left={left} right={right} showRefreshing={showRefreshing} onReload={reload}>
+    <DiffFrame {...frame}>
       {leftContent.placeholder === "missing" && !leftNotice.dismissed && (
         <MissingContentNotice side="left" dismiss={leftNotice.dismiss} />
       )}
@@ -188,7 +177,7 @@ function DiffView({
           staging={staging}
         />
       </div>
-    </DiffShell>
+    </DiffFrame>
   );
 }
 
@@ -359,48 +348,6 @@ function syncSnapshotModel(
   const created = monaco.editor.createModel(snapshot.content, snapshot.language, uri);
   owned[side] = created;
   return created;
-}
-
-interface DiffShellProps {
-  left: DiffSideState;
-  right: DiffSideState;
-  showRefreshing: boolean;
-  onReload: () => void;
-  children: ReactNode;
-}
-
-function DiffShell({ left, right, showRefreshing, onReload, children }: DiffShellProps) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted px-3 text-app-ui-sm">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <SideLabel label={t("editor.left")} state={left} />
-          <span className="text-muted-foreground">→</span>
-          <SideLabel label={t("editor.right")} state={right} />
-        </div>
-        <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
-          {showRefreshing && <span>{t("editor.refreshing")}</span>}
-          <Button type="button" variant="ghost" size="sm" onClick={onReload}>
-            {t("editor.reload")}
-          </Button>
-        </div>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-    </div>
-  );
-}
-
-function SideLabel({ label, state }: { label: string; state: DiffSideState }) {
-  return (
-    <div className="min-w-0 truncate">
-      <span className="text-muted-foreground">{label}</span>{" "}
-      <span className="text-foreground" title={state.request.relPath}>
-        {state.request.relPath}
-      </span>{" "}
-      <span className="text-muted-foreground text-[0.75em]">({state.request.ref})</span>
-    </div>
-  );
 }
 
 function MissingContentNotice({

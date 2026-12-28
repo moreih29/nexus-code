@@ -2,8 +2,10 @@ import i18next from "i18next";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { cutText } from "../../../shared/util/cut-text";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
+import { markAnswered } from "../../services/agent-sessions/answered-asks";
 import { remoteSessionKey, removeKey } from "../../services/agent-view/layout";
 import { forgetRemoteResult } from "../../services/agent-view/remote-results";
+import { shownFailure } from "../../services/chat/failure-text";
 import { askOnce } from "../../services/remote/ask-once";
 import { forgetPeerSubmissions } from "../../services/remote/peer-submissions";
 import { refreshPeerSessions } from "../../services/remote/room";
@@ -15,6 +17,7 @@ import {
 } from "../../state/stores/remote-view";
 import { showConfirmDialog } from "../ui/confirm-dialog";
 import { showToast } from "../ui/toast";
+import type { WorkspacePatch } from "../workbench/workspace-rename";
 
 export interface PeerWorkspaceRef {
   deviceId: string;
@@ -30,7 +33,10 @@ export type PeerSessionRef = Pick<
 >;
 
 function failed(message: string): void {
-  showToast({ kind: "error", message: i18next.t("agentView.remote.failed", { message }) });
+  showToast({
+    kind: "error",
+    message: i18next.t("agentView.remote.failed", { message: shownFailure(message) }),
+  });
 }
 
 export async function reorderPeerSessions(
@@ -53,6 +59,51 @@ export async function reorderPeerSessions(
   }
   preview(undefined);
   return false;
+}
+
+export async function editPeerWorkspace(
+  deviceId: string,
+  workspaceId: string,
+  patch: WorkspacePatch,
+): Promise<boolean> {
+  const edit = patch.name === undefined ? patch : { ...patch, name: cutText(patch.name, 200) };
+  const result = await ipcSettled(
+    ipcCallResult("remote", "peerWorkspaceEdit", { deviceId, workspaceId, ...edit }),
+  );
+  if (!result.ok) {
+    failed(result.message);
+    return false;
+  }
+  refreshPeerSessions(deviceId);
+  return true;
+}
+
+export async function answerPeerSession(
+  deviceId: string,
+  { workspaceId, tabId, kind }: Pick<RemoteTarget, "workspaceId" | "tabId" | "kind">,
+  requestId: string,
+  allow: boolean,
+): Promise<void> {
+  const answer = {
+    deviceId,
+    workspaceId,
+    tabId,
+    requestId,
+    decision: allow ? ("allow" as const) : ("deny" as const),
+  };
+  const result =
+    kind === "terminal"
+      ? await ipcSettled(ipcCallResult("remote", "peerTerminalAnswer", answer))
+      : await ipcSettled(ipcCallResult("remote", "peerChatAnswer", answer));
+  if (!result.ok) {
+    throw new Error(
+      result.kind === "not-found"
+        ? i18next.t("agentList.permission.failed")
+        : i18next.t("agentView.remote.failed", { message: shownFailure(result.message) }),
+    );
+  }
+  markAnswered({ workspaceId, tabId }, requestId);
+  refreshPeerSessions(deviceId);
 }
 
 export async function newPeerChat(

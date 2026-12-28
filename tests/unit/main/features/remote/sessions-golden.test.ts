@@ -142,7 +142,7 @@ const CHATS: Record<string, ReturnType<SessionsSnapshotReaders["peekChat"]>> = {
     message: "Approve the plan?",
     since: 70,
     waiting: { kind: "plan", text: "1. Do it" },
-    goal: { objective: "ship", status: "active" },
+    goal: { objective: "ship", status: "active", running: true, setAt: 65 },
   },
 };
 
@@ -734,6 +734,7 @@ const EXPECTED = {
         waiting: {
           kind: "permission",
           text: "Bash bun test First line of a long answer word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word wo…",
+          requestId: "perm-1",
         },
         agents: [
           {
@@ -849,6 +850,7 @@ const EXPECTED = {
           kind: "plan",
           text: "1. Do it",
         },
+        goal: { objective: "ship", status: "active", running: true, setAt: 65 },
       },
       {
         workspaceId: "w-chatfail",
@@ -1014,6 +1016,7 @@ const EXPECTED_WATCH = {
         waiting: {
           kind: "permission",
           text: "Bash bun test First line of a long answer word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word wo…",
+          requestId: "perm-1",
         },
         agents: [
           {
@@ -1129,6 +1132,7 @@ const EXPECTED_WATCH = {
           kind: "plan",
           text: "1. Do it",
         },
+        goal: { objective: "ship", status: "active", running: true, setAt: 65 },
       },
       {
         workspaceId: "w-chatfail",
@@ -1280,6 +1284,7 @@ const EXPECTED_WATCH = {
         waiting: {
           kind: "permission",
           text: "Bash bun test First line of a long answer word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word wo…",
+          requestId: "perm-1",
         },
         agents: [
           {
@@ -1395,6 +1400,7 @@ const EXPECTED_WATCH = {
           kind: "plan",
           text: "1. Do it",
         },
+        goal: { objective: "ship", status: "active", running: true, setAt: 65 },
       },
       {
         workspaceId: "w-chatfail",

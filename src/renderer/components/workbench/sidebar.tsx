@@ -5,6 +5,7 @@ import { appErrorFailed } from "../../../shared/error/app-error";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import { useIpcAction } from "../../hooks/use-ipc-action";
 import { ipcCallResult } from "../../ipc/client";
+import { useGitFacts } from "../../services/agent-sessions/use-family";
 import { surfaceError } from "../../services/error-surface/surface-error";
 import { SIDEBAR_WIDTH_MIN, useUIStore } from "../../state/stores/ui";
 import {
@@ -21,6 +22,7 @@ import { WorkspaceRow } from "./workspace-row";
 const NO_TASKS: readonly string[] = [];
 
 interface SidebarProps {
+  shown: boolean;
   workspaces: WorkspaceMeta[];
   peerSection?: React.ReactNode;
   activeWorkspaceId: string | null;
@@ -30,6 +32,7 @@ interface SidebarProps {
 }
 
 export const Sidebar = memo(function Sidebar({
+  shown,
   workspaces: allWorkspaces,
   peerSection,
   activeWorkspaceId,
@@ -41,6 +44,10 @@ export const Sidebar = memo(function Sidebar({
   const sidebarWidth = useUIStore((s) => s.sidebarWidth);
   const connectionStatusByWorkspaceId = useWorkspacesStore((s) => s.connectionStatusByWorkspaceId);
   const workspaces = useMemo(() => visibleWorkspaces(allWorkspaces), [allWorkspaces]);
+  const git = useGitFacts(
+    workspaces.map(({ id }) => id),
+    shown,
+  );
   const taskIdsByParent = useMemo(() => groupTaskIds(allWorkspaces), [allWorkspaces]);
   const activeRowId = activeWorkspaceId && rootWorkspaceId(allWorkspaces, activeWorkspaceId);
 
@@ -121,6 +128,7 @@ export const Sidebar = memo(function Sidebar({
           <React.Fragment key={ws.id}>
             <WorkspaceRow
               ws={ws}
+              git={git.get(ws.id)}
               taskIds={taskIdsByParent.get(ws.id) ?? NO_TASKS}
               isActive={ws.id === activeRowId}
               isDragSource={dragSourceId === ws.id}

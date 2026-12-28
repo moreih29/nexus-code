@@ -7,6 +7,7 @@ import { historyForDisplay } from "../../services/chat/claude/history";
 import type { CodexController } from "../../services/chat/codex/controller";
 import type { PermissionAnswer } from "../../services/chat/controller/support";
 import { openShownChat } from "../../services/chat/conversation-gone";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { PermissionRequest, UserItem } from "../../services/chat/model";
 import type { AgentRow } from "../../services/chat/panel";
 import { agentsOf, joinAgents, pastAgentsOf } from "../../services/chat/panel";
@@ -85,7 +86,9 @@ export function useAgentTab<Controller extends ChatController | CodexController>
   );
   const resume = (run: () => Promise<void>, from: "empty" | "command") => {
     settleResume();
-    run().catch((err: Error) => (from === "empty" ? setResumeError : resumeFailed)(err.message));
+    run().catch((err: Error) =>
+      (from === "empty" ? setResumeError : resumeFailed)(shownFailure(err.message)),
+    );
   };
 
   const [rewinding, setRewinding] = useState<Rewinding | null>(null);

@@ -100,6 +100,7 @@ type sinkRecorder struct {
 	mu       sync.Mutex
 	chunks   [][]byte
 	rejected []byte
+	replayed []DataPayload
 	sinkErr  error
 }
 
@@ -115,6 +116,9 @@ func (r *sinkRecorder) sink(event string, payload any) error {
 	var chunk []byte
 	if dp, ok := payload.(DataPayload); ok && event == EventData {
 		chunk, _ = base64.StdEncoding.DecodeString(dp.Chunk)
+		if dp.Replay {
+			r.replayed = append(r.replayed, dp)
+		}
 	}
 	if r.sinkErr != nil {
 		r.rejected = append(r.rejected, chunk...)
@@ -284,6 +288,21 @@ while :; do sleep 1 & wait $!; done
 	}
 	if !second.Attached || second.PID != first.PID {
 		t.Fatalf("second spawn = %#v, want an attach to pid %d", second, first.PID)
+	}
+	params := ReplayParams{WorkspaceID: testWorkspaceID, TabID: tabID}
+	if _, err := svc.Replay(context.Background(), mustJSON(t, params)); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	rec.mu.Lock()
+	replayed := rec.replayed
+	rec.mu.Unlock()
+	if len(replayed) != 1 || replayed[0].Cols != 80 || replayed[0].Rows != 24 || !replayed[0].ReplayEnd {
+		t.Fatalf("replayed %+v, want one last part in the terminal's own 80x24", replayed)
+	}
+	if _, err := svc.Resize(context.Background(), mustJSON(t, ResizeParams{
+		WorkspaceID: testWorkspaceID, TabID: tabID, Cols: 100, Rows: 30,
+	})); err != nil {
+		t.Fatalf("resize: %v", err)
 	}
 	rec.requireTranscriptContains(t, "SIZE 30 100", 2*time.Second)
 }

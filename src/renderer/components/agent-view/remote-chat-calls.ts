@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import type { IpcResult } from "../../../shared/ipc/result";
 import { ipcCallResult, ipcSettled } from "../../ipc/client";
+import { shownFailure } from "../../services/chat/failure-text";
 import { sentToPeerChat } from "../../services/remote/peer-chat-sent";
 import { showToast } from "../ui/toast";
 import { asked } from "./remote-goal-bar";
@@ -12,7 +13,7 @@ export function told(sent: Promise<IpcResult<unknown>>): void {
     if (!result.ok) {
       showToast({
         kind: "error",
-        message: i18next.t("agentView.remote.failed", { message: result.message }),
+        message: i18next.t("agentView.remote.failed", { message: shownFailure(result.message) }),
       });
     }
   });

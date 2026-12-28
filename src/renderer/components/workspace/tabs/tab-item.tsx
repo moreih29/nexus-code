@@ -34,7 +34,6 @@ import { COMMANDS } from "../../../../shared/keybindings/commands";
 import { useChatTabStatus } from "../../../services/agent-sessions/use-codex-status";
 import { useEstimatedTabGlyph } from "../../../services/agent-sessions/use-estimated";
 import { useSessionParent } from "../../../services/agent-sessions/use-session-parent";
-import { remoteDisplayName } from "../../../services/remote/display-name";
 import { selectStatusForTab, useClaudeStatusStore } from "../../../state/stores/claude-status";
 import { useTabGitDecoration } from "../../../state/stores/git/use-tab-decoration";
 import { useTabEditingStore } from "../../../state/stores/tab-editing";
@@ -44,7 +43,9 @@ import { TabProfileMark } from "../../agent-profiles/tab-profile";
 import { GoalTabBadge } from "../../chat/goal-bar";
 import { kindToColorVar } from "../../files/file-tree/git-decoration";
 import { HeadlessBrowsersBadge } from "./headless-browsers-badge";
+import { withParentHint } from "./parent-hint";
 import { followRenameDraft, type RenameDraft } from "./rename-draft";
+import { TabFace } from "./tab-face";
 import { ClaudeGlyph, PinIcon, TabIcon } from "./tab-icons";
 
 export function useTabDirty(tab: Tab): boolean {
@@ -96,16 +97,17 @@ const TAB_TRIGGER_CLASS = cn(
   "data-[state=active]:after:rounded-full",
   "data-[state=active]:after:bg-[var(--state-selected-indicator)]",
   "outline-none focus-visible:ring-[2px] focus-visible:ring-ring/50",
+  "data-[state=inactive]:[&_[data-tab-icon]]:opacity-65",
 );
+
+const ATTENTION_CLASS = "bg-(--state-warning-bg)/[0.06]";
 
 interface ReadonlyTabItemProps {
   readOnly: true;
   value: string;
-  label: string;
-  icon?: React.ReactNode;
-  glyph?: React.ReactNode;
-  face?: React.ReactNode;
+  face: React.ReactNode;
   title?: string;
+  attention?: boolean;
   closeLabel?: string;
   menu?: readonly MenuItemSpec[];
   tabAttrs?: Readonly<Record<`data-${string}`, string>>;
@@ -120,11 +122,9 @@ export function TabItem(props: TabItemProps | ReadonlyTabItemProps) {
 
 function ReadonlyTabItem({
   value,
-  label,
-  icon,
-  glyph,
   face,
   title,
+  attention,
   closeLabel,
   menu,
   tabAttrs,
@@ -143,21 +143,9 @@ function ReadonlyTabItem({
         onAuxClick={(event) => {
           if (event.button === 1) onClose();
         }}
-        className={cn(TAB_TRIGGER_CLASS, "data-[state=inactive]:[&_[data-tab-icon]]:opacity-65")}
+        className={cn(TAB_TRIGGER_CLASS, attention && ATTENTION_CLASS)}
       >
-        {face ?? (
-          <>
-            {icon}
-            {glyph && (
-              <span data-tab-icon className="inline-flex">
-                {glyph}
-              </span>
-            )}
-            <span className="min-w-0 max-w-64 truncate" title={label}>
-              {label}
-            </span>
-          </>
-        )}
+        {face}
       </RadixTabs.Trigger>
       <TabCloseButton onClose={onClose} label={closeLabel} />
     </div>
@@ -200,13 +188,9 @@ const LocalTabItem = memo(function LocalTabItem({
     (opener?.tabId && !opener.device && !open
       ? t("agentView.list.closed_conversation")
       : undefined);
-  const parent =
-    parentName && opener?.device
-      ? `${remoteDisplayName(opener.device.name) || opener.device.id} · ${parentName}`
-      : parentName;
   const fileDeleted = useTabFileDeleted(tab);
-  const title = parent
-    ? `${displayTitle} · ${t("agentView.list.parent_hint", { name: parent })}`
+  const title = parentName
+    ? withParentHint(t, displayTitle, parentName, opener?.device)
     : fileDeleted
       ? `${displayTitle} · ${t("tabBar.file_deleted")}`
       : displayTitle;
@@ -316,109 +300,99 @@ const LocalTabItem = memo(function LocalTabItem({
         className={cn(
           TAB_TRIGGER_CLASS,
           tab.isPreview && "data-[state=active]:after:opacity-60",
-          "data-[state=inactive]:[&_[data-tab-icon]]:opacity-65",
-          isPermissionPending && "bg-(--state-warning-bg)/[0.06]",
+          isPermissionPending && ATTENTION_CLASS,
         )}
       >
-        {tab.isPinned && (
-          <span data-tab-icon className="inline-flex">
-            <PinIcon />
-          </span>
-        )}
-        <TabIcon tab={tab} />
-        {tab.type === "editor" && (tab.props.readOnly || tab.props.origin === "external") && (
-          <span data-tab-icon role="img" aria-label={t("tabBar.read_only_aria")}>
-            <Lock
-              aria-hidden
-              width={12}
-              height={12}
-              strokeWidth={1.5}
-              className="shrink-0 text-muted-foreground"
-            />
-          </span>
-        )}
-        {claudeStatus && claudeStatus !== "idle" && (
-          <span data-tab-icon className="inline-flex">
-            <ClaudeGlyph status={claudeStatus} />
-          </span>
-        )}
-        {estimatedStatus && (
-          <span data-tab-icon className="inline-flex">
-            <ClaudeGlyph status={estimatedStatus} estimated />
-          </span>
-        )}
-        {codexStatus && (
-          <span data-tab-icon className="inline-flex">
-            <ClaudeGlyph status={codexStatus} codex />
-          </span>
-        )}
-        {isEditing ? (
-          <input
-            ref={inputRef}
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (isImeComposing(e)) {
-                e.stopPropagation();
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                e.stopPropagation();
-                commitEdit(editValue);
-              } else if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                cancelEdit();
-              } else {
-                e.stopPropagation();
-              }
-            }}
-            onKeyUp={(e) => {
-              if (e.key === " ") e.preventDefault();
-            }}
-            onBlur={() => {
-              if (useTabEditingStore.getState().editingTabId === tab.id) commitEdit(editValue);
-            }}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-transparent outline-none border-0 px-0 m-0 w-32 text-app-ui-sm text-foreground"
-            aria-label={t("tabBar.rename_tab")}
-            spellCheck={false}
-          />
-        ) : (
-          <span
-            title={title}
-            className={cn(
-              "min-w-0 max-w-64 truncate",
-              tab.isPreview && "italic",
-              gitIgnored && "opacity-50",
-              fileDeleted && "line-through decoration-(--state-error-fg)",
-            )}
-            style={labelColor ? { color: labelColor } : undefined}
-          >
-            {displayTitle}
-            {terminalEnded && (
-              <span aria-hidden className="text-muted-foreground/60">
-                {" "}
-                ·
+        <TabFace
+          lead={
+            tab.isPinned && (
+              <span data-tab-icon className="inline-flex">
+                <PinIcon />
               </span>
-            )}
-            {parentDirSuffix && (
-              <span className="text-muted-foreground/60"> · {parentDirSuffix}</span>
-            )}
-          </span>
-        )}
-        {(tab.type === "claude" || tab.type === "codex") && !isEditing && (
-          <GoalTabBadge workspaceId={workspaceId} tabId={tab.id} />
-        )}
-        {(tab.type === "claude" || tab.type === "codex") && !isEditing && (
-          <TabProfileMark agent={tab.type} profileId={tab.props.profileId} />
-        )}
-        {(tab.type === "claude" || tab.type === "codex" || tab.type === "terminal") &&
-          !isEditing && <HeadlessBrowsersBadge workspaceId={workspaceId} tabId={tab.id} />}
-        {dirty && (
-          <span aria-hidden className="flex items-center justify-center size-2 shrink-0">
-            <span className="size-2 rounded-full bg-[var(--tab-modified-dot)]" />
-          </span>
-        )}
+            )
+          }
+          icon={
+            <>
+              <TabIcon tab={tab} />
+              {tab.type === "editor" && (tab.props.readOnly || tab.props.origin === "external") && (
+                <span data-tab-icon role="img" aria-label={t("tabBar.read_only_aria")}>
+                  <Lock
+                    aria-hidden
+                    width={12}
+                    height={12}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-muted-foreground"
+                  />
+                </span>
+              )}
+            </>
+          }
+          glyph={
+            claudeStatus && claudeStatus !== "idle" ? (
+              <ClaudeGlyph status={claudeStatus} />
+            ) : estimatedStatus ? (
+              <ClaudeGlyph status={estimatedStatus} estimated />
+            ) : (
+              codexStatus && <ClaudeGlyph status={codexStatus} codex />
+            )
+          }
+          name={displayTitle}
+          suffix={parentDirSuffix}
+          title={title}
+          color={labelColor}
+          italic={tab.isPreview}
+          dimmed={gitIgnored}
+          struck={fileDeleted}
+          ended={terminalEnded}
+          input={
+            isEditing && (
+              <input
+                ref={inputRef}
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (isImeComposing(e)) {
+                    e.stopPropagation();
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    commitEdit(editValue);
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancelEdit();
+                  } else {
+                    e.stopPropagation();
+                  }
+                }}
+                onKeyUp={(e) => {
+                  if (e.key === " ") e.preventDefault();
+                }}
+                onBlur={() => {
+                  if (useTabEditingStore.getState().editingTabId === tab.id) commitEdit(editValue);
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-transparent outline-none border-0 px-0 m-0 w-32 text-app-ui-sm text-foreground"
+                aria-label={t("tabBar.rename_tab")}
+                spellCheck={false}
+              />
+            )
+          }
+          marks={
+            <>
+              {(tab.type === "claude" || tab.type === "codex") && (
+                <>
+                  <GoalTabBadge workspaceId={workspaceId} tabId={tab.id} />
+                  <TabProfileMark agent={tab.type} profileId={tab.props.profileId} />
+                </>
+              )}
+              {(tab.type === "claude" || tab.type === "codex" || tab.type === "terminal") && (
+                <HeadlessBrowsersBadge workspaceId={workspaceId} tabId={tab.id} />
+              )}
+            </>
+          }
+          dirty={dirty}
+        />
       </RadixTabs.Trigger>
 
       <TabCloseButton

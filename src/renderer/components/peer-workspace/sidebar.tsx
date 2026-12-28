@@ -1,26 +1,21 @@
-import { ChevronDown, ChevronRight, Folder, GitBranch, Laptop, Pin, Server } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import { toSlashPath } from "../../../shared/fs/drive-path";
+import { platformName } from "../../../shared/remote/platform-name";
 import type { RoomPeer } from "../../../shared/remote/room";
-import type { PeerSessions } from "../../services/remote/room";
+import { toWorkspaceColor } from "../../../shared/types/workspace-color";
+import { type PeerSessions, peerServes } from "../../services/remote/room";
+import { remoteSessionMessage } from "../../services/remote/session-message";
 import { selectPeerWorkspace } from "../../state/operations/workspace-selection";
 import type { PeerWorkspaceTarget } from "../../state/stores/peer-workspace";
-import { cn } from "../../utils/cn";
-import { WorkspaceStatusGlyph } from "../sidebar/workspace-status-glyph";
+import { editPeerWorkspace } from "../agent-view/remote-session-actions";
+import { DeviceIcon } from "../ui/device-icon";
+import { branchLabel } from "../workbench/branch-label";
+import { WorkspaceCard } from "../workbench/workspace-card";
+import { WorkspaceEditMenu } from "../workbench/workspace-menu";
 import { peerTarget } from "./room";
 import { peerWorkspacePreview, peerWorkspaceStatus } from "./workspace-status";
-
-const PLATFORM_NAMES: Readonly<Record<string, string>> = {
-  darwin: "macOS",
-  win32: "Windows",
-  linux: "Linux",
-};
-
-export function PeerDeviceIcon({ platform, className }: { platform: string; className: string }) {
-  const Icon = platform === "linux" ? Server : Laptop;
-  return <Icon aria-hidden="true" className={className} />;
-}
 
 interface PeerWorkspaceSectionProps {
   accountKey: string;
@@ -82,6 +77,7 @@ export function PeerWorkspaceSection({
                 {workspaces.map((workspace) => (
                   <PeerWorkspaceRow
                     key={workspace.id}
+                    peer={peer}
                     workspace={workspace}
                     family={list?.status === "ready" ? list.list : undefined}
                     selected={
@@ -123,29 +119,31 @@ export function PeerWorkspaceSection({
 function PeerDeviceLabel({ peer }: { peer: RoomPeer }) {
   return (
     <>
-      <PeerDeviceIcon platform={peer.platform} className="size-4 shrink-0 text-muted-foreground" />
+      <DeviceIcon className="size-4 shrink-0 text-muted-foreground" />
       <span className="truncate" title={peer.name}>
         {peer.name}
       </span>
       <span className="shrink-0 text-app-micro text-muted-foreground">
-        {PLATFORM_NAMES[peer.platform] ?? peer.platform}
+        {platformName(peer.platform)}
       </span>
     </>
   );
 }
 
 function PeerWorkspaceRow({
+  peer,
   workspace,
   family,
   selected,
   onSelect,
 }: {
+  peer: RoomPeer;
   workspace: RemoteWorkspace;
   family?: { workspaces: readonly RemoteWorkspace[]; sessions: readonly RemoteSession[] };
   selected: boolean;
   onSelect: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const path = toSlashPath(workspace.path).split("/").filter(Boolean).slice(-2).join("/");
   const ids = new Set([
     workspace.id,
@@ -153,92 +151,45 @@ function PeerWorkspaceRow({
       parentId === workspace.id ? [id] : [],
     ),
   ]);
-  const tasks = ids.size - 1;
   const status = family ? peerWorkspaceStatus(family.sessions, ids) : null;
-  const preview = family ? peerWorkspacePreview(family.sessions, ids) : null;
+  const preview = family
+    ? peerWorkspacePreview(family.sessions, ids, status, (session) =>
+        remoteSessionMessage(session, i18n.language),
+      )
+    : null;
+  const color = toWorkspaceColor(workspace.color);
+  const pinned = workspace.pinned === true;
   return (
-    <button
-      type="button"
-      aria-current={selected ? "page" : undefined}
-      onClick={onSelect}
-      className={cn(
-        "block w-full cursor-pointer select-none rounded-(--radius-control) border-l-2 px-3 py-2.5 text-left transition-colors",
-        selected
-          ? "border-l-[var(--state-selected-indicator)] bg-[var(--sidebar-item-selected-bg)] text-foreground"
-          : status === "permissionPending"
-            ? "border-l-[var(--state-warning-fg)] text-muted-foreground hover:bg-[var(--state-hover-bg)]"
-            : status === "error"
-              ? "border-l-[var(--state-error-fg)] text-muted-foreground hover:bg-[var(--state-hover-bg)]"
-              : "border-l-transparent text-muted-foreground hover:bg-[var(--state-hover-bg)]",
-      )}
-    >
-      <span className="grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2">
-        <span className="mt-0.5 flex flex-col items-center gap-1">
-          <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span
-            role="img"
-            aria-label={t("peerWorkspace.online")}
-            title={t("peerWorkspace.online")}
-            className="size-2 rounded-full bg-[var(--color-workspace-connection-connected)] ring-1 ring-background"
-          />
-        </span>
-        <span className="min-w-0">
-          <span className="flex min-w-0 items-center gap-1">
-            <span
-              className={cn(
-                "truncate text-app-body-emphasis",
-                status === "needsInput" && "font-semibold",
-              )}
-            >
-              {workspace.name}
-            </span>
-            {workspace.pinned && (
-              <span
-                role="img"
-                aria-label={t("sidebar.pinned")}
-                title={t("sidebar.pinned")}
-                className="ml-auto inline-flex size-5 shrink-0 items-center justify-center text-[var(--state-selected-indicator)]"
-              >
-                <Pin className="size-3" fill="currentColor" aria-hidden="true" />
-              </span>
-            )}
-          </span>
-          <span className="block truncate text-app-micro opacity-70" title={workspace.path}>
-            {path || workspace.path}
-          </span>
-          {(workspace.git || tasks > 0) && (
-            <span className="flex min-w-0 items-center gap-1">
-              <PeerWorkspaceBranch git={workspace.git} />
-              {tasks > 0 && (
-                <span className="shrink-0 whitespace-nowrap text-app-micro opacity-70">
-                  {workspace.git?.branch && "· "}
-                  {t("sidebar.task_count", { count: tasks })}
-                </span>
-              )}
-            </span>
-          )}
-          {(status || preview) && (
-            <span className="mt-1 flex min-w-0 items-center gap-1.5 text-app-ui-sm">
-              {status && <WorkspaceStatusGlyph status={status} />}
-              {preview && <span className="truncate">{preview}</span>}
-            </span>
-          )}
-        </span>
-      </span>
-    </button>
-  );
-}
-
-export function PeerWorkspaceBranch({ git }: { git: RemoteWorkspace["git"] }) {
-  const { t } = useTranslation();
-  if (!git) return null;
-  const changes = git.uncommitted ? t("peerWorkspace.changes", { count: git.uncommitted }) : null;
-  const label = [git.branch, changes].filter(Boolean).join(" · ");
-  if (!label) return null;
-  return (
-    <span className="flex min-w-0 items-center gap-1 text-app-micro opacity-70" title={label}>
-      <GitBranch className="size-3 shrink-0" aria-hidden="true" />
-      <span className="truncate">{label}</span>
-    </span>
+    <WorkspaceCard
+      name={workspace.name}
+      color={color}
+      pinned={pinned}
+      icon={Folder}
+      dot={
+        <span
+          role="img"
+          aria-label={t("peerWorkspace.online")}
+          title={t("peerWorkspace.online")}
+          className="size-2 rounded-full bg-[var(--color-workspace-connection-connected)] ring-1 ring-background"
+        />
+      }
+      path={path || workspace.path}
+      pathTitle={workspace.path}
+      branch={branchLabel(t, workspace.git)}
+      tasks={ids.size - 1}
+      attention={status}
+      glyph={status && { status, estimated: false }}
+      preview={preview}
+      selected={selected}
+      onSelect={onSelect}
+      editing={
+        peerServes(peer, "workspace.edit")
+          ? {
+              update: (patch) => void editPeerWorkspace(peer.id, workspace.id, patch),
+              renderMenu: (edits) => <WorkspaceEditMenu pinned={pinned} color={color} {...edits} />,
+            }
+          : undefined
+      }
+    />
   );
 }

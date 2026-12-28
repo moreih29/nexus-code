@@ -8,8 +8,9 @@ import {
   type ConfigValue,
   changesOf,
   choicesOf,
+  configDescriptionKey,
   configKeysOf,
-  configMessages,
+  configPlanOf,
   configValues,
   defaultEffortLevels,
   defaultEffortOf,
@@ -34,7 +35,7 @@ export interface ConfigSource {
   apply(
     changes: Readonly<Record<string, ConfigValue>>,
     keys: readonly ConfigKey[],
-    after: { model?: string; effort?: string },
+    effort: string | undefined,
   ): Promise<void>;
 }
 
@@ -46,7 +47,7 @@ export function controllerConfigSource(controller: ChatController): ConfigSource
       let read: Awaited<ReturnType<ChatController["readConfig"]>> | null = null;
       const shown = () => {
         if (!live || !read) return;
-        const { effective, global, model } = read;
+        const { effective, global, model, shared } = read;
         const keys = configKeysOf(listed, controller.cliVersion());
         show({
           keys,
@@ -56,6 +57,7 @@ export function controllerConfigSource(controller: ChatController): ConfigSource
           effort: controller.supports("update_settings"),
           models: controller.state.model.init?.models ?? [],
           outputStyles: controller.state.model.init?.outputStyles,
+          shared,
         });
       };
       controller.readConfig().then(
@@ -74,7 +76,8 @@ export function controllerConfigSource(controller: ChatController): ConfigSource
         live = false;
       };
     },
-    apply: (changes, keys, after) => controller.applyConfig(configMessages(changes, keys), after),
+    apply: (changes, keys, effort) =>
+      controller.applyConfig({ ...configPlanOf(changes, keys), effort }),
   };
 }
 
@@ -170,15 +173,13 @@ export function ConfigDialogView({
   const effortChange =
     typeof draftEffort === "string" && draftEffort !== effortNow ? draftEffort : undefined;
   const changed = Object.keys(changes).length + (effortChange ? 1 : 0);
+  const viaCommand = changed === 0 || configPlanOf(changes).messages.length > 0;
 
   const apply = async () => {
     if (!ready) return;
     setBusy(true);
     try {
-      await source.apply(changes, ready.keys, {
-        model: typeof changes.model === "string" ? changes.model : undefined,
-        effort: effortChange,
-      });
+      await source.apply(changes, ready.keys, effortChange);
       onClose();
     } catch (err) {
       setBusy(false);
@@ -206,7 +207,7 @@ export function ConfigDialogView({
     >
       <DialogHeader
         title={t("chat.config.title")}
-        description={t("chat.config.description")}
+        description={t(configDescriptionKey(ready?.shared))}
         close
       />
       <div
@@ -301,7 +302,7 @@ export function ConfigDialogView({
       </div>
       <div className="mt-4 flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-app-ui-sm text-muted-foreground">
-          {running ? t("chat.config.running") : t("chat.config.via_command")}
+          {running ? t("chat.config.running") : viaCommand && t("chat.config.via_command")}
         </span>
         <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
           {t("action.cancel")}

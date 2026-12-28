@@ -12,6 +12,7 @@ import type {
 } from "../../services/remote/peer-git-status";
 import { peerPathKey } from "../../utils/peer-path";
 import { listedRemoteTarget, type RemoteTarget, refreshRemoteTarget } from "./remote-view";
+import { useSearchStore } from "./search";
 
 export interface PeerWorkspaceTarget extends PeerWorkspace {
   accountKey: string;
@@ -87,6 +88,7 @@ interface PeerWorkspaceView {
   filesMode?: PeerFilesMode;
   agentListView?: AgentListView;
   gitViewMode?: ViewMode;
+  searchViewMode?: ViewMode;
 }
 
 export const EMPTY_PEER_VIEW: PeerWorkspaceView = {
@@ -133,6 +135,7 @@ interface PeerWorkspaceState {
   setFilesMode: (id: string, mode: PeerFilesMode) => void;
   setAgentListView: (id: string, view: AgentListView) => void;
   setGitViewMode: (id: string, mode: ViewMode) => void;
+  setSearchViewMode: (id: string, mode: ViewMode) => void;
 }
 
 export const usePeerWorkspaceStore = create<PeerWorkspaceState>((set, get) => {
@@ -366,5 +369,16 @@ export const usePeerWorkspaceStore = create<PeerWorkspaceState>((set, get) => {
       ),
     setGitViewMode: (id, mode) =>
       updateView(id, (view) => (view.gitViewMode === mode ? view : { ...view, gitViewMode: mode })),
+    setSearchViewMode: (id, mode) =>
+      updateView(id, (view) =>
+        view.searchViewMode === mode ? view : { ...view, searchViewMode: mode },
+      ),
   };
+});
+
+usePeerWorkspaceStore.subscribe((state, before) => {
+  if (state.accountKey !== before.accountKey) useSearchStore.getState().closeAllForPeers();
+  if (state.missing && !before.missing && state.active) {
+    useSearchStore.getState().closeAllForWorkspace(peerTargetId(state.active));
+  }
 });

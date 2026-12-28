@@ -1,11 +1,12 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { displayWidth } from "../../../services/editor/preview/delimited";
-import { MAX_FIND_MATCHES } from "../../../services/editor/preview/find/dom-finder";
-import { findMatches } from "../../../services/editor/preview/find/find-matches";
+import { MAX_FIND_MATCHES } from "../../../services/find/dom-finder";
+import { findMatches } from "../../../services/find/find-matches";
 import { cn } from "../../../utils/cn";
+import { type FindMark, MarkedLine } from "../../find/find-scope";
+import { revealCurrentMark, useCurrentMatch, useRowFinder } from "../../find/use-row-finder";
 import { gridTemplate } from "./grid-template";
-import { type FindMark, type FindResult, MarkedLine, usePreviewFinder } from "./preview-find";
 
 const ROW_PX = 24;
 
@@ -73,79 +74,25 @@ export function DataGrid({ header, rowCount, rowAt, widths, centerHeader }: Data
     overscan: 20,
   });
 
-  const [find, setFind] = useState<{ query: string; caseSensitive: boolean } | null>(null);
-  const [current, setCurrent] = useState(-1);
-  const reportRef = useRef<(result: FindResult) => void>(() => {});
+  const finder = useRowFinder();
+  const { find, current, reveal } = finder;
   const matches = useMemo(
     () => (find ? gridMatches(rowCount, rowAt, widths.length, find.query, find.caseSensitive) : []),
     [find, rowCount, rowAt, widths.length],
   );
-  const matchesRef = useRef(matches);
-  matchesRef.current = matches;
-  const freshRef = useRef(false);
-  const revealRef = useRef(false);
-
-  usePreviewFinder(
-    useCallback((report: (result: FindResult) => void) => {
-      reportRef.current = report;
-      return {
-        search(query: string, caseSensitive: boolean) {
-          freshRef.current = true;
-          setFind(query.trim() ? { query, caseSensitive } : null);
-        },
-        move(direction: 1 | -1) {
-          const total = matchesRef.current.length;
-          if (total === 0) return;
-          revealRef.current = true;
-          setCurrent((at) => (at + direction + total) % total);
-        },
-        clear() {
-          setFind(null);
-        },
-      };
-    }, []),
+  const currentMatch = useCurrentMatch(finder, matches, () =>
+    Math.floor((scrollRef.current?.scrollTop ?? 0) / ROW_PX),
   );
 
   useEffect(() => {
-    if (matches.length === 0) {
-      setCurrent(-1);
-      return;
-    }
-    if (freshRef.current) {
-      freshRef.current = false;
-      revealRef.current = true;
-      const top = Math.floor((scrollRef.current?.scrollTop ?? 0) / ROW_PX);
-      const first = matches.findIndex((match) => match.row >= top);
-      setCurrent(first === -1 ? 0 : first);
-    } else {
-      setCurrent((at) => Math.min(Math.max(at, 0), matches.length - 1));
-    }
-  }, [matches]);
-
-  const currentMatch = current >= 0 ? matches[current] : undefined;
-  useEffect(() => {
-    reportRef.current({ total: matches.length, current: currentMatch ? current + 1 : 0 });
-  }, [matches.length, current, currentMatch]);
-
-  useEffect(() => {
-    if (!currentMatch || !revealRef.current) return;
-    revealRef.current = false;
+    if (!currentMatch || !reveal.current) return;
+    reveal.current = false;
     virtualizer.scrollToIndex(currentMatch.row, { align: "center" });
-    const frame = requestAnimationFrame(() => {
-      const scroller = scrollRef.current;
-      const mark = scroller?.querySelector<HTMLElement>("[data-find-current]");
-      if (!scroller || !mark) return;
-      const box = scroller.getBoundingClientRect();
-      const at = mark.getBoundingClientRect();
-      const gutterPx =
-        (mark.closest("tr")?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
-      if (at.left < box.left + gutterPx || at.right > box.right) {
-        scroller.scrollLeft +=
-          at.left - box.left - gutterPx - (box.width - gutterPx - at.width) / 2;
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [currentMatch, virtualizer]);
+    return revealCurrentMark(
+      scrollRef.current,
+      (mark) => (mark.closest("tr")?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0,
+    );
+  }, [currentMatch, virtualizer, reveal]);
 
   const marks = useMemo(() => {
     const byField = new Map<string, FindMark[]>();

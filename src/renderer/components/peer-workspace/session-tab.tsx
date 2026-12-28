@@ -1,4 +1,3 @@
-import { SquareTerminal } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +9,6 @@ import {
 import { cn } from "../../utils/cn";
 import { RemoteSessionPane } from "../agent-view/remote-pane";
 import type { RemoteSessionHost } from "../agent-view/remote-session-host";
-import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { EmptyState } from "../ui/empty-state";
 import {
   hidePeerWorkspaceSession,
@@ -19,8 +17,6 @@ import {
   peerSessionFocusKey,
   showPeerWorkspaceSession,
 } from "./session-placement";
-
-export const peerSessionIcons = { claude: ClaudeIcon, codex: CodexIcon, terminal: SquareTerminal };
 
 export function PeerSessionTabBody({
   workspace,

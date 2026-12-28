@@ -167,6 +167,12 @@
       "useRegex": "Use regular expression",
       "useRegexTooltip": "Use regular expression (Alt+R)"
     },
+    "filters": {
+      "title": "Search filters",
+      "include": "Include filenames or extensions",
+      "exclude": "Exclude filenames, extensions, or folders",
+      "invalid": "Invalid filters · Up to 32 comma-separated entries, 256 characters each"
+    },
     "viewMode": {
       "viewAsList": "View as List",
       "viewAsTree": "View as Tree"

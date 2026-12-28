@@ -5,7 +5,7 @@ import { PositiveIntegerSchema } from "./validation.js";
 
 export const PROTOCOL_VERSION = 2;
 
-export const SCHEMA_VERSION = "0.52.0";
+export const SCHEMA_VERSION = "0.54.0";
 
 export const ROOM_KEY_INFO = "nexus-remote/room-key/v1";
 
@@ -39,6 +39,7 @@ export const CAPABILITIES = [
   "notes.write",
   "notes.audio",
   "notes.delete",
+  "workspace.edit",
 ] as const;
 export const CapabilitySchema = z.string();
 export type Capability = (typeof CAPABILITIES)[number];

@@ -16,6 +16,7 @@ import { runAppCommand } from "../chat/claude/run-command";
 import { collaborationModeOf } from "../chat/codex/collaboration";
 import { CODEX_COMMANDS, CODEX_REMOTE_COMMANDS } from "../chat/codex/commands";
 import { runCodexCommand } from "../chat/codex/run-command";
+import { FAILURE } from "../chat/failure-text";
 import type { ChatModel, ToolCall } from "../chat/model";
 import { relayedOf, withRelayed } from "../chat/relayed";
 import { type CommandCard, chatKey, useChatStore } from "../chat/store";
@@ -113,14 +114,14 @@ export async function runRemoteCommand(
     );
   }
   const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
-  if (tab?.type !== "claude" && tab?.type !== "codex") throw new UiRequestError("that tab is gone");
+  if (tab?.type !== "claude" && tab?.type !== "codex") throw new UiRequestError(FAILURE.tabGone);
   const props = tab.props;
   const rootPath =
     useWorkspacesStore.getState().workspaces.find((w) => w.id === workspaceId)?.rootPath ??
     props.cwd;
   const key = chatKey(workspaceId, tabId);
   const chat = useChatStore.getState().tabs[key];
-  if (!chat) throw new UiRequestError("that tab is gone");
+  if (!chat) throw new UiRequestError(FAILURE.tabGone);
   const { history, model } = chat;
   const items = withRelayed(
     history ? [...history.items, ...model.items] : model.items,

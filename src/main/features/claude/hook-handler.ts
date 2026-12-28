@@ -20,6 +20,7 @@ import {
   extractPromptId,
   extractToolName,
   type HookHandlerDeps,
+  isIdleNotification,
   isInformationalNotification,
   isPermissionNotification,
   log,
@@ -155,6 +156,12 @@ async function handleHookEvent(
         if (!isViewingThisTab && message) {
           fireOsNotification(workspaceId, tabId, `[${workspaceName}] Claude`, message, deps);
         }
+        await respondHook(deps.channelProvider, workspaceId, hookId, { exitCode: 0 });
+        break;
+      }
+      const alreadyRead =
+        isIdleNotification(hookPayload) && broker.get(workspaceId, tabId)?.status === "idle";
+      if (alreadyRead) {
         await respondHook(deps.channelProvider, workspaceId, hookId, { exitCode: 0 });
         break;
       }

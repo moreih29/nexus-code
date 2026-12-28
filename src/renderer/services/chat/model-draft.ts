@@ -1,22 +1,8 @@
 import { terminalText } from "../editor/preview/notebook";
+import { PROGRAM_EXITED } from "./failure-text";
 import type { ChatItem, ChatModel, ResultInfo, TaskInfo, ToolCall } from "./model";
 import { pushNotice } from "./notices";
-
-export type Rec = Record<string, unknown>;
-
-export function rec(value: unknown): Rec | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Rec)
-    : null;
-}
-
-export function str(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
-export function num(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
+import { num, type Rec, str } from "./values";
 
 export class Draft<M extends ChatModel = ChatModel> {
   readonly next: M;
@@ -89,7 +75,7 @@ export function applySys(draft: Draft, message: Rec, seq: number, at: number | u
       const stderrTail = stderr === undefined ? undefined : terminalText(stderr);
       m.process = "exited";
       m.confirmedPermissionMode = undefined;
-      finishSubmittedTurn(draft, m.turn?.id, "the program exited");
+      finishSubmittedTurn(draft, m.turn?.id, PROGRAM_EXITED);
       m.exit = { code, ...(signal ? { signal } : {}), ...(stderrTail ? { stderrTail } : {}) };
       stopTurn(m);
       m.permissions = [];

@@ -1,10 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { watchPeerTerminalTyping } from "../../../../../src/renderer/services/remote/peer-terminal";
 import {
   TerminalTyping,
   type TypedInput,
   terminalKeyOf,
 } from "../../../../../src/renderer/services/remote/terminal-typing";
+import { setPlatformForTests } from "../../../../../src/renderer/utils/platform";
 import type { RoomState } from "../../../../../src/shared/remote/room";
 
 const press = (
@@ -33,6 +34,45 @@ describe("a key press", () => {
     expect(press("1", { ctrlKey: true })).toBeNull();
     expect(press("Tab", { ctrlKey: true })).toBeNull();
   });
+});
+
+describe("copy and paste keys", () => {
+  afterEach(() => setPlatformForTests(null));
+
+  test("are the app's where Control is the modifier for them", () => {
+    setPlatformForTests("win32");
+    expect(press("v", { ctrlKey: true })).toBeNull();
+    expect(press("V", { ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(press("C", { ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(press("c", { ctrlKey: true })).toBe("ctrl-c");
+    setPlatformForTests("linux");
+    expect(press("v", { ctrlKey: true })).toBe("ctrl-v");
+    expect(press("V", { ctrlKey: true, shiftKey: true })).toBeNull();
+    setPlatformForTests("darwin");
+    expect(press("v", { ctrlKey: true })).toBe("ctrl-v");
+  });
+});
+
+test("a paste longer than one request goes in several, whole", async () => {
+  const sent: TypedInput[] = [];
+  const failed: unknown[] = [];
+  const typing = new TerminalTyping(
+    async (input) => void sent.push(input),
+    (error) => failed.push(error),
+  );
+  const pasted = `${"x".repeat(64 * 1024 - 1)}😀${"y".repeat(70_000)}`;
+  typing.type({ text: pasted });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(failed).toEqual([]);
+  expect(sent).toHaveLength(3);
+  expect(sent.every(({ text }) => (text?.length ?? 0) <= 64 * 1024)).toBe(true);
+  expect(sent[0].text?.endsWith("x")).toBe(true);
+  expect(sent.map(({ text }) => text).join("")).toBe(pasted);
+
+  sent.length = 0;
+  typing.type({ text: `${"x".repeat(64 * 1024 - 1)}\r\nnext` });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(sent.at(-1)?.text).toBe("\r\nnext");
 });
 
 describe("typing", () => {

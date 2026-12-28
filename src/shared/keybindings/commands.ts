@@ -51,6 +51,7 @@ export const COMMANDS = {
   workbenchToggleAgentView: "workbench.toggleAgentView",
 
   terminalNew: "terminal.new",
+  terminalFind: "terminal.find",
 
   browserFocusUrl: "browser.focusUrl",
   browserReload: "browser.reload",

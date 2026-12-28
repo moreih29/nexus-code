@@ -56,6 +56,15 @@ export const fileMethods = {
       caret: TerminalCaretSchema.optional(),
     }),
   },
+  "terminal.older": {
+    capability: "terminal.read",
+    params: z.object({ watchId: z.string(), before: PositiveIntegerSchema.optional() }),
+    result: z.object({
+      rev: NonnegativeIntegerSchema,
+      text: z.string(),
+      before: PositiveIntegerSchema.optional(),
+    }),
+  },
   "terminal.unwatch": {
     capability: "terminal.read",
     params: z.object({ watchId: z.string() }),

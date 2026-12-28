@@ -86,7 +86,15 @@ export function scrolledChange(was: string, now: string): TerminalChange | null 
   return best;
 }
 
+export interface OlderText {
+  text: string;
+  before?: number;
+}
+
+const OLDER_KEPT_MS = 60_000;
+
 interface Watch {
+  older(before?: number): OlderText;
   stop(): void;
 }
 
@@ -101,8 +109,9 @@ export function startTerminalWatch(
   { ansi = false, scrolls = false }: { ansi?: boolean; scrolls?: boolean } = {},
 ): Screen {
   stopTerminalWatch(watchId);
-  const read = () =>
-    fitScreen(ansi ? controller.readScreen(lines) : { text: controller.readText(lines) });
+  const reader = ansi ? controller.screenReader() : null;
+  const whole = () => (ansi ? controller.readScreen(Infinity).text : controller.readText(Infinity));
+  const read = () => fitScreen(reader?.read(lines) ?? { text: controller.readText(lines) });
   let sent = read();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = 0;
@@ -115,15 +124,38 @@ export function startTerminalWatch(
     sent = now;
     if (change) push(change);
   };
+  let above = "";
+  let forgetting: ReturnType<typeof setTimeout> | undefined;
+  const older = (before?: number): OlderText => {
+    clearTimeout(forgetting);
+    if (before === undefined) {
+      if (timer) clearTimeout(timer);
+      flush();
+      const all = whole();
+      above = all.endsWith(sent.text) ? all.slice(0, all.length - sent.text.length) : "";
+    }
+    const left = above.slice(0, before);
+    const text = fitText(left);
+    const rest = left.length - text.length;
+    if (rest === 0) above = "";
+    else {
+      forgetting = setTimeout(() => {
+        above = "";
+      }, OLDER_KEPT_MS);
+    }
+    return rest === 0 ? { text } : { text, before: rest };
+  };
   let off: (() => void) | undefined;
   let ended = false;
   const stop = () => {
     ended = true;
     off?.();
+    reader?.dispose();
     if (timer) clearTimeout(timer);
+    clearTimeout(forgetting);
     if (watches.get(watchId)?.stop === stop) watches.delete(watchId);
   };
-  watches.set(watchId, { stop });
+  watches.set(watchId, { older, stop });
   off = controller.onOutput((gone) => {
     if (gone) {
       stop();
@@ -136,6 +168,12 @@ export function startTerminalWatch(
   });
   if (ended) off();
   return sent;
+}
+
+export function olderTerminalText(watchId: string, before?: number): OlderText {
+  const watch = watches.get(watchId);
+  if (!watch) throw new Error("the terminal is not watched");
+  return watch.older(before);
 }
 
 export function stopTerminalWatch(watchId: string): void {

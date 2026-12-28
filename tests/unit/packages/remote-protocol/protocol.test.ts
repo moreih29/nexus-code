@@ -276,6 +276,7 @@ describe("the methods", () => {
     expect(read).toEqual([
       "terminal.read",
       "terminal.watch",
+      "terminal.older",
       "terminal.unwatch",
       "terminal.wait",
       "terminal.shells",

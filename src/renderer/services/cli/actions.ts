@@ -19,6 +19,7 @@ import { shortId } from "../../../shared/util/short-id";
 import { activateWorkspace } from "../../state/operations/workspace-selection";
 import { holdsInAgentView, showBesideCaller } from "../agent-view/show";
 import { existingChatController } from "../chat/claude/controller";
+import { FAILURE } from "../chat/failure-text";
 import { isPreviewable } from "../editor/preview/previewable";
 import { closeTabWithConfirm } from "../editor/save/close-tab";
 import { countUnsavedBuffers } from "../editor/save/unsaved-guard";
@@ -79,6 +80,7 @@ export const actionHandlers: {
     | "tab.sandboxSession"
     | "terminal.read"
     | "terminal.watch"
+    | "terminal.older"
     | "terminal.unwatch"
     | "terminal.resize"
     | "events.read"
@@ -244,7 +246,7 @@ export const actionHandlers: {
 
   "tab.show": async ({ workspaceId, tabId, caller }) => {
     const groupId = groupOf(workspaceId, tabId);
-    if (!groupId) throw new UiRequestError("that tab is gone");
+    if (!groupId) throw new UiRequestError(FAILURE.tabGone);
     if (isAgentViewShown() && holdsInAgentView(tabRecord(workspaceId, tabId).type)) {
       showBesideCaller(workspaceId, tabId, caller ?? null);
       return {};

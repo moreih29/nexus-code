@@ -11,9 +11,15 @@ export function resolveRename(draft: string, current: string): string | null {
   return name === "" || name === current ? null : name;
 }
 
+export interface WorkspacePatch {
+  name?: string;
+  color?: WorkspaceColor;
+  pinned?: boolean;
+}
+
 export function useWorkspaceUpdate(ws: WorkspaceMeta) {
   const { run } = useIpcAction<WorkspaceMeta>({});
-  return (patch: { name?: string; color?: WorkspaceColor; pinned?: boolean }) => {
+  return (patch: WorkspacePatch) => {
     run(async (signal) => {
       const result = await ipcCallResult(
         "workspace",
@@ -31,7 +37,10 @@ export function useWorkspaceUpdate(ws: WorkspaceMeta) {
   };
 }
 
-export function useWorkspaceRename(ws: WorkspaceMeta, update: (patch: { name: string }) => void) {
+export function useWorkspaceRename(
+  ws: { readonly name: string },
+  update: (patch: { name: string }) => void,
+) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);

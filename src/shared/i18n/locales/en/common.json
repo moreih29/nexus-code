@@ -184,7 +184,9 @@
       "blue": "Blue",
       "violet": "Violet",
       "pink": "Pink"
-    }
+    },
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes"
   },
   "forward": {
     "not_connected": "Port {{port}} cannot be opened: {{host}} is not connected.",
@@ -308,6 +310,8 @@
     }
   },
   "sshPicker": {
+    "home": "Home folder",
+    "show_hidden": "Show hidden folders",
     "go_to_parent": "Go to parent directory",
     "remote_path": "Remote path",
     "path_suggestions": "Path suggestions",
@@ -725,8 +729,8 @@
       "answer_failed": "Could not send the answer",
       "new_claude": "New Claude conversation",
       "new_chat": "New conversation",
-      "rename": "Rename conversation",
-      "rename_menu": "Rename Conversation…"
+      "rename": "Rename",
+      "rename_menu": "Rename…"
     },
     "task": {
       "no_conversations": "No conversations",
@@ -1757,7 +1761,11 @@
     },
     "config": {
       "title": "Claude settings",
-      "description": "Claude Code’s own settings · shared with claude in this host’s terminal",
+      "description": {
+        "plain": "Claude Code’s own settings",
+        "shared": "Claude Code’s own settings · shared with claude in this host’s terminal",
+        "own": "Claude Code’s own settings · for this profile only"
+      },
       "loading": "Reading the settings…",
       "read_failed": "The settings could not be read: {{error}}",
       "not_running": "Claude is not running in this tab. Open this again once the conversation is running.",
@@ -1947,7 +1955,32 @@
     "close_working_confirm": "Close",
     "close_running_mixed_title": "Stop the running work?",
     "close_running_mixed_description_one": "Closing the tabs terminates “{{name}}” and stops the work in progress in {{count}} conversation.",
-    "close_running_mixed_description_other": "Closing the tabs terminates “{{name}}” and stops the work in progress in {{count}} conversations."
+    "close_running_mixed_description_other": "Closing the tabs terminates “{{name}}” and stops the work in progress in {{count}} conversations.",
+    "problem": {
+      "programGone": "The agent stopped before it answered.",
+      "notRunning": "Claude is not running.",
+      "codexNotRunning": "Codex is not running.",
+      "tabClosed": "The tab was closed.",
+      "tabGone": "That tab is no longer open.",
+      "terminalClosed": "That terminal has closed.",
+      "noConversation": "This tab has no conversation yet.",
+      "noMessageId": "This message is not saved yet. Try again in a moment.",
+      "earlierNeeded": "Load the earlier messages, then try again.",
+      "remoteControlLate": "Remote Control did not change in time.",
+      "noTurn": "Codex has nothing running to interrupt.",
+      "configUnconfirmed": "Codex did not confirm that the settings were saved.",
+      "modeChanging": "Codex is already changing modes.",
+      "modesMissing": "This Codex version has no Plan mode.",
+      "noThread": "Codex has no conversation yet.",
+      "threadChanged": "The Codex conversation changed. Try again.",
+      "threadBusy": "The Codex conversation is busy. Wait until it finishes.",
+      "waitForTurn": "Wait until the current work, approvals and queued messages are done.",
+      "noHistory": "There is no conversation to fork yet.",
+      "forkUnsupported": "This Codex version cannot fork from a message.",
+      "notTurnEnd": "Codex cannot fork from this message.",
+      "notTurnStart": "Codex cannot go back to this message.",
+      "filesKept": "Codex cannot restore files when it goes back."
+    }
   },
   "agentView": {
     "toggle": {
@@ -1964,9 +1997,14 @@
         "status": "Status",
         "workspace": "Workspace"
       },
-      "no_agents": "No agents",
-      "worktree": "Worktree",
-      "new_agent": "New agent in {{name}}",
+      "worktreesShow_one": "Show 1 task in {{workspace}}",
+      "worktreesShow_other": "Show {{count}} tasks in {{workspace}}",
+      "worktreesHide_one": "Hide 1 task in {{workspace}}",
+      "worktreesHide_other": "Hide {{count}} tasks in {{workspace}}",
+      "terminalsShow_one": "Show 1 terminal",
+      "terminalsShow_other": "Show {{count}} terminals",
+      "terminalsHide": "Hide terminals",
+      "newIn": "New in {{name}}",
       "shown": "Shown in a panel",
       "held": "In a panel, behind another tab",
       "failed": "Failed",
@@ -2008,8 +2046,6 @@
       "computerActions": "Computer actions · {{device}}",
       "workspaceAdd": {
         "choose": "Choose this folder",
-        "home": "Home folder",
-        "showHidden": "Show hidden folders",
         "name": "Workspace name",
         "listFailed": "Could not open the folder.",
         "addRefused": "This folder cannot be added from another device.",
@@ -2037,13 +2073,6 @@
       "loading": "Loading…",
       "unavailable": "No remote response",
       "empty": "No conversations",
-      "worktreesShow_one": "Show 1 task in {{workspace}}",
-      "worktreesShow_other": "Show {{count}} tasks in {{workspace}}",
-      "worktreesHide_one": "Hide 1 task in {{workspace}}",
-      "worktreesHide_other": "Hide {{count}} tasks in {{workspace}}",
-      "terminalsShow_one": "Show 1 terminal",
-      "terminalsShow_other": "Show {{count}} terminals",
-      "terminalsHide": "Hide terminals",
       "terminalToEnd": "Scroll to the end",
       "terminalInput": "Type into the terminal",
       "terminalViewOnly": "{{device}} doesn't let other devices type into its terminals: view only",
@@ -2068,7 +2097,6 @@
       "offlineTag": "Offline",
       "profileBusy": "Change profiles after the reply or after answering the request.",
       "localAddress": "{{url}} is an address on {{device}}: open it there",
-      "newIn": "New in {{name}}",
       "closeTerminalTitle": "Close the terminal on {{device}}?",
       "closeTerminalBody": "It closes on that computer.",
       "consentThere": "Answer it on {{device}}",
@@ -2135,8 +2163,6 @@
   "peerWorkspace": {
     "online": "Online",
     "listUnavailable": "Workspaces unavailable",
-    "changes_one": "{{count}} change",
-    "changes_other": "{{count}} changes",
     "readOnly": "Read-only",
     "selectFile": "Open a file from the tree",
     "returnLocal": "Return to this computer",
@@ -2151,11 +2177,6 @@
     "truncated": "First {{count, number}} entries",
     "textPrefix": "Partial file · First {{size}} KB",
     "textPrefixOutsideLine": "Partial file · Line outside the preview",
-    "searchFilters": "Search filters",
-    "searchInclude": "Include filenames or extensions",
-    "searchExclude": "Exclude filenames, extensions, or folders",
-    "searchInvalidFilters": "Invalid filters · Up to 32 comma-separated entries, 256 characters each",
-    "searchTruncated": "Partial results",
     "quickOpen": "Quick Open on Other Computer",
     "quickOpenPlaceholder": "File name or path",
     "quickOpenPrompt": "File name or path on the other computer",
@@ -2166,12 +2187,9 @@
     "gitTruncated": "Partial file list",
     "gitNotRepository": "Not a Git repository",
     "gitChangeMissing": "Change no longer available",
-    "gitDiffLeft": "Left {{path}} ({{ref}})",
-    "gitDiffRight": "Right {{path}} ({{ref}})",
     "gitPatchOnly": "Full comparison unavailable · Changed sections only",
     "gitPatchTruncated": "Partial patch",
     "gitOutsideWorkspace": "Outside workspace",
-    "gitCommitMissing": "Commit unavailable",
     "sessionGone": "Gone"
   },
   "agentConfig": {

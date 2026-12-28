@@ -44,6 +44,7 @@ const terminalWindow = {
 };
 
 const terminalDocument = {
+  createElement: () => ({}),
   documentElement: {
     getAttribute: (_name: string): string | null => null,
     addEventListener: (_type: string, _listener: EventListenerOrEventListenerObject): void => {},
@@ -79,11 +80,12 @@ afterAll(() => {
 let mockForegroundProcessName = "lazygit";
 const foregroundByTab = new Map<string, string>();
 
+let spawnReply: { pid: number; followsCursor?: boolean } = { pid: 1234 };
 mock.module("../../../../../src/renderer/ipc/client", () => ({
   ipcCallResult: mock((channel: string, method: string, args: unknown) => {
     ipcCalls.push({ channel, method, args });
     if (channel === "pty" && method === "spawn")
-      return Promise.resolve({ ok: true as const, value: { pid: 1234 } });
+      return Promise.resolve({ ok: true as const, value: spawnReply });
     if (channel === "pty" && method === "foregroundProcess") {
       const tabId = (args as { tabId: string }).tabId;
       const name = foregroundByTab.get(tabId) ?? mockForegroundProcessName;
@@ -173,9 +175,13 @@ const {
   oscCursorStyle,
   escapeDroppedPath,
 } = await import("../../../../../src/renderer/services/terminal/controller");
-const { createPtyClient, STARTUP_INPUT_QUIET_MS } = await import(
-  "../../../../../src/renderer/services/terminal/pty-client"
-);
+const {
+  createPtyClient,
+  forgetSession,
+  sessionFollowsCursor,
+  spawnSession,
+  STARTUP_INPUT_QUIET_MS,
+} = await import("../../../../../src/renderer/services/terminal/pty-client");
 const { subscribeTerminalReopenRequest } = await import(
   "../../../../../src/renderer/services/terminal/reopen-requests"
 );
@@ -254,7 +260,11 @@ function makeTerminalControllerDeps(
   };
   let capturedSoftReset: (() => boolean) | null = null;
   let capturedReset: (() => boolean) | null = null;
-  const modes = { bracketedPasteMode: false, sendFocusMode: false };
+  const modes = {
+    applicationCursorKeysMode: false,
+    bracketedPasteMode: false,
+    sendFocusMode: false,
+  };
   let selection = "";
   let capturedKeyHandler: ((event: KeyboardEvent) => boolean) | null = null;
   let capturedTitleHandler: ((title: string) => void) | null = null;
@@ -311,6 +321,8 @@ function makeTerminalControllerDeps(
         return { dispose: () => {} };
       },
       onSelectionChange: () => ({ dispose: () => {} }),
+      onWriteParsed: () => ({ dispose: () => {} }),
+      registerLinkProvider: () => ({ dispose: () => {} }),
       onTitleChange: (handler) => {
         capturedTitleHandler = handler;
         return { dispose: () => {} };
@@ -338,6 +350,7 @@ function makeTerminalControllerDeps(
         termResizes.push({ cols, rows });
       },
       scrollLines: () => {},
+      onRender: () => ({ dispose: () => {} }),
       registerMarker: () => ({ line: 0, dispose: () => {} }),
     }),
     createFitAddon: () => ({
@@ -397,6 +410,7 @@ function makeTerminalControllerDeps(
       oscHandlers.get(id)?.(data);
     },
     textarea,
+    modes,
     getTitleHandler: () => capturedTitleHandler,
     getAltExitHandler: () => capturedAltExitHandler,
     getAltEnterHandler: () => capturedAltEnterHandler,
@@ -969,6 +983,117 @@ describe("services/terminal open and close", () => {
   });
 });
 
+describe("services/terminal ConPTY that asks for the cursor", () => {
+  const openConpty = async (tabId: string, followsCursor: boolean) => {
+    const harness = makeTerminalControllerDeps(() =>
+      Promise.resolve({ pid: 1, ...(followsCursor ? { followsCursor } : {}) }),
+    );
+    const windowsPty = { backend: "conpty", buildNumber: 26100 } as const;
+    const options: Record<string, unknown> = { windowsPty };
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId,
+        cwd: "/workspace",
+        container: { clientWidth: 800, clientHeight: 480 } as HTMLElement,
+        windowsPty,
+      },
+      {
+        ...harness.deps,
+        createTerminal: (given) => {
+          const term = harness.deps.createTerminal(given);
+          Object.assign(term.options, options);
+          options.live = term.options;
+          return term;
+        },
+      },
+    );
+    await flushTerminalInit();
+    controller.dispose();
+    const { windowsPty: pty, reflowCursorLine } = options.live as Record<string, unknown>;
+    return { pty, reflowCursorLine };
+  };
+
+  it("lets xterm bring lines back from scrollback", async () => {
+    expect(await openConpty("follows", true)).toEqual({ pty: {}, reflowCursorLine: true });
+  });
+
+  it("keeps blank rows for one that does not ask", async () => {
+    expect(await openConpty("stale", false)).toEqual({
+      pty: { backend: "conpty", buildNumber: 26100 },
+      reflowCursorLine: undefined,
+    });
+  });
+
+  it("remembers it for a view opened again on the running terminal", async () => {
+    resetIpc();
+    const size = { cols: 80, rows: 24 };
+    spawnReply = { pid: 7, followsCursor: true };
+    await spawnSession(WS, "tab-follows", "/workspace", size);
+    spawnReply = { pid: 1234 };
+    await spawnSession(WS, "tab-stale", "/workspace", size);
+
+    expect(sessionFollowsCursor(WS, "tab-follows")).toBe(true);
+    expect(sessionFollowsCursor(WS, "tab-stale")).toBe(false);
+    forgetSession(WS, "tab-follows");
+    expect(sessionFollowsCursor(WS, "tab-follows")).toBe(false);
+  });
+});
+
+describe("services/terminal attached to a running terminal", () => {
+  const attach = async (container: { clientWidth: number; clientHeight: number }) => {
+    const harness = makeTerminalControllerDeps();
+    const controller = createTerminalController(
+      { workspaceId: WS, tabId: "attach", cwd: "/", container: container as HTMLElement },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    harness.termResizes.length = 0;
+    const options = harness.getPtyOptions();
+    if (!options) throw new Error("no pty client");
+    return { harness, controller, container, options };
+  };
+  const recorded = { cols: 90, rows: 14 };
+
+  it("replays at the recorded size and keeps it while hidden", async () => {
+    const hidden = { clientWidth: 0, clientHeight: 0 };
+    const { harness, controller, options } = await attach(hidden);
+    options.onData("old", { size: recorded, end: true });
+    expect(harness.termResizes).toEqual([recorded]);
+    harness.parseWrites();
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([]);
+
+    Object.assign(hidden, { clientWidth: 800, clientHeight: 480 });
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([{ cols: 100, rows: 40 }]);
+    controller.dispose();
+  });
+
+  it("fits the window only after the whole replay is written", async () => {
+    const { harness, controller, options } = await attach({ clientWidth: 800, clientHeight: 480 });
+    options.onData("first", { size: recorded, end: false });
+    harness.parseWrites();
+    harness.resize();
+    options.onData("last", { size: recorded, end: true });
+    options.onData("live", null);
+    harness.resize();
+    expect(harness.ptyResizes).toEqual([]);
+
+    harness.parseWrites();
+    expect(harness.ptyResizes).toEqual([{ cols: 100, rows: 40 }]);
+    controller.dispose();
+  });
+
+  it("fits the window when live output follows a replay that broke off", async () => {
+    const { harness, controller, options } = await attach({ clientWidth: 800, clientHeight: 480 });
+    options.onData("first", { size: recorded, end: false });
+    options.onData("\x1bc", null);
+    expect(harness.ptyResizes).toEqual([{ cols: 100, rows: 40 }]);
+    controller.dispose();
+  });
+});
+
 describe("services/terminal pty-client flow control", () => {
   beforeEach(resetIpc);
 
@@ -998,7 +1123,7 @@ describe("services/terminal pty-client flow control", () => {
   });
 
   it("tells the terminal which output is replayed", () => {
-    const received: Array<[string, boolean]> = [];
+    const received: unknown[] = [];
     const client = createPtyClient({
       workspaceId: WS,
       tabId: "tab-replay-flag",
@@ -1007,12 +1132,22 @@ describe("services/terminal pty-client flow control", () => {
       onExit: () => {},
     });
 
-    emit("pty", "data", { workspaceId: WS, tabId: "tab-replay-flag", chunk: "old", replay: true });
-    emit("pty", "data", { workspaceId: WS, tabId: "tab-replay-flag", chunk: "new" });
+    const tab = { workspaceId: WS, tabId: "tab-replay-flag" };
+    const size = { cols: 90, rows: 14 };
+    emit("pty", "data", { ...tab, chunk: "older", replay: true });
+    emit("pty", "data", { ...tab, chunk: "old", replay: true, replaySize: size, replayEnd: true });
+    emit("pty", "data", { ...tab, chunk: "new" });
 
     expect(received).toEqual([
-      ["old", true],
-      ["new", false],
+      ["older", { size: undefined, end: false }],
+      ["old", { size, end: true }],
+      ["new", null],
+    ]);
+
+    ipcCalls.length = 0;
+    emit("pty", "restored", { ...tab, withReplay: true });
+    expect(ipcCalls.filter((call) => call.method === "resize").map((call) => call.args)).toEqual([
+      { ...tab, ...size },
     ]);
     client.dispose();
   });
@@ -1265,6 +1400,43 @@ describe("services/terminal controller focus", () => {
     await afterFocusReportDelay();
     expect(harness.ptyWrites).toEqual(["\x1b[O"]);
 
+    controller.dispose();
+  });
+
+  it("puts a terminal that opened hidden in its pane before focusing it", async () => {
+    const harness = makeTerminalControllerDeps();
+    const steps: string[] = [];
+    const container = { clientWidth: 0, clientHeight: 0, append: () => steps.push("attached") };
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: "tab-hidden-open",
+        cwd: "/workspace",
+        container: container as unknown as HTMLElement,
+      },
+      {
+        ...harness.deps,
+        createTerminal: (options) => ({
+          ...harness.deps.createTerminal(options),
+          element: {
+            style: { contentVisibility: "" },
+            parentElement: null,
+            querySelector: () => null,
+          } as unknown as HTMLElement,
+          textarea: undefined,
+          open: (parent) => steps.push(parent === (container as unknown) ? "in pane" : "detached"),
+          focus: () => steps.push("focused"),
+        }),
+      },
+    );
+    await flushTerminalInit();
+    harness.resize();
+    expect(steps).toEqual(["detached"]);
+    expect(harness.spawnCalls).toEqual([{ cols: 80, rows: 24 }]);
+
+    Object.assign(container, { clientWidth: 800, clientHeight: 480 });
+    controller.focus();
+    expect(steps).toEqual(["detached", "attached", "focused"]);
     controller.dispose();
   });
 
@@ -1549,7 +1721,7 @@ describe("services/terminal controller ready for input", () => {
     jest.advanceTimersByTime(20);
     await Promise.resolve();
     expect(ready).toBeUndefined();
-    harness.getPtyOptions()?.onData("PS C:\\> ", false);
+    harness.getPtyOptions()?.onData("PS C:\\> ", null);
     jest.advanceTimersByTime(STARTUP_INPUT_QUIET_MS - 1);
     await Promise.resolve();
     expect(ready).toBeUndefined();
@@ -1562,7 +1734,7 @@ describe("services/terminal controller ready for input", () => {
     const { harness, controller, loaded } = terminal("tab-ready-replayed", { pid: 8 });
     loaded();
     await flushTerminalInit();
-    harness.getPtyOptions()?.onData("PS C:\\> ", true);
+    harness.getPtyOptions()?.onData("PS C:\\> ", { end: true });
     expect(await controller.whenReady(1000)).toBe(true);
     controller.dispose();
   });
@@ -1597,8 +1769,8 @@ describe("services/terminal controller input tracking", () => {
     const unsubscribe = controller.onInput(listener);
 
     try {
-      harness.getPtyOptions()?.onData("shell prompt", false);
-      harness.getPtyOptions()?.onData("\x1b[6n", false);
+      harness.getPtyOptions()?.onData("shell prompt", null);
+      harness.getPtyOptions()?.onData("\x1b[6n", null);
       harness.termData("\x1b[3;1R");
       expect(controller.getInputCheckpoint()).toBe(initial);
       expect(listener).not.toHaveBeenCalled();
@@ -1681,12 +1853,12 @@ describe("services/terminal controller replay", () => {
     const options = harness.getPtyOptions();
     if (!options) throw new Error("pty client not created");
 
-    options.onData("\x1b[6n", true);
+    options.onData("\x1b[6n", { end: true });
     harness.termData("\x1b[12;1R");
     expect(harness.ptyWrites).toEqual([]);
 
     harness.parseWrites();
-    options.onData("\x1b[6n", false);
+    options.onData("\x1b[6n", null);
     harness.termData("\x1b[3;1R");
     expect(harness.ptyWrites).toEqual(["\x1b[3;1R"]);
     expect(harness.writes).toEqual(["\x1b[6n", "\x1b[6n"]);
@@ -1768,6 +1940,7 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
 
   async function setupHandler(tabId = "tab-keymap") {
     const harness = makeTerminalControllerDeps();
+    harness.setBufferType("normal");
     const controller = createTerminalController(
       {
         workspaceId: WS,
@@ -2000,6 +2173,23 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
     controller.dispose();
   });
 
+  it("gives a full-screen program the Home and End keys themselves", async () => {
+    const { harness, controller, handler } = await setupHandler();
+    harness.setBufferType("alternate");
+    const press = async (key: string, metaKey = false) => {
+      harness.ptyWrites.length = 0;
+      expect(handler(fakeKeyEvent({ key, metaKey }) as unknown as KeyboardEvent)).toBe(false);
+      await new Promise((r) => setTimeout(r, 0));
+      return harness.ptyWrites.join();
+    };
+    expect(await press("Home")).toBe("\x1b[H");
+    expect(await press("ArrowRight", true)).toBe("\x1b[F");
+    harness.modes.applicationCursorKeysMode = true;
+    expect(await press("ArrowLeft", true)).toBe("\x1bOH");
+    expect(await press("End")).toBe("\x1bOF");
+    controller.dispose();
+  });
+
   it("leaves Home and End to PowerShell and cmd", async () => {
     for (const shellPath of [
       "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
@@ -2109,7 +2299,22 @@ describe("services/terminal controller — 라인 단축키 치환", () => {
         .filter((c) => c.channel === "clipboard" && c.method === "writeText")
         .map((c) => c.args);
 
-    it("Ctrl+C copies, then drops the selection so the next Ctrl+C goes to the app", async () => {
+    afterEach(() => {
+      terminalWindow.host = undefined;
+    });
+
+    it("Ctrl+C interrupts on macOS, selection or not", async () => {
+      const { harness, controller, handler } = await setupHandler();
+      harness.setSelection("hello");
+      const press = fakeKeyEvent({ key: "c", ctrlKey: true, keyCode: 67 });
+      expect(handler(press as unknown as KeyboardEvent)).toBe(true);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(copied()).toEqual([]);
+      controller.dispose();
+    });
+
+    it("Ctrl+C elsewhere copies, then drops the selection so the next one goes to the app", async () => {
+      terminalWindow.host = { platform: "win32" };
       const { harness, controller, handler } = await setupHandler();
       harness.setSelection("hello");
 
@@ -2301,6 +2506,18 @@ describe("escapeDroppedPath", () => {
     );
     expect(escapeDroppedPath("C:\\x\\it's $5.txt", "powershell.exe")).toBe("'C:\\x\\it''s $5.txt'");
     expect(escapeDroppedPath("C:\\x\\plain.txt", pwsh)).toBe("C:\\x\\plain.txt");
+  });
+
+  it("quotes for Nushell, xonsh and elvish, which take no backslash there", () => {
+    expect(escapeDroppedPath("/tmp/a b.txt", "/opt/homebrew/bin/nu")).toBe("'/tmp/a b.txt'");
+    expect(escapeDroppedPath("/tmp/it's.txt", "/usr/bin/nu")).toBe('"/tmp/it\'s.txt"');
+    expect(escapeDroppedPath("/tmp/it's.txt", "/usr/bin/elvish")).toBe("'/tmp/it''s.txt'");
+    expect(escapeDroppedPath("/tmp/plain.txt", "/usr/bin/xonsh")).toBe("/tmp/plain.txt");
+  });
+
+  it("never lets a line break in a file name run what is before it", () => {
+    expect(escapeDroppedPath("/tmp/a\nrm -rf x", "/bin/zsh")).toBe("/tmp/arm\\ -rf\\ x");
+    expect(escapeDroppedPath("/tmp/a\r\x1bb", "/usr/bin/nu")).toBe("/tmp/ab");
   });
 
   it("double-quotes for cmd.exe", () => {
@@ -2495,6 +2712,34 @@ describe("services/terminal controller — OSC title sync", () => {
     expect(updated.processTitle).toBeUndefined();
     expect(updated.title).toBe("Terminal");
 
+    controller.dispose();
+    mockForegroundProcessName = "lazygit";
+  });
+
+  it("takes the title off when the program clears it, or when it ends", async () => {
+    mockForegroundProcessName = "zsh";
+    const tab = useTabsStore.getState().createTab(WS, { type: "terminal", props: { cwd: "/" } });
+    const harness = makeTerminalControllerDeps();
+    harness.setBufferType("normal");
+    const controller = createTerminalController(
+      {
+        workspaceId: WS,
+        tabId: tab.id,
+        cwd: "/workspace",
+        container: {} as HTMLElement,
+        autoSpawn: false,
+      },
+      harness.deps,
+    );
+    await flushTerminalInit();
+    const title = () => useTabsStore.getState().byWorkspace[WS][tab.id].title;
+    const { setProcessTitle, setTerminalDead } = useTabsStore.getState();
+    setProcessTitle(WS, tab.id, "Claude");
+    harness.getTitleHandler()?.("");
+    expect(title()).toBe("Terminal");
+    setProcessTitle(WS, tab.id, "vim");
+    setTerminalDead(WS, tab.id, true);
+    expect(title()).toBe("Terminal");
     controller.dispose();
     mockForegroundProcessName = "lazygit";
   });

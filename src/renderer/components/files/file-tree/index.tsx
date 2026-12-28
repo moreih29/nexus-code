@@ -192,6 +192,7 @@ export function FileTree({ workspaceId, rootAbsPath }: FileTreeProps) {
     setActiveIndex,
     scrollToIndex: (i) => virtualizer.scrollToIndex(i),
     startRename: (absPath) => pendingRename.startRename(absPath),
+    rowId: encodeRowId,
   });
 
   function handleRowClick(_idx: number, item: (typeof flat)[number], e?: React.MouseEvent) {

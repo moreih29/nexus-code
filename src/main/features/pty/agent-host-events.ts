@@ -83,12 +83,12 @@ export abstract class AgentPtyHostEvents extends AgentPtyHostBase {
     if (!session) return;
 
     const chunk = session.decoder.decode(Buffer.from(parsed.chunk, "base64"), { stream: true });
-    if (chunk.length > 0) {
+    if (chunk.length > 0 || parsed.replay?.replayEnd) {
       this.emit("data", {
         workspaceId: parsed.workspaceId,
         tabId: parsed.tabId,
         chunk,
-        ...(parsed.replay ? { replay: true } : {}),
+        ...parsed.replay,
       });
     }
   }

@@ -15,14 +15,7 @@ import { type ChatTabState, useChatStore } from "../chat/store";
 import { requestTabFocus } from "../tab-focus";
 import { showTerminal } from "./actions";
 import { readTabActivity } from "./activity-poll";
-import {
-  buildInbox,
-  type Inbox,
-  type InboxInput,
-  type InboxItem,
-  nextInboxItem,
-  sameInbox,
-} from "./inbox";
+import { buildInbox, type Inbox, type InboxInput, type LocalInboxItem, sameItems } from "./inbox";
 import type { AgentSession } from "./model";
 import { viewingKey } from "./viewing";
 
@@ -44,6 +37,7 @@ function sameChatSession(a: ChatTabState | undefined, b: ChatTabState): boolean 
   if (
     !a ||
     a.phase !== b.phase ||
+    a.history !== b.history ||
     a.model.running !== b.model.running ||
     a.model.turn?.startedAt !== b.model.turn?.startedAt ||
     a.model.items !== b.model.items ||
@@ -84,24 +78,24 @@ export const SESSION_STORES: readonly { subscribe(listener: () => void): () => v
 
 export function inboxNow(
   activity: ReadonlyMap<string, TabActivity> = useTabActivityStore.getState().activity,
-): Inbox {
+): Inbox<LocalInboxItem> {
   return buildInbox(sessionsInputNow(activity));
 }
 
 const INBOX_UPDATE_MS = 175;
 const inboxListeners = new Set<() => void>();
-let inboxSnapshot: Inbox | undefined;
+let inboxSnapshot: Inbox<LocalInboxItem> | undefined;
 let inboxTimer: ReturnType<typeof setTimeout> | undefined;
 let stopInboxSources: (() => void)[] = [];
 
-function getInboxSnapshot(): Inbox {
+function getInboxSnapshot(): Inbox<LocalInboxItem> {
   inboxSnapshot ??= inboxNow();
   return inboxSnapshot;
 }
 
 function updateInbox(): void {
   const next = inboxNow();
-  if (inboxSnapshot && sameInbox(inboxSnapshot, next)) return;
+  if (inboxSnapshot && sameItems(inboxSnapshot.items, next.items)) return;
   inboxSnapshot = next;
   for (const listener of inboxListeners) listener();
 }
@@ -131,11 +125,11 @@ function subscribeInbox(listener: () => void): () => void {
   };
 }
 
-export function useInbox(): Inbox {
+export function useInbox(): Inbox<LocalInboxItem> {
   return useSyncExternalStore(subscribeInbox, getInboxSnapshot);
 }
 
-async function readInbox(): Promise<Inbox> {
+export async function readInbox(): Promise<Inbox<LocalInboxItem>> {
   await readTabActivity();
   return inboxNow(useTabActivityStore.getState().activity);
 }
@@ -145,12 +139,7 @@ export function goToSession(session: AgentSession): void {
   requestTabFocus(session.tabId);
 }
 
-export async function goToNextWaiting(): Promise<void> {
-  const next = nextInboxItem((await readInbox()).items, viewingKey());
-  if (next) goToSession(next.session);
-}
-
-export function markRead(items: readonly InboxItem[]): void {
+export function markRead(items: readonly Pick<LocalInboxItem, "session">[]): void {
   for (const { session } of items) {
     if (session.phase !== "done") continue;
     markSessionRead(session);

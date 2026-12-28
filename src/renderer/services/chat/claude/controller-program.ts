@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { ipcCallResult, unwrapIpcResult } from "../../../ipc/client";
 import { type RewindPreview, savedConnection } from "../controller/support";
+import { FAILURE } from "../failure-text";
 import type { ChatModel } from "../model";
 import {
   type ForkPoint,
@@ -189,7 +190,7 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
     if (!before) return { sessionId, at: messageIdIn(all, uuid) };
     const at = uuidBefore(all, uuid);
     if (!at && this.earlierHistoryUnknown) {
-      throw new Error("Read earlier messages before using this point");
+      throw new Error(FAILURE.earlierNeeded);
     }
     return at ? { sessionId, at } : null;
   }
@@ -219,7 +220,7 @@ export abstract class ChatControllerProgram extends ChatControllerTranscript {
   async previewRewind(uuid: string): Promise<RewindPreview> {
     const user_message_id = messageIdIn(this.rewindHistory(uuid), uuid);
     this.forkPoint(uuid, { before: true });
-    if (!(await this.ensureRunning())) throw new Error("the program is not running");
+    if (!(await this.ensureRunning())) throw new Error(FAILURE.notRunning);
     return rewindOf(await this.request("rewind_files", { user_message_id, dry_run: true }));
   }
 }

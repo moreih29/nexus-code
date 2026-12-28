@@ -763,10 +763,22 @@ describe("serving the sessions", () => {
     const params = { workspaceId: "w1", tabIds: ["t1", "t2", "t5"] };
     try {
       expect(await listSessions(s)).toMatchObject({
-        sessions: [{ tabId: "t2" }, { tabId: "t1" }, { tabId: "t5" }, { tabId: "t4" }],
+        sessions: [
+          { tabId: "t2" },
+          { tabId: "t1" },
+          { tabId: "t5" },
+          { tabId: "t4" },
+          { tabId: "t6" },
+        ],
       });
       expect(await serve({ from: "phone", method: "sessions.watch", params: {} })).toMatchObject({
-        sessions: [{ tabId: "t2" }, { tabId: "t1" }, { tabId: "t5" }, { tabId: "t4" }],
+        sessions: [
+          { tabId: "t2" },
+          { tabId: "t1" },
+          { tabId: "t5" },
+          { tabId: "t4" },
+          { tabId: "t6" },
+        ],
       });
       await expect(
         serve({
@@ -778,7 +790,7 @@ describe("serving the sessions", () => {
       expect(await serve({ from: "pc", method: "sessions.reorder", params })).toEqual({});
       await watches.poll();
       expect(orderReads).toEqual(Array(3).fill({ workspaceId: "w1", agentOrder: true }));
-      expect(notified).toEqual([["phone", ["t1", "t2", "t5", "t4"]]]);
+      expect(notified).toEqual([["phone", ["t1", "t2", "t5", "t4", "t6"]]]);
     } finally {
       watches.dropAll();
     }
@@ -810,10 +822,15 @@ describe("serving the sessions", () => {
 
   test("lists the chats and terminals of every workspace, in the app's order", async () => {
     const git = (w: { id: string }) =>
-      w.id === "w2" ? { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 } : undefined;
+      w.id === "w3" ? undefined : { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 };
     const list = await listSessions(services(), git);
     expect(list.workspaces.map((w) => w.id)).toEqual(["w1", "w2", "w3"]);
-    expect(list.workspaces[0]).toEqual({ id: "w1", name: "app", path: "/src/app" });
+    expect(list.workspaces[0]).toEqual({
+      id: "w1",
+      name: "app",
+      path: "/src/app",
+      git: { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 },
+    });
     expect(list.workspaces[1]).toMatchObject({
       parentId: "w1",
       git: { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 },
@@ -856,6 +873,14 @@ describe("serving the sessions", () => {
         state: "running",
         since: 20,
       },
+      {
+        workspaceId: "w2",
+        tabId: "t6",
+        kind: "terminal",
+        title: "Terminal",
+        state: "idle",
+        unstarted: true,
+      },
     ]);
   });
 
@@ -883,9 +908,10 @@ describe("serving the sessions", () => {
       { tabId: "t2", state: "ended", agent: "claude" },
       { tabId: "t5", state: "idle", title: "bash" },
       { tabId: "t7", state: "ended", agent: "codex" },
+      { tabId: "t6", state: "idle", unstarted: true },
     ]);
     expect(terminals[1]).not.toHaveProperty("agent");
-    for (const terminal of terminals) {
+    for (const terminal of terminals.slice(0, 3)) {
       expect(terminal).not.toHaveProperty("waiting");
       expect(terminal).not.toHaveProperty("agents");
     }
@@ -2417,6 +2443,91 @@ describe("when a message goes, and the ones held for after the turn", () => {
     await expect(
       serve({ from: "d", method: "chat.hurry", params: { workspaceId: "w2", tabId: "t4" } }),
     ).rejects.toMatchObject({ code: 1001 });
+  });
+});
+
+describe("editing a workspace from another device", () => {
+  function editable() {
+    const edits: unknown[] = [];
+    const base = services();
+    const root = {
+      id: "w1",
+      name: "app",
+      rootPath: "/src/app",
+      pinned: false,
+      color: "auto" as const,
+    };
+    const s = {
+      ...base,
+      listWorkspaces: () => [root, { ...root, id: "w2", task: { parentId: "w1" } }],
+      editWorkspace: (id: string, edit: object) => {
+        edits.push([id, edit]);
+        return { ...root, ...edit };
+      },
+    } as unknown as CliServices;
+    const serve = serveWith(() => s);
+    return {
+      edits,
+      edit: (params: Record<string, unknown>) =>
+        serve({ from: "p", method: "workspace.edit", params }),
+    };
+  }
+
+  test("changes only what differs and answers with the workspace as it is now", async () => {
+    const { edits, edit } = editable();
+    expect(await edit({ workspaceId: "w1", name: "site", color: "blue", pinned: false })).toEqual({
+      workspace: { id: "w1", name: "site", path: "/src/app", color: "blue" },
+    });
+    expect(await edit({ workspaceId: "w1", pinned: true })).toMatchObject({
+      workspace: { pinned: true },
+    });
+    await edit({ workspaceId: "w1", name: "app" });
+    expect(edits).toEqual([
+      ["w1", { name: "site", color: "blue" }],
+      ["w1", { pinned: true }],
+    ]);
+  });
+
+  test("not a worktree, an unknown color or workspace, nor for an agent", async () => {
+    const { edits, edit } = editable();
+    await expect(edit({ workspaceId: "w2", name: "x" })).rejects.toMatchObject({ code: -32602 });
+    await expect(edit({ workspaceId: "w1", color: "mauve" })).rejects.toMatchObject({
+      code: -32602,
+    });
+    await expect(edit({ workspaceId: "gone", name: "x" })).rejects.toMatchObject({ code: 1001 });
+    await expect(
+      edit({ workspaceId: "w1", name: "x", from: { kind: "tab", workspaceId: "w1", tabId: "t" } }),
+    ).rejects.toMatchObject({ code: RpcErrorCode.Forbidden });
+    expect(edits).toEqual([]);
+  });
+
+  test("served only while chat control is allowed", () => {
+    expect(servesWith(true)).toContain("workspace.edit");
+    expect(servesWith(false, true, true)).not.toContain("workspace.edit");
+  });
+});
+
+describe("terminals not started yet", () => {
+  test("are told only to a device that knows them and may start them", async () => {
+    const base = services();
+    const ui = withSessionsSnapshot((async (op, args) => {
+      if (op !== "tabs.list") return base.ui(op, args);
+      return {
+        tabs:
+          args.workspaceId === "w1"
+            ? [{ id: "cold", type: "terminal", title: "zsh", unstarted: true }]
+            : [],
+      };
+    }) as CliServices["ui"]);
+    const snapshot = await snapshotSessions({ ...base, ui }, undefined);
+    const told = async (terminal: boolean, schema?: string) =>
+      (await snapshot.forDevice({ chat: true, terminal }, schema)).sessions;
+    expect(await told(true, "0.53.0")).toMatchObject([
+      { tabId: "cold", state: "idle", unstarted: true },
+    ]);
+    expect(await told(true, "0.52.0")).toEqual([]);
+    expect(await told(true)).toEqual([]);
+    expect(await told(false, "0.53.0")).toEqual([]);
   });
 });
 

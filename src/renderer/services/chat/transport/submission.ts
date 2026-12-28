@@ -2,6 +2,7 @@ import type { RelaySender } from "../../../../shared/chat/relay";
 import { createLogger } from "../../../../shared/log/renderer";
 import { useTabsStore } from "../../../state/stores/tabs";
 import type { AgentTabController } from "../agent-tab";
+import { FAILURE } from "../failure-text";
 import type { ImageBlock } from "../model";
 import { chatKey, unseenSends, useChatStore } from "../store";
 
@@ -78,10 +79,10 @@ export async function sendToAgentTab(
     if (id && submission) {
       const tabs = useTabsStore.getState();
       const tab = tabs.byWorkspace[workspaceId]?.[tabId];
-      if (tab?.type !== target.agent) throw new Error("the tab closed");
+      if (tab?.type !== target.agent) throw new Error(FAILURE.tabClosed);
       tabs.addChatPeerSubmission(workspaceId, tabId, id, submission);
       const updated = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
-      if (updated?.type !== target.agent) throw new Error("the tab closed");
+      if (updated?.type !== target.agent) throw new Error(FAILURE.tabClosed);
       useChatStore.getState().update(key, (prev) => ({
         ...prev,
         peerSubmissions: updated.props.peerSubmissions ?? { [id]: submission },
@@ -134,7 +135,7 @@ export async function sendFirstMessage(
   try {
     await target.controller.open();
     const tab = useTabsStore.getState().byWorkspace[workspaceId]?.[tabId];
-    if (tab?.type !== target.agent) throw new Error("the tab closed");
+    if (tab?.type !== target.agent) throw new Error(FAILURE.tabClosed);
     await sendToAgentTab(workspaceId, tabId, target, text, from);
   } catch (error) {
     if (unseenSends.get(key) === opening) unseenSends.delete(key);

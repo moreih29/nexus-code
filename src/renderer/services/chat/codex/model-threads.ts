@@ -1,6 +1,7 @@
 import { CODEX_GOAL_STATUSES, type CodexGoal, type CodexGoalStatus } from "../goal";
 import type { AssistantItem, ChatItem, UserItem } from "../model";
-import { Draft, num, rec, str } from "../model-draft";
+import { Draft } from "../model-draft";
+import { num, rec, str } from "../values";
 import { collaborationSettingsOf } from "./collaboration";
 import { codexHistoryAvailable, codexServerVersion } from "./history";
 import {

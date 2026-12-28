@@ -1,5 +1,6 @@
 import { memo, type RefObject, useEffect, useMemo, useRef } from "react";
 import type { ChatController } from "../../services/chat/claude/controller";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ChangesOf } from "../../services/chat/local-chat-links";
 import type { AssistantItem, ChatModel, UserItem } from "../../services/chat/model";
 import { revealTabById } from "../../services/chat/open-beside";
@@ -108,7 +109,7 @@ export const claudeChangesOf: ChangesOf = (path, tools) => {
 export function backgroundCall(controller: ChatController, toolUseId: string): void {
   controller
     .backgroundTool(toolUseId)
-    .catch((err: Error) => showToast({ kind: "error", message: err.message }));
+    .catch((err: Error) => showToast({ kind: "error", message: shownFailure(err.message) }));
 }
 
 export function forkFrom(

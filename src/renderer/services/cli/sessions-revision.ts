@@ -2,6 +2,7 @@ import { ipcCallResult } from "@/ipc/client";
 import { BUSY_WINDOW_MS, type TabActivity } from "../../../shared/sessions/agent-state";
 import { useAgentProfilesStore } from "../../state/stores/agent-profiles";
 import { subscribeTabActivity, useTabActivityStore } from "../../state/stores/tab-activity";
+import { sameActivity } from "../agent-sessions/model";
 import { SESSION_STORES } from "../agent-sessions/use-inbox";
 import { onTerminalControllersChanged } from "../terminal/terminal-registry";
 
@@ -35,27 +36,6 @@ function changed(): void {
       told = false;
     }
   });
-}
-
-export function sameActivity(
-  a: ReadonlyMap<string, TabActivity>,
-  b: ReadonlyMap<string, TabActivity>,
-): boolean {
-  if (a === b) return true;
-  if (a.size !== b.size) return false;
-  for (const [key, x] of a) {
-    const y = b.get(key);
-    if (
-      !y ||
-      x.lastOutputAt !== y.lastOutputAt ||
-      x.program !== y.program ||
-      x.lastNotice?.at !== y.lastNotice?.at ||
-      x.lastNotice?.title !== y.lastNotice?.title ||
-      x.lastNotice?.body !== y.lastNotice?.body
-    )
-      return false;
-  }
-  return true;
 }
 
 let stopRunning: (() => void) | null = null;

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/utils/cn";
 import type { TranscriptLine } from "../../../shared/notes/transcript";
 import { clockOf, type SpeakerMoveScope } from "../../../shared/notes/transcript-edits";
-import { FIND_COLORS } from "../../services/editor/preview/find/dom-finder";
+import { FIND_COLORS } from "../../services/find/dom-finder";
 import {
   DropdownMenuAtPoint,
   DropdownMenuItem,

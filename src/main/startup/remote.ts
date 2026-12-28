@@ -66,6 +66,8 @@ export function remoteChannelOptions({
       },
     },
     gitStatus: async (workspaceId) => {
+      if (!(await workspaceManager.peekAgentChannel(workspaceId)))
+        throw new Error("the workspace is not connected");
       const repository = await live.gitRegistry?.getOrDetect(workspaceId);
       return repository ? repository.status() : null;
     },

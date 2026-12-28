@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
 import { shortId } from "../../../shared/util/short-id";
 import { useNow } from "../../hooks/use-now";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ChatModel } from "../../services/chat/model";
 import { modelLineOfTab } from "../../services/chat/model-line";
 import { formatTokens } from "../../services/chat/usage-line";
@@ -80,7 +81,7 @@ export function PanelEnv({
       .catch((error: Error) =>
         showToast({
           kind: "error",
-          message: t("chat.panel.env.remote_failed", { error: error.message }),
+          message: t("chat.panel.env.remote_failed", { error: shownFailure(error.message) }),
         }),
       )
       .finally(() => setSwitching(false));
@@ -168,7 +169,9 @@ export function PanelEnv({
               onClick={() => {
                 setRefreshingAccount(true);
                 void onRefreshAccount()
-                  .catch((error: Error) => showToast({ kind: "error", message: error.message }))
+                  .catch((error: Error) =>
+                    showToast({ kind: "error", message: shownFailure(error.message) }),
+                  )
                   .finally(() => setRefreshingAccount(false));
               }}
             >
@@ -262,7 +265,9 @@ export function PanelContext({
                     setCompacting(true);
                     void Promise.resolve()
                       .then(onCompact)
-                      .catch((error: Error) => showToast({ kind: "error", message: error.message }))
+                      .catch((error: Error) =>
+                        showToast({ kind: "error", message: shownFailure(error.message) }),
+                      )
                       .finally(() => setCompacting(false));
                   }
             }

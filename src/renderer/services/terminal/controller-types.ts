@@ -1,5 +1,5 @@
 import type { FitAddon } from "@xterm/addon-fit";
-import type { ITheme } from "@xterm/xterm";
+import type { ILinkHandler, ILinkProvider, ITheme, IWindowsPty } from "@xterm/xterm";
 import type { AnsiBufferLike, AnsiLineLike } from "./buffer-ansi";
 
 export type Disposable = { dispose: () => void };
@@ -29,19 +29,35 @@ export interface BufferLike extends AnsiBufferLike {
   readonly viewportY?: number;
 }
 
+export interface MarkerLike {
+  readonly line: number;
+  dispose: () => void;
+}
+
 export interface TerminalLike {
   readonly element?: HTMLElement;
   readonly textarea?: HTMLTextAreaElement;
   readonly rows: number;
   readonly cols: number;
   readonly parser: ParserLike;
-  readonly buffer: { active: BufferLike };
-  readonly modes: { readonly bracketedPasteMode: boolean; readonly sendFocusMode: boolean };
+  readonly buffer: {
+    readonly active: BufferLike;
+    readonly normal?: BufferLike;
+    readonly onBufferChange?: (callback: () => void) => Disposable;
+  };
+  readonly modes: {
+    readonly applicationCursorKeysMode: boolean;
+    readonly bracketedPasteMode: boolean;
+    readonly sendFocusMode: boolean;
+  };
   options: {
     theme: ITheme | undefined;
     fontSize: number;
     cursorStyle: string;
     fontFamily: string;
+    linkHandler?: ILinkHandler | null;
+    windowsPty?: IWindowsPty;
+    reflowCursorLine?: boolean;
   };
   dispose: () => void;
   loadAddon: (addon: Disposable) => void;
@@ -51,6 +67,10 @@ export interface TerminalLike {
   getSelection: () => string;
   clearSelection: () => void;
   open: (parent: HTMLElement) => void;
+  onResize?: (callback: () => void) => Disposable;
+  onWriteParsed: (callback: () => void) => Disposable;
+  registerLinkProvider: (provider: ILinkProvider) => Disposable;
+  onRender: (callback: () => void) => Disposable;
   refresh: (start: number, end: number) => void;
   write: (data: string, callback?: () => void) => void;
   paste: (data: string) => void;
@@ -58,7 +78,8 @@ export interface TerminalLike {
   focus: () => void;
   resize: (cols: number, rows: number) => void;
   scrollLines: (amount: number) => void;
-  registerMarker: (cursorYOffset?: number) => { readonly line: number; dispose: () => void };
+  registerMarker: (cursorYOffset?: number) => MarkerLike;
+  readonly markers?: readonly MarkerLike[];
 }
 
 export type FitAddonLike = Pick<FitAddon, "dispose" | "fit" | "proposeDimensions">;

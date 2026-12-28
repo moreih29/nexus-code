@@ -842,7 +842,8 @@
         "toggleAgentView": "에이전트 보기 전환"
       },
       "terminal": {
-        "new": "새 터미널"
+        "new": "새 터미널",
+        "find": "터미널에서 찾기"
       },
       "path": {
         "reveal": "파일 위치 열기",

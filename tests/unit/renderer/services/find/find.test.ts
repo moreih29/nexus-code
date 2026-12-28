@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createDomFinder } from "../../../../../../src/renderer/services/editor/preview/find/dom-finder";
-import { findMatches } from "../../../../../../src/renderer/services/editor/preview/find/find-matches";
+import { createDomFinder } from "../../../../../src/renderer/services/find/dom-finder";
+import { createFindHighlights } from "../../../../../src/renderer/services/find/find-highlights";
+import { findMatches } from "../../../../../src/renderer/services/find/find-matches";
 
 describe("findMatches", () => {
   test("the query is text, not a pattern", () => {
@@ -16,4 +17,5 @@ test("both run from their source alone, as the HTML preview runs them", () => {
   expect(match("Foo foo", "FOO", false, 10)).toEqual([0, 3, 4, 7]);
   const create = new Function(`return ${createDomFinder.toString()}`)();
   expect(typeof create).toBe("function");
+  expect(typeof new Function(`return ${createFindHighlights.toString()}`)()).toBe("function");
 });

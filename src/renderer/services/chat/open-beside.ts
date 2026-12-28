@@ -1,7 +1,9 @@
 import { Grid } from "@/engine";
 import type { MonacoRange } from "../../../shared/editor/monaco-range";
 import { isUnder } from "../../../shared/fs/relative-path";
+import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { ipcCallResult } from "../../ipc/client";
+import { localUrlFor } from "../../state/operations/ports";
 import { openBrowserTabAt, revealTab } from "../../state/operations/tabs";
 import { isAgentViewShown, useAgentViewStore } from "../../state/stores/agent-view";
 import { useLayoutStore } from "../../state/stores/layout/store";
@@ -12,7 +14,7 @@ import { openExternalEditor } from "../editor/tabs/open-external-editor";
 import { requestEditorReveal } from "../editor/tabs/pending-reveal";
 import { filesThere } from "./file-presence";
 import { findLinkPlace, type LinkPlaceIndex, linkPlaces } from "./link-places";
-import type { FileLink, LineAt } from "./links";
+import { type FileLink, isLocalAddress, type LineAt } from "./links";
 
 export function activateTarget(workspaceId: string, tabId: string, split: boolean): void {
   if (showWorkspaceOf(workspaceId, tabId)) split = true;
@@ -105,4 +107,22 @@ export function openBrowserBeside(
 ): void {
   activateTarget(workspaceId, claudeTabId, opts.split);
   openBrowserTabAt(workspaceId, url);
+}
+
+export function openUrlBeside(
+  workspaceId: string,
+  tabId: string,
+  url: string,
+  opts: { split: boolean; other?: boolean },
+): void {
+  const local = isLocalAddress(url);
+  if (local !== (opts.other ?? false)) {
+    openBrowserBeside(workspaceId, tabId, url, { split: opts.split });
+  } else if (local) {
+    void localUrlFor(workspaceId, url).then((here) => {
+      if (here) window.open(here, "_blank", "noopener,noreferrer");
+    });
+  } else if (isExternalSchemeAllowed(url)) {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }

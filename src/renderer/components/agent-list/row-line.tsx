@@ -5,11 +5,19 @@ import { cn } from "@/utils/cn";
 import type { AgentSession } from "../../services/agent-sessions/model";
 import { plainPreview } from "../../services/agent-sessions/preview";
 import type { RowFacts } from "../../services/agent-sessions/rows";
+import { COMMAND_TOOLS, EDIT_TOOLS, SEARCH_TOOLS } from "../../services/agent-sessions/tool-kinds";
+import { shownFailure } from "../../services/chat/failure-text";
 import { resumeTimeText } from "../../services/chat/limit-resume";
 import { ClaudeIcon, CodexIcon } from "../chat/agent-icons";
 import { stateLabel } from "./session-status";
 
-export function AgentMark({ session, className }: { session: AgentSession; className?: string }) {
+export function AgentMark({
+  session,
+  className,
+}: {
+  session: Pick<AgentSession, "kind"> & Partial<Pick<AgentSession, "agent">>;
+  className?: string;
+}) {
   const cls = cn("size-3.5 shrink-0", className);
   if (session.kind === "codex" || session.agent === "codex") {
     return <CodexIcon aria-hidden className={cls} />;
@@ -19,10 +27,6 @@ export function AgentMark({ session, className }: { session: AgentSession; class
   }
   return <SquareTerminal aria-hidden className={cn(cls, "text-muted-foreground")} />;
 }
-
-export const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit", "Delete"]);
-export const COMMAND_TOOLS = new Set(["Bash", "BashOutput", "PowerShell", "KillShell"]);
-export const SEARCH_TOOLS = new Set(["Read", "Grep", "Glob", "LS", "WebSearch", "WebFetch"]);
 
 export function ToolIcon({ name }: { name: string }) {
   const cls = "size-3.5 shrink-0";
@@ -40,7 +44,12 @@ export function useRowLine(session: AgentSession, facts: RowFacts): ReactNode {
   if (wait?.kind === "permission" || (!wait && session.state === "permissionPending")) {
     return (
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="max-w-[60%] shrink-0 truncate font-medium text-foreground">
+        <span
+          className={cn(
+            "truncate font-medium text-foreground",
+            wait?.kind === "permission" && wait.target ? "max-w-[60%] shrink-0" : "min-w-0",
+          )}
+        >
           {wait?.kind === "permission" ? wait.tool : stateLabel(session)}
         </span>
         {wait?.kind === "permission" && wait.target && (
@@ -88,7 +97,11 @@ export function useRowLine(session: AgentSession, facts: RowFacts): ReactNode {
   if (session.state === "error") {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-(--state-error-fg)">
-        <span className="min-w-0 truncate">{session.message || stateLabel(session)}</span>
+        <span className="min-w-0 truncate">
+          {session.message
+            ? shownFailure(session.message, session.agent === "codex" ? "codex" : "claude")
+            : stateLabel(session)}
+        </span>
       </span>
     );
   }

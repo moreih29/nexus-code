@@ -99,6 +99,7 @@ export const AgentSidebar = memo(function AgentSidebar({ shown }: { shown: boole
                           agents={agents}
                           activity={activity}
                           query={query}
+                          shown={shown}
                           remoteMatches={remoteMatches}
                         />
                       )

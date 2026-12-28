@@ -107,6 +107,7 @@ export type {
   RemoteRecording,
   RemoteSession,
   RemoteSessionAgent,
+  RemoteSessionGoal,
   RemoteWorkspace,
   RequestCancel,
   SessionEvent,
@@ -140,6 +141,7 @@ export {
   MAX_RECORDING_TAKES,
   MAX_RUN_TEXT,
   MAX_SESSION_AGENTS,
+  MAX_SESSION_GOAL,
   MAX_SESSION_OPENER_NAME,
   MAX_TRANSCRIPT_LINES,
   MAX_UPLOAD_BYTES,
@@ -154,6 +156,7 @@ export {
   RemoteConsentSchema,
   RemoteRecordingSchema,
   RemoteSessionAgentSchema,
+  RemoteSessionGoalSchema,
   RemoteSessionSchema,
   RemoteWorkspaceSchema,
   RequestCancelSchema,
@@ -162,6 +165,7 @@ export {
   SessionStateSchema,
   TERMINAL_KEYS,
   TerminalKeySchema,
+  UNSTARTED_TERMINALS_SCHEMA,
   UNTIMED_CONSENT_SCHEMA,
 } from "./rpc-sessions.js";
 

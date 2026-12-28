@@ -1,28 +1,11 @@
-import type { RemoteWorkspace } from "../../../../packages/remote-protocol/src";
+import { GIT_FACTS_REFRESH_MS, type GitFacts, gitFactsOf } from "../../../shared/git/facts";
 import type { GitStatus } from "../../../shared/git/types";
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 
-export const REFRESH_MS = 20_000;
-
-export type TaskGitFacts = NonNullable<RemoteWorkspace["git"]>;
-
 interface Kept {
-  facts: TaskGitFacts | null;
+  facts: GitFacts | null;
   at: number;
   asking: boolean;
-}
-
-export function factsOf(status: GitStatus): TaskGitFacts {
-  const changed = new Set<string>();
-  for (const entry of [...status.merge, ...status.staged, ...status.working, ...status.untracked]) {
-    changed.add(entry.relPath);
-  }
-  return {
-    branch: status.branch && !status.branch.isUnborn ? status.branch.current : null,
-    ahead: status.branch?.ahead ?? 0,
-    behind: status.branch?.behind ?? 0,
-    uncommitted: changed.size,
-  };
 }
 
 export class TaskGit {
@@ -33,9 +16,10 @@ export class TaskGit {
     private readonly now: () => number = Date.now,
   ) {}
 
-  facts = (workspace: WorkspaceMeta): TaskGitFacts | undefined => {
+  facts = (workspace: WorkspaceMeta): GitFacts | undefined => {
     const kept = this.kept.get(workspace.id);
-    if (!kept || (!kept.asking && this.now() - kept.at >= REFRESH_MS)) this.refresh(workspace.id);
+    if (!kept || (!kept.asking && this.now() - kept.at >= GIT_FACTS_REFRESH_MS))
+      this.refresh(workspace.id);
     return kept?.facts ?? undefined;
   };
 
@@ -48,7 +32,7 @@ export class TaskGit {
     kept.asking = true;
     this.kept.set(workspaceId, kept);
     void this.status(workspaceId)
-      .then((status) => (status ? factsOf(status) : null))
+      .then((status) => (status ? gitFactsOf(status) : null))
       .catch(() => kept.facts)
       .then((facts) => {
         kept.facts = facts;

@@ -1,4 +1,4 @@
-type Rec = Record<string, unknown>;
+export type Rec = Record<string, unknown>;
 
 export function rec(value: unknown): Rec | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -8,6 +8,10 @@ export function rec(value: unknown): Rec | null {
 
 export function str(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+export function filled(value: unknown): string | undefined {
+  return str(value) || undefined;
 }
 
 export function num(value: unknown): number | undefined {

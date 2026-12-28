@@ -1,6 +1,7 @@
 import { defaultProfileId, isDefaultProfileId } from "../../../../shared/agent-profiles/profiles";
 import { useCodexCommandsStore } from "../../../state/stores/codex-commands";
 import { forkTitle } from "../app-commands";
+import { FAILURE } from "../failure-text";
 import { forgetPlanWait, wantPlanUsage } from "../plan-usage";
 import { lastMessageId, sameProfile, withMove } from "../profile-moves";
 import { type CodexCollaborationMode, collaborationPresetsOf } from "./collaboration";
@@ -232,7 +233,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     params: Record<string, unknown> = {},
   ): Promise<Record<string, unknown>> {
     this.refuseWhileChanging();
-    if (!(await this.ensureRunning())) throw new Error("Codex is not running");
+    if (!(await this.ensureRunning())) throw new Error(FAILURE.codexNotRunning);
     this.refuseWhileChanging();
     if (!isTypedCommand(method)) return this.request(method, params);
     const shown = new Set(this.model.items.map((item) => item.key));
@@ -245,7 +246,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
   }
 
   async listMcpServers(): Promise<CodexMcpServer[]> {
-    if (!(await this.ensureRunning())) throw new Error("Codex is not running");
+    if (!(await this.ensureRunning())) throw new Error(FAILURE.codexNotRunning);
     this.flushNow();
     const threadId = this.currentThread();
     const request = {};
@@ -305,7 +306,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
   }
 
   async setCollaborationMode(mode: CodexCollaborationMode): Promise<void> {
-    if (this.collaborationChange) throw new Error("Codex is already changing collaboration mode");
+    if (this.collaborationChange) throw new Error(FAILURE.modeChanging);
     const change = this.changeCollaborationMode(mode);
     this.collaborationChange = change;
     try {
@@ -318,15 +319,15 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
   protected async changeCollaborationMode(mode: CodexCollaborationMode): Promise<void> {
     await this.prepareSend();
     if (!(await this.availableCollaborationModes())) {
-      throw new Error("This Codex server does not offer Plan and Default modes");
+      throw new Error(FAILURE.modesMissing);
     }
     const threadId = this.currentThread();
     const ready = this.ready;
-    if (!threadId) throw new Error("Codex has no thread");
+    if (!threadId) throw new Error(FAILURE.noThread);
     if (this.model.collaborationMode === mode) return;
     const result = await this.request("config/read", { cwd: this.target.cwd });
     if (this.ready !== ready || this.currentThread() !== threadId) {
-      throw new Error("The Codex thread changed");
+      throw new Error(FAILURE.threadChanged);
     }
     const config = result.config as Record<string, unknown> | undefined;
     const { model, collaborationPresets, collaborationSettings } = this.model;
@@ -355,7 +356,7 @@ export abstract class CodexControllerSessions extends CodexControllerThreads {
     });
     this.flushNow();
     if (this.ready !== ready || this.currentThread() !== threadId) {
-      throw new Error("The Codex thread changed");
+      throw new Error(FAILURE.threadChanged);
     }
     this.showPicks();
   }

@@ -1,5 +1,6 @@
 import { COMMANDS } from "../../../shared/keybindings/commands";
 import { registerCommand } from "../../commands/registry";
+import { askFind } from "../../services/find/find-event";
 import { openTerminal } from "../../services/terminal/open-terminal";
 import { useActiveStore } from "../../state/stores/active";
 import { useWorkspacesStore } from "../../state/stores/workspaces";
@@ -17,5 +18,6 @@ export function registerTerminalCommands(): Array<() => void> {
       if (!workspace) return;
       openTerminal({ workspaceId, cwd: workspace.rootPath });
     }),
+    registerCommand(COMMANDS.terminalFind, askFind),
   ];
 }

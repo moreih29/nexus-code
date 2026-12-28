@@ -8,6 +8,7 @@ import {
   MAX_DEVICE_ALIAS,
   type RemoteDeviceInfo,
 } from "../../../../shared/remote/account";
+import { platformName } from "../../../../shared/remote/platform-name";
 import type { RoomState } from "../../../../shared/remote/room";
 import { cutText } from "../../../../shared/util/cut-text";
 import { ipcCallResult } from "../../../ipc/client";
@@ -27,15 +28,6 @@ const iconButtonClass = cn(
 
 const tagClass =
   "shrink-0 rounded-(--radius-pill) border border-border px-1.5 text-app-micro text-muted-foreground";
-
-const PLATFORMS: Record<string, string> = {
-  darwin: "macOS",
-  win32: "Windows",
-  linux: "Linux",
-  ios: "iOS",
-  android: "Android",
-  web: "Web",
-};
 
 type DevicesView =
   | { status: "loading" }
@@ -223,7 +215,7 @@ export function DeviceRow({
   onRemove: () => void;
 }) {
   const { t, i18n } = useTranslation("settings");
-  const platform = PLATFORMS[device.platform] ?? device.platform;
+  const platform = platformName(device.platform);
   const label = deviceLabel(device);
   const seen =
     device.lastSeenAt !== undefined

@@ -7,6 +7,7 @@ import type {
   LogEntry,
 } from "../../../../../shared/git/types-operations";
 import { ipcCallResult, ipcStream, unwrapGitResult } from "../../../../ipc/client";
+import { errorKind } from "../../../../utils/error-kind";
 import type { LaneState } from "./graph/lane-assign";
 import { initialLaneState, reduceLanes } from "./graph/lane-assign";
 
@@ -100,8 +101,7 @@ export function useGitHistoryLoad(workspaceId: string, refName: string): UseGitH
           })
           .catch((error) => {
             if (controller.signal.aborted || !isCurrentLoad(token)) return;
-            const message =
-              gitErrorKind(error) === "ref-not-found" ? null : messageFromError(error);
+            const message = errorKind(error) === "ref-not-found" ? null : messageFromError(error);
             setLoadState({
               entries: [],
               hasMore: false,
@@ -300,7 +300,7 @@ async function loadLogPage({
     onComplete(Boolean(complete.hasMore));
   } catch (error) {
     if (signal?.aborted) return;
-    if (gitErrorKind(error) === "no-head") {
+    if (errorKind(error) === "no-head") {
       onComplete(false);
       return;
     }
@@ -392,12 +392,4 @@ function useDebouncedValue(value: string, delayMs: number): string {
 
 function messageFromError(error: unknown): string {
   return error instanceof Error ? error.message : i18next.t("files:git.history.list.loadFailed");
-}
-
-function gitErrorKind(error: unknown): string | null {
-  if (typeof error === "object" && error !== null && "kind" in error) {
-    const kind = (error as { kind?: unknown }).kind;
-    return typeof kind === "string" ? kind : null;
-  }
-  return null;
 }

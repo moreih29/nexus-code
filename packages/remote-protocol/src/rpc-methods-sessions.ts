@@ -132,6 +132,16 @@ export const sessionMethods = {
     }),
     result: z.object({ workspace: RemoteWorkspaceSchema, created: z.boolean() }),
   },
+  "workspace.edit": {
+    capability: "workspace.edit",
+    params: z.object({
+      workspaceId: z.string(),
+      name: z.string().trim().min(1).max(200).optional(),
+      color: z.string().min(1).max(16).optional(),
+      pinned: z.boolean().optional(),
+    }),
+    result: z.object({ workspace: RemoteWorkspaceSchema }),
+  },
   "history.list": {
     capability: "chat.read",
     params: z.object({

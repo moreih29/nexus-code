@@ -1,9 +1,12 @@
 import { expect, mock, test } from "bun:test";
+import { failureDetails } from "../../../../../src/renderer/components/chat/chat-state-banner";
 import {
   conversationGone,
   openShownChat,
   whyNotRunning,
 } from "../../../../../src/renderer/services/chat/conversation-gone";
+import { FAILURE } from "../../../../../src/renderer/services/chat/failure-text";
+import en from "../../../../../src/shared/i18n/locales/en/common.json";
 
 test.each([
   { error: "invalid paginated history lineage for 019a: missing source rollout" },
@@ -45,4 +48,18 @@ test("a message to a conversation that is gone is refused with that reason", () 
     whyNotRunning({ state: { phase: "failed", model: { exit } } }, "Claude is not running");
   expect(why()).toBe("Claude is not running");
   expect(why(GONE)).not.toBe("Claude is not running");
+});
+
+test("a banner's details keep the original text only where the words would repeat its headline", () => {
+  const { failed, not_found } = en.chat.phase;
+  const details = (error: string | undefined, headline = failed) =>
+    failureDetails({ agent: "claude", error }, headline);
+  const start = "chat.start: /opt/claude: no such file or directory";
+  expect(details(start)).toBe(start);
+  const missing = "claude was not found where the workspace runs";
+  expect(details(missing, not_found)).toBe(missing);
+  expect(details("the program exited (code 1)")).toBe(en.chat.notice.exited);
+  expect(details(FAILURE.programGone)).toBe(en.chat.problem.programGone);
+  expect(details("spawn EPERM")).toBe("spawn EPERM");
+  expect(details(undefined)).toBeUndefined();
 });

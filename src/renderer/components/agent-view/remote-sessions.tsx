@@ -10,7 +10,6 @@ import { remoteDisplayName } from "../../services/remote/display-name";
 import {
   offlinePeers,
   peerServes,
-  peerSpeaks,
   type SessionsList,
   servingPeers,
   usePeerSessions,
@@ -37,9 +36,9 @@ import type { PeerDrag, PeerReorder } from "./remote-peer-header";
 import { RemoteProfilesUsageDialog } from "./remote-profiles-usage-dialog";
 import type { RemoteTreeNavigation } from "./remote-session-branch";
 import {
-  FAILURE_SCHEMA,
   type RemoteStatusSource,
   remoteSessionMatches,
+  shownSessions,
 } from "./remote-session-lists";
 
 type RenderStatus = (sources: readonly RemoteStatusSource[], results: RemoteResults) => ReactNode;
@@ -166,14 +165,7 @@ function AccountRemoteSessions({
   );
   const displayList = (peer: RoomPeer, list: SessionsList): SessionsList => ({
     ...list,
-    sessions: list.sessions.map((session) =>
-      results.session(
-        peer.id,
-        session,
-        peerSpeaks(peer, FAILURE_SCHEMA),
-        peerServes(peer, "sessions.markSeen"),
-      ),
-    ),
+    sessions: shownSessions(results, peer, list.sessions),
   });
   const statusGroups = renderStatus?.(
     connected && accountKey !== null

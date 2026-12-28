@@ -11,8 +11,12 @@ export function toSlashPath(path: string): string {
   return `${path[0].toUpperCase()}${path.slice(1).replaceAll("\\", "/")}`;
 }
 
+export function drivePathKey(path: string): string {
+  return isDrivePath(path) ? toSlashPath(path).toLowerCase() : path;
+}
+
 export function sameFolder(a: string, b: string): boolean {
-  const key = (path: string) => toSlashPath(path).replace(/[\\/]+$/, "");
+  const key = (path: string) => drivePathKey(path).replace(/[\\/]+$/, "");
   return key(a) === key(b);
 }
 

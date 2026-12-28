@@ -10,12 +10,14 @@ import {
   resolvedTerminalFontSize,
 } from "../../state/stores/terminal";
 import { useTerminalProgressStore } from "../../state/stores/terminal-progress";
-import { type AnsiScreen, bufferAnsi, bufferScreen } from "./buffer-ansi";
+import { type AnsiScreen, bufferAnsi } from "./buffer-ansi";
 import {
   bufferText,
   currentThemeId,
   defaultTerminalControllerDeps,
   errorReason,
+  LEAVE_FULL_SCREEN,
+  LEAVE_PROGRAM_MODES,
   loadLigatures,
   reportMissingShell,
   spawnFailedLine,
@@ -35,10 +37,14 @@ import {
   installInputTracking,
   installSelectionCopy,
 } from "./dom-hooks";
-import { resizeRowsKeepingTop } from "./keep-top-row";
+import { TopRowKeeper } from "./keep-top-row";
 import { terminalKeyHandler } from "./key-handler";
 import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
+import { ReplayWriter } from "./replay-writer";
+import { createScreenReader, readTerminalScreen, type ScreenReader } from "./screen-reader";
+import { FOLLOWS_CURSOR, terminalLinkHandler, terminalOptions } from "./terminal-options";
+import { openTerminal } from "./terminal-place";
 import { TerminalSignals } from "./terminal-signals";
 import { installTitleSync } from "./title-sync";
 import type {
@@ -49,6 +55,7 @@ import type {
   TerminalDimensions,
   TerminalInputCheckpoint,
 } from "./types";
+import { installWebLinks, rowUrlsOf } from "./web-links";
 
 export { bufferText, type TerminalControllerDeps } from "./controller-support";
 export { escapeDroppedPath } from "./dom-hooks";
@@ -74,7 +81,7 @@ class XtermTerminalController implements TerminalController {
   private shellIsPowerShell = false;
   private heldPaste = false;
   private shellTakesHomeEnd = false;
-  private term: TerminalLike | null = null;
+  term: TerminalLike | null = null;
   private fitAddon: FitAddonLike | null = null;
   private ligaturesAddon: Disposable | null = null;
   private cursorHidden = false;
@@ -82,13 +89,18 @@ class XtermTerminalController implements TerminalController {
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private cleanups: Array<() => void> = [];
   private resizeObserver: ResizeObserverLike | null = null;
+  private readonly topRow = new TopRowKeeper(() => !this.disposed && !this.replay.holdsSize);
   private pendingRaf: number | null = null;
   private lastDims: TerminalDimensions | null = null;
   private viewerDims: TerminalDimensions | null = null;
   private ptyClient: PtyClient | null = null;
-  private replayWritesPending = 0;
+  private readonly replay = new ReplayWriter((size) => {
+    this.lastDims = size;
+    this.runFit();
+  });
   private readonly signals = new TerminalSignals();
   private focusOnOpen: (() => boolean) | null = null;
+  private place = () => {};
 
   constructor(
     private readonly options: TerminalControllerOptions,
@@ -103,39 +115,33 @@ class XtermTerminalController implements TerminalController {
   }
 
   refresh(): void {
-    if (this.disposed) return;
-    const term = this.term;
+    const term = this.disposed ? null : this.term;
     if (!term) return;
-    const el = term.element;
-    if (el) {
-      term.open(el);
-    }
+    if (term.element) term.open(term.element);
     this.runFit();
     term.refresh(0, term.rows - 1);
   }
 
   focus(wanted: () => boolean = () => true): void {
     if (this.disposed) return;
+    this.place();
     if (this.term) this.term.focus();
     else this.focusOnOpen = wanted;
   }
 
   readText(lines: number, ansi = false): string {
-    const buffer = this.term?.buffer.active;
-    if (!buffer?.getLine || buffer.length === undefined) return "";
-    return ansi ? bufferAnsi(buffer, lines) : bufferText(buffer, lines);
+    const { term } = this;
+    const buffer = term?.buffer.active;
+    if (!term || !buffer?.getLine || buffer.length === undefined) return "";
+    return ansi ? bufferAnsi(buffer, lines, rowUrlsOf(term)) : bufferText(buffer, lines);
   }
 
   readScreen(lines: number): AnsiScreen {
-    const buffer = this.term?.buffer.active;
-    if (!buffer?.getLine || buffer.length === undefined) return { text: "" };
-    const { cursorX, cursorY, baseY } = buffer;
-    const shown = !this.cursorHidden && cursorX !== undefined && cursorY !== undefined;
-    return bufferScreen(
-      buffer,
-      lines,
-      shown ? { row: (baseY ?? 0) + cursorY, cell: cursorX } : null,
-    );
+    return readTerminalScreen(this.term, lines, this.cursorHidden);
+  }
+
+  screenReader(): ScreenReader {
+    return createScreenReader(() => ({ term: this.term, cursorHidden: this.cursorHidden }));
   }
 
   nextOutput(timeoutMs: number): Promise<boolean> {
@@ -218,11 +224,13 @@ class XtermTerminalController implements TerminalController {
     if (result === null) return;
     this.noteInput();
     this.noteSpawned(result);
+    if (term.buffer.active.type === "alternate") term.write(LEAVE_FULL_SCREEN);
     term.write(`\r\n${TERMINAL_REOPENED_SEPARATOR}\r\n`);
   }
 
   private noteSpawned(result: SpawnedSession): void {
     this.sandboxSessionId = crypto.randomUUID();
+    if (result.followsCursor && this.term) Object.assign(this.term.options, FOLLOWS_CURSOR);
     if (result.missingShell !== undefined) reportMissingShell(result.missingShell);
     if (result.shellPath !== undefined) {
       this.shellPath = result.shellPath;
@@ -232,15 +240,13 @@ class XtermTerminalController implements TerminalController {
   }
 
   applyTheme(themeId: ThemeId): void {
-    if (this.disposed) return;
-    const term = this.term;
+    const term = this.disposed ? null : this.term;
     if (!term) return;
     term.options.theme = TERMINAL_PALETTES[themeId];
   }
 
   applyTerminalSettings(): void {
-    if (this.disposed) return;
-    const term = this.term;
+    const term = this.disposed ? null : this.term;
     if (!term) return;
     term.options.fontSize = resolvedTerminalFontSize();
     term.options.cursorStyle = resolvedTerminalCursorStyle();
@@ -265,18 +271,13 @@ class XtermTerminalController implements TerminalController {
     }
     if (this.disposed) return;
 
-    const initialThemeId = currentThemeId();
-
-    const term = this.deps.createTerminal({
-      cursorBlink: true,
-      allowTransparency: true,
-      allowProposedApi: true,
-      fontFamily: resolvedTerminalFontFamily(),
-      fontSize: resolvedTerminalFontSize(),
-      cursorStyle: resolvedTerminalCursorStyle(),
-      theme: TERMINAL_PALETTES[initialThemeId],
-      ...(this.options.windowsPty ? { windowsPty: this.options.windowsPty } : {}),
-    });
+    const links = terminalLinkHandler(
+      () => this.term,
+      (url) => this.options.openLink?.(url),
+    );
+    const term = this.deps.createTerminal(
+      terminalOptions(currentThemeId(), links, this.options.windowsPty),
+    );
     this.term = term;
 
     const onTheme = (e: Event) => {
@@ -294,7 +295,7 @@ class XtermTerminalController implements TerminalController {
     const fitAddon = this.deps.createFitAddon();
     this.fitAddon = fitAddon;
     term.loadAddon(fitAddon);
-    term.open(this.options.container);
+    this.place = openTerminal(term, this.options.container);
     if (term.element && term.textarea) {
       this.cursorBlink = installCursorBlink(term.element, term.textarea);
     }
@@ -305,8 +306,7 @@ class XtermTerminalController implements TerminalController {
     }
     this.applyLigatures(term, createLigatures);
 
-    const initialDimensions = this.fitToContainer() ?? { cols: 80, rows: 24 };
-    this.lastDims = initialDimensions;
+    const initialDimensions = this.currentDimensions();
 
     const ptyClient = this.deps.createPtyClient({
       workspaceId: this.options.workspaceId,
@@ -316,32 +316,27 @@ class XtermTerminalController implements TerminalController {
       ...(this.options.profile !== undefined ? { profile: this.options.profile } : {}),
       onData: (chunk, replay) => {
         this.signals.startingOutput();
-        if (!replay) {
-          term.write(chunk, () => this.signals.outputShown());
-          this.signals.outputArrived();
-          return;
-        }
-        this.replayWritesPending += 1;
-        term.write(chunk, () => {
-          this.replayWritesPending -= 1;
-        });
+        if (replay) return this.replay.write(term, chunk, replay);
+        this.replay.writeLive(term, chunk, () => this.signals.outputShown());
+        this.signals.outputArrived();
       },
       onExit: (args) => {
         this.setProgress(null);
+        term.write(LEAVE_PROGRAM_MODES);
         this.options.onExit?.(args);
       },
     });
     this.ptyClient = ptyClient;
 
     const data = term.onData((data) => {
-      if (this.replayWritesPending > 0) return;
+      if (this.replay.writing) return;
       if (data.includes("\x03")) this.setProgress(null);
       ptyClient.write(data);
     });
 
     const { workspaceId, tabId } = this.options;
     const disposed = () => this.disposed;
-    const replaying = () => this.replayWritesPending > 0;
+    const replaying = () => this.replay.writing;
     const write = (data: string) => ptyClient.write(data);
     const inputs = installInputTracking(this.options.container, () => this.noteInput());
     const drop = installFileDrop({
@@ -369,6 +364,7 @@ class XtermTerminalController implements TerminalController {
       ...installCursorTracking(term, (hidden) => {
         this.cursorHidden = hidden;
       }),
+      installWebLinks(term, links),
       installFocusReport({ term, write, disposed, replaying }),
       ...installOscHandlers({
         term,
@@ -422,8 +418,8 @@ class XtermTerminalController implements TerminalController {
     }
 
     this.resizeObserver = this.deps.createResizeObserver(() => {
-      if (this.pendingRaf != null) return;
-      this.pendingRaf = this.deps.requestAnimationFrame(() => {
+      this.place();
+      this.pendingRaf ??= this.deps.requestAnimationFrame(() => {
         this.pendingRaf = null;
         this.runFit();
       });
@@ -457,11 +453,12 @@ class XtermTerminalController implements TerminalController {
   }
 
   private fitToContainer(): TerminalDimensions | null {
+    this.place();
     const { clientWidth, clientHeight } = this.options.container;
     const dimensions = clientWidth && clientHeight ? this.fitAddon?.proposeDimensions() : undefined;
     if (!dimensions) return null;
-    if (this.term) resizeRowsKeepingTop(this.term, dimensions.rows);
-    this.fitAddon?.fit();
+    const term = this.replay.holdsSize ? null : this.term;
+    if (term) this.topRow.resize(term, () => this.fitAddon?.fit());
     return { cols: dimensions.cols, rows: dimensions.rows };
   }
 
@@ -484,9 +481,10 @@ class XtermTerminalController implements TerminalController {
   }
 
   private applyDims(dimensions: TerminalDimensions): void {
+    if (this.replay.holdsSize) return;
     if (this.lastDims?.cols === dimensions.cols && this.lastDims.rows === dimensions.rows) return;
-    if (this.term) resizeRowsKeepingTop(this.term, dimensions.rows);
-    this.term?.resize(dimensions.cols, dimensions.rows);
+    const { term } = this;
+    if (term) this.topRow.resize(term, () => term.resize(dimensions.cols, dimensions.rows));
     this.lastDims = dimensions;
     this.ptyClient?.resize(dimensions);
   }

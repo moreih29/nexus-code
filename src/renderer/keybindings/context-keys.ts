@@ -68,7 +68,7 @@ function isInFileTree(target: HTMLElement | null): boolean {
 }
 
 function isInTerminal(target: HTMLElement | null): boolean {
-  return closest(target, ".xterm") != null;
+  return closest(target, "[data-terminal]") != null && closest(target, "search") == null;
 }
 
 function isInCommandPalette(target: HTMLElement | null): boolean {

@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import {
   type CSSProperties,
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -11,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { TerminalCaret } from "../../../../packages/remote-protocol/src";
 import { TERMINAL_PALETTES } from "../../../shared/editor/terminal-palette";
+import type { OlderBlock } from "../../services/remote/terminal-older";
 import type { TypedInput } from "../../services/remote/terminal-typing";
 import { terminalKeyOf } from "../../services/remote/terminal-typing";
 import {
@@ -21,7 +23,9 @@ import {
   type Style,
   sixteenOf,
   withCaret,
+  withUrls,
 } from "../../services/terminal/ansi-runs";
+import { linesCutFromHead } from "../../services/terminal/line-numbers";
 import {
   resolvedTerminalFontFamily,
   resolvedTerminalFontLigatures,
@@ -31,6 +35,7 @@ import {
 import { useThemeStore } from "../../state/stores/theme";
 import { cn } from "../../utils/cn";
 import { isImeComposing } from "../../utils/ime";
+import { FindScope, type TerminalFocus } from "../find/find-scope";
 
 const AT_END_PX = 24;
 const LINE_HEIGHT = 1.2;
@@ -98,27 +103,66 @@ function runLook(run: Run, colors: Colors, focused: boolean): CSSProperties | un
   return run.caret ? caretLook(run.style, colors, focused) : lookOf(run.style, colors);
 }
 
+function WebLink({
+  url,
+  look,
+  onOpen,
+  children,
+}: {
+  url: string;
+  look: CSSProperties | undefined;
+  onOpen: (url: string) => void;
+  children: string;
+}) {
+  return (
+    <a
+      href={url}
+      title={url}
+      draggable={false}
+      tabIndex={-1}
+      className="cursor-pointer hover:underline"
+      style={look}
+      onClick={(e) => {
+        e.preventDefault();
+        if (!window.getSelection()?.toString()) onOpen(url);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 const Line = memo(function Line({
   text,
   colors,
   end,
   caret,
   focused = false,
+  onOpenUrl,
 }: {
   text: string;
   colors: Colors;
   end: boolean;
   caret?: number;
   focused?: boolean;
+  onOpenUrl: (url: string) => void;
 }) {
   const runs = useMemo(() => {
     const parsed = parseAnsi(text);
-    return caret === undefined ? parsed : withCaret(parsed, caret);
+    return withUrls(caret === undefined ? parsed : withCaret(parsed, caret));
   }, [text, caret]);
   return (
     <>
       {runs.map((run, i) => {
         const look = runLook(run, colors, focused);
+        if (run.url) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity but their place
+            <WebLink key={i} url={run.url} look={look} onOpen={onOpenUrl}>
+              {run.text}
+            </WebLink>
+          );
+        }
         return look ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity but their place
           <span key={i} style={look}>
@@ -133,16 +177,47 @@ const Line = memo(function Line({
   );
 });
 
+const OlderLinesBlock = memo(function OlderLinesBlock({
+  lines,
+  colors,
+  onOpenUrl,
+}: {
+  lines: readonly string[];
+  colors: Colors;
+  onOpenUrl: (url: string) => void;
+}) {
+  return (
+    <div>
+      {lines.map((line, i) => (
+        <Line
+          // biome-ignore lint/suspicious/noArrayIndexKey: a block only grows and shrinks at its end
+          key={i}
+          text={line}
+          colors={colors}
+          end={false}
+          onOpenUrl={onOpenUrl}
+        />
+      ))}
+    </div>
+  );
+});
+
 export function RemoteTerminalScreen({
   text,
+  older,
+  onWantOlder,
   caret,
   typing,
   onSize,
+  onOpenUrl,
 }: {
   text: string;
+  older: readonly OlderBlock[];
+  onWantOlder: (wanted: boolean) => void;
   caret?: TerminalCaret;
   typing?: { type(input: TypedInput): void };
   onSize?: (size: ScreenSize) => void;
+  onOpenUrl: (url: string) => void;
 }) {
   const { t } = useTranslation();
   const themeId = useThemeStore((s) => s.resolved);
@@ -166,6 +241,13 @@ export function RemoteTerminalScreen({
     while (caretLine !== undefined && shown.length <= caretLine) shown.push("");
     return shown;
   }, [text, caretLine]);
+  const shownBefore = useRef<{ lines: readonly string[]; first: number }>({ lines, first: 0 });
+  const first = useMemo(() => {
+    const before = shownBefore.current;
+    const number = before.first + linesCutFromHead(before.lines, lines);
+    shownBefore.current = { lines, first: number };
+    return number;
+  }, [lines]);
   const ref = useRef<HTMLPreElement>(null);
   const sample = useRef<HTMLSpanElement>(null);
   const sized = useRef(onSize);
@@ -188,7 +270,17 @@ export function RemoteTerminalScreen({
   const input = useRef<HTMLTextAreaElement>(null);
   const [typingHere, setTypingHere] = useState(false);
   const stuck = useRef(true);
+  const size = useRef({ width: 0, height: 0 });
   const [away, setAway] = useState(false);
+  const finding = useRef(false);
+  const tellWanted = () => {
+    const el = ref.current;
+    if (finding.current) onWantOlder(true);
+    else if (stuck.current) onWantOlder(false);
+    else if (el && el.scrollTop < el.clientHeight) onWantOlder(true);
+  };
+  const olderBefore = useRef(older);
+  const olderRef = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new text keeps the end in sight
   useLayoutEffect(() => {
     const el = ref.current;
@@ -199,12 +291,42 @@ export function RemoteTerminalScreen({
       setAway(false);
     }
   }, [lines]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const before = olderBefore.current;
+    olderBefore.current = older;
+    if (stuck.current) el.scrollTop = el.scrollHeight;
+    else if (before.length === 0) el.scrollTop += olderRef.current?.offsetHeight ?? 0;
+  }, [older]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      size.current = { width: el.clientWidth, height: el.clientHeight };
+      if (stuck.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const toEnd = (smooth: boolean) => {
     const el = ref.current;
     stuck.current = true;
     setAway(false);
     el?.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   };
+  const opens = useRef(onOpenUrl);
+  opens.current = onOpenUrl;
+  const openUrl = useCallback((url: string) => opens.current(url), []);
+  const terminal = useMemo<TerminalFocus>(
+    () => ({
+      focus() {
+        input.current?.focus({ preventScroll: true });
+        return input.current !== null;
+      },
+    }),
+    [],
+  );
   const type = (given: TypedInput) => {
     typing?.type(given);
     toEnd(false);
@@ -216,14 +338,24 @@ export function RemoteTerminalScreen({
   };
 
   return (
-    <div className={cn("relative min-h-0 flex-1", typingHere && "ring-1 ring-ring ring-inset")}>
+    <FindScope
+      className={cn("min-h-0 flex-1", typingHere && "ring-1 ring-ring ring-inset")}
+      terminal={terminal}
+      onOpenChange={(open) => {
+        finding.current = open;
+        tellWanted();
+      }}
+    >
       <pre
         ref={ref}
         onScroll={(e) => {
           const el = e.currentTarget;
+          const { width, height } = size.current;
+          if (el.clientWidth !== width || el.clientHeight !== height) return;
           const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < AT_END_PX;
           stuck.current = atEnd;
           setAway(!atEnd);
+          tellWanted();
         }}
         onMouseUp={() => {
           if (typing && !window.getSelection()?.toString()) {
@@ -257,13 +389,26 @@ export function RemoteTerminalScreen({
             </span>
           </span>
         )}
+        {older.length > 0 && (
+          <div ref={olderRef}>
+            {older.map((block) => (
+              <OlderLinesBlock
+                key={block.id}
+                lines={block.lines}
+                colors={colors}
+                onOpenUrl={openUrl}
+              />
+            ))}
+          </div>
+        )}
         {lines.map((line, i) => (
           <Line
-            // biome-ignore lint/suspicious/noArrayIndexKey: a terminal's lines are their rows
-            key={i}
+            // biome-ignore lint/suspicious/noArrayIndexKey: a line's number stays its own as lines before it go
+            key={first + i}
             text={line}
             colors={colors}
             end={i === lines.length - 1}
+            onOpenUrl={openUrl}
             {...(i === caretLine ? { caret: caret?.column, focused: typingHere } : {})}
           />
         ))}
@@ -313,6 +458,6 @@ export function RemoteTerminalScreen({
           <ChevronDown className="size-4" />
         </button>
       )}
-    </div>
+    </FindScope>
   );
 }

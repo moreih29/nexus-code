@@ -7,7 +7,7 @@ import type {
 } from "../../../shared/cli/ui";
 import { oneLine } from "../../../shared/remote/one-line";
 
-type ChatInfo = CliChatInfo & { waitingId?: string };
+type ChatInfo = Omit<CliChatInfo, "goal"> & Pick<CliSessionChat, "waitingId" | "goal">;
 type Snapshot = CliUiOps["sessions.snapshot"];
 
 export interface SessionsSnapshotReaders {
@@ -29,6 +29,7 @@ function sessionChat(info: ChatInfo): CliSessionChat {
       : {}),
     ...(info.limitResume ? { limitResume: info.limitResume } : {}),
     ...(info.waitingId ? { waitingId: info.waitingId } : {}),
+    ...(info.goal ? { goal: info.goal } : {}),
   };
 }
 

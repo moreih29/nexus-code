@@ -10,8 +10,6 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_FIND_MATCHES } from "@/services/editor/preview/find/dom-finder";
-import { findMatches } from "@/services/editor/preview/find/find-matches";
 import {
   ancestorPaths,
   countValues,
@@ -21,14 +19,16 @@ import {
   type JsonValue,
   labelText,
   parseJson,
-  type TreeMatch,
   treeMatches,
   valueText,
   visibleRows,
 } from "@/services/editor/preview/json-tree";
+import { MAX_FIND_MATCHES } from "@/services/find/dom-finder";
+import { findMatches } from "@/services/find/find-matches";
 import { cn } from "../../../utils/cn";
+import { type FindMark, MarkedLine } from "../../find/find-scope";
+import { revealCurrentMark, useCurrentMatch, useRowFinder } from "../../find/use-row-finder";
 import { IconButton } from "../../ui/icon-button";
-import { type FindMark, type FindResult, MarkedLine, usePreviewFinder } from "./preview-find";
 
 const ROW_PX = 22;
 const INDENT_PX = 16;
@@ -145,9 +145,8 @@ function JsonTree({ root, count, format }: { root: JsonValue; count: number; for
     });
   }, []);
 
-  const [find, setFind] = useState<{ query: string; caseSensitive: boolean } | null>(null);
-  const [current, setCurrent] = useState(-1);
-  const reportRef = useRef<(result: FindResult) => void>(() => {});
+  const finder = useRowFinder(TOOLBAR_PX + 8);
+  const { find, current, reveal } = finder;
   const finding = find !== null;
   const allRows = useMemo(() => (finding ? visibleRows(root, () => true) : []), [finding, root]);
   const matches = useMemo(
@@ -159,78 +158,22 @@ function JsonTree({ root, count, format }: { root: JsonValue; count: number; for
         : [],
     [find, allRows],
   );
-  const matchesRef = useRef(matches);
-  matchesRef.current = matches;
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
-  const freshRef = useRef(false);
-  const revealRef = useRef(false);
-
-  usePreviewFinder(
-    useCallback((report: (result: FindResult) => void) => {
-      reportRef.current = report;
-      return {
-        barTop: TOOLBAR_PX + 8,
-        search(query: string, caseSensitive: boolean) {
-          freshRef.current = true;
-          setFind(query.trim() ? { query, caseSensitive } : null);
-        },
-        move(direction: 1 | -1) {
-          const total = matchesRef.current.length;
-          if (total === 0) return;
-          revealRef.current = true;
-          setCurrent((at) => (at + direction + total) % total);
-        },
-        clear() {
-          setFind(null);
-        },
-      };
-    }, []),
-  );
+  const currentMatch = useCurrentMatch(finder, matches, () => {
+    const top = rows[Math.floor((scrollRef.current?.scrollTop ?? 0) / ROW_PX)];
+    return top ? allRows.findIndex((row) => row.path === top.path) : 0;
+  });
 
   useEffect(() => {
-    if (matches.length === 0) {
-      setCurrent(-1);
-      return;
-    }
-    if (freshRef.current) {
-      freshRef.current = false;
-      revealRef.current = true;
-      const top = rowsRef.current[Math.floor((scrollRef.current?.scrollTop ?? 0) / ROW_PX)];
-      const order = top ? allRows.findIndex((row) => row.path === top.path) : 0;
-      const first = matches.findIndex((match) => match.row >= order);
-      setCurrent(first === -1 ? 0 : first);
-    } else {
-      setCurrent((at) => Math.min(Math.max(at, 0), matches.length - 1));
-    }
-  }, [matches, allRows]);
-
-  const currentMatch: TreeMatch | undefined = current >= 0 ? matches[current] : undefined;
-  useEffect(() => {
-    reportRef.current({ total: matches.length, current: currentMatch ? current + 1 : 0 });
-  }, [matches.length, current, currentMatch]);
-
-  useEffect(() => {
-    if (!currentMatch || !revealRef.current) return;
+    if (!currentMatch || !reveal.current) return;
     const index = rows.findIndex((row) => row.path === currentMatch.path);
     if (index === -1) {
       setOpen((state) => openTo(state, count, currentMatch.path));
       return;
     }
-    revealRef.current = false;
+    reveal.current = false;
     virtualizer.scrollToIndex(index, { align: "center" });
-    const frame = requestAnimationFrame(() => {
-      const scroller = scrollRef.current;
-      const mark = scroller?.querySelector<HTMLElement>("[data-find-current]");
-      if (!scroller || !mark) return;
-      const box = scroller.getBoundingClientRect();
-      const at = mark.getBoundingClientRect();
-      if (at.left < box.left || at.right > box.right) {
-        scroller.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [currentMatch, rows, count, virtualizer]);
+    return revealCurrentMark(scrollRef.current);
+  }, [currentMatch, rows, count, virtualizer, reveal]);
 
   const marks = useMemo(() => {
     const byRow = new Map<string, RowMarks>();
