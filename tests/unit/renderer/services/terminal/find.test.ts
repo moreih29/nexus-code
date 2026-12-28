@@ -56,3 +56,20 @@ test("output that pushes old lines out keeps the match it was on", async () => {
   expect(current).toBe((total ?? 0) - 6);
   finder.clear();
 });
+
+test.each([
+  ["the whole screen", "\x1b[H\x1b[2J"],
+  ["from the top down", "\x1b[H\x1b[J"],
+])("a program that clears %s and draws again keeps the match", async (_, clear) => {
+  const { term, write, finder, at, settled } = await searched(1000);
+  const page = Array.from({ length: 9 }, (_, i) => `row ${i} needle`).join("\r\n");
+  await write(`\x1b[?1049h\x1b[H${page}`);
+  finder.search("needle", false);
+  for (let i = 0; i < 4; i++) finder.move(-1);
+  expect(at()).toBe("5/9");
+  await write(`${clear}${page}`);
+  await settled();
+  expect(at()).toBe("5/9");
+  finder.clear();
+  term.dispose();
+});

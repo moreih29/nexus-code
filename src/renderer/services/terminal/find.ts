@@ -52,7 +52,11 @@ export function createTerminalFinder(
   let found: number[] = [];
   let current = -1;
   let mark: { marker: ReturnType<TerminalLike["registerMarker"]>; line: number } | null = null;
-  let place: { marker: ReturnType<TerminalLike["registerMarker"]>; offset: number } | null = null;
+  let place: {
+    marker: ReturnType<TerminalLike["registerMarker"]>;
+    row: number;
+    offset: number;
+  } | null = null;
   let cols = 0;
   let rewrapped = false;
   let watching: { term: TerminalLike; stop: Disposable[] } | null = null;
@@ -109,7 +113,7 @@ export function createTerminalFinder(
     let row = rowAt(rows.starts, start);
     while (row > 0 && buffer.getLine?.(row + shift())?.isWrapped) row--;
     const marker = term.registerMarker(row + shift() - cursorRow(buffer));
-    if (marker) place = { marker, offset: start - (rows.starts[row] as number) };
+    if (marker) place = { marker, row, offset: start - (rows.starts[row] as number) };
   }
 
   function forget(): void {
@@ -160,7 +164,10 @@ export function createTerminalFinder(
 
   function run(fresh: boolean): void {
     const term = terminal();
-    const held = place && { line: place.marker.line, offset: place.offset };
+    const held = place && {
+      line: place.marker.line >= 0 ? place.marker.line : Math.max(0, place.row + shift()),
+      offset: place.offset,
+    };
     forget();
     if (!term || !query.trim()) {
       stop();
@@ -182,7 +189,7 @@ export function createTerminalFinder(
       if (next < total && (found[next * 2] as number) < end) next++;
       current = total === 0 ? -1 : Math.max(0, next - 1);
     } else {
-      const at = held.line < 0 ? 0 : (rows.starts[held.line] ?? 0) + held.offset;
+      const at = (rows.starts[held.line] ?? 0) + held.offset;
       current = Math.min(total - 1, matchFrom(found, at));
     }
     holdPlace();
