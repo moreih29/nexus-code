@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { treeStep } from "./tree-step";
 
 export interface TreeKeyboardRow {
   kind: "dir" | "file" | "match" | "leaf";
@@ -34,87 +35,25 @@ export function handleTreeKey(
   opts: UseTreeKeyboardOptions,
 ): void {
   const { rows, focusedIndex, onMove, onToggle, onActivate } = opts;
-  const len = rows.length;
-  if (len === 0) return;
-
+  const step = treeStep(e, focusedIndex, rows.length, (index) => {
+    const row = rows[index];
+    if (!row) return null;
+    const { kind, isExpanded, parentRelPath } = row;
+    return {
+      isDir: kind === "dir",
+      isExpanded: isExpanded ?? false,
+      parent: parentRelPath ? rows.findIndex((each) => each.relPath === parentRelPath) : -1,
+    };
+  });
+  if (!step) return;
+  e.preventDefault();
   const current = rows[focusedIndex];
-
-  switch (e.key) {
-    case "ArrowDown": {
-      e.preventDefault();
-      if (focusedIndex < len - 1) onMove(focusedIndex + 1);
-      break;
-    }
-
-    case "ArrowUp": {
-      e.preventDefault();
-      if (focusedIndex > 0) onMove(focusedIndex - 1);
-      break;
-    }
-
-    case "ArrowRight": {
-      e.preventDefault();
-      if (!current) break;
-      if (current.kind === "dir") {
-        if (!current.isExpanded) {
-          onToggle(current.relPath, true);
-        } else {
-          const firstChild = rows.findIndex(
-            (r, i) => i > focusedIndex && r.parentRelPath === current.relPath,
-          );
-          if (firstChild !== -1) onMove(firstChild);
-        }
-      }
-      break;
-    }
-
-    case "ArrowLeft": {
-      e.preventDefault();
-      if (!current) break;
-      if (current.kind === "dir" && current.isExpanded) {
-        onToggle(current.relPath, false);
-      } else {
-        const parentRelPath = current.parentRelPath;
-        if (parentRelPath !== undefined && parentRelPath !== "") {
-          const parentIdx = rows.findIndex((r) => r.relPath === parentRelPath);
-          if (parentIdx !== -1) onMove(parentIdx);
-        }
-      }
-      break;
-    }
-
-    case "Home": {
-      e.preventDefault();
-      onMove(0);
-      break;
-    }
-
-    case "End": {
-      e.preventDefault();
-      onMove(len - 1);
-      break;
-    }
-
-    case "Enter": {
-      e.preventDefault();
-      if (!current) break;
-      if (current.kind === "dir") {
-        onToggle(current.relPath, !current.isExpanded);
-      } else {
-        onActivate(current);
-      }
-      break;
-    }
-
-    case " ": {
-      e.preventDefault();
-      if (!current) break;
-      onActivate(current);
-      break;
-    }
-
-    default:
-      break;
+  if (step.kind === "move") onMove(step.to);
+  else if (step.kind === "toggle") onToggle(current.relPath, !current.isExpanded);
+  else if (step.kind === "activate") {
+    if (e.key === "Enter" && current.kind === "dir") {
+      onToggle(current.relPath, !current.isExpanded);
+    } else onActivate(current);
   }
 }
 

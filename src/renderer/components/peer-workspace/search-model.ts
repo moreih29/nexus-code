@@ -1,12 +1,19 @@
 import type { RpcResult } from "../../../../packages/remote-protocol/src/rpc";
-import type { SearchRange } from "../../../shared/search/types";
+import { createAbortError } from "../../../shared/abort";
+import type {
+  FileMatch,
+  SearchComplete,
+  SearchRange,
+  TextSearchQuery,
+} from "../../../shared/search/types";
+import { ipcCallResult } from "../../ipc/client";
 import { refreshPeerSessions } from "../../services/remote/room";
 import {
   type PeerWorkspaceTarget,
   peerTargetId,
   usePeerWorkspaceStore,
 } from "../../state/stores/peer-workspace";
-import type { FileGroup } from "../../state/stores/search";
+import { type FileGroup, SearchFailure } from "../../state/stores/search";
 import { peerPathKey, peerSearchResultPath } from "../../utils/peer-path";
 
 const PREVIEW_LIMIT = 512;
@@ -38,29 +45,6 @@ export function peerSearchResults(root: string, reply: RpcResult<"files.search">
   return { groups: [...groups.values()], matchesFound, truncated: reply.truncated === true };
 }
 
-export function parsePeerSearchFilters(input: string, folders: boolean): string[] | null {
-  const filters = [
-    ...new Set(
-      input
-        .split(",")
-        .map((part) => part.trim())
-        .filter(Boolean),
-    ),
-  ];
-  if (filters.length > 32) return null;
-  const valid = filters.every((filter) => {
-    const name = folders ? filter.replace(/\/$/, "") : filter;
-    return (
-      filter.length <= 256 &&
-      name.length > 0 &&
-      !name.includes("\0") &&
-      !name.replace(/^\*\./, "").includes("*") &&
-      !name.includes("/")
-    );
-  });
-  return valid ? filters : null;
-}
-
 export function peerSearchErrorKey(kind: string) {
   if (kind === "unsupported") return "peerWorkspace.updateNeeded";
   if (kind === "permission-denied") return "peerWorkspace.accessDenied";
@@ -70,6 +54,44 @@ export function peerSearchErrorKey(kind: string) {
 export function markMissingPeer(target: PeerWorkspaceTarget): void {
   usePeerWorkspaceStore.getState().markMissing(peerTargetId(target));
   refreshPeerSessions(target.deviceId);
+}
+
+export async function searchPeer(
+  target: PeerWorkspaceTarget,
+  query: TextSearchQuery,
+  signal: AbortSignal,
+  onProgress: (batch: FileMatch[]) => void,
+): Promise<SearchComplete> {
+  const started = performance.now();
+  const reply = await ipcCallResult(
+    "remote",
+    "peerFilesSearch",
+    {
+      deviceId: target.deviceId,
+      workspaceId: target.workspaceId,
+      query: query.pattern,
+      caseSensitive: query.isCaseSensitive,
+      wholeWord: query.isWordMatch,
+      regex: query.isRegExp,
+      include: query.includes,
+      exclude: query.excludes,
+    },
+    { signal },
+  );
+  if (signal.aborted) throw createAbortError();
+  if (!reply.ok) {
+    if (reply.kind !== "not-found") throw new SearchFailure(reply.kind, reply.message);
+    markMissingPeer(target);
+    throw createAbortError();
+  }
+  const { groups, matchesFound, truncated } = peerSearchResults(target.workspace.path, reply.value);
+  onProgress(groups);
+  return {
+    limitHit: truncated,
+    filesScanned: groups.length,
+    matchesFound,
+    elapsedMs: performance.now() - started,
+  };
 }
 
 export function openPeerResult(

@@ -167,6 +167,12 @@
       "useRegex": "정규식 사용",
       "useRegexTooltip": "정규식 사용 (Alt+R)"
     },
+    "filters": {
+      "title": "검색 필터",
+      "include": "포함할 파일 이름 또는 확장자",
+      "exclude": "제외할 파일 이름, 확장자 또는 폴더",
+      "invalid": "잘못된 필터 · 쉼표로 구분, 최대 32개, 항목당 256자"
+    },
     "viewMode": {
       "viewAsList": "목록으로 보기",
       "viewAsTree": "트리로 보기"
