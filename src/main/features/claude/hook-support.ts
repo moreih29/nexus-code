@@ -73,6 +73,12 @@ export function isInformationalNotification(payload: unknown): boolean {
   return INFORMATIONAL_NOTIFICATION_TYPES.has(notificationType(payload) ?? "");
 }
 
+export function isIdleNotification(payload: unknown): boolean {
+  const type = notificationType(payload);
+  if (type !== undefined) return type === "idle_prompt";
+  return extractNotificationMessage(payload) === "Claude is waiting for your input";
+}
+
 function notificationType(payload: unknown): string | undefined {
   if (typeof payload !== "object" || payload === null) return undefined;
   const type = (payload as Record<string, unknown>).notification_type;
