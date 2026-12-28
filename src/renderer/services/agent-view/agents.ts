@@ -1,5 +1,6 @@
 import type { WorkspaceMeta } from "../../../shared/types/workspace";
 import {
+  toWorkspaceColor,
   WORKSPACE_COLORS,
   type WorkspaceColor,
   workspaceColorToken,
@@ -67,6 +68,16 @@ export function sameAgents(a: Agents, b: Agents): boolean {
 }
 
 const WORKSPACE_PALETTE_SIZE = WORKSPACE_COLORS.length;
+
+export function remoteWorkspaceColor({
+  id,
+  color,
+}: {
+  readonly id: string;
+  readonly color?: string;
+}): string | undefined {
+  return color === undefined ? undefined : workspaceColor(id, toWorkspaceColor(color));
+}
 
 export function workspaceColor(rootId: string, color: WorkspaceColor = "auto"): string {
   const chosen = workspaceColorToken(color);

@@ -98,7 +98,9 @@ const allowedImports: readonly [file: string, module: string, ...names: string[]
   ["search-model.ts", `${remote}/room`, "refreshPeerSessions"],
   ["session-placement.ts", `${remote}/room`, "peerSessionsReadSequence", "refreshPeerSessions"],
   ["files-panel.tsx", `${remote}/room`, "PeerSessions"],
-  ["sidebar.tsx", `${remote}/room`, "PeerSessions"],
+  ["sidebar.tsx", `${agentView}/remote-session-actions`, "editPeerWorkspace"],
+  ["sidebar.tsx", `${remote}/room`, "PeerSessions", "peerServes"],
+  ["sidebar.tsx", `${remote}/session-message`, "remoteSessionMessage"],
   ["peer-session-views.tsx", `${agentView}/remote-new-menu`, "RemoteNewMenu"],
   [
     "peer-session-views.tsx",

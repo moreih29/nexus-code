@@ -121,7 +121,10 @@ export interface CliServices {
     name: string | undefined,
     color?: WorkspaceColor,
   ): Promise<{ workspace: WorkspaceMeta; added: boolean }>;
-  editWorkspace(id: string, edit: { name?: string; color?: WorkspaceColor }): WorkspaceMeta;
+  editWorkspace(
+    id: string,
+    edit: { name?: string; color?: WorkspaceColor; pinned?: boolean },
+  ): WorkspaceMeta;
   pinWorkspace(id: string, pinned: boolean): WorkspaceMeta;
   moveWorkspace(id: string, to: WorkspaceMove): WorkspaceMeta;
   shownTab(): { workspaceId: string; tabId: string } | null;

@@ -222,6 +222,10 @@ export const remoteAccountCalls = {
     z.object({ deviceId: z.string().min(1).max(64) }).merge(RPC_METHODS["workspace.create"].params),
     RPC_METHODS["workspace.create"].result,
   ),
+  peerWorkspaceEdit: call(
+    z.object({ deviceId: z.string().min(1).max(64) }).merge(RPC_METHODS["workspace.edit"].params),
+    RPC_METHODS["workspace.edit"].result,
+  ),
   peerChatConfig: call(
     z.object({ deviceId: z.string().min(1).max(64) }).merge(RPC_METHODS["chat.config"].params),
     RPC_METHODS["chat.config"].result,

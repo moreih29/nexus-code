@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { RemoteConsent } from "../../../packages/remote-protocol/src/rpc";
+import type { RemoteConsent, RemoteSessionGoal } from "../../../packages/remote-protocol/src/rpc";
 import type { RelaySender, TerminalOpener } from "../chat/relay";
 import type { NoteStorageEntry } from "../notes/types";
 import type { CustomShell } from "../pty/shell";
@@ -114,6 +114,7 @@ export interface CliSessionChat {
   readonly waiting?: CliChatWaiting;
   readonly limitResume?: CliLimitResume;
   readonly waitingId?: string;
+  readonly goal?: RemoteSessionGoal;
 }
 
 export interface CliSessionsSnapshotCursor {

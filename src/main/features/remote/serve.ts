@@ -187,6 +187,7 @@ export function serveWith(services: () => CliServices | null, watches: RemoteSer
     if (
       (method === "sessions.reorder" ||
         method === "sessions.markSeen" ||
+        method === "workspace.edit" ||
         method === "system.stats" ||
         method === "files.resolve" ||
         method === "files.grant") &&

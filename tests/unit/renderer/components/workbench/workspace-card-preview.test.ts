@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cardPreview } from "../../../../../src/renderer/components/workbench/workspace-row";
+import { cardPreview } from "../../../../../src/renderer/components/workbench/card-preview";
 
 const done = { status: "completed", message: "All tests pass.", since: 20 } as const;
 const failed = { status: "error", message: "The build broke.", since: 10 } as const;

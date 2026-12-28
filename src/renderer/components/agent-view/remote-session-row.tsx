@@ -3,12 +3,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import type { RoomPeer } from "../../../shared/remote/room";
+import { useAnswered } from "../../services/agent-sessions/answered-asks";
+import { remoteWorkspaceColor } from "../../services/agent-view/agents";
 import { remoteSessionKey } from "../../services/agent-view/layout";
 import type { RemoteResults } from "../../services/agent-view/remote-results";
 import { GROUP_OF, remoteGroupOf } from "../../services/agent-view/remote-session-tree";
-import { resumeTimeText } from "../../services/chat/limit-resume";
 import { remoteDisplayName, remoteTitle } from "../../services/remote/display-name";
+import { sessionGoalView } from "../../services/remote/goal";
 import { peerServes } from "../../services/remote/room";
+import { remoteSessionMessage } from "../../services/remote/session-message";
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import {
   listedRemoteTarget,
@@ -17,12 +20,15 @@ import {
   type RemoteTarget,
 } from "../../state/stores/remote-view";
 import { cn } from "../../utils/cn";
+import { AnswerButtons } from "../agent-list/row-answer";
 import { AgentMark } from "../agent-list/row-line";
 import { PlaceTag, type RowPlace, rowShellClass, SessionRowLines } from "../agent-list/session-row";
 import { FailureLabel, LookGlyph, useDurationLabel, WaitSign } from "../agent-list/session-status";
 import { GROUP_TINT, remoteStateLook } from "../agent-list/state-look";
 import { TaskRowLine } from "../agent-list/task-row-line";
+import { GoalLine } from "../chat/goal-bar";
 import { PANEL_SHOWN_BG, PanelMark, type PanelPlace, panelPlaceOf } from "./panel-mark";
+import { answerPeerSession } from "./remote-session-actions";
 import type { RemoteRowTree } from "./remote-session-branch";
 import {
   endSessionDrag,
@@ -80,6 +86,11 @@ export function OpenRemoteSessionRow({
       }
       parent={tree?.parent}
       family={tree?.family}
+      onAnswer={
+        peerServes(peer, session.kind === "terminal" ? "terminal.control" : "chat.control")
+          ? (requestId, allow) => answerPeerSession(peer.id, session, requestId, allow)
+          : undefined
+      }
       onOpen={() => {
         (onOpenSession ?? openRemoteSession)(listedRemoteTarget(peer, workspace, session));
         resultFeed?.markSeen([
@@ -93,7 +104,11 @@ export function OpenRemoteSessionRow({
 export function remotePlace(workspace: RemoteWorkspace): RowPlace {
   return workspace.parentId !== undefined
     ? { kind: "branch", name: remoteDisplayName(workspace.git?.branch ?? workspace.name) }
-    : { kind: "workspace", name: remoteDisplayName(workspace.name) };
+    : {
+        kind: "workspace",
+        name: remoteDisplayName(workspace.name),
+        color: remoteWorkspaceColor(workspace),
+      };
 }
 
 export function RemoteSessionRow({
@@ -102,6 +117,7 @@ export function RemoteSessionRow({
   deviceId,
   onReorder,
   onOpen,
+  onAnswer,
   device,
   place,
   parent,
@@ -116,6 +132,7 @@ export function RemoteSessionRow({
   deviceId?: string;
   onReorder?: SessionReorder;
   onOpen?: () => void;
+  onAnswer?: (requestId: string, allow: boolean) => Promise<void>;
   device?: string;
   place?: RowPlace;
   parent?: ReactNode;
@@ -127,13 +144,10 @@ export function RemoteSessionRow({
   const title = remoteTitle(session.title);
   const selected = where === "shown" || rest["aria-current"] === true;
   const state = t(remoteStateLook(session.state).labelKey);
-  const message =
-    session.waiting?.text ??
-    (session.limitWait
-      ? t("chat.limit_resume.status", {
-          time: resumeTimeText(session.limitWait.at, Date.now(), i18n.language),
-        })
-      : session.last);
+  const message = remoteSessionMessage(session, i18n.language);
+  const { waiting, goal } = session;
+  const requestId = waiting?.kind === "permission" ? waiting.requestId : undefined;
+  const answered = useAnswered(session, requestId);
   const dragRow = { key: session.tabId, deviceId, workspaceId: session.workspaceId };
   const { edge, dropProps } = useSessionDrop(dragRow, onReorder);
   const sign = session.failed ? (
@@ -156,7 +170,7 @@ export function RemoteSessionRow({
         {...rest}
         mark={<AgentMark session={session} />}
         title={title}
-        tooltip={session.last ? `${title}\n${session.last}` : title}
+        tooltip={message ? `${title}\n${message}` : title}
         emphasized={lively}
         tags={
           (place || parent) && (
@@ -205,7 +219,7 @@ export function RemoteSessionRow({
           "absolute inset-0 rounded-(--radius-raised) outline-none focus-visible:ring-1 focus-visible:ring-ring",
           "data-[state=open]:bg-[var(--state-hover-bg)]",
         )}
-        title={session.last ? `${title}\n${session.last}` : title}
+        title={message ? `${title}\n${message}` : title}
         data-testid="remote-session-row"
       />
       <SessionRowLines
@@ -234,6 +248,24 @@ export function RemoteSessionRow({
         }
         family={family}
       />
+      {onAnswer && requestId !== undefined && !answered && (
+        <AnswerButtons
+          key={requestId}
+          answer={(allow) => onAnswer(requestId, allow)}
+          testId="remote-session-answer"
+        />
+      )}
+      {goal && session.kind !== "terminal" && (
+        <div className="pointer-events-none relative">
+          <GoalLine
+            tab={{
+              goal: sessionGoalView(goal, session.kind),
+              running: goal.running,
+              startedAt: goal.startedAt,
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

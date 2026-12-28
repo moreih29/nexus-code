@@ -1,10 +1,7 @@
 import type { RemoteSession } from "../../../../packages/remote-protocol/src/rpc";
 import type { ClaudeStatus } from "../../../shared/claude/status";
-import { cutText } from "../../../shared/util/cut-text";
-import { plainPreview } from "../../services/agent-sessions/preview";
 import { STATUS_PRIORITY } from "../../state/stores/claude-status";
-
-const PREVIEW_CHARS = 50;
+import { cardPreview } from "../workbench/card-preview";
 
 export function peerSessionStatus(session: RemoteSession): ClaudeStatus {
   if (session.failed && session.state !== "ended") return "error";
@@ -37,13 +34,15 @@ export function peerWorkspaceStatus(
 export function peerWorkspacePreview(
   sessions: readonly RemoteSession[],
   workspaceIds: ReadonlySet<string>,
+  status: ClaudeStatus | null,
+  messageOf: (session: RemoteSession) => string | undefined,
 ): string | null {
-  let latest: RemoteSession | undefined;
-  for (const session of sessions) {
-    if (!workspaceIds.has(session.workspaceId) || !session.last) continue;
-    if (!latest || (session.since ?? 0) > (latest.since ?? 0)) latest = session;
-  }
-  if (!latest?.last) return null;
-  const line = plainPreview(latest.last);
-  return line.length > PREVIEW_CHARS ? `${cutText(line, PREVIEW_CHARS)}…` : line;
+  const entries = sessions
+    .filter(({ workspaceId }) => workspaceIds.has(workspaceId))
+    .map((session) => ({
+      status: peerSessionStatus(session),
+      message: messageOf(session),
+      since: session.since ?? 0,
+    }));
+  return cardPreview(entries, status && { status, estimated: false });
 }

@@ -17,9 +17,12 @@ function withOpenerDetail<T extends SessionsList>(list: T, detail: OpenerDetail)
   return {
     ...list,
     sessions: list.sessions.map((session) => {
-      if (!session.openedBy) return session;
       const { openedBy, ...rest } = session;
-      if (detail === "none") return rest;
+      if (detail === "none") {
+        const { goal: _goal, ...bare } = rest;
+        return bare;
+      }
+      if (!openedBy) return session;
       const { name: _name, device, ...reference } = openedBy;
       return {
         ...rest,
@@ -42,7 +45,7 @@ function fitListing<T extends SessionsList>(
       log.warn(
         level === "references"
           ? "Omitted session opener names to fit the remote message limit"
-          : "Omitted session opener references to fit the remote message limit",
+          : "Omitted session opener references and goals to fit the remote message limit",
       );
     }
     return { list: candidate, detail: level };

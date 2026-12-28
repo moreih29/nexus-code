@@ -111,6 +111,7 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
     chat: options.allowControl.get(),
     terminal: options.allowTerminal.get(),
   });
+  const schemaOf = (id: string) => room?.state().peers.find((p) => p.id === id)?.schema;
   const sessionWatches = new SessionWatches({
     snapshot: async (from) => {
       const services = options.services();
@@ -118,7 +119,7 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
       const snapshot = await snapshotSessions(services, git, options.notes, "sessions.watch", from);
       return {
         ...snapshot,
-        forDevice: () => snapshot.forDevice(controls()),
+        forDevice: (to) => snapshot.forDevice(controls(), schemaOf(to)),
       };
     },
     notify: (to, update) => room?.notify(to, "sessions.update", update) ?? Promise.resolve(false),
@@ -329,6 +330,7 @@ export async function registerRemoteChannel(options: RemoteChannelOptions): Prom
         fileGrants,
         ...(options.legacyOutsideFiles ? { legacyOutsideFiles: options.legacyOutsideFiles } : {}),
         deviceName: (id) => room?.state().peers.find((p) => p.id === id)?.name,
+        deviceSchema: schemaOf,
         controls,
       }),
       onChange: setRoomState,

@@ -29,7 +29,14 @@ export const SERVES: readonly Capability[] = [
   "notes.write",
   "notes.audio",
   "notes.delete",
+  "workspace.edit",
 ];
+
+const CONTROLS: ReadonlySet<Capability> = new Set([
+  "chat.control",
+  "workspace.create",
+  "workspace.edit",
+]);
 
 export function servesWith(
   allowControl: boolean,
@@ -40,7 +47,7 @@ export function servesWith(
 ): readonly Capability[] {
   return SERVES.filter(
     (c) =>
-      ((c !== "chat.control" && c !== "workspace.create") || allowControl) &&
+      (!CONTROLS.has(c) || allowControl) &&
       (c !== "files.write" || (allowControl && allowAgents)) &&
       (c !== "terminal.control" || allowTerminal) &&
       (c !== "agents" || allowAgents) &&

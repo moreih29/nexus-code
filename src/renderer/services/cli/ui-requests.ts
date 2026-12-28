@@ -12,6 +12,8 @@ import { inboxNow, markSessionRead } from "../agent-sessions/use-inbox";
 import { orderedSidebarSessions } from "../agent-view/session-order";
 import { existingChatController } from "../chat/claude/controller";
 import { existingCodexController } from "../chat/codex/controller";
+import { rowGoalOf } from "../chat/goal";
+import { chatKey, useChatStore } from "../chat/store";
 import { focusHolder, restoreFocus } from "../keep-focus";
 import { startTerminalWatch, stopTerminalWatch } from "../remote/terminal-watch";
 import { getTerminalController } from "../terminal/terminal-registry";
@@ -161,7 +163,10 @@ const handlers: { [K in CliUiOp]: CliUiHandler<K> } = {
     sessionsSnapshot(args, {
       readRevision: readSessionsRevision,
       listTabs: (workspaceId) => listTabs(workspaceId, true),
-      peekChat: (workspaceId, tabId) => peekChatInfo(workspaceId, tabId, true),
+      peekChat: (workspaceId, tabId) => ({
+        ...peekChatInfo(workspaceId, tabId, true),
+        goal: rowGoalOf(useChatStore.getState().tabs[chatKey(workspaceId, tabId)]),
+      }),
       readUnread: unreadResultsMap,
     }),
   "sessions.markSeen": async ({ seen }) => {

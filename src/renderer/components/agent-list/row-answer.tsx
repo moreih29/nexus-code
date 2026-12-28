@@ -23,7 +23,6 @@ export function RowAnswer({
   testId?: string;
 }) {
   const { t } = useTranslation();
-  const [sending, setSending] = useState(false);
   const firstRequest = useFirstPermission(session);
   const asks = useUnansweredAsks(session, activity?.asks ?? NO_ASKS);
   let answer: ((allow: boolean) => Promise<void>) | null = null;
@@ -58,9 +57,19 @@ export function RowAnswer({
       };
     }
   }
-  if (!answer) return null;
+  return answer && <AnswerButtons answer={answer} testId={testId} />;
+}
+
+export function AnswerButtons({
+  answer,
+  testId,
+}: {
+  answer: (allow: boolean) => Promise<void>;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+  const [sending, setSending] = useState(false);
   const send = (allow: boolean) => {
-    if (!answer) return;
     setSending(true);
     answer(allow)
       .catch((failure: unknown) =>

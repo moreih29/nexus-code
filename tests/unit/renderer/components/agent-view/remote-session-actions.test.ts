@@ -28,7 +28,9 @@ mock.module("../../../../../src/renderer/components/ui/confirm-dialog", () => ({
 }));
 
 const {
+  answerPeerSession,
   closePeerSession,
+  editPeerWorkspace,
   newPeerChat,
   newPeerTerminal,
   renamePeerSession,
@@ -175,6 +177,44 @@ describe("renaming another computer's session", () => {
         args: { deviceId: "d2", workspaceId: "w1", tabId: "c1", title: "dev server" },
       },
     ]);
+  });
+});
+
+describe("answering another computer's request from its row", () => {
+  const chat = { ...where, tabId: "c1", kind: "claude" as const };
+
+  test("a chat's through the chat, a terminal's through the terminal", async () => {
+    await answerPeerSession("d2", chat, "r1", true);
+    await answerPeerSession("d2", { ...chat, kind: "terminal" }, "r2", false);
+    const at = { deviceId: "d2", workspaceId: "w1", tabId: "c1" };
+    expect(calls).toEqual([
+      { method: "peerChatAnswer", args: { ...at, requestId: "r1", decision: "allow" } },
+      { method: "peerTerminalAnswer", args: { ...at, requestId: "r2", decision: "deny" } },
+    ]);
+  });
+
+  test("one that did not take it is told", async () => {
+    answers.peerChatAnswer = [refused("unavailable", "Device offline")];
+    await expect(answerPeerSession("d2", chat, "r1", true)).rejects.toThrow();
+  });
+});
+
+describe("editing another computer's workspace", () => {
+  test("sends only what changed, a long name cut to what the host takes", async () => {
+    expect(await editPeerWorkspace("d2", "w1", { color: "blue" })).toBe(true);
+    expect(await editPeerWorkspace("d2", "w1", { name: "n".repeat(300) })).toBe(true);
+    const at = { deviceId: "d2", workspaceId: "w1" };
+    expect(calls).toEqual([
+      { method: "peerWorkspaceEdit", args: { ...at, color: "blue" } },
+      { method: "peerWorkspaceEdit", args: { ...at, name: "n".repeat(200) } },
+    ]);
+  });
+
+  test("a refusal is told", async () => {
+    answers.peerWorkspaceEdit = [refused("forbidden", "not served")];
+    expect(await errorsWhile(() => editPeerWorkspace("d2", "w1", { pinned: true }))).toHaveLength(
+      1,
+    );
   });
 });
 

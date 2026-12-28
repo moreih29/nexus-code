@@ -29,6 +29,7 @@ export interface RemoteServeOptions {
   photoQuota?: PhotoQuota;
   agents?: AgentGate;
   deviceName?: (id: string) => string | undefined;
+  deviceSchema?: (id: string) => string | undefined;
   folders?: FolderSystem;
   controls?: () => ConsentControls;
   fileGrants?: FileGrants;
