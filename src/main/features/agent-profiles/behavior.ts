@@ -15,6 +15,7 @@ import { localDefaultDir, localProfileDir, prepareLocalProfile } from "./local";
 import { checkToml, editToml, readTomlKey, type TomlEdit } from "./toml-edit";
 
 const MISSING = "missing";
+const BOM = "\ufeff";
 
 function versionOf(text: string | null): string {
   return text === null ? MISSING : createHash("sha1").update(text).digest("hex");
@@ -57,7 +58,7 @@ function isObject(value: unknown): value is JsonObject {
 
 function parseJson(text: string): JsonObject {
   if (text.trim() === "") return {};
-  const parsed: unknown = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  const parsed: unknown = JSON.parse(text.startsWith(BOM) ? text.slice(1) : text);
   if (!isObject(parsed)) throw new Error("the top level is not an object");
   return parsed;
 }
@@ -272,8 +273,11 @@ function applyJson(
         : jsonSet(root, field.path, value);
     if (!done) return { unsupported: field.id };
   }
-  const body = JSON.stringify(root, null, jsonIndent(text));
-  return { text: text === "" || text.endsWith("\n") ? `${body}\n` : body };
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const body = JSON.stringify(root, null, jsonIndent(text)).replaceAll("\n", eol);
+  const start = text.startsWith(BOM) ? BOM : "";
+  const end = text === "" || text.endsWith("\n") ? eol : "";
+  return { text: `${start}${body}${end}` };
 }
 
 function editsOf(

@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
+  editClaudeSettings,
   readBehavior,
   unshareBehaviorFile,
   writeBehavior,
@@ -106,6 +107,17 @@ describe("settings.json", () => {
     expect(await read(file)).toBe(
       `${JSON.stringify({ ...before, language: "Korean", alwaysThinkingEnabled: false }, null, "\t")}\n`,
     );
+  });
+
+  test.each([
+    [
+      "line ends of Windows",
+      '{\r\n  "a": "1\\n2"\r\n}\r\n',
+      '{\r\n  "a": "1\\n2",\r\n  "model": "opus"\r\n}\r\n',
+    ],
+    ["a byte order mark", '\ufeff{\n  "a": 1\n}', '\ufeff{\n  "a": 1,\n  "model": "opus"\n}'],
+  ])("keeps %s", (_, before, after) => {
+    expect(editClaudeSettings(before, { model: "opus" })).toBe(after);
   });
 
   test("a default value removes the key, and a table it empties", async () => {
