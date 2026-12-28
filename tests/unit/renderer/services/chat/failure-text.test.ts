@@ -22,6 +22,12 @@ test("a conversation whose record is gone says so, whichever agent told it", () 
   expect(shownFailure("no rollout found for thread id 1", "codex")).toBe(gone);
 });
 
+test("a program that could not start is told without the agent's own words", () => {
+  const text = "chat.start: /opt/claude: no such file or directory";
+  expect(shownFailure(text, "claude")).toBe(en.chat.phase.failed);
+  expect(shownFailure(text, "codex")).toBe(en.chat.codex.failed);
+});
+
 test("a program that exited is named only when the chat's agent is known", () => {
   const text = "the program exited (code 1)";
   expect(shownFailure(text, "codex")).toBe("Codex exited");

@@ -10,6 +10,7 @@ export function notFoundText(agent: ChatAgent): string {
   return `${agent} was not found where the workspace runs`;
 }
 
+const START_FAILED = "chat.start: ";
 const EXITED = new RegExp(`^${PROGRAM_EXITED}(?: \\((?:code|signal) \\S+\\))?$`);
 
 export const FAILURE = {
@@ -50,6 +51,7 @@ export function failureKey(agent: ChatAgent, text: string): string | undefined {
   const codex = agent === "codex";
   if (EXITED.test(text)) return codex ? "chat.notice.exited_codex" : "chat.notice.exited";
   if (text === notFoundText(agent)) return codex ? "chat.codex.not_found" : "chat.phase.not_found";
+  if (text.startsWith(START_FAILED)) return codex ? "chat.codex.failed" : "chat.phase.failed";
   if (text === TURN_FAILED) return "chat.notice.error";
   return commonKey(text);
 }
