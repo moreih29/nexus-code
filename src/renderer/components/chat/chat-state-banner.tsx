@@ -4,6 +4,7 @@ import { type BannerScope, useBannerDismissal } from "../../hooks/use-banner-dis
 import { MIN_CLAUDE_VERSION } from "../../services/chat/claude/versions";
 import { MIN_CODEX_VERSION } from "../../services/chat/codex/controller";
 import { conversationGone } from "../../services/chat/conversation-gone";
+import { shownFailure } from "../../services/chat/failure-text";
 import type { ChatTabState } from "../../services/chat/store";
 import { Banner } from "../ui/banner";
 
@@ -24,6 +25,15 @@ export function phaseStatusOf(
 ): ChatNoticeStatus {
   const { phase, error, version, phaseRevision, model } = state;
   return { agent, process: model.process, phase, error, version, exit: model.exit, phaseRevision };
+}
+
+export function failureDetails(
+  { error, agent }: Pick<ChatNoticeStatus, "error" | "agent">,
+  headline: string,
+): string | undefined {
+  if (!error) return undefined;
+  const shown = shownFailure(error, agent);
+  return shown === headline ? error : shown;
 }
 
 export function ChatPhaseBanner({
@@ -100,7 +110,7 @@ export function ChatPhaseBanner({
           variant="error"
           message={words("not_found")}
           dismiss={dismiss}
-          details={status.error}
+          details={failureDetails(status, words("not_found"))}
           {...(retry ? { actions: retry } : {})}
         />,
       );
@@ -117,7 +127,9 @@ export function ChatPhaseBanner({
               : words("failed")
           }
           dismiss={dismiss}
-          details={status.error === "old-version" ? undefined : status.error}
+          details={
+            status.error === "old-version" ? undefined : failureDetails(status, words("failed"))
+          }
           {...(retry ? { actions: retry } : {})}
         />,
       );
