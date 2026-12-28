@@ -1,10 +1,8 @@
-import { Bot, FileDiff, GitCommitHorizontal, NotebookPen, Plus } from "lucide-react";
+import { Bot, FileDiff, GitCommitHorizontal, NotebookPen } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RoomPeer } from "../../../shared/remote/room";
-import { fadeMask, useStripOverflow } from "../../hooks/use-strip-overflow";
-import { useTabInSight } from "../../hooks/use-tab-in-sight";
 import { remoteTitle } from "../../services/remote/display-name";
 import { type PeerReach, peerServes } from "../../services/remote/room";
 import { returnFromPeerWorkspace } from "../../state/operations/workspace-selection";
@@ -16,7 +14,6 @@ import {
   peerTargetId,
   usePeerWorkspaceStore,
 } from "../../state/stores/peer-workspace";
-import { useUIStore } from "../../state/stores/ui";
 import { copyTextViaIpc } from "../../utils/clipboard";
 import { cn } from "../../utils/cn";
 import { workspacePathParts } from "../../utils/path";
@@ -26,11 +23,11 @@ import { type PeerSessionRef, renamePeerSession } from "../agent-view/remote-ses
 import { RemoteStateGlyph } from "../agent-view/remote-session-row";
 import { FileLookBody, FileLookControls, useFileLookView } from "../chat/file-look";
 import { FileIcon } from "../files/file-tree/file-icon";
-import { Button } from "../ui/button";
 import { DropdownMenuItem } from "../ui/dropdown-menu";
 import { EmptyState } from "../ui/empty-state";
-import { OverflowTabsMenu } from "../workspace/tabs/overflow-tabs-menu";
 import { TabItem } from "../workspace/tabs/tab-item";
+import { NewTabButton, TAB_STRIP_CLASS, TabStrip } from "../workspace/tabs/tab-strip";
+import { showPeerAgentList } from "./agent-list-panel";
 import { PeerCommitTabBody } from "./commit-tab";
 import { PeerDiffTabBody } from "./diff-tab";
 import { peerGitDisplayPath } from "./git-path-label";
@@ -162,15 +159,6 @@ export function PeerWorkspacePanel({
       },
     ];
   });
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  const overflow = useStripOverflow(
-    stripRef,
-    faces.map((face) => face.value),
-    (strip, value) => strip.querySelector(`[data-tab-id="${CSS.escape(value)}"]`),
-  );
-  useTabInSight(stripRef, view.activePath, (strip) =>
-    strip.querySelector('[role="tab"][data-state="active"]'),
-  );
   const closeAll = (keys: readonly string[]) => {
     for (const key of keys) close(id, key);
   };
@@ -194,10 +182,12 @@ export function PeerWorkspacePanel({
       closeAll: () => closeAll(keys),
       ...(path !== undefined
         ? {
-            copyPath: () => void copyTextViaIpc(path),
-            copyRelativePath: () => {
-              const { directory, fileName } = workspacePathParts(path, root);
-              void copyTextViaIpc(`${directory}${fileName}`);
+            paths: {
+              copyPath: () => void copyTextViaIpc(path),
+              copyRelativePath: () => {
+                const { directory, fileName } = workspacePathParts(path, root);
+                void copyTextViaIpc(`${directory}${fileName}`);
+              },
             },
           }
         : {}),
@@ -235,33 +225,11 @@ export function PeerWorkspacePanel({
               onValueChange={(value) => select(id, decodeURIComponent(value))}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="flex h-9 shrink-0 items-center px-1.5">
-                <div
-                  ref={stripRef}
-                  className="h-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                  style={{ maskImage: fadeMask(overflow) }}
-                >
-                  <Tabs.List
-                    aria-label={t("tabBar.open_tabs")}
-                    className="flex h-full w-max items-center"
-                  >
-                    {faces.map((face, index) => (
-                      <TabItem
-                        key={face.key}
-                        readOnly
-                        value={face.value}
-                        label={face.label}
-                        icon={face.icon}
-                        glyph={face.glyph}
-                        menu={menuOf(index)}
-                        onClose={() => close(id, face.key)}
-                      />
-                    ))}
-                  </Tabs.List>
-                </div>
-                <OverflowTabsMenu
-                  hidden={overflow.hidden}
-                  renderTab={(value) => {
+              <div className={TAB_STRIP_CLASS}>
+                <TabStrip
+                  ids={faces.map((face) => face.value)}
+                  activeId={view.activePath}
+                  renderHidden={(value) => {
                     const face = faces.find((each) => each.value === value);
                     return (
                       face && (
@@ -272,37 +240,38 @@ export function PeerWorkspacePanel({
                       )
                     );
                   }}
-                  onSelect={(value) => select(id, decodeURIComponent(value))}
-                />
-                {reachable && peer && (
-                  <RemoteNewMenu
-                    peer={peer}
-                    workspace={target.workspace}
-                    onOpenSession={(session) => showPeerWorkspaceSession(target, session)}
-                    terminalFirst
-                    trigger={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="ml-0 size-8 shrink-0 text-muted-foreground hover:text-foreground"
-                        aria-label={t("tabBar.new_tab")}
-                        data-testid="remote-new-menu"
+                  onSelectHidden={(value) => select(id, decodeURIComponent(value))}
+                  newTab={
+                    reachable &&
+                    peer && (
+                      <RemoteNewMenu
+                        peer={peer}
+                        workspace={target.workspace}
+                        onOpenSession={(session) => showPeerWorkspaceSession(target, session)}
+                        terminalFirst
+                        trigger={<NewTabButton data-testid="remote-new-menu" />}
                       >
-                        <Plus aria-hidden width={16} height={16} strokeWidth={1.5} />
-                      </Button>
-                    }
-                  >
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        usePeerWorkspaceStore.getState().setFilesMode(id, "agents");
-                        useUIStore.getState().setPanelHidden("files", false);
-                      }}
-                    >
-                      <Bot aria-hidden className="mr-1.5 size-3.5 shrink-0" />
-                      <span className="flex-1">{t("tabBar.agent_list")}</span>
-                    </DropdownMenuItem>
-                  </RemoteNewMenu>
-                )}
+                        <DropdownMenuItem onSelect={() => showPeerAgentList(target)}>
+                          <Bot aria-hidden className="mr-1.5 size-3.5 shrink-0" />
+                          <span className="flex-1">{t("tabBar.agent_list")}</span>
+                        </DropdownMenuItem>
+                      </RemoteNewMenu>
+                    )
+                  }
+                >
+                  {faces.map((face, index) => (
+                    <TabItem
+                      key={face.key}
+                      readOnly
+                      value={face.value}
+                      label={face.label}
+                      icon={face.icon}
+                      glyph={face.glyph}
+                      menu={menuOf(index)}
+                      onClose={() => close(id, face.key)}
+                    />
+                  ))}
+                </TabStrip>
               </div>
               {view.tabs.length === 0 && (
                 <EmptyState
@@ -337,6 +306,7 @@ export function PeerWorkspacePanel({
                       canRead={canReadGit}
                       updateNeeded={gitUpdateNeeded}
                       rejoin={rejoin}
+                      onClose={() => close(id, key)}
                     />
                   );
                 }

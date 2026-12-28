@@ -1,16 +1,6 @@
-import {
-  CornerDownRight,
-  Ellipsis,
-  FileDiff,
-  Folder,
-  GitBranch,
-  Hourglass,
-  MessageSquarePlus,
-  SquareTerminal,
-} from "lucide-react";
+import { CornerDownRight, Folder, GitBranch, Hourglass } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { copyTextViaIpc } from "@/utils/clipboard";
 import { cn } from "@/utils/cn";
 import type { TerminalWait } from "../../../shared/sessions/agent-state";
 import {
@@ -34,13 +24,7 @@ import { workspaceTrees } from "../../services/agent-view/sidebar-tree";
 import { chatKey, useChatStore } from "../../services/chat/store";
 import { useAgentViewStore } from "../../state/stores/agent-view";
 import { useUIStore } from "../../state/stores/ui";
-import { Button } from "../ui/button";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
+import { DropdownMenuItem } from "../ui/dropdown-menu";
 import { tooltipProps } from "../ui/tooltip";
 import { AgentRows } from "./agent-rows";
 import { LocalSessionMenu } from "./local-session-menu";
@@ -49,8 +33,9 @@ import { PlaceTag } from "./session-row";
 import { SessionSign, stateColor, useDurationLabel } from "./session-status";
 import { FamilyFold, ParentCaption, SessionTreeBranch } from "./session-tree-rows";
 import { AgentMark, ListNote } from "./status-view";
+import { TaskHeaderActions } from "./task-header-actions";
 import { TaskInfo } from "./task-info";
-import { TaskHeaderAction, TaskHeaderLine, TaskRowLine } from "./task-row-line";
+import { TaskHeaderLine, TaskRowLine } from "./task-row-line";
 
 interface TaskViewProps {
   family: SessionFamily;
@@ -289,51 +274,22 @@ function TaskHeader({
       menuOpen={menuOpen}
       testId="agent-list-task-header"
       actions={
-        <>
-          <TaskHeaderAction
-            label={t("agentList.detail.show_changes")}
-            onClick={() => showChanges(workspace.id)}
-          >
-            <FileDiff aria-hidden className="size-3.5" />
-          </TaskHeaderAction>
-          <TaskHeaderAction
-            label={t("agentList.task.open_terminal")}
-            onClick={() => openWorktreeTerminal(workspace)}
-          >
-            <SquareTerminal aria-hidden className="size-3.5" />
-          </TaskHeaderAction>
-          <TaskHeaderAction
-            label={t("agentList.list.new_claude")}
-            onClick={() => openWorktreeChat(workspace)}
-          >
-            <MessageSquarePlus aria-hidden className="size-3.5" />
-          </TaskHeaderAction>
-          <DropdownMenuRoot onOpenChange={setMenuOpen}>
-            <DropdownMenuTrigger>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                className="size-6"
-                tooltip={t("agentList.task.more")}
-              >
-                <Ellipsis aria-hidden className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void copyTextViaIpc(path)}>
-                {t("agentList.task.copy_path")}
-              </DropdownMenuItem>
-              {!worktree.isRoot && (
-                <DropdownMenuItem
-                  className="text-(--state-error-fg)"
-                  onSelect={() => removeTask(workspace.id)}
-                >
-                  {t("agentList.detail.remove_task")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenuRoot>
-        </>
+        <TaskHeaderActions
+          path={path}
+          onShowChanges={() => showChanges(workspace.id)}
+          onOpenTerminal={() => openWorktreeTerminal(workspace)}
+          onOpenChat={() => openWorktreeChat(workspace)}
+          onMenuOpenChange={setMenuOpen}
+        >
+          {!worktree.isRoot && (
+            <DropdownMenuItem
+              className="text-(--state-error-fg)"
+              onSelect={() => removeTask(workspace.id)}
+            >
+              {t("agentList.detail.remove_task")}
+            </DropdownMenuItem>
+          )}
+        </TaskHeaderActions>
       }
     />
   );

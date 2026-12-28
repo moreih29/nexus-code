@@ -2,6 +2,7 @@ import i18next from "i18next";
 import type { MenuItemSpec } from "@/components/ui/context-menu";
 import { SHORTCUTS } from "@/keybindings/shortcut-labels";
 import { revealInOSLabel } from "@/utils/reveal-label";
+import { closeTabItems, copyPathItems, renameTabItem } from "../tabs/tab-menu-items";
 import type { useGroupActions } from "./use-group-actions";
 
 type GroupActions = ReturnType<typeof useGroupActions>;
@@ -46,44 +47,20 @@ export function buildGroupTabBarMenuItems({
   });
 
   if (context.canRename) {
-    items.push({
-      kind: "item",
-      label: t("tabBar.rename_tab_menu"),
-      onSelect: renameTab,
-    });
+    items.push(renameTabItem(renameTab));
   }
 
   items.push({ kind: "separator" });
 
-  items.push({
-    kind: "item",
-    label: t("tabBar.close"),
-    shortcut: SHORTCUTS.closeTab,
-    onSelect: actions.close,
-  });
-  items.push({
-    kind: "item",
-    label: t("tabBar.close_others"),
-    shortcut: SHORTCUTS.closeOthers || undefined,
-    onSelect: actions.closeOthers,
-  });
-  items.push({
-    kind: "item",
-    label: t("tabBar.close_all_right"),
-    onSelect: actions.closeAllToRight,
-  });
-  items.push({
-    kind: "item",
-    label: t("tabBar.close_saved"),
-    shortcut: SHORTCUTS.closeSaved,
-    onSelect: actions.closeSaved,
-  });
-  items.push({
-    kind: "item",
-    label: t("tabBar.close_all"),
-    shortcut: SHORTCUTS.closeAll,
-    onSelect: actions.closeAll,
-  });
+  items.push(
+    ...closeTabItems({
+      close: actions.close,
+      closeOthers: actions.closeOthers,
+      closeToRight: actions.closeAllToRight,
+      closeSaved: actions.closeSaved,
+      closeAll: actions.closeAll,
+    }),
+  );
   items.push({ kind: "separator" });
 
   items.push({
@@ -112,18 +89,7 @@ export function buildGroupTabBarMenuItems({
       });
       items.push({ kind: "separator" });
     }
-    items.push({
-      kind: "item",
-      label: t("tabBar.copy_path"),
-      shortcut: SHORTCUTS.copyPath,
-      onSelect: copyPath,
-    });
-    items.push({
-      kind: "item",
-      label: t("tabBar.copy_relative_path"),
-      shortcut: SHORTCUTS.copyRelativePath,
-      onSelect: copyRelativePath,
-    });
+    items.push(...copyPathItems({ copyPath, copyRelativePath }));
   }
 
   return items;

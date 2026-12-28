@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { ChevronDown, ChevronRight, Folder, GitBranch, Laptop, Server } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, Laptop, Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import { toSlashPath } from "../../../shared/fs/drive-path";
@@ -184,7 +184,7 @@ function PeerWorkspaceRow({
       }
       path={path || workspace.path}
       pathTitle={workspace.path}
-      branch={branchLabel(t, workspace.git)}
+      branch={peerBranchLabel(t, workspace.git)}
       tasks={ids.size - 1}
       attention={status}
       glyph={status && { status, estimated: false }}
@@ -203,19 +203,7 @@ function PeerWorkspaceRow({
   );
 }
 
-function branchLabel(t: TFunction, git: RemoteWorkspace["git"]): string {
+export function peerBranchLabel(t: TFunction, git: RemoteWorkspace["git"]): string {
   const changes = git?.uncommitted ? t("peerWorkspace.changes", { count: git.uncommitted }) : null;
   return [git?.branch, changes].filter(Boolean).join(" · ");
-}
-
-export function PeerWorkspaceBranch({ git }: { git: RemoteWorkspace["git"] }) {
-  const { t } = useTranslation();
-  const label = branchLabel(t, git);
-  if (!label) return null;
-  return (
-    <span className="flex min-w-0 items-center gap-1 text-app-micro opacity-70" title={label}>
-      <GitBranch className="size-3 shrink-0" aria-hidden="true" />
-      <span className="truncate">{label}</span>
-    </span>
-  );
 }
