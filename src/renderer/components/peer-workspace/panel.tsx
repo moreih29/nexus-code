@@ -1,9 +1,10 @@
-import { Bot, FileDiff, GitCommitHorizontal, NotebookPen } from "lucide-react";
+import { Bot } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { type ReactNode, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RoomPeer } from "../../../shared/remote/room";
 import { remoteTitle } from "../../services/remote/display-name";
+import { peerGitPaths } from "../../services/remote/peer-git-paths";
 import { type PeerReach, peerServes } from "../../services/remote/room";
 import { returnFromPeerWorkspace } from "../../state/operations/workspace-selection";
 import {
@@ -17,12 +18,12 @@ import {
 import { copyTextViaIpc } from "../../utils/clipboard";
 import { cn } from "../../utils/cn";
 import { workspacePathParts } from "../../utils/path";
+import { peerPathKey } from "../../utils/peer-path";
 import { useSessionRename } from "../agent-list/session-menu";
 import { RemoteNewMenu } from "../agent-view/remote-new-menu";
 import { type PeerSessionRef, renamePeerSession } from "../agent-view/remote-session-actions";
-import { RemoteStateGlyph } from "../agent-view/remote-session-row";
 import { FileLookBody, FileLookControls, useFileLookView } from "../chat/file-look";
-import { FileIcon } from "../files/file-tree/file-icon";
+import { kindToColorVar } from "../files/file-tree/git-decoration";
 import { DropdownMenuItem } from "../ui/dropdown-menu";
 import { EmptyState } from "../ui/empty-state";
 import { TabItem } from "../workspace/tabs/tab-item";
@@ -31,11 +32,13 @@ import { showPeerAgentList } from "./agent-list-panel";
 import { PeerCommitTabBody } from "./commit-tab";
 import { PeerDiffTabBody } from "./diff-tab";
 import { peerGitDisplayPath } from "./git-path-label";
+import { peerGitDecorations } from "./git-tree";
 import { PeerReadOnlyBadge } from "./labels";
 import { PeerNoteTabBody } from "./note-tab";
 import { showPeerWorkspaceSession } from "./session-placement";
-import { PeerSessionTabBody, peerSessionIcons } from "./session-tab";
+import { PeerSessionTabBody } from "./session-tab";
 import { PeerStatusBar } from "./status-bar";
+import { type PeerTabFace, peerPathFace, peerPlainFace, peerSessionFace } from "./tab-face";
 import { peerTabMenu } from "./tab-menu";
 
 export function PeerWorkspacePanel({
@@ -81,55 +84,29 @@ export function PeerWorkspacePanel({
       : { ...workspacePathParts(tab.path, root), outsideWorkspace: false };
   });
   const canReadGit = shown && reachable && !gitUpdateNeeded;
-  const faces = view.tabs.flatMap((tab, index): TabFace[] => {
+  const decorations = useMemo(() => peerGitDecorations(root, status), [root, status]);
+  const faces = view.tabs.flatMap((tab, index): PanelTabFace[] => {
     const key = peerTabId(tab);
-    const value = encodeURIComponent(key);
+    const base = { key, value: encodeURIComponent(key) };
     if (tab.type === "peer.session") {
-      const Icon = peerSessionIcons[tab.target.kind];
-      const { kind } = tab.target;
-      const title =
-        remoteTitle(tab.target.title) ||
-        t(
-          kind === "terminal"
-            ? "terminal.default_title"
-            : kind === "claude"
-              ? "chat.tab_title"
-              : "chat.codex.tab_title",
-        );
       return [
         {
-          key,
-          value,
-          label: tab.gone ? `${title} · ${t("peerWorkspace.sessionGone")}` : title,
-          icon: <Icon className="size-3.5" aria-hidden="true" />,
-          glyph: tab.gone ? undefined : <RemoteStateGlyph target={tab.target} />,
+          ...base,
+          ...peerSessionFace(t, tab, view.sessions),
+          attention: !tab.gone && tab.target.state === "needs-you",
         },
       ];
     }
     if (tab.type === "peer.commit") {
-      return [
-        {
-          key,
-          value,
-          label: tab.subject || t("editor.commit_title", { sha: tab.hash.slice(0, 7) }),
-          icon: <GitCommitHorizontal className="size-3.5" aria-hidden="true" />,
-        },
-      ];
+      const name = tab.subject || t("editor.commit_title", { sha: tab.hash.slice(0, 7) });
+      return [{ ...base, ...peerPlainFace("git.commit", name) }];
     }
     if (tab.type === "peer.note") {
-      return [
-        {
-          key,
-          value,
-          label: tab.title || t("notes:panel.untitled"),
-          icon: <NotebookPen className="size-3.5" aria-hidden="true" />,
-        },
-      ];
+      return [{ ...base, ...peerPlainFace("note", tab.title || t("notes:panel.untitled")) }];
     }
     const displayPath = names[index];
     if (!displayPath) return [];
     const { fileName: name, directory, outsideWorkspace } = displayPath;
-    const isDiff = tab.type === "peer.diff";
     const duplicate = view.tabs.some(
       (other, at) =>
         index !== at &&
@@ -137,23 +114,22 @@ export function PeerWorkspacePanel({
         names[at]?.fileName === name &&
         names[at]?.outsideWorkspace === outsideWorkspace,
     );
-    const display = [
-      name,
-      duplicate ? directory.replace(/\/$/, "") || "." : null,
-      outsideWorkspace ? t("peerWorkspace.gitOutsideWorkspace") : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    const comparison = isDiff ? (tab.side === "staged" ? "HEAD → INDEX" : "INDEX → WORKING") : null;
+    const absolute =
+      tab.type === "peer.file"
+        ? tab.path
+        : peerGitPaths(root, status?.topLevel).toWorkspace(tab.path)?.absolute;
+    const decoration = absolute ? decorations.files.get(peerPathKey(absolute)) : undefined;
     return [
       {
-        key,
-        value,
-        label: comparison ? `${display} · ${comparison}` : display,
-        icon: isDiff ? (
-          <FileDiff className="size-3.5" />
-        ) : (
-          <FileIcon size="sm" kind="file" name={name} tone="sidebar" />
+        ...base,
+        ...peerPathFace(
+          tab,
+          name,
+          [
+            duplicate ? directory.replace(/\/$/, "") || "." : null,
+            outsideWorkspace ? t("peerWorkspace.gitOutsideWorkspace") : null,
+          ],
+          decoration && kindToColorVar(decoration),
         ),
         ...(tab.type === "peer.file" ? { path: tab.path } : {}),
       },
@@ -235,7 +211,9 @@ export function PeerWorkspacePanel({
                       face && (
                         <>
                           {face.icon}
-                          <span className="truncate">{face.label}</span>
+                          <span className="truncate">
+                            {face.suffix ? `${face.name} · ${face.suffix}` : face.name}
+                          </span>
                         </>
                       )
                     );
@@ -264,9 +242,8 @@ export function PeerWorkspacePanel({
                       key={face.key}
                       readOnly
                       value={face.value}
-                      label={face.label}
-                      icon={face.icon}
-                      glyph={face.glyph}
+                      face={face.face}
+                      attention={face.attention}
                       menu={menuOf(index)}
                       onClose={() => close(id, face.key)}
                     />
@@ -365,12 +342,10 @@ export function PeerWorkspacePanel({
   );
 }
 
-interface TabFace {
+interface PanelTabFace extends PeerTabFace {
   key: string;
   value: string;
-  label: string;
-  icon: ReactNode;
-  glyph?: ReactNode;
+  attention?: boolean;
   path?: string;
 }
 

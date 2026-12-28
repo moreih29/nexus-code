@@ -247,7 +247,6 @@ function PanelTab({
     <TabItem
       readOnly
       value={key}
-      label={title}
       title={title}
       face={<span className="flex min-w-0 max-w-64 items-center gap-1.5">{children}</span>}
       closeLabel={t(file ? "agentView.pane.remove_file" : "agentView.pane.remove")}

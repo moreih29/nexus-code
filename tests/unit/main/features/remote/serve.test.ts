@@ -822,10 +822,15 @@ describe("serving the sessions", () => {
 
   test("lists the chats and terminals of every workspace, in the app's order", async () => {
     const git = (w: { id: string }) =>
-      w.id === "w2" ? { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 } : undefined;
+      w.id === "w3" ? undefined : { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 };
     const list = await listSessions(services(), git);
     expect(list.workspaces.map((w) => w.id)).toEqual(["w1", "w2", "w3"]);
-    expect(list.workspaces[0]).toEqual({ id: "w1", name: "app", path: "/src/app" });
+    expect(list.workspaces[0]).toEqual({
+      id: "w1",
+      name: "app",
+      path: "/src/app",
+      git: { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 },
+    });
     expect(list.workspaces[1]).toMatchObject({
       parentId: "w1",
       git: { branch: "feat", ahead: 2, behind: 0, uncommitted: 3 },

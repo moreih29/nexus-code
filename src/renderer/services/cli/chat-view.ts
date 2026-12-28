@@ -10,7 +10,8 @@ import type {
 } from "../../../shared/cli/ui";
 import type { ChatAgent } from "../../../shared/sessions/task-agent";
 import { cutText } from "../../../shared/util/cut-text";
-import { lastAnswer } from "../agent-sessions/chat-state";
+import { chatSinceOf, lastAnswer } from "../agent-sessions/chat-state";
+import { waitText } from "../agent-sessions/row-wait";
 import { chatRowFacts, inputTarget } from "../agent-sessions/rows";
 import { shownGoalOf } from "../chat/goal";
 import { type ChatItem, type ChatModel, isWaiting, opensTurn, type ToolCall } from "../chat/model";
@@ -33,11 +34,7 @@ function askedOf(model: ChatModel): string | undefined {
 
 function waitingOf(model: ChatModel): CliChatWaiting | undefined {
   const wait = chatRowFacts(model).wait;
-  if (!wait) return undefined;
-  if (wait.kind === "permission") {
-    return { kind: "permission", text: wait.target ? `${wait.tool} ${wait.target}` : wait.tool };
-  }
-  return { kind: wait.kind, text: wait.text };
+  return wait && { kind: wait.kind, text: waitText(wait) };
 }
 
 const REQUEST_CHARS = 8_000;
@@ -80,15 +77,6 @@ function cutShortTurn(model: ChatModel): string | undefined {
   return undefined;
 }
 
-function sinceOf(model: ChatModel): number | undefined {
-  if (model.running && model.turn?.startedAt !== undefined) return model.turn.startedAt;
-  for (let i = model.items.length - 1; i >= 0; i--) {
-    const at = model.items[i]?.at;
-    if (at !== undefined) return at;
-  }
-  return undefined;
-}
-
 function goalOf(chat: ChatTabState): CliChatGoal | undefined {
   const goal = shownGoalOf(chat);
   if (!goal) return undefined;
@@ -106,7 +94,7 @@ export function chatInfoOf(
 ): CliChatInfo {
   if (!chat) return { agent, state: unseen ? "working" : "idle" };
   const { model } = chat;
-  const since = sinceOf(model);
+  const since = chatSinceOf(chat);
   const goal = goalOf(chat);
   const at = { ...(since === undefined ? {} : { since }), ...(goal ? { goal } : {}) };
   if (chat.phase === "failed" || chat.phase === "not-found") {

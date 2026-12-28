@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  chatSinceOf,
   chatStateOf,
   claudeChatStateOf,
 } from "../../../../../src/renderer/services/agent-sessions/chat-state";
@@ -18,6 +19,30 @@ function chat(
 
 const ended = (at: number, outcome: ResultInfo["outcome"] = "completed") => ({
   lastResult: { subtype: outcome, outcome, at, error: "no credit" },
+});
+
+const said = (at?: number) =>
+  ({ kind: "user", key: `u${at}`, text: "hi", state: "taken", at }) as ChatModel["items"][number];
+
+describe("chatSinceOf", () => {
+  it("counts from the turn's start, its end, then the last dated item", () => {
+    const items = [said(1_000), said(2_000), said()];
+    const turn = { startedAt: 30_000 } as ChatModel["turn"];
+    expect(chatSinceOf(chat({ items, ...ended(20_000), running: true, turn }))).toBe(30_000);
+    expect(chatSinceOf(chat({ items, ...ended(20_000) }))).toBe(20_000);
+    expect(chatSinceOf(chat({ items }))).toBe(2_000);
+  });
+
+  it("says nothing for a conversation that has not begun", () => {
+    expect(chatSinceOf(chat())).toBeUndefined();
+  });
+
+  it("dates a conversation restored after a restart by its last message", () => {
+    expect(chatStateOf(chat({ items: [said(1_000)] }), undefined, false, STARTED)).toMatchObject({
+      state: "idle",
+      since: 1_000,
+    });
+  });
 });
 
 describe("chatStateOf", () => {

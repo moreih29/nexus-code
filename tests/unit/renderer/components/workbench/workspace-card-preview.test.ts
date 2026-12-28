@@ -14,7 +14,7 @@ test("the text beside a workspace's status comes from a tab with that status", (
   );
 });
 
-test("a Codex or estimated status is not shown beside Claude's reply", () => {
+test("a status is not shown beside a reply it does not belong to, nor an estimated one", () => {
   expect(cardPreview([done], { status: "error", estimated: false, codex: true })).toBeNull();
   expect(cardPreview([done], { status: "running", estimated: true })).toBeNull();
 });

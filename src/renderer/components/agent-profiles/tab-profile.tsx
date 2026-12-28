@@ -34,14 +34,31 @@ export function TabProfileMark({
   const config = useAgentProfilesStore((s) => s.config);
   if (!hasProfileChoice(config, agent)) return null;
   const profile = profileOf(config, agent, profileId);
-  const name = profileName(profile, t);
+  return (
+    <ProfileMark
+      name={profileName(profile, t)}
+      color={profile.color}
+      nameClassName={nameClassName}
+    />
+  );
+}
+
+export function ProfileMark({
+  name,
+  color = "",
+  nameClassName,
+}: {
+  name: string;
+  color?: string;
+  nameClassName?: string;
+}) {
   return (
     <span
       className="flex max-w-24 shrink-0 items-center gap-1 text-app-micro text-muted-foreground"
       title={name}
       data-testid="tab-profile"
     >
-      <ProfileDot color={profile.color} className="size-1.5" />
+      <ProfileDot color={color} className="size-1.5" />
       <span className={cn("truncate", nameClassName)}>{name}</span>
     </span>
   );

@@ -85,7 +85,10 @@ describe("a task's git facts", () => {
     const oldStatus = Promise.withResolvers<GitStatus>();
     const newStatus = Promise.withResolvers<GitStatus | null>();
     let lookups = 0;
-    const git = new TaskGit(() => (++lookups === 1 ? oldStatus.promise : newStatus.promise));
+    const git = new TaskGit((id) => {
+      if (id === root.id) return Promise.resolve(null);
+      return ++lookups === 1 ? oldStatus.promise : newStatus.promise;
+    });
 
     let workspaces = [root, task];
     let tabsReady = Promise.resolve();

@@ -323,6 +323,7 @@ export function RemoteChatView({
   const panel = (className: string) => (
     <RemoteSidePanel
       target={target}
+      branch={list?.workspaces.find(({ id }) => id === workspaceId)?.git?.branch}
       panel={full}
       rest={rest}
       model={model}

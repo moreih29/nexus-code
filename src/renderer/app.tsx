@@ -240,6 +240,7 @@ export function App() {
           </KeptMounted>
           <KeptMounted shown={!sidebarHidden && !agentView}>
             <Sidebar
+              shown={!sidebarHidden && !agentView}
               workspaces={workspaces}
               peerSection={
                 peers.accountKey && (peers.online.length > 0 || peers.offline.length > 0) ? (

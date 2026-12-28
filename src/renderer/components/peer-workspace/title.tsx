@@ -2,10 +2,11 @@ import { useTranslation } from "react-i18next";
 import type { RemoteSession, RemoteWorkspace } from "../../../../packages/remote-protocol/src/rpc";
 import { selectPeerWorkspace } from "../../state/operations/workspace-selection";
 import type { PeerWorkspaceTarget } from "../../state/stores/peer-workspace";
+import { branchLabel } from "../workbench/branch-label";
 import { cardGlyph } from "../workbench/card-preview";
 import { TaskSwitcherItem, TaskSwitcherView } from "../workbench/task-switcher-view";
 import { showPeerAgentList } from "./agent-list-panel";
-import { PeerDeviceIcon, peerBranchLabel } from "./sidebar";
+import { PeerDeviceIcon } from "./sidebar";
 import { peerWorkspaceStatus } from "./workspace-status";
 
 export function PeerWorkspaceTitle({
@@ -54,7 +55,7 @@ export function PeerWorkspaceTitle({
             null,
             null,
           )}
-          branch={peerBranchLabel(t, item.git) || null}
+          branch={branchLabel(t, item.git) || null}
           disabled={!canSelectTask && item.id !== workspace.id}
           onSelect={() => selectPeerWorkspace({ ...target, workspace: item, workspaceId: item.id })}
         />

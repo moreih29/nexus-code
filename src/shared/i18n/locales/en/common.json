@@ -184,7 +184,9 @@
       "blue": "Blue",
       "violet": "Violet",
       "pink": "Pink"
-    }
+    },
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes"
   },
   "forward": {
     "not_connected": "Port {{port}} cannot be opened: {{host}} is not connected.",
@@ -2132,8 +2134,6 @@
   "peerWorkspace": {
     "online": "Online",
     "listUnavailable": "Workspaces unavailable",
-    "changes_one": "{{count}} change",
-    "changes_other": "{{count}} changes",
     "readOnly": "Read-only",
     "selectFile": "Open a file from the tree",
     "returnLocal": "Return to this computer",

@@ -4,8 +4,10 @@ import type { PermissionAsk } from "../../../shared/claude/activity";
 
 export const ANSWERED_HIDE_MS = 4_000;
 
+export type AnsweredKeys = ReadonlySet<string>;
+
 interface AnsweredAsksState {
-  keys: ReadonlySet<string>;
+  keys: AnsweredKeys;
 }
 
 export const useAnsweredAsksStore = create<AnsweredAsksState>(() => ({ keys: new Set() }));
@@ -49,7 +51,7 @@ export function markAnswered(
 export function unansweredAsks(
   session: SessionRef,
   asks: readonly PermissionAsk[],
-  answered: ReadonlySet<string>,
+  answered: AnsweredKeys,
 ): readonly PermissionAsk[] {
   if (answered.size === 0) return asks;
   return asks.filter((ask) => !answered.has(keyOf(session, ask.id)));

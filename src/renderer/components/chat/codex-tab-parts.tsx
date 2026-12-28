@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
-import { isUnder } from "../../../shared/fs/relative-path";
 import { isExternalSchemeAllowed } from "../../../shared/security/url-scheme";
 import { locationLabel, type WorkspaceLocation } from "../../../shared/types/workspace";
 import type { CodexController } from "../../services/chat/codex/controller";
@@ -170,7 +169,7 @@ export function CodexTabPanel({
       reveal={panelAsk}
       onRevealed={onRevealed}
       signedOut={model.account === null}
-      branch={isUnder(cwd, rootPath) ? branch : null}
+      branch={branch}
       contextUsed={model.tokens?.used}
       onShowAgent={showRun}
       onShowCall={showCall}

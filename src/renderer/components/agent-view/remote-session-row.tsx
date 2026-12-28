@@ -7,7 +7,11 @@ import { useAnswered } from "../../services/agent-sessions/answered-asks";
 import { remoteWorkspaceColor } from "../../services/agent-view/agents";
 import { remoteSessionKey } from "../../services/agent-view/layout";
 import type { RemoteResults } from "../../services/agent-view/remote-results";
-import { GROUP_OF, remoteGroupOf } from "../../services/agent-view/remote-session-tree";
+import {
+  remoteAgentSession,
+  remoteGroupOf,
+  remoteRowFacts,
+} from "../../services/agent-view/remote-session-tree";
 import { remoteDisplayName, remoteTitle } from "../../services/remote/display-name";
 import { sessionGoalView } from "../../services/remote/goal";
 import { peerServes } from "../../services/remote/room";
@@ -21,13 +25,19 @@ import {
 } from "../../state/stores/remote-view";
 import { cn } from "../../utils/cn";
 import { AnswerButtons } from "../agent-list/row-answer";
-import { AgentMark } from "../agent-list/row-line";
+import { AgentMark, useRowLine } from "../agent-list/row-line";
 import { PlaceTag, type RowPlace, rowShellClass, SessionRowLines } from "../agent-list/session-row";
-import { FailureLabel, LookGlyph, useDurationLabel, WaitSign } from "../agent-list/session-status";
-import { GROUP_TINT, remoteStateLook } from "../agent-list/state-look";
+import {
+  SessionSign,
+  StateGlyph,
+  stateLabel,
+  useDurationLabel,
+} from "../agent-list/session-status";
+import { GROUP_TINT, programStateLabel, stateText } from "../agent-list/state-look";
 import { TaskRowLine } from "../agent-list/task-row-line";
 import { GoalLine } from "../chat/goal-bar";
 import { PANEL_SHOWN_BG, PanelMark, type PanelPlace, panelPlaceOf } from "./panel-mark";
+import { PeerProfileMark } from "./remote-profile-chip";
 import { answerPeerSession } from "./remote-session-actions";
 import type { RemoteRowTree } from "./remote-session-branch";
 import {
@@ -47,6 +57,7 @@ export function OpenRemoteSessionRow({
   showContext,
   tree,
   compact,
+  showProfile,
   onOpenSession,
   ...buttonProps
 }: {
@@ -58,6 +69,7 @@ export function OpenRemoteSessionRow({
   resultFeed?: RemoteResults;
   showContext?: boolean;
   tree?: RemoteRowTree;
+  showProfile?: boolean;
   onOpenSession?: OpenRemoteSession;
 } & Omit<ComponentProps<"button">, "type" | "onClick" | "children" | "title">) {
   const where = useAgentViewStore((s) =>
@@ -73,6 +85,7 @@ export function OpenRemoteSessionRow({
       {...buttonProps}
       session={session}
       compact={compact}
+      showProfile={showProfile}
       deviceId={peer.id}
       onReorder={reorder}
       where={where}
@@ -123,6 +136,7 @@ export function RemoteSessionRow({
   parent,
   family,
   compact,
+  showProfile,
   className,
   ...rest
 }: {
@@ -137,32 +151,23 @@ export function RemoteSessionRow({
   place?: RowPlace;
   parent?: ReactNode;
   family?: ReactNode;
+  showProfile?: boolean;
 } & Omit<ComponentProps<"button">, "type" | "onClick" | "children" | "title">) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const group = remoteGroupOf(session);
   const duration = useDurationLabel(session.since);
   const title = remoteTitle(session.title);
   const selected = where === "shown" || rest["aria-current"] === true;
-  const state = t(remoteStateLook(session.state).labelKey);
+  const listed = remoteAgentSession(deviceId ?? "", session);
+  const facts = remoteRowFacts(session);
+  const preview = useRowLine(listed, facts);
   const message = remoteSessionMessage(session, i18n.language);
   const { waiting, goal } = session;
   const requestId = waiting?.kind === "permission" ? waiting.requestId : undefined;
   const answered = useAnswered(session, requestId);
   const dragRow = { key: session.tabId, deviceId, workspaceId: session.workspaceId };
   const { edge, dropProps } = useSessionDrop(dragRow, onReorder);
-  const sign = session.failed ? (
-    <FailureLabel />
-  ) : session.state === "needs-you" ? (
-    <WaitSign
-      kind={session.waiting?.kind}
-      label={session.waiting ? `${state} · ${t(`agentList.wait.${session.waiting.kind}`)}` : state}
-      testId="remote-session-wait"
-    />
-  ) : (
-    <span role="img" aria-label={state} title={state} className="inline-flex">
-      <LookGlyph look={remoteStateLook(session.state)} />
-    </span>
-  );
+  const sign = <SessionSign session={listed} facts={facts} testId="remote-session-sign" />;
   if (compact) {
     const lively = group === "attention" || group === "running" || group === "done";
     return (
@@ -225,27 +230,21 @@ export function RemoteSessionRow({
       <SessionRowLines
         icon={<AgentMark session={session} />}
         title={title}
-        sign={sign}
+        sign={
+          <>
+            {showProfile && session.kind !== "terminal" && (
+              <PeerProfileMark profile={session.profile} nameClassName="@max-xs/agents:hidden" />
+            )}
+            {sign}
+          </>
+        }
         time={duration}
-        timeHint={state}
+        timeHint={stateLabel(listed)}
         urgent={group === "attention" && !session.failed}
         device={device}
         place={place}
         parent={parent}
-        preview={
-          message && (
-            <span
-              className={cn(
-                "min-w-0 truncate",
-                session.failed
-                  ? "text-(--state-error-fg)"
-                  : session.waiting && "text-(--state-warning-fg)",
-              )}
-            >
-              {message}
-            </span>
-          )
-        }
+        preview={preview}
         family={family}
       />
       {onAnswer && requestId !== undefined && !answered && (
@@ -301,19 +300,23 @@ export function RemoteTabLabel({
   );
 }
 
-export function RemoteStateGlyph({ target }: { target: Pick<RemoteTarget, "kind" | "state"> }) {
-  const { t } = useTranslation();
-  const { state } = target;
-  const group = state ? GROUP_OF[state] : "idle";
-  const ended = target.kind === "terminal" && state === "ended";
-  if (!state || (!ended && group === "idle")) return null;
+export function RemoteStateGlyph({
+  target: { kind, agent = kind, status },
+}: {
+  target: Pick<RemoteTarget, "kind" | "agent" | "status">;
+}) {
+  if (!status || status === "idle") return null;
+  if (status === "exited" && kind !== "terminal") return null;
+  const program = agent === "claude" || agent === "codex" ? agent : undefined;
   return (
     <span
       role="img"
-      aria-label={t(remoteStateLook(state).labelKey)}
+      aria-label={
+        program && status !== "exited" ? programStateLabel(program, status) : stateText(status)
+      }
       className="inline-flex shrink-0"
     >
-      <LookGlyph look={remoteStateLook(state)} />
+      <StateGlyph state={status} />
     </span>
   );
 }

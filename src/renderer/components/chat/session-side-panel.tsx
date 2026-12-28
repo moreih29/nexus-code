@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChatPanel } from "../../../../packages/remote-protocol/src/view";
+import { isUnder } from "../../../shared/fs/relative-path";
 import type { ChatItem, ChatModel, ToolCall } from "../../services/chat/model";
 import { type AgentRow, type AgentStatus, agentsOf } from "../../services/chat/panel";
 import { type ActivityRow, activityOf, type JobLike } from "../../services/chat/running";
@@ -218,7 +219,7 @@ export function SessionSidePanel({
         panel={panel}
         model={model}
         controls={controls}
-        branch={branch}
+        branch={isUnder(cwd, rootPath) ? branch : null}
         signedOut={signedOut}
         onRemoteControl={onRemoteControl}
         onForkSession={onForkSession}

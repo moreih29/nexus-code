@@ -36,7 +36,7 @@ export function panelSummaryCounts(panel: ChatPanel | undefined, agents: readonl
 export function RemoteSidePanel({
   target,
   ...props
-}: Omit<SessionPanelProps, "scope" | "mcp" | "onRefreshAccount" | "contextUsed" | "branch"> & {
+}: Omit<SessionPanelProps, "scope" | "mcp" | "onRefreshAccount" | "contextUsed"> & {
   target: RemoteTarget;
   onRefreshMcp?: () => Promise<void>;
 }) {

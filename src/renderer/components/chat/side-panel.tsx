@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { profileOf } from "../../../shared/agent-profiles/profiles";
-import { isUnder } from "../../../shared/fs/relative-path";
 import { createLogger } from "../../../shared/log/renderer";
 import { locationLabel } from "../../../shared/types/workspace";
 import type { ChatController } from "../../services/chat/claude/controller";
@@ -107,7 +106,7 @@ export const SidePanel = memo(function SidePanel({
       }
       reveal={reveal}
       onRevealed={onRevealed}
-      branch={isUnder(cwd, rootPath) ? branch : null}
+      branch={branch}
       needsVersion={{
         ...(controller.supports("get_context_usage")
           ? {}

@@ -6,9 +6,11 @@ import { useShallow } from "zustand/shallow";
 import { cn } from "@/utils/cn";
 import type { StatusEntry } from "../../../shared/claude/status";
 import { appErrorFailed } from "../../../shared/error/app-error";
+import type { GitFacts } from "../../../shared/git/facts";
 import { locationLabel, type WorkspaceMeta } from "../../../shared/types/workspace";
 import { useIpcAction } from "../../hooks/use-ipc-action";
 import { ipcCallResult } from "../../ipc/client";
+import { useCardEntries } from "../../services/agent-sessions/use-card-entries";
 import { useCodexWorkspaceStatus } from "../../services/agent-sessions/use-codex-status";
 import { useEstimatedWorkspaceGlyph } from "../../services/agent-sessions/use-estimated";
 import { surfaceError } from "../../services/error-surface/surface-error";
@@ -17,11 +19,11 @@ import {
   useClaudeStatusStore,
   WORKSPACE_VISIBLE_STATUSES,
 } from "../../state/stores/claude-status";
-import { useGitStore } from "../../state/stores/git/index";
 import type { WorkspaceConnectionStatus } from "../../state/stores/workspaces";
 import { IconButton } from "../ui/icon-button";
 import { formatSshTooltip } from "../workspace/add-workspace/ssh-helpers";
 import { cardGlyph, cardPreview } from "./card-preview";
+import { useWorkspaceBranch } from "./use-workspace-branch";
 import { WorkspaceCard } from "./workspace-card";
 import { WorkspaceMenuContent } from "./workspace-menu";
 import { secondaryWorkspaceText } from "./workspace-path-text";
@@ -29,6 +31,7 @@ import { useWorkspaceUpdate } from "./workspace-rename";
 
 interface WorkspaceRowProps {
   ws: WorkspaceMeta;
+  git: GitFacts | undefined;
   taskIds: readonly string[];
   isActive: boolean;
   isDragSource: boolean;
@@ -41,6 +44,7 @@ interface WorkspaceRowProps {
 
 export function WorkspaceRow({
   ws,
+  git,
   taskIds,
   isActive,
   isDragSource,
@@ -91,15 +95,14 @@ export function WorkspaceRow({
     [glyphStatus, estimatedStatus, codexStatus],
   );
 
-  const previewMessage = useMemo(
-    () => cardPreview(Object.values(wsTabs ?? {}), shownGlyph),
-    [wsTabs, shownGlyph],
+  const entries = useCardEntries(
+    [ws.id, ...taskIds],
+    useMemo(() => Object.values(wsTabs ?? {}), [wsTabs]),
+    glyphStatus,
   );
+  const previewMessage = useMemo(() => cardPreview(entries, shownGlyph), [entries, shownGlyph]);
 
-  const branchName = useGitStore((s) => {
-    const session = s.sessions.get(ws.id);
-    return session?.branchInfo?.current ?? session?.status?.branch?.current ?? null;
-  });
+  const branch = useWorkspaceBranch(ws.id, git);
 
   const pathLine = useMemo(() => secondaryWorkspaceText(ws), [ws]);
 
@@ -138,7 +141,7 @@ export function WorkspaceRow({
       host={hostLine}
       path={pathLine}
       pathTitle={secondaryTitle}
-      branch={branchName}
+      branch={branch}
       tasks={taskIds.length}
       attention={glyphStatus}
       glyph={shownGlyph}
