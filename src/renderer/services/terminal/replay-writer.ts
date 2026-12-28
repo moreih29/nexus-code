@@ -1,9 +1,10 @@
-import type { TerminalLike } from "./controller-types";
+import { LineRedraws } from "./line-redraws";
 import type { ReplayPart, TerminalDimensions } from "./types";
 
-type ReplayTarget = Pick<TerminalLike, "cols" | "rows" | "resize" | "write">;
+type ReplayTarget = Parameters<LineRedraws["write"]>[0];
 
 export class ReplayWriter {
+  private readonly redraws = new LineRedraws();
   private writesPending = 0;
   private held: TerminalDimensions | null = null;
   private ended = false;
@@ -25,14 +26,15 @@ export class ReplayWriter {
       if (term.cols !== size.cols || term.rows !== size.rows) term.resize(size.cols, size.rows);
     }
     this.writesPending += 1;
-    term.write(chunk, () => {
+    this.redraws.write(term, chunk, () => {
       this.writesPending -= 1;
       if (this.ended && !this.writing) this.release();
     });
   }
 
-  interrupted(): void {
+  writeLive(term: ReplayTarget, chunk: string, shown: () => void): void {
     if (!this.ended) this.release();
+    this.redraws.write(term, chunk, shown);
   }
 
   private release(): void {

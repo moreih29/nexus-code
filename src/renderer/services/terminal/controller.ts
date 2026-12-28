@@ -42,6 +42,7 @@ import { terminalKeyHandler } from "./key-handler";
 import type { TerminalProgress } from "./osc-progress";
 import { installCursorTracking, installFocusReport, installOscHandlers } from "./parser-hooks";
 import { ReplayWriter } from "./replay-writer";
+import { restWhileHidden } from "./rest-while-hidden";
 import { FOLLOWS_CURSOR, terminalLinkHandler, terminalOptions } from "./terminal-options";
 import { TerminalSignals } from "./terminal-signals";
 import { installTitleSync } from "./title-sync";
@@ -320,8 +321,7 @@ class XtermTerminalController implements TerminalController {
       onData: (chunk, replay) => {
         this.signals.startingOutput();
         if (replay) return this.replay.write(term, chunk, replay);
-        this.replay.interrupted();
-        term.write(chunk, () => this.signals.outputShown());
+        this.replay.writeLive(term, chunk, () => this.signals.outputShown());
         this.signals.outputArrived();
       },
       onExit: (args) => {
@@ -421,8 +421,8 @@ class XtermTerminalController implements TerminalController {
     }
 
     this.resizeObserver = this.deps.createResizeObserver(() => {
-      if (this.pendingRaf != null) return;
-      this.pendingRaf = this.deps.requestAnimationFrame(() => {
+      restWhileHidden(term.element, this.options.container);
+      this.pendingRaf ??= this.deps.requestAnimationFrame(() => {
         this.pendingRaf = null;
         this.runFit();
       });

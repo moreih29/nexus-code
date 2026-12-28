@@ -13,16 +13,21 @@ interface TopText {
 
 const SCROLL_TRIES = 3;
 
+const placingCursor = new WeakSet<object>();
+
+export function cursorIsBeingPlaced(term: object): boolean {
+  return placingCursor.has(term);
+}
+
 export class TopRowKeeper {
   private top: TopText | null = null;
   private awaitingRender: Disposable | null = null;
-  private placingCursor = false;
   private nextFit: (() => void) | null = null;
 
   constructor(private readonly mayResize: () => boolean = () => true) {}
 
   resize(term: Resized, fit: () => void): void {
-    if (this.placingCursor) {
+    if (placingCursor.has(term)) {
       this.nextFit = fit;
       return;
     }
@@ -50,9 +55,9 @@ export class TopRowKeeper {
   }
 
   private placeCursor(term: Resized, cursor: string): void {
-    this.placingCursor = true;
+    placingCursor.add(term);
     term.write(cursor, () => {
-      this.placingCursor = false;
+      placingCursor.delete(term);
       const fit = this.nextFit;
       this.nextFit = null;
       if (fit && this.mayResize()) this.resize(term, fit);
